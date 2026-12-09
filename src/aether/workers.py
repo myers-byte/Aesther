@@ -15,9 +15,8 @@ def vm_preflight():
     kvm = Path("/dev/kvm")
     kvm_accessible = kvm.exists() and os.access(kvm, os.R_OK | os.W_OK)
     requested = os.environ.get("AETHER_ACCEL", "auto").lower()
-    selected = "kvm" if requested == "kvm" and kvm_accessible else (
-        "tcg" if requested == "tcg" or not kvm_accessible else "kvm"
-    )
+    request_valid = requested in {"auto", "kvm", "tcg"}
+    selected = "kvm" if requested in {"auto", "kvm"} and kvm_accessible else "tcg"
     return {
         "qemu_binary": qemu,
         "qemu_img_binary": qemu_img,
@@ -25,8 +24,9 @@ def vm_preflight():
         "guest_disk_exists": disk.is_file(),
         "kvm_accessible": kvm_accessible,
         "requested_acceleration": requested,
+        "acceleration_request_valid": request_valid,
         "selected_acceleration": selected,
-        "ready": bool(qemu and qemu_img and disk.is_file()
+        "ready": bool(request_valid and qemu and qemu_img and disk.is_file()
                       and (requested != "kvm" or kvm_accessible)),
         "execution": "preflight_only_no_vm_started",
     }

@@ -20,7 +20,7 @@ FEATURES = [
     ("dm-verity and signed UKI", "not_implemented", "No image signing or verified boot pipeline."),
     ("TPM measured boot", "partial", "TPM device presence detection only; no quote verification or attestation."),
     ("LUKS data encryption", "not_implemented", "No provisioning workflow."),
-    ("Control-center dashboard", "implemented", "Local dashboard serves host telemetry, architecture catalogue and action queue."),
+    ("Control-center dashboard", "implemented", "Local dashboard serves host telemetry, resource telemetry, architecture catalogue and job status/results."),
     ("Authenticated UI operations", "not_implemented", "API is loopback-only; no user authentication, CSRF defense or remote access."),
     ("Privileged action execution", "not_implemented", "Requests are queued only; no privileged executor is exposed."),
     ("AI CPU inference", "partial", "Optional Ollama Compose service is wired; model loading, API integration and inference benchmarks are not implemented."),
@@ -43,7 +43,7 @@ FEATURES = [
     ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
     ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
     ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
-    ("GitHub CI tests", "partial", "Workflow exists, but the latest run failed on escaped newline characters in API and coverage modules; syntax repair committed, rerun pending."),
+    ("GitHub CI tests", "partial", "Syntax repair passed on commit 18498a2; latest worker-pool tests are running on the current branch head."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
