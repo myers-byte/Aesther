@@ -111,8 +111,8 @@ class Handler(BaseHTTPRequestHandler):
                     "os_build": "os_build_request",
                     "platform_verify": "host_snapshot",
                     "vm_preflight": "vm_preflight",
-                    "gaming_preflight": "capacity_estimate",
-                    "meta_observe": "host_snapshot",
+                    "gaming_preflight": "gaming_preflight",
+                    "meta_observe": "meta_observe",
                 }[action]
                 result = self.store.submit(kind)
                 result.update({

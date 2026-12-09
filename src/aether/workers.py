@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .host import snapshot as host_snapshot
 from .resources import snapshot as resource_snapshot
+from .architecture import registry
 
 
 def vm_preflight():
@@ -32,11 +33,32 @@ def vm_preflight():
     }
 
 
+def gaming_preflight():
+    tools = {
+        "vulkaninfo": shutil.which("vulkaninfo"),
+        "gamescope": shutil.which("gamescope"),
+        "gamemoderun": shutil.which("gamemoderun"),
+        "mangohud": shutil.which("mangohud"),
+        "steam": shutil.which("steam"),
+        "wine": shutil.which("wine"),
+    }
+    vulkan_ready = bool(tools["vulkaninfo"])
+    session_ready = bool(tools["gamescope"] or tools["gamemoderun"])
+    return {
+        "tools": tools,
+        "vulkan_diagnostic_available": vulkan_ready,
+        "gaming_session_tools_available": session_ready,
+        "ready": vulkan_ready and session_ready,
+        "execution": "read_only_preflight_no_settings_changed",
+    }
+
+
 class JobRunner:
     HANDLERS = {
         "host_snapshot": host_snapshot,
         "vm_preflight": vm_preflight,
         "capacity_estimate": resource_snapshot,
+        "gaming_preflight": gaming_preflight,
     }
 
     def __init__(self, store, workers=1, poll_seconds=0.5):
@@ -46,12 +68,26 @@ class JobRunner:
         self.stop_event = threading.Event()
         self.threads = []
 
+    def meta_observe(self):
+        jobs = self.store.list()
+        counts = {}
+        for item in jobs:
+            counts[item["status"]] = counts.get(item["status"], 0) + 1
+        return {
+            "host": host_snapshot(),
+            "resources": resource_snapshot(),
+            "recent_job_counts": counts,
+            "architecture_registry": registry()["counts"],
+            "mode": "observe_only_no_adaptive_changes",
+        }
+
     def run_once(self):
         job = self.store.claim()
         if job is None:
             return False
         try:
-            self.store.complete(job["id"], self.HANDLERS[job["kind"]]())
+            handler = self.meta_observe if job["kind"] == "meta_observe" else self.HANDLERS[job["kind"]]
+            self.store.complete(job["id"], handler())
         except Exception as error:
             self.store.fail(job["id"], f"{type(error).__name__}: {error}")
         return True

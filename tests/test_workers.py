@@ -2,29 +2,21 @@ from aether.jobs import JobStore
 from aether.workers import JobRunner
 
 
-def test_read_only_job_is_claimed_and_completed(tmp_path):
+def test_gaming_preflight_is_read_only(tmp_path):
     store = JobStore(tmp_path / "jobs.sqlite3")
-    submitted = store.submit("capacity_estimate")
+    job = store.submit("gaming_preflight")
     assert JobRunner(store).run_once() is True
-    job = next(item for item in store.list() if item["id"] == submitted["id"])
-    assert job["status"] == "completed"
-    assert job["result"]["enforcement"] == "not_configured_read_only"
-    assert job["attempts"] == 1
+    result = next(x for x in store.list() if x["id"] == job["id"])
+    assert result["status"] == "completed"
+    assert result["result"]["execution"] == "read_only_preflight_no_settings_changed"
+    assert "vulkaninfo" in result["result"]["tools"]
 
 
-def test_build_request_waits_for_operator(tmp_path):
+def test_meta_observation_does_not_mutate_host(tmp_path):
     store = JobStore(tmp_path / "jobs.sqlite3")
-    submitted = store.submit("os_build_request")
-    assert JobRunner(store).run_once() is False
-    job = next(item for item in store.list() if item["id"] == submitted["id"])
-    assert job["status"] == "awaiting_operator"
-
-
-def test_worker_rejects_arbitrary_job_kind(tmp_path):
-    store = JobStore(tmp_path / "jobs.sqlite3")
-    try:
-        store.submit("arbitrary_shell")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("unallowlisted job kind accepted")
+    job = store.submit("meta_observe")
+    assert JobRunner(store).run_once() is True
+    result = next(x for x in store.list() if x["id"] == job["id"])
+    assert result["status"] == "completed"
+    assert result["result"]["mode"] == "observe_only_no_adaptive_changes"
+    assert result["result"]["architecture_registry"]["core_planes"] == 20

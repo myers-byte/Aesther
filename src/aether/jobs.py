@@ -4,7 +4,7 @@ import time
 import uuid
 from pathlib import Path
 
-ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate", "os_build_request"}
+ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate", "gaming_preflight", "meta_observe", "os_build_request"}
 OPERATOR_REQUIRED = {"os_build_request"}
 
 
@@ -48,7 +48,7 @@ class JobStore:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute("""SELECT id,kind FROM jobs
                 WHERE status='queued' AND kind IN
-                ('host_snapshot','vm_preflight','capacity_estimate')
+                ('host_snapshot','vm_preflight','capacity_estimate','gaming_preflight','meta_observe')
                 ORDER BY created LIMIT 1""").fetchone()
             if row is None:
                 return None
