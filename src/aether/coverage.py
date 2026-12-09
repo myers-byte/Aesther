@@ -3,6 +3,7 @@
 A catalogue entry is not evidence of installation. Statuses describe repository
 implementation only; hardware-dependent features require host acceptance tests.
 """
+
 FEATURES = [
     ("QEMU TCG fallback", "implemented", "QEMU launcher selects TCG when /dev/kvm is unavailable; host QEMU package required."),
     ("QEMU/KVM acceleration", "partial", "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet."),
@@ -11,7 +12,7 @@ FEATURES = [
     ("VFIO GPU passthrough", "hardware_gated", "Preflight only; no device assignment or safe detach/reattach workflow."),
     ("SR-IOV/MIG/vGPU", "not_implemented", "No device partitioning integration."),
     ("Buildroot AetherOS", "partial", "x86_64 minimal image target; graphical workstation is a separate Debian live image."),
-    ("Debian XFCE desktop ISO", "partial", "Previous run exposed an Ubuntu keyring inherited from runner defaults; the build now forces Debian mode, Debian keyring and ignores host defaults; rerun and boot test pending."),
+    ("Debian XFCE desktop ISO", "partial", "Debian live-build pipeline is configured; image build and boot validation remain outstanding."),
     ("PREEMPT_RT kernel", "not_implemented", "No RT patchset/config build or kernel artifact."),
     ("CPU isolation and IRQ affinity", "not_implemented", "No safe host configuration controller."),
     ("cyclictest validation", "not_implemented", "No RT benchmark gate."),
@@ -42,15 +43,22 @@ FEATURES = [
     ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
     ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
     ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
-    ("GitHub CI tests", "implemented", "Python tests, compile checks and shell syntax checks pass on current head."),\n    ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),\n    ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
+    ("GitHub CI tests", "implemented", "Python tests, compile checks and shell syntax checks pass on current head."),
+    ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
+    ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
+
+
 def coverage():
     counts = {}
     for _, status, _ in FEATURES:
         counts[status] = counts.get(status, 0) + 1
     return {
-        "features": [{"name": name, "status": status, "evidence": evidence} for name, status, evidence in FEATURES],
+        "features": [
+            {"name": name, "status": status, "evidence": evidence}
+            for name, status, evidence in FEATURES
+        ],
         "counts": counts,
         "total": len(FEATURES),
-        "note": "Status is repository evidence, not proof of hardware deployment or production readiness."
+        "note": "Status is repository evidence, not proof of hardware deployment or production readiness.",
     }
