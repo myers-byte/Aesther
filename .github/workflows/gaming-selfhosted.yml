@@ -1,0 +1,12 @@
+name: Gaming hardware preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gpu:
+    runs-on: [self-hosted, linux, gpu]
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/verify-platform.sh
+      - run: GPU=auto scripts/gaming-mode.sh

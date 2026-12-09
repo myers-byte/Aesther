@@ -1,11 +1,14 @@
-import os, platform, shutil
+import os,platform,shutil
+from .capabilities import detect
 def snapshot():
-    memory={}
-    try:
-        for line in open('/proc/meminfo',encoding='ascii'):
-            k,v=line.split(':',1)
-            if k in ('MemTotal','MemAvailable'): memory[k]=int(v.strip().split()[0])*1024
-    except OSError: pass
-    try: load=list(os.getloadavg())
-    except (AttributeError,OSError): load=None
-    return {'platform':platform.platform(),'machine':platform.machine(),'cpu_count':os.cpu_count(),'load_average':load,'memory_bytes':memory,'qemu':shutil.which('qemu-system-x86_64'),'qemu_img':shutil.which('qemu-img'),'kvm_device':os.path.exists('/dev/kvm')}
+ memory={}
+ try:
+  with open('/proc/meminfo',encoding='ascii') as f:
+   for line in f:
+    k,v=line.split(':',1)
+    if k in ('MemTotal','MemAvailable'): memory[k]=int(v.strip().split()[0])*1024
+ except OSError: pass
+ try: load=list(os.getloadavg())
+ except (AttributeError,OSError): load=None
+ caps=detect()
+ return {'platform':platform.platform(),'machine':platform.machine(),'cpu_count':os.cpu_count(),'load_average':load,'memory_bytes':memory,'capabilities':caps,'qemu':shutil.which('qemu-system-x86_64'),'qemu_img':shutil.which('qemu-img'),'kvm_device':caps['kvm']}

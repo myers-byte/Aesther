@@ -1,0 +1,16 @@
+name: Aether AI CPU smoke
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ai/**", "src/aether/**"]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install pytest
+      - run: PYTHONPATH=src python -c "from aether.capabilities import detect; print(detect())"
