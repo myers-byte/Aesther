@@ -50,6 +50,7 @@ def main():
         try:
             deadline = time.monotonic() + timeout
             last_size = 0
+            output = ""
             while time.monotonic() < deadline:
                 if serial_log.exists():
                     output = serial_log.read_text(encoding="utf-8", errors="replace")
