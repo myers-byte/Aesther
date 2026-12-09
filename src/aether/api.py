@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from .host import snapshot
 from .jobs import JobStore
 from .architecture import registry
+from .coverage import coverage
 ROOT=Path(__file__).resolve().parents[2]
 ACTIONS={"os_build":"os/build-os.sh","vm_preflight":"scripts/run-vm.sh","platform_verify":"scripts/verify-platform.sh","gaming_preflight":"scripts/gaming-mode.sh","meta_observe":"scripts/meta-agent.sh"}
 class Handler(BaseHTTPRequestHandler):
@@ -19,6 +20,7 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/api/host': return self.send_json(200,snapshot())
   if p=='/api/capabilities': return self.send_json(200,snapshot()['capabilities'])
   if p=='/api/architecture': return self.send_json(200,registry())
+  if p=='/api/coverage': return self.send_json(200,coverage())
   if p=='/api/jobs': return self.send_json(200,{'jobs':self.store.list()})
   return self.send_json(404,{'error':'not found'})
  def do_POST(self):
