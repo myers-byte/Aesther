@@ -17,6 +17,11 @@ class Handler(BaseHTTPRequestHandler):
   if p=='/':
    b=(ROOT/'ui/index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
   if p=='/api/health': return self.send_json(200,{'ok':True,'service':'aether-control','version':'0.3.0'})
+  if p=='/metrics':
+   s=snapshot(); caps=s['capabilities']
+   lines=['# HELP aether_cpu_threads Logical CPU threads visible to the process.','# TYPE aether_cpu_threads gauge',f"aether_cpu_threads {s.get('cpu_count') or 0}",'# HELP aether_kvm_available Whether KVM is accessible.','# TYPE aether_kvm_available gauge',f"aether_kvm_available {1 if caps.get('kvm') else 0}",'# HELP aether_vfio_available Whether VFIO is present.','# TYPE aether_vfio_available gauge',f"aether_vfio_available {1 if caps.get('vfio') else 0}"]
+   body=('\n'.join(lines)+'\n').encode()
+   self.send_response(200); self.send_header('Content-Type','text/plain; version=0.0.4; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
   if p=='/api/host': return self.send_json(200,snapshot())
   if p=='/api/capabilities': return self.send_json(200,snapshot()['capabilities'])
   if p=='/api/architecture': return self.send_json(200,registry())
@@ -41,6 +46,6 @@ class Handler(BaseHTTPRequestHandler):
   except (ValueError,json.JSONDecodeError) as e: return self.send_json(400,{'error':str(e)})
  def log_message(self,fmt,*args): print("aether-api:",fmt%args)
 def main():
- Handler.store=JobStore('var/jobs.sqlite3'); host=os.environ.get('AETHER_HOST','127.0.0.1'); port=int(os.environ.get('AETHER_PORT','8787'))
+ Handler.store=JobStore(os.environ.get('AETHER_DB','var/jobs.sqlite3')); host=os.environ.get('AETHER_HOST','127.0.0.1'); port=int(os.environ.get('AETHER_PORT','8787'))
  print(f'AETHER control plane at http://{host}:{port}'); ThreadingHTTPServer((host,port),Handler).serve_forever()
 if __name__=='__main__': main()
