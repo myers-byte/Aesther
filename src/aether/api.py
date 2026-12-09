@@ -4,7 +4,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 from .host import snapshot
 from .jobs import JobStore
+from .architecture import registry
 ROOT=Path(__file__).resolve().parents[2]
+ACTIONS={"os_build":"os/build-os.sh","vm_preflight":"scripts/run-vm.sh","platform_verify":"scripts/verify-platform.sh","gaming_preflight":"scripts/gaming-mode.sh","meta_observe":"scripts/meta-agent.sh"}
 class Handler(BaseHTTPRequestHandler):
  store=None
  def send_json(self,status,obj):
@@ -13,17 +15,27 @@ class Handler(BaseHTTPRequestHandler):
   p=urlparse(self.path).path
   if p=='/':
    b=(ROOT/'ui/index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b); return
-  if p=='/api/health': return self.send_json(200,{'ok':True,'service':'aether-control','version':'0.2.0'})
+  if p=='/api/health': return self.send_json(200,{'ok':True,'service':'aether-control','version':'0.3.0'})
   if p=='/api/host': return self.send_json(200,snapshot())
   if p=='/api/capabilities': return self.send_json(200,snapshot()['capabilities'])
+  if p=='/api/architecture': return self.send_json(200,registry())
   if p=='/api/jobs': return self.send_json(200,{'jobs':self.store.list()})
   return self.send_json(404,{'error':'not found'})
  def do_POST(self):
-  if urlparse(self.path).path!='/api/jobs': return self.send_json(404,{'error':'not found'})
+  p=urlparse(self.path).path
+  if p not in {'/api/jobs','/api/actions'}: return self.send_json(404,{'error':'not found'})
   try:
    n=int(self.headers.get('Content-Length','0'))
    if n<1 or n>1024: return self.send_json(413,{'error':'request size must be 1..1024 bytes'})
-   d=json.loads(self.rfile.read(n)); return self.send_json(202,self.store.submit(str(d.get('kind',''))))
+   d=json.loads(self.rfile.read(n))
+   if p=='/api/jobs': result=self.store.submit(str(d.get('kind','')))
+   else:
+    action=str(d.get('action',''))
+    if action not in ACTIONS: return self.send_json(400,{'error':'action is not allowlisted'})
+    kind='host_snapshot' if action=='platform_verify' else 'vm_preflight' if action in {'vm_preflight','os_build'} else 'capacity_estimate'
+    result=self.store.submit(kind)
+    result.update({'requested_action':action,'implementation':ACTIONS[action],'execution':'queued-for-explicit-host-operator'})
+   return self.send_json(202,result)
   except (ValueError,json.JSONDecodeError) as e: return self.send_json(400,{'error':str(e)})
  def log_message(self,fmt,*args): print("aether-api:",fmt%args)
 def main():
