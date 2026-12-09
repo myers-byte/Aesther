@@ -16,7 +16,7 @@ Exec=xfce4-terminal --command=/opt/aesther/scripts/start-desktop.sh
 X-GNOME-Autostart-enabled=true
 EOF
 cd "$WORK"
-lb config --distribution bookworm --architectures amd64 --binary-images iso-hybrid --debian-installer none --archive-areas "main contrib non-free-firmware" --bootappend-live "boot=live components username=aether hostname=aetheros"
+lb config --distribution bookworm --architectures amd64 --binary-images iso-hybrid --debian-installer none --archive-areas "main contrib non-free-firmware" --mirror-bootstrap http://deb.debian.org/debian --mirror-chroot http://deb.debian.org/debian --mirror-binary http://deb.debian.org/debian --mirror-chroot-security http://security.debian.org/debian-security --mirror-binary-security http://security.debian.org/debian-security --bootappend-live "boot=live components username=aether hostname=aetheros"
 lb build
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
