@@ -11,6 +11,9 @@ on:
       - ".github/workflows/desktop-image.yml"
 permissions:
   contents: read
+concurrency:
+  group: aetheros-desktop-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   desktop-iso:
     runs-on: ubuntu-24.04
