@@ -2,7 +2,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from .architecture import registry
 from .coverage import coverage
@@ -34,7 +34,33 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _allowed_host(self):
+        raw_host = self.headers.get("Host", "")
+        parsed = urlsplit("//" + raw_host)
+        configured = os.environ.get(
+            "AETHER_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]"
+        )
+        allowed = {item.strip().strip("[]").lower() for item in configured.split(",") if item.strip()}
+        return bool(parsed.hostname and parsed.hostname.lower() in allowed)
+
+    def _same_origin(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True  # Non-browser local clients do not send Origin.
+        parsed_origin = urlsplit(origin)
+        request_host = urlsplit("//" + self.headers.get("Host", ""))
+        try:
+            return (
+                parsed_origin.scheme in {"http", "https"}
+                and parsed_origin.hostname == request_host.hostname
+                and parsed_origin.port == request_host.port
+            )
+        except ValueError:
+            return False
+
     def do_GET(self):
+        if not self._allowed_host():
+            return self.send_json(400, {"error": "host header is not allowlisted"})
         path = urlparse(self.path).path
         if path == "/":
             body = (ROOT / "ui/index.html").read_bytes()
@@ -91,6 +117,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        if not self._allowed_host():
+            return self.send_json(400, {"error": "host header is not allowlisted"})
+        if not self._same_origin():
+            return self.send_json(403, {"error": "cross-origin operation rejected"})
         path = urlparse(self.path).path
         if path not in {"/api/jobs", "/api/actions"}:
             return self.send_json(404, {"error": "not found"})
