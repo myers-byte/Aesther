@@ -7,6 +7,9 @@ on:
       - ".github/workflows/os-build.yml"
 permissions:
   contents: read
+concurrency:
+  group: aetheros-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
