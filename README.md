@@ -10,6 +10,22 @@ make api
 ```
 Open http://127.0.0.1:8787. In another terminal: `make host-check`, `make vm-disk`, `make vm-run`.
 
+## Containerized services
+
+```bash
+cp .env.example .env
+# Set GRAFANA_ADMIN_PASSWORD in .env before enabling observability.
+make compose-up
+# Optional profiles:
+make compose-ai
+make compose-workers
+make compose-observability
+```
+The API is published on loopback only. NATS and Redis provide infrastructure profiles; task consumers are not yet implemented. Ollama is an optional local CPU runtime; pull a model explicitly after starting it, for example `docker compose exec ollama ollama pull qwen2.5:0.5b`. Do not expose these ports publicly.
+
+## Integration evidence
+The Control Center's **Integration audit** section and `GET /api/coverage` report what is implemented, partial, hardware-gated or not implemented. Treat the registry as a roadmap, not as evidence that all listed technologies are installed.
+
 ## Acceleration
 QEMU uses KVM only when /dev/kvm is accessible; otherwise it selects TCG. Set AETHER_ACCEL=kvm to require KVM. TCG is portable but slower. VFIO requires host IOMMU configuration and explicit device assignment; gaming command is preflight only.
 
