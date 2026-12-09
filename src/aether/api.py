@@ -1,4 +1,4 @@
-import json
+import json, os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -41,6 +41,6 @@ class Handler(BaseHTTPRequestHandler):
   except (ValueError,json.JSONDecodeError) as e: return self.send_json(400,{'error':str(e)})
  def log_message(self,fmt,*args): print("aether-api:",fmt%args)
 def main():
- Handler.store=JobStore('var/jobs.sqlite3'); host='127.0.0.1'; port=8787
+ Handler.store=JobStore('var/jobs.sqlite3'); host=os.environ.get('AETHER_HOST','127.0.0.1'); port=int(os.environ.get('AETHER_PORT','8787'))
  print(f'AETHER control plane at http://{host}:{port}'); ThreadingHTTPServer((host,port),Handler).serve_forever()
 if __name__=='__main__': main()
