@@ -1,0 +1,83 @@
+name: aether-vm
+services:
+  control-center:
+    build: .
+    environment:
+      AETHER_HOST: 0.0.0.0
+      AETHER_PORT: "8787"
+      AETHER_DB: /var/lib/aether/jobs.sqlite3
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - aether-state:/var/lib/aether
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  nats:
+    image: nats:2.10-alpine
+    command: ["--jetstream", "--store_dir=/data"]
+    ports: ["127.0.0.1:4222:4222"]
+    volumes: [nats-data:/data]
+    profiles: [agents, workers]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis-data:/data]
+    profiles: [workers]
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    profiles: [observability]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [grafana-data:/var/lib/grafana]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    profiles: [observability]
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["127.0.0.1:3100:3100"]
+    volumes: [loki-data:/loki]
+    profiles: [observability]
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    ports: ["127.0.0.1:3200:3200"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    profiles: [observability]
+
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [ollama-models:/root/.ollama]
+    profiles: [ai-cpu]
+
+volumes:
+  aether-state:
+  nats-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  tempo-data:
+  ollama-models:
