@@ -1,0 +1,55 @@
+"""Evidence-based status for the AetherOS requirement catalogue.
+
+A catalogue entry is not evidence of installation. Statuses describe repository
+implementation only; hardware-dependent features require host acceptance tests.
+"""
+FEATURES = [
+    ("QEMU TCG fallback", "implemented", "QEMU launcher selects TCG when /dev/kvm is unavailable; host QEMU package required."),
+    ("QEMU/KVM acceleration", "partial", "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet."),
+    ("Cloud Hypervisor", "not_implemented", "No launcher, packaging or tests."),
+    ("Firecracker", "not_implemented", "No microVM integration."),
+    ("VFIO GPU passthrough", "hardware_gated", "Preflight only; no device assignment or safe detach/reattach workflow."),
+    ("SR-IOV/MIG/vGPU", "not_implemented", "No device partitioning integration."),
+    ("Buildroot AetherOS", "partial", "x86_64 minimal image target; graphical workstation is a separate Debian live image."),
+    ("Debian XFCE desktop ISO", "partial", "Build workflow exists; latest observed run failed on Ubuntu keyring inherited from runner defaults; fix committed, rerun pending."),
+    ("PREEMPT_RT kernel", "not_implemented", "No RT patchset/config build or kernel artifact."),
+    ("CPU isolation and IRQ affinity", "not_implemented", "No safe host configuration controller."),
+    ("cyclictest validation", "not_implemented", "No RT benchmark gate."),
+    ("OSTree/RAUC updates", "not_implemented", "No transactional updater."),
+    ("dm-verity and signed UKI", "not_implemented", "No image signing or verified boot pipeline."),
+    ("TPM measured boot", "partial", "TPM device presence detection only; no quote verification or attestation."),
+    ("LUKS data encryption", "not_implemented", "No provisioning workflow."),
+    ("Control-center dashboard", "implemented", "Local dashboard serves host telemetry, architecture catalogue and action queue."),
+    ("Authenticated UI operations", "not_implemented", "API is loopback-only; no user authentication, CSRF defense or remote access."),
+    ("Privileged action execution", "not_implemented", "Requests are queued only; no privileged executor is exposed."),
+    ("AI CPU inference", "not_implemented", "No runnable inference service or model test."),
+    ("CUDA/ROCm/Vulkan inference", "not_implemented", "Registry references only; backend services absent."),
+    ("AI model signing/registry", "not_implemented", "No model registry or signature verification."),
+    ("Agent orchestrator", "not_implemented", "No runnable agent service; policy is architectural documentation."),
+    ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
+    ("CPU worker queue", "partial", "SQLite allowlisted metadata queue; no worker consumer or retry/dead-letter execution."),
+    ("GPU worker queue", "not_implemented", "No GPU worker service."),
+    ("NATS JetStream", "not_implemented", "No compose/service configuration in current tree."),
+    ("Gaming mode", "partial", "Host preflight and optional GameMode wrapper; no gaming VM or Proton session orchestration."),
+    ("Microsoft 365 launchers", "partial", "Dashboard links to web applications; no installed PWAs or account integration."),
+    ("Browser integration", "partial", "Firefox package in desktop profile; no browser profile manager or isolation service."),
+    ("Developer SDK", "partial", "Desktop package baseline; no complete multi-language SDK provisioning profile."),
+    ("CAD/BIM/scientific tools", "not_implemented", "Named in roadmap only; no installation profiles or example workspaces."),
+    ("OpenTelemetry/Prometheus/Grafana", "not_implemented", "No active collector, scrape config or dashboards."),
+    ("eBPF self-observation", "partial", "Capability detection only; no eBPF probes or adaptive scheduler."),
+    ("Digital twin simulation", "not_implemented", "No scenario runner or snapshot replay harness."),
+    ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
+    ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
+    ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
+    ("GitHub CI tests", "implemented", "Python tests, compile checks and shell syntax checks pass on current head."),
+]
+def coverage():
+    counts = {}
+    for _, status, _ in FEATURES:
+        counts[status] = counts.get(status, 0) + 1
+    return {
+        "features": [{"name": name, "status": status, "evidence": evidence} for name, status, evidence in FEATURES],
+        "counts": counts,
+        "total": len(FEATURES),
+        "note": "Status is repository evidence, not proof of hardware deployment or production readiness."
+    }
