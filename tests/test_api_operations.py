@@ -62,3 +62,37 @@ def test_os_build_action_is_operator_gated(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+
+def test_rejects_untrusted_host_and_cross_origin_posts(tmp_path):
+    server, thread = run_server(tmp_path)
+    try:
+        request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/health",
+            headers={"Host": "attacker.example"},
+        )
+        try:
+            urlopen(request)
+            assert False, "untrusted Host must be rejected"
+        except Exception as error:
+            assert getattr(error, "code", None) == 400
+
+        request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/actions",
+            data=json.dumps({"action": "vm_preflight"}).encode(),
+            headers={
+                "Content-Type": "application/json",
+                "Origin": "https://attacker.example",
+            },
+            method="POST",
+        )
+        try:
+            urlopen(request)
+            assert False, "cross-origin POST must be rejected"
+        except Exception as error:
+            assert getattr(error, "code", None) == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
