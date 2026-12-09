@@ -43,7 +43,7 @@ FEATURES = [
     ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
     ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
     ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
-    ("GitHub CI tests", "implemented", "Python tests, compile checks and shell syntax checks pass on current head."),
+    ("GitHub CI tests", "partial", "Workflow exists, but the latest run failed on escaped newline characters in API and coverage modules; syntax repair committed, rerun pending."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]

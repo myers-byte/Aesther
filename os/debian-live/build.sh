@@ -25,6 +25,20 @@ Name=AetherOS Control Center
 Exec=xfce4-terminal --command=/opt/aesther/scripts/start-desktop.sh
 X-GNOME-Autostart-enabled=true
 EOF
+# Ubuntu's packaged live-build currently looks for Contents-amd64.gz at
+# dists/bookworm/Contents-amd64.gz, while Debian publishes it under the
+# component directory (main/Contents-amd64.gz). Patch only this known path
+# defect in the runner helper; fail closed if the helper has changed.
+LB_LINUX_IMAGE_HELPER="$(command -v lb_chroot_linux-image || true)"
+if [[ -z "$LB_LINUX_IMAGE_HELPER" ]]; then
+  LB_LINUX_IMAGE_HELPER="/usr/lib/live/build/lb_chroot_linux-image"
+fi
+if [[ -f "$LB_LINUX_IMAGE_HELPER" ]] && grep -Fq '${LB_PARENT_DISTRIBUTION}/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
+  sed -i 's#${LB_PARENT_DISTRIBUTION}/Contents-#${LB_PARENT_DISTRIBUTION}/main/Contents-#' "$LB_LINUX_IMAGE_HELPER"
+elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION}/main/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
+  echo "Unsupported live-build helper: cannot safely apply Debian Contents path fix" >&2
+  exit 3
+fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer none --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros"
 lb build
