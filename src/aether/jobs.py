@@ -1,17 +1,89 @@
-import sqlite3, time, uuid
+import json
+import sqlite3
+import time
+import uuid
 from pathlib import Path
-ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate"}
+
+ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate", "os_build_request"}
+OPERATOR_REQUIRED = {"os_build_request"}
+
+
 class JobStore:
     def __init__(self, path):
-        Path(path).parent.mkdir(parents=True, exist_ok=True); self.path = path
-        with self.db() as c: c.execute("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,kind TEXT,status TEXT,created REAL)")
-    def db(self): return sqlite3.connect(self.path, timeout=10)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.path = str(path)
+        with self.db() as connection:
+            connection.execute("""CREATE TABLE IF NOT EXISTS jobs(
+                id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
+                created REAL NOT NULL
+            )""")
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(jobs)")}
+            migrations = {
+                "started": "REAL", "finished": "REAL",
+                "attempts": "INTEGER NOT NULL DEFAULT 0",
+                "result": "TEXT", "error": "TEXT",
+            }
+            for name, sql_type in migrations.items():
+                if name not in columns:
+                    connection.execute(f"ALTER TABLE jobs ADD COLUMN {name} {sql_type}")
+
+    def db(self):
+        connection = sqlite3.connect(self.path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        return connection
+
     def submit(self, kind):
-        if kind not in ALLOWED: raise ValueError("job kind is not allowlisted")
-        row = (uuid.uuid4().hex, kind, "queued", time.time())
-        with self.db() as c: c.execute("INSERT INTO jobs VALUES(?,?,?,?)", row)
-        return {"id":row[0],"kind":kind,"status":row[2],"created":row[3]}
+        if kind not in ALLOWED:
+            raise ValueError("job kind is not allowlisted")
+        status = "awaiting_operator" if kind in OPERATOR_REQUIRED else "queued"
+        row = (uuid.uuid4().hex, kind, status, time.time())
+        with self.db() as connection:
+            connection.execute(
+                "INSERT INTO jobs(id,kind,status,created) VALUES(?,?,?,?)", row
+            )
+        return {"id": row[0], "kind": kind, "status": status, "created": row[3]}
+
+    def claim(self):
+        with self.db() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute("""SELECT id,kind FROM jobs
+                WHERE status='queued' AND kind IN
+                ('host_snapshot','vm_preflight','capacity_estimate')
+                ORDER BY created LIMIT 1""").fetchone()
+            if row is None:
+                return None
+            now = time.time()
+            changed = connection.execute("""UPDATE jobs
+                SET status='running',started=?,attempts=attempts+1
+                WHERE id=? AND status='queued'""", (now, row["id"])).rowcount
+            if changed != 1:
+                return None
+            return {"id": row["id"], "kind": row["kind"]}
+
+    def complete(self, job_id, result):
+        with self.db() as connection:
+            connection.execute("""UPDATE jobs SET status='completed',finished=?,
+                result=?,error=NULL WHERE id=? AND status='running'""",
+                (time.time(), json.dumps(result, sort_keys=True), job_id))
+
+    def fail(self, job_id, error):
+        with self.db() as connection:
+            connection.execute("""UPDATE jobs SET status='failed',finished=?,error=?
+                WHERE id=? AND status='running'""",
+                (time.time(), str(error)[:2000], job_id))
+
     def list(self):
-        with self.db() as c:
-            c.row_factory=sqlite3.Row
-            return [dict(r) for r in c.execute("SELECT * FROM jobs ORDER BY created DESC LIMIT 100")]
+        with self.db() as connection:
+            rows = connection.execute(
+                "SELECT * FROM jobs ORDER BY created DESC LIMIT 100"
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            if item.get("result"):
+                try:
+                    item["result"] = json.loads(item["result"])
+                except json.JSONDecodeError:
+                    item["result"] = None
+            items.append(item)
+        return items

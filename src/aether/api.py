@@ -9,6 +9,7 @@ from .coverage import coverage
 from .host import snapshot
 from .jobs import JobStore
 from .resources import snapshot as resource_snapshot
+from .workers import JobRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIONS = {
@@ -106,21 +107,23 @@ class Handler(BaseHTTPRequestHandler):
                 action = str(data.get("action", ""))
                 if action not in ACTIONS:
                     return self.send_json(400, {"error": "action is not allowlisted"})
-                kind = (
-                    "host_snapshot"
-                    if action == "platform_verify"
-                    else "vm_preflight"
-                    if action in {"vm_preflight", "os_build"}
-                    else "capacity_estimate"
-                )
+                kind = {
+                    "os_build": "os_build_request",
+                    "platform_verify": "host_snapshot",
+                    "vm_preflight": "vm_preflight",
+                    "gaming_preflight": "capacity_estimate",
+                    "meta_observe": "host_snapshot",
+                }[action]
                 result = self.store.submit(kind)
-                result.update(
-                    {
-                        "requested_action": action,
-                        "implementation": ACTIONS[action],
-                        "execution": "queued-for-explicit-host-operator",
-                    }
-                )
+                result.update({
+                    "requested_action": action,
+                    "implementation": ACTIONS[action],
+                    "execution": (
+                        "awaiting-explicit-host-operator"
+                        if result["status"] == "awaiting_operator"
+                        else "read-only-worker"
+                    ),
+                })
             return self.send_json(202, result)
         except (ValueError, json.JSONDecodeError) as error:
             return self.send_json(400, {"error": str(error)})
@@ -131,10 +134,15 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     Handler.store = JobStore(os.environ.get("AETHER_DB", "var/jobs.sqlite3"))
+    runner = JobRunner(Handler.store, workers=int(os.environ.get("AETHER_WORKERS", "1")))
+    runner.start()
     host = os.environ.get("AETHER_HOST", "127.0.0.1")
     port = int(os.environ.get("AETHER_PORT", "8787"))
     print(f"AETHER control plane at http://{host}:{port}")
-    ThreadingHTTPServer((host, port), Handler).serve_forever()
+    try:
+        ThreadingHTTPServer((host, port), Handler).serve_forever()
+    finally:
+        runner.stop()
 
 
 if __name__ == "__main__":

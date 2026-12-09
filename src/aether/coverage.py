@@ -28,7 +28,7 @@ FEATURES = [
     ("AI model signing/registry", "not_implemented", "No model registry or signature verification."),
     ("Agent orchestrator", "not_implemented", "No runnable agent service; policy is architectural documentation."),
     ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
-    ("CPU worker queue", "partial", "SQLite allowlisted metadata queue; no worker consumer or retry/dead-letter execution."),
+    ("CPU worker queue", "partial", "Bounded read-only worker pool executes host, capacity and VM preflight jobs; no privileged task consumer or retry/dead-letter execution."),
     ("GPU worker queue", "not_implemented", "No GPU worker service."),
     ("NATS JetStream", "partial", "JetStream service is available in the agents/workers Compose profiles; no task consumer is wired."),
     ("Gaming mode", "partial", "Host preflight and optional GameMode wrapper; no gaming VM or Proton session orchestration."),
