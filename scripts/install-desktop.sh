@@ -7,16 +7,12 @@ if [[ "${ID:-}" != "debian" && "${ID_LIKE:-}" != *debian* && "${ID:-}" != "ubunt
 fi
 if [[ $EUID -ne 0 ]]; then exec sudo "$0" "$@"; fi
 export DEBIAN_FRONTEND=noninteractive
+BROWSER_PACKAGE=firefox-esr
+if [[ "${ID:-}" == "ubuntu" ]]; then BROWSER_PACKAGE=firefox; fi
 apt-get update
-apt-get install -y --no-install-recommends systemd-sysv xfce4 xfce4-terminal lightdm firefox-esr network-manager pipewire wireplumber qemu-system-x86 qemu-utils virt-manager python3 python3-venv git curl
+apt-get install -y --no-install-recommends systemd-sysv xfce4 xfce4-terminal lightdm "$BROWSER_PACKAGE" network-manager pipewire wireplumber qemu-system-x86 qemu-utils virt-manager python3 python3-venv python3-pip git curl
 systemctl enable NetworkManager
 systemctl enable lightdm
-install -d -m 0755 /etc/skel/.config/autostart
-cat > /etc/skel/.config/autostart/aether-control.desktop <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Aether Control Center
-Exec=firefox --new-window http://127.0.0.1:8787
-X-GNOME-Autostart-enabled=true
-EOF
-echo "AetherOS desktop packages installed. Install the Aether repository and enable its control API service separately."
+echo "AetherOS desktop packages installed."
+echo "Clone https://github.com/myers-byte/Aesther into the desktop user's home directory."
+echo "Run bash scripts/start-desktop.sh to launch the local control API and dashboard."
