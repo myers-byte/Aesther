@@ -17,3 +17,7 @@ jobs:
       - run: python -m compileall -q src tests
       - run: pytest -q
       - run: bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
+      - name: Validate container service definitions
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
+        run: docker compose config --quiet
