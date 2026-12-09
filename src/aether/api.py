@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from .host import snapshot
 from .jobs import JobStore
 from .architecture import registry
-from .coverage import coverage
+from .coverage import coverage\nfrom .resources import snapshot as resource_snapshot
 ROOT=Path(__file__).resolve().parents[2]
 ACTIONS={"os_build":"os/build-os.sh","vm_preflight":"scripts/run-vm.sh","platform_verify":"scripts/verify-platform.sh","gaming_preflight":"scripts/gaming-mode.sh","meta_observe":"scripts/meta-agent.sh"}
 class Handler(BaseHTTPRequestHandler):
@@ -23,7 +23,7 @@ class Handler(BaseHTTPRequestHandler):
    body=('\n'.join(lines)+'\n').encode()
    self.send_response(200); self.send_header('Content-Type','text/plain; version=0.0.4; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
   if p=='/api/host': return self.send_json(200,snapshot())
-  if p=='/api/capabilities': return self.send_json(200,snapshot()['capabilities'])
+  if p=='/api/capabilities': return self.send_json(200,snapshot()['capabilities'])\n  if p=='/api/resources': return self.send_json(200,resource_snapshot())
   if p=='/api/architecture': return self.send_json(200,registry())
   if p=='/api/coverage': return self.send_json(200,coverage())
   if p=='/api/jobs': return self.send_json(200,{'jobs':self.store.list()})
