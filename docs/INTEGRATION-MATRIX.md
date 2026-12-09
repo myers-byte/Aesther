@@ -1,0 +1,31 @@
+# AetherOS integration acceptance matrix
+
+The authoritative machine-readable matrix is exposed at `GET /api/coverage` and shown in the Control Center under **Integration audit**.
+
+## Status definitions
+
+- **implemented** — repository code and automated tests exist for the described scope.
+- **partial** — only a bounded part exists; the evidence field explains the boundary.
+- **hardware_gated** — safe preflight exists, but operation depends on host hardware and isolation checks.
+- **not_implemented** — listed as a requirement or design option only; do not treat as installed.
+
+## Build targets
+
+- **Buildroot**: compact x86_64 development/appliance image; not the graphical workstation.
+- **Debian live**: intended XFCE graphical workstation image, built separately by `.github/workflows/desktop-image.yml`.
+- The Debian ISO is not accepted until the workflow succeeds, the ISO checksum is verified, and a boot test is recorded.
+- A successful Python CI run validates the control plane only. It does not prove VM acceleration, real-time scheduling, GPU passthrough, secure boot, TPM attestation or physical desktop boot.
+
+## Acceptance gates
+
+1. CI tests and shell syntax checks pass on the current PR head.
+2. Buildroot workflow uploads non-empty kernel and root filesystem artifacts.
+3. Desktop workflow uploads the ISO and SHA-256 file.
+4. ISO is boot-tested in QEMU/TCG and then on a supported bare-metal machine.
+5. UI/API checks cover health, host telemetry, architecture, coverage and allowlisted job queue.
+6. Privileged actions remain disabled until authentication, CSRF protection, capability-scoped authorization, audit logging and explicit approval are implemented.
+7. KVM, VFIO, PREEMPT_RT, TPM and GPU tests run only on matching self-hosted hardware. GitHub-hosted TCG CI is the portable fallback.
+
+## Current engineering boundary
+
+The architecture and optional technology registries are planning metadata. A package name, plane, UI card or workflow definition is not proof that a daemon is installed, configured, started or healthy. Use the evidence returned by `/api/coverage` and the corresponding CI artifacts to determine status.
