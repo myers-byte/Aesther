@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run verify host-check os meta gaming clean
+.PHONY: help install test api vm-disk vm-run verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run verify host-check os meta gaming"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-down"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -21,6 +21,18 @@ meta:
 	scripts/meta-agent.sh
 gaming:
 	scripts/gaming-mode.sh
+compose-config:
+	docker compose config --quiet
+compose-up:
+	docker compose up -d --build control-center
+compose-ai:
+	docker compose --profile ai-cpu up -d
+compose-workers:
+	docker compose --profile workers up -d
+compose-observability:
+	docker compose --profile observability up -d
+compose-down:
+	docker compose down
 verify:
 	$(PYTHON) -m compileall -q src tests
 	bash -n scripts/*.sh os/build-os.sh
