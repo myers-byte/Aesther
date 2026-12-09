@@ -6,6 +6,6 @@ scrape_configs:
     static_configs:
       - targets: ["prometheus:9090"]
   - job_name: aether-control
-    metrics_path: /api/health
+    metrics_path: /metrics
     static_configs:
       - targets: ["control-center:8787"]
