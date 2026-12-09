@@ -43,7 +43,7 @@ FEATURES = [
     ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
     ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
     ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
-    ("GitHub CI tests", "partial", "Syntax repair passed on commit 18498a2; latest worker-pool tests are running on the current branch head."),
+    ("GitHub CI tests", "implemented", "Latest branch-head AETHER CI passed: compileall, pytest, shell syntax and Docker Compose validation; QEMU TCG/QMP smoke passed in its dedicated workflow."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
