@@ -5,6 +5,7 @@ on:
     paths:
       - "os/debian-live/**"
       - "scripts/start-desktop.sh"
+      - "scripts/boot-test-iso.py"
       - "src/**"
       - "ui/**"
       - ".github/workflows/desktop-image.yml"
