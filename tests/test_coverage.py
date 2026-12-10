@@ -5,7 +5,13 @@ def test_coverage_matrix_is_evidence_based_and_complete():
     assert report["total"] == len(report["features"])
     assert report["total"] >= 30
     assert {"implemented", "partial", "not_implemented", "hardware_gated"} <= set(report["counts"])
-    names = {feature["name"] for feature in report["features"]}
+    names = [feature["name"] for feature in report["features"]]
+    assert len(names) == len(set(names)), "coverage catalogue must not contain duplicate features"
+    names = set(names)
     assert {"QEMU TCG fallback", "PREEMPT_RT kernel", "Control-center dashboard",
-            "VFIO GPU passthrough", "Authenticated UI operations"} <= names
+            "VFIO GPU passthrough", "Authenticated UI operations",
+            "Cloud Hypervisor", "Firecracker microVM",
+            "Verified AI model registry and signing",
+            "Transactional OSTree/RAUC updates",
+            "Secure Boot, signed UKI and dm-verity"} <= names
     assert all(feature["evidence"] for feature in report["features"])
