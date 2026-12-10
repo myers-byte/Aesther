@@ -13,5 +13,7 @@ def test_coverage_matrix_is_evidence_based_and_complete():
             "Cloud Hypervisor", "Firecracker microVM",
             "Verified AI model registry and signing",
             "Transactional OSTree/RAUC updates",
-            "Secure Boot, signed UKI and dm-verity"} <= names
+            "Secure Boot, signed UKI and dm-verity",
+            "OSTree/RAUC updates"} <= names
+    assert "Transactional OSTree/RAUC updates" not in names
     assert all(feature["evidence"] for feature in report["features"])
