@@ -6,7 +6,7 @@
 </style></head><body>
 <header><h1>STOCHASTICA-Ω // V7 CONVERGENCE SUITE</h1><div class="muted">Aesther subsystem · independent module isolation · runtime capability verification</div>
 <nav class="tabs" aria-label="Subsystem navigation">
-<button data-view="convergence" aria-selected="true">Convergence v6</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v6</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">15 technology matrix</button>
+<button data-view="convergence" aria-selected="true">Convergence v6</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v6</button><button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">15 technology matrix</button>
 </nav></header><main>
 <div class="note"><b>Security boundary:</b> the legacy sensor/timing harvesters are research telemetry, not certified entropy sources. Physical sensor samples receive zero cryptographic entropy credit. Use the separate OS-CSPRNG/WebCrypto lab for cryptographic operations. No SP 800-90B or FIPS certification is claimed.</div>
 
@@ -26,6 +26,7 @@
 
 <section id="view-convergence" class="panel"><p class="muted">Original Convergence edition preserved as an isolated module.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v6" src="legacy/stochastica-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-autonomous" class="panel hidden"><p class="muted">Original Autonomous edition preserved as an isolated module.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v6" src="legacy/stochastica-omega-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-harvester" class="panel hidden"><p class="muted">Live physical-signal diagnostics, source health alarms and tamper-evident telemetry audit. Sensor data is never credited as cryptographic entropy.</p><iframe class="frame" title="HARVESTER safe diagnostics" src="harvester.html"></iframe></section>
 <section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
 <section id="view-platform" class="panel hidden"><h2>Runtime technology verification</h2><p class="muted">Live feature probes. “Available” means the browser exposes the API; it does not imply hardware acceleration or production certification.</p><button id="run-probes">Run all probes</button> <span id="probe-summary" class="muted">Not run</span><div id="probe-grid" class="grid" style="margin-top:10px"></div><pre id="probe-log">Ready.</pre></section>
 </main>
@@ -34,7 +35,7 @@
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
-  ['convergence','autonomous','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  ['convergence','autonomous','harvester','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
 }));
 
 /* Shared runtime coordinator: telemetry-only bridge; model state remains engine-owned. */
