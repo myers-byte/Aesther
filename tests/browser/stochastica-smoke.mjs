@@ -20,6 +20,7 @@ try {
  await cryptoFrame.locator('#gen').click();
  await cryptoFrame.locator('#random').filter({hasText:'SHA-256 fingerprint:'}).waitFor({timeout:10000});
  const seedOutput=await cryptoFrame.locator('#random').textContent();
+ if(!seedOutput.includes('SHA-256 fingerprint:')||!seedOutput.includes('Raw seed bytes are never displayed or copied.'))throw new Error('secure seed display regression');
  await page.locator('[data-view="harvester"]').click();
  const harvester=page.frameLocator('iframe[title="HARVESTER safe diagnostics"]');
  await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});
