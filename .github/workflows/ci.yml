@@ -29,7 +29,7 @@ jobs:
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           if not scripts:
               raise SystemExit("dashboard inline script was not found")
-          Path("/tmp/aether-dashboard.js").write_text("\\n".join(scripts), encoding="utf-8")
+          Path("/tmp/aether-dashboard.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/aether-dashboard.js
       - run: pytest -q
