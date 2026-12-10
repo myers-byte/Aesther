@@ -41,6 +41,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',(
 const RUNTIME_PROTOCOL='stochastica.runtime.v1', runtimeApps=['convergence','autonomous'];
 const runtimeFrames={convergence:$('frame-convergence'),autonomous:$('frame-autonomous')};
 const runtimeLatest={convergence:null,autonomous:null}, runtimeSeq={convergence:0,autonomous:0}, runtimePersistAt={convergence:0,autonomous:0};
+const runtimePending=new Map();
 const runtimeLog=(s)=>{const el=$('rt-events');el.textContent+='\n'+new Date().toLocaleTimeString()+' '+s;const a=el.textContent.split('\n');if(a.length>80)el.textContent=a.slice(-80).join('\n');};
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 function validRuntimeMessage(d){
@@ -67,19 +68,26 @@ async function persistRuntime(app,snapshot){
  else await write();
 }
 window.addEventListener('message',e=>{
- const d=e.data;if(!validRuntimeMessage(d))return;
+ const d=e.data;
+ if(d&&d.protocol===RUNTIME_PROTOCOL&&d.kind==='command-result'&&runtimeApps.includes(d.app)){
+  const expected=runtimeFrames[d.app];if(e.source!==expected.contentWindow||e.origin!==location.origin)return;
+  const waiting=runtimePending.get(d.id);if(waiting){waiting.delete(d.app);if(!waiting.size){runtimePending.delete(d.id);$('rt-control-status').textContent=(d.ok?'Command acknowledged':'Command failed')+' · '+d.action+' · '+d.app+(d.error?' · '+d.error:'');}}
+  runtimeLog('command '+d.action+' '+(d.ok?'acknowledged':'failed')+' by '+d.app);return;
+ }
+ if(!validRuntimeMessage(d))return;
  const expected=runtimeFrames[d.app];if(!expected||e.source!==expected.contentWindow||e.origin!==location.origin)return;
  if(d.seq<=runtimeSeq[d.app])return;
  runtimeSeq[d.app]=d.seq;runtimeLatest[d.app]={app:d.app,at:d.at,seq:d.seq,payload:d.payload};
  renderRuntime(d.app,d.payload,d.at);
  if(typeof BroadcastChannel!=='undefined'){try{if(runtimeBus)runtimeBus.postMessage({type:'engine-telemetry',app:d.app,at:d.at,seq:d.seq,payload:d.payload});}catch(_){}}
- if(d.at-runtimePersistAt[d.app]>=2000){runtimePersistAt[d.app]=d.at;persistRuntime(d.app,runtimeLatest[d.app]);}
+ if(d.at - runtimePersistAt[d.app]>=2000){runtimePersistAt[d.app]=d.at;persistRuntime(d.app,runtimeLatest[d.app]);}
 });
 let runtimeBus=null;try{runtimeBus=new BroadcastChannel('stochastica-suite-runtime-v1');runtimeBus.onmessage=e=>{if(e.data&&e.data.type==='operator-event')runtimeLog('cross-tab '+String(e.data.event||'event'));};}catch(_){}
 function commandBoth(action){
  const id=crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2);
  for(const app of runtimeApps){const f=runtimeFrames[app];if(f&&f.contentWindow)f.contentWindow.postMessage({protocol:RUNTIME_PROTOCOL,kind:'command',action,id},location.origin);}
- $('rt-control-status').textContent='Sent '+action+' command to both engines · awaiting telemetry confirmation';
+ runtimePending.set(id,new Set(runtimeApps));
+ $('rt-control-status').textContent='Sent '+action+' command · awaiting acknowledgements from both engines';
  runtimeLog('command '+action+' issued to both engine adapters');
  if(runtimeBus)runtimeBus.postMessage({type:'operator-event',event:'sentinel-'+action});
 }

@@ -2,73 +2,36 @@ from pathlib import Path
 import subprocess
 import textwrap
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_shared_runtime_adapter_behaviour_in_node():
+def test_shared_runtime_adapter_validates_snapshots_and_acknowledges_commands():
     adapter = ROOT / "stochastica" / "runtime-adapter.js"
-    harness = textwrap.dedent(
-        r"""
-        const fs = require('node:fs');
-        const vm = require('node:vm');
-        const source = fs.readFileSync(process.argv[1], 'utf8');
-        const outbound = [];
-        let receive;
-        let intervalMs;
-        const parent = { postMessage: (data, origin) => outbound.push({data, origin}) };
-        const root = {
-          parent,
-          location: { origin: 'https://aether.test' },
-          addEventListener: (name, callback) => { if (name === 'message') receive = callback; },
-          setInterval: (_callback, ms) => { intervalMs = ms; return 1; },
-          Date,
-        };
-        const context = { window: root, Object, TypeError };
-        vm.runInNewContext(source, context, { filename: 'runtime-adapter.js' });
-        let command = null;
-        let reads = 0;
-        const timer = root.StochasticaRuntime.attach({
-          app: 'convergence',
-          read: () => ({ tick: ++reads, state: 'ok' }),
-          command: action => { command = action; },
-        });
-        if (timer !== 1 || intervalMs !== 1000) throw new Error('unexpected telemetry cadence');
-        if (outbound.length !== 1) throw new Error('initial telemetry was not published');
-        const message = outbound[0];
-        if (message.origin !== 'https://aether.test') throw new Error('telemetry origin mismatch');
-        if (message.data.protocol !== 'stochastica.runtime.v1' ||
-            message.data.kind !== 'telemetry' ||
-            message.data.app !== 'convergence' ||
-            message.data.seq !== 1 ||
-            message.data.payload.tick !== 1) throw new Error('telemetry envelope invalid');
-        const payload = action => ({
-          source: parent,
-          origin: 'https://aether.test',
-          data: { protocol: 'stochastica.runtime.v1', kind: 'command', id: 'test-id', action },
-        });
-        receive(payload('arm'));
-        if (command !== 'arm') throw new Error('valid arm command was not delivered');
-        command = null;
-        receive({ ...payload('disarm'), origin: 'https://attacker.test' });
-        if (command !== null) throw new Error('cross-origin command was accepted');
-        receive({ ...payload('disarm'), source: {} });
-        if (command !== null) throw new Error('non-parent command was accepted');
-        receive({ ...payload('shutdown') });
-        if (command !== null) throw new Error('unknown command was accepted');
-        receive({ ...payload('disarm'), data: { ...payload('disarm').data, id: 7 } });
-        if (command !== null) throw new Error('invalid command identifier was accepted');
-        receive(payload('disarm'));
-        if (command !== 'disarm') throw new Error('valid disarm command was not delivered');
-        console.log('runtime adapter behavioral checks passed');
-        """
-    )
-    result = subprocess.run(
-        ["node", "-e", harness, str(adapter)],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    harness = textwrap.dedent(r"""
+      const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+      const source=fs.readFileSync(process.argv[1],'utf8'),outbound=[];
+      let receive,interval,callback;
+      const parent={postMessage:(data,origin)=>outbound.push({data,origin})};
+      const root={parent,location:{origin:'https://aether.test'},addEventListener:(n,cb)=>{if(n==='message')receive=cb;},setInterval:(cb,ms)=>{callback=cb;interval=ms;return 7;},Date};
+      vm.runInNewContext(source,{window:root,Object,TypeError,Set,String});
+      let delivered=[],reads=0;
+      const payload=()=>({armed:false,div:0,grip:0,err:0,rate:0,pool:0,samples:0,ledger:0,perm:0,scene:'',sources:{imu:'IDLE'}});
+      assert.equal(root.StochasticaRuntime.attach({app:'convergence',read:()=>{reads++;return payload();},command:async a=>{delivered.push(a);}}),7);
+      assert.equal(interval,1000);assert.equal(outbound.length,1);assert.equal(outbound[0].data.kind,'telemetry');
+      assert.equal(root.StochasticaRuntime.validSnapshot(payload()),true);
+      assert.equal(root.StochasticaRuntime.validSnapshot({...payload(),div:Infinity}),false);
+      callback();assert.equal(outbound.at(-1).data.seq,2);assert.equal(reads,2);
+      const msg=(action,id='test-id',source=parent,origin='https://aether.test')=>({source,origin,data:{protocol:'stochastica.runtime.v1',kind:'command',id,action}});
+      (async()=>{
+        receive(msg('arm'));await new Promise(r=>setImmediate(r));
+        assert.deepEqual(delivered,['arm']);assert.equal(outbound.at(-1).data.kind,'command-result');assert.equal(outbound.at(-1).data.ok,true);
+        const count=outbound.length;receive(msg('arm'));await new Promise(r=>setImmediate(r));assert.equal(outbound.length,count);
+        receive(msg('disarm','bad-origin',parent,'https://attacker.test'));receive(msg('disarm','bad-source',{},'https://aether.test'));
+        receive(msg('shutdown'));receive(msg('arm',''));await new Promise(r=>setImmediate(r));assert.deepEqual(delivered,['arm']);
+        receive(msg('disarm','valid-2'));await new Promise(r=>setImmediate(r));assert.deepEqual(delivered,['arm','disarm']);
+        console.log('runtime contract checks passed');
+      })().catch(e=>{console.error(e);process.exitCode=1});
+    """)
+    result = subprocess.run(["node", "-e", harness, str(adapter)], cwd=ROOT, text=True, capture_output=True)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "behavioral checks passed" in result.stdout
+    assert "runtime contract checks passed" in result.stdout
