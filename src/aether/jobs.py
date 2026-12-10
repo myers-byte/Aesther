@@ -23,6 +23,9 @@ def _bounded_limit(name, default, minimum, maximum):
 MAX_ACTIVE_JOBS = _bounded_limit("AETHER_MAX_ACTIVE_JOBS", 1000, 1, 10000)
 MAX_AUDIT_EVENTS = _bounded_limit("AETHER_MAX_AUDIT_EVENTS", 10000, 100, 100000)
 MAX_TERMINAL_JOBS = _bounded_limit("AETHER_MAX_TERMINAL_JOBS", 5000, 100, 100000)
+MAX_JOB_ATTEMPTS = _bounded_limit("AETHER_MAX_JOB_ATTEMPTS", 3, 1, 10)
+JOB_LEASE_SECONDS = _bounded_limit("AETHER_JOB_LEASE_SECONDS", 120, 5, 3600)
+RETRY_BASE_SECONDS = _bounded_limit("AETHER_RETRY_BASE_SECONDS", 2, 0, 300)
 
 
 class JobQueueFull(RuntimeError):
@@ -44,7 +47,7 @@ class JobStore:
             migrations = {
                 "started": "REAL", "finished": "REAL",
                 "attempts": "INTEGER NOT NULL DEFAULT 0",
-                "result": "TEXT", "error": "TEXT",
+                "result": "TEXT", "error": "TEXT", "available_at": "REAL", "lease_expires": "REAL",
             }
             for name, sql_type in migrations.items():
                 if name not in columns:
@@ -111,16 +114,28 @@ class JobStore:
     def claim(self):
         with self.db() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            # Recover work whose worker disappeared while holding a lease.
+            # Attempts are bounded so a poison job cannot cycle forever.
+            connection.execute("""UPDATE jobs SET
+                status=CASE WHEN attempts>=? THEN 'failed' ELSE 'queued' END,
+                finished=CASE WHEN attempts>=? THEN ? ELSE NULL END,
+                available_at=?, lease_expires=NULL,
+                error='worker lease expired; job recovered'
+                WHERE status='running' AND lease_expires IS NOT NULL
+                  AND lease_expires<=?""",
+                (MAX_JOB_ATTEMPTS, MAX_JOB_ATTEMPTS, now, now, now))
             row = connection.execute("""SELECT id,kind FROM jobs
-                WHERE status='queued' AND kind IN
+                WHERE status='queued' AND (available_at IS NULL OR available_at<=?) AND kind IN
                 ('host_snapshot','vm_preflight','capacity_estimate','gaming_preflight','meta_observe')
-                ORDER BY created,id LIMIT 1""").fetchone()
+                ORDER BY created,id LIMIT 1""", (now,)).fetchone()
             if row is None:
                 return None
-            now = time.time()
             changed = connection.execute("""UPDATE jobs
-                SET status='running',started=?,attempts=attempts+1
-                WHERE id=? AND status='queued'""", (now, row["id"])).rowcount
+                SET status='running',started=?,attempts=attempts+1,
+                    lease_expires=?,available_at=NULL
+                WHERE id=? AND status='queued'""",
+                (now, now + JOB_LEASE_SECONDS, row["id"])).rowcount
             if changed != 1:
                 return None
             return {"id": row["id"], "kind": row["kind"]}
@@ -135,17 +150,35 @@ class JobStore:
 
     def complete(self, job_id, result):
         with self.db() as connection:
-            connection.execute("""UPDATE jobs SET status='completed',finished=?,
-                result=?,error=NULL WHERE id=? AND status='running'""",
-                (time.time(), json.dumps(result, sort_keys=True), job_id))
-            self._prune_terminal_jobs(connection)
+            now = time.time()
+            changed = connection.execute("""UPDATE jobs SET status='completed',finished=?,
+                result=?,error=NULL,lease_expires=NULL
+                WHERE id=? AND status='running'""",
+                (now, json.dumps(result, sort_keys=True), job_id)).rowcount
+            if changed:
+                self._prune_terminal_jobs(connection)
+            return changed == 1
 
     def fail(self, job_id, error):
         with self.db() as connection:
-            connection.execute("""UPDATE jobs SET status='failed',finished=?,error=?
+            row = connection.execute(
+                "SELECT attempts FROM jobs WHERE id=? AND status='running'", (job_id,)
+            ).fetchone()
+            if row is None:
+                return False
+            now = time.time()
+            attempts = int(row["attempts"])
+            retry = attempts < MAX_JOB_ATTEMPTS
+            delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
+            connection.execute("""UPDATE jobs SET
+                status=?,finished=?,available_at=?,lease_expires=NULL,error=?
                 WHERE id=? AND status='running'""",
-                (time.time(), str(error)[:2000], job_id))
+                ("queued" if retry else "failed",
+                 None if retry else now,
+                 now + delay if retry else None,
+                 str(error)[:2000], job_id))
             self._prune_terminal_jobs(connection)
+            return retry
 
     def list(self):
         with self.db() as connection:
