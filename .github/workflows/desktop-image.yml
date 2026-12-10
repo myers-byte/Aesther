@@ -27,14 +27,53 @@ jobs:
           # Ubuntu's live-build helper expects these legacy /root/isolinux paths;
           # point them at the current packaged BIOS bootloader assets.
           sudo mkdir -p /root/isolinux
-          ISO_BIN="$(sudo find /usr -type f -name isolinux.bin -print -quit)"
-          VESA_MENU="$(sudo find /usr -type f -name vesamenu.c32 -print -quit)"
-          test -n "$ISO_BIN" && test -n "$VESA_MENU"
+          ISO_BIN="$(dpkg -L isolinux | grep '/isolinux.bin
+          test -s /root/isolinux/isolinux.bin
+          test -s /root/isolinux/vesamenu.c32
+      - name: Build desktop ISO
+        run: sudo bash os/debian-live/build.sh
+      - name: Verify image checksum
+        run: cd build/images && sha256sum -c aetheros-desktop-amd64.iso.sha256
+      - name: Install QEMU for boot validation
+        run: sudo apt-get install -y qemu-system-x86
+      - name: Boot-test desktop ISO with QEMU TCG
+        run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso
+      - name: Upload bootable desktop ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetheros-desktop-amd64
+          path: |
+            build/images/aetheros-desktop-amd64.iso
+            build/images/aetheros-desktop-amd64.iso.sha256
+          if-no-files-found: error
+ | head -n 1)"
+          VESA_MENU="$(dpkg -L syslinux-common | grep '/modules/bios/vesamenu.c32
+          test -s /root/isolinux/isolinux.bin
+          test -s /root/isolinux/vesamenu.c32
+      - name: Build desktop ISO
+        run: sudo bash os/debian-live/build.sh
+      - name: Verify image checksum
+        run: cd build/images && sha256sum -c aetheros-desktop-amd64.iso.sha256
+      - name: Install QEMU for boot validation
+        run: sudo apt-get install -y qemu-system-x86
+      - name: Boot-test desktop ISO with QEMU TCG
+        run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso
+      - name: Upload bootable desktop ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetheros-desktop-amd64
+          path: |
+            build/images/aetheros-desktop-amd64.iso
+            build/images/aetheros-desktop-amd64.iso.sha256
+          if-no-files-found: error
+ | head -n 1)"
+          test -n "$ISO_BIN" && test -s "$ISO_BIN"
+          test -n "$VESA_MENU" && test -s "$VESA_MENU"
           sudo ln -sf "$ISO_BIN" /root/isolinux/isolinux.bin
           sudo ln -sf "$VESA_MENU" /root/isolinux/vesamenu.c32
           for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-            MODULE_PATH="$(sudo find /usr -type f -name "$module" -print -quit)"
-            if [[ -n "$MODULE_PATH" ]]; then sudo ln -sf "$MODULE_PATH" "/root/isolinux/$module"; fi
+            MODULE_PATH="$(dpkg -L syslinux-common | grep "/modules/bios/$module$" | head -n 1)"
+            if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then sudo ln -sf "$MODULE_PATH" "/root/isolinux/$module"; fi
           done
           test -s /root/isolinux/isolinux.bin
           test -s /root/isolinux/vesamenu.c32
