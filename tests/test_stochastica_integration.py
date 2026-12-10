@@ -19,7 +19,7 @@ def test_suite_exposes_fifteen_runtime_technology_probes():
         "Ed25519 signatures", "Dedicated Web Worker", "IndexedDB",
         "Merkle audit primitive", "BroadcastChannel", "Web Locks API",
         "PerformanceObserver", "WebAssembly", "WebAssembly SIMD",
-        "WebGPU adapter", "AudioWorklet",
+        "WebGPU compute smoke test", "AudioWorklet",
     ]
     assert all(label in source for label in expected)
     assert "techs.length" in source

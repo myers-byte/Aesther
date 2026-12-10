@@ -23,10 +23,10 @@
 11. BroadcastChannel module event bus.
 12. Web Locks API capability probe.
 13. PerformanceObserver telemetry.
-14. WebAssembly and SIMD validation probes.
-15. WebGPU adapter and AudioWorklet capability probes.
+14. WebAssembly integer-add execution and SIMD validation probes.
+15. WebGPU WGSL compute dispatch/readback smoke test and AudioWorklet capability probe.
 
-The runtime matrix reports browser API availability; it does not claim GPU compute, WASM acceleration, certification, or device support where only a capability probe is present.
+The runtime matrix runs small WebAssembly and WebGPU smoke tests when supported, plus API capability probes. It does not claim sustained GPU acceleration, production workloads, certification, or device support where only a capability probe is present.
 
 ## Entropy and cryptographic safety
 
