@@ -763,4 +763,20 @@ $('bTest').onclick=async()=>{const T=[];let pass=0,warnN=0,fail=0;const t=(n,v)=
 ready=(async()=>{try{await loadState()}catch(e){console.error(e)}await ensureKeys();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}})();
 build();commitRules();tick();envProbe().catch(()=>{});
 ready.then(()=>{L('v6 online · key '+kid+' · ledger '+SG.ledger.length+' records restored');L('Order: Mic → move device → Reservoir: ESP/MC/NARMA → Cockpit: calibrate both classes, baseline, arm → Autonomy ON → Evidence: verify → Test.');seal('BOOT','v6')});
-</script></body></html>
+</script>
+<script id="stochastica-runtime-adapter">
+(()=>{'use strict';
+ const protocol='stochastica.runtime.v1',app='autonomous';let seq=0;
+ function publish(){
+  try{
+   const sources={};for(const k of Object.keys(SRC))sources[k]=String(health(k)||'UNKNOWN');
+   const payload={armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errSig)||0,rate:Number(rateEma)||0,pool:Number(pool.n)||0,samples:Number(stN)||0,ledger:Number(SG.ledger.length)||0,perm:Number(curPerm)||0,scene:String(curScene||''),sources};
+   parent.postMessage({protocol,kind:'telemetry',app,seq:++seq,at:Date.now(),payload},location.origin);
+  }catch(_){}
+ }
+ addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin)return;const d=e.data;if(!d||d.protocol!==protocol||d.kind!=='command')return;if(d.action==='arm')setArm(true);else if(d.action==='disarm')setArm(false);});
+ publish();setInterval(publish,1000);
+})();
+</script>
+
+</body></html>
