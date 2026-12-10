@@ -1,0 +1,21 @@
+name: AETHER SBOM
+on:
+  push:
+    branches: [main, 'integration/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sbom:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: aether-sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aether-sbom
+          path: aether-sbom.cdx.json

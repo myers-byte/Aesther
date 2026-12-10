@@ -1,12 +1,36 @@
-SHELL := /bin/bash
-.PHONY: test api vm-disk vm-run verify
-test:
-	python3 -m pytest -q
-api:
-	python3 -m aether.api
-vm-disk:
-	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
-vm-run:
-	scripts/run-vm.sh
+SHELL := /usr/bin/env bash
+.DEFAULT_GOAL := help
+.PHONY: help verify test api vm-disk vm-run os dev gaming ai agents workers meta bench security
+ACCEL ?= auto
+GPU ?= none
+AI_BACKEND ?= cpu
+help:
+	@echo 'AETHER-VM Ω³: verify test api vm-disk vm-run os dev gaming ai agents workers meta bench security'
 verify:
-	python3 -m compileall -q src tests && bash -n scripts/*.sh && make test
+	@bash scripts/verify.sh
+test:
+	@python3 -m pytest -q
+api:
+	@PYTHONPATH=src python3 -m aether.api
+vm-disk:
+	@mkdir -p build && qemu-img create -f qcow2 -o preallocation=metadata build/aether-guest.qcow2 16G
+vm-run:
+	@AETHER_ACCEL=$(ACCEL) bash scripts/run-vm.sh
+os:
+	@bash os/build-os.sh
+dev:
+	@docker compose --profile dev up -d
+gaming:
+	@GPU=$(GPU) bash scripts/gaming-mode.sh
+ai:
+	@AI_BACKEND=$(AI_BACKEND) bash scripts/ai-mode.sh
+agents:
+	@bash scripts/agent-mode.sh
+workers:
+	@GPU=$(GPU) bash scripts/worker-mode.sh
+meta:
+	@bash scripts/meta-agent.sh --once
+bench:
+	@bash scripts/bench.sh
+security:
+	@bash scripts/security-audit.sh
