@@ -55,11 +55,13 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
             raise ValueError("model names and paths must be unique")
         names.add(name); paths.add(rel)
         pure = PurePosixPath(rel)
-        if pure.is_absolute() or ".." in pure.parts or "\\\\" in rel:
+        if pure.is_absolute() or ".." in pure.parts or chr(92) in rel:
             raise ValueError(f"unsafe model path rejected: {rel}")
-        lexical = model_root.joinpath(*pure.parts)
-        if lexical.is_symlink():
-            raise ValueError(f"symlink model artifacts are not accepted: {name}")
+        lexical = model_root
+        for part in pure.parts:
+            lexical = lexical / part
+            if lexical.is_symlink():
+                raise ValueError(f"symlink model artifacts are not accepted: {name}")
         path = lexical.resolve()
         if model_root not in path.parents or path.suffix.lstrip(".").lower() not in allowed:
             raise ValueError(f"model path/format rejected: {rel}")
@@ -79,10 +81,17 @@ def register(manifest=MANIFEST, root=ROOT, name=None, path=None):
     data, configured_root = _load(manifest)
     base = Path(root).resolve()
     model_root = (base / configured_root).resolve()
-    candidate = Path(path)
-    if candidate.is_symlink():
-        raise ValueError("symlink model artifacts are not accepted")
-    source = candidate.resolve()
+    candidate = Path(path).absolute()
+    try:
+        relative = candidate.relative_to(model_root)
+    except ValueError:
+        raise ValueError("model must be beneath the configured model root") from None
+    source_path = model_root
+    for part in relative.parts:
+        source_path = source_path / part
+        if source_path.is_symlink():
+            raise ValueError("symlink model artifacts are not accepted")
+    source = source_path.resolve()
     if model_root not in source.parents or not source.is_file():
         raise ValueError("model must be a regular local file beneath the configured model root")
     suffix = source.suffix.lstrip(".").lower()
