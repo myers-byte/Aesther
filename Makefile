@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
+.PHONY: help install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-down"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm compose-up compose-ai compose-workers compose-observability compose-down"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -26,9 +26,13 @@ host-check:
 os:
 	./os/build-os.sh
 meta:
-	scripts/meta-agent.sh
+	$(PYTHON) scripts/meta-agent.py
+meta-once:
+	$(PYTHON) scripts/meta-agent.py --once
 gaming:
 	scripts/gaming-mode.sh
+gaming-vm:
+	scripts/gaming-vm.sh
 compose-config:
 	docker compose config --quiet
 compose-up:
@@ -42,7 +46,7 @@ compose-observability:
 compose-down:
 	docker compose down
 verify:
-	$(PYTHON) -m compileall -q src tests
+	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py
 	bash -n scripts/*.sh os/build-os.sh
 	$(PYTHON) -m pytest -q
 clean:
