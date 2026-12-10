@@ -72,7 +72,7 @@ pre{background:var(--cv);border:1px solid var(--brd);border-radius:6px;padding:6
 <div id="calOut" class="k">No classifiers trained. Record both classes of a pair; held-out accuracy is reported.</div></div>
 <div class="card"><h2>Vault</h2>
 <label class="k" for="keyMode">Key mode</label>
-<select id="keyMode"><option value="hybrid">HYBRID (pool + OS CSPRNG, HKDF) — recommended</option><option value="pure">PURE (harvested pool only) — research</option></select>
+<select id="keyMode" disabled><option value="os">OS CSPRNG only · sensor data is telemetry, not key entropy</option></select>
 <button class="act" id="bKeyG">Gated key → clipboard</button><button class="act g2" id="bKey">Ungated key</button><button class="act g2" id="bOtp">OTP</button>
 <div id="keyOut" class="k">Full key is never shown or stored — fingerprint only.</div></div>
 </section>
@@ -623,16 +623,12 @@ $('bPol').onclick=()=>{try{const p=JSON.parse($('pol').value);if(typeof p.grip!=
 function gateRationale(){const P=SG.policy;return['grip '+gripConf.toFixed(2)+(gripClf.trained&&gripConf>=P.grip?'≥':'<')+P.grip,'div '+div.toFixed(2)+(div<=P.div?'≤':'>')+P.div,'pool '+pool.n*8+(pool.n*8>=P.pool?'≥':'<')+P.pool,'scene '+(curScene||'-')+(P.scene==='*'||curScene===P.scene?'∈':'∉')+P.scene]}
 async function releaseKey(gated){await ready;const rat=gateRationale(),P=SG.policy;
  if(gated){const ok=gripClf.trained&&gripConf>=P.grip&&div<=P.div&&(P.scene==='*'||curScene===P.scene)&&pool.n*8>=P.pool;if(!ok){$('keyOut').innerHTML='<span class="bad">GATE REFUSED</span> '+rat.join(' · ');seal('REFUSE',rat.join('|'));buzz(60);return}}
- let key,mode=$('keyMode').value;
- if(mode==='pure'){const p=drain(32);if(!p){$('keyOut').textContent='pool short: '+pool.n*8+'/256 bits';return}key=p}
- else{const p=drain(32)||new Uint8Array(32),os=crypto.getRandomValues(new Uint8Array(32)),salt=crypto.getRandomValues(new Uint8Array(32)),ikm=new Uint8Array(64);ikm.set(p);ikm.set(os,32);
-  const hk=await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']);key=new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:salt,info:enc('stochastica/v6/key|'+rat.join('|'))},hk,256));ikm.fill(0)}
- const fp=hex(await sha(key)).slice(0,12);let copied=false;try{await navigator.clipboard.writeText(hex(key));copied=true;setTimeout(()=>navigator.clipboard.writeText('').catch(()=>{}),30000)}catch(e){}
- key.fill(0);seal('KEY-'+mode.toUpperCase(),'fp:'+fp+(gated?' gated':' ungated'));
- $('keyOut').innerHTML='<span class="ok">KEY RELEASED</span> '+mode+' · fingerprint '+fp+' · '+(copied?'copied to clipboard (auto-cleared in 30 s)':'<span class="warn">clipboard denied — key discarded</span>')+'<br>'+rat.join(' · ')}
+ const key=crypto.getRandomValues(new Uint8Array(32));
+ const fp=hex(await sha(key)).slice(0,12);key.fill(0);
+ seal('KEY-OS-CSPRNG','fp:'+fp+(gated?' gated':' ungated'));
+ $('keyOut').textContent='OS-CSPRNG key operation complete · raw key never displayed or copied · fingerprint '+fp+' · '+rat.join(' · ')}
 $('bKeyG').onclick=()=>releaseKey(true);$('bKey').onclick=()=>releaseKey(false);
-$('bOtp').onclick=()=>{let v;for(let t=0;t<4;t++){const p=drain(3);if(!p){$('keyOut').textContent='OTP blocked: pool short';return}v=(p[0]<<16)|(p[1]<<8)|p[2];if(v<16000000)break;v=-1}
- if(v<0)return;const code=('000000'+(v%1000000)).slice(-6);$('keyOut').innerHTML='OTP <b>'+code+'</b> (hides in 15 s)';seal('OTP','issued');setTimeout(()=>{if($('keyOut').textContent.indexOf(code)>=0)$('keyOut').textContent='OTP hidden'},15000)};
+$('bOtp').onclick=()=>{const limit=Math.floor(4294967296/1000000)*1000000;let v=-1;for(let t=0;t<8;t++){const p=crypto.getRandomValues(new Uint32Array(1))[0];if(p<limit){v=p%1000000;break}}if(v<0){$('keyOut').textContent='OTP generation retry required';return}const code=('000000'+v).slice(-6);$('keyOut').textContent='OS-CSPRNG OTP '+code+' (hides in 15 s)';seal('OTP','issued');setTimeout(()=>{if($('keyOut').textContent.indexOf(code)>=0)$('keyOut').textContent='OTP hidden'},15000)};
 /* ============ RULE VM v3 ============ */
 const MET={div:()=>div,grip:()=>gripConf,err:()=>errZ,prox:()=>proxRefl*1000,perm:()=>curPerm,pool:()=>pool.n*8,jit:jitMean,hr:()=>hr,selfint:()=>selfInt,mc:()=>lastMetrics.MC||0,rate:()=>rateEma,scene:()=>curScene==='A'?1:curScene==='B'?-1:0};
 let RULES=[];
