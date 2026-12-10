@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Delivered in integration/aether-vm-omega3-platform
-- QEMU KVM/TCG selection, portable TCG CI smoke and QMP lifecycle controls.
+- QEMU KVM/TCG selection, portable TCG CI smoke and QMP lifecycle controls with stale/active socket protection.
 - Buildroot x86_64 systemd/PREEMPT_RT configuration work.
 - GPU/VFIO read-only preflight, gaming/AI/worker/agent launch checks.
 - Read-only meta observation, eBPF example, benchmark and SBOM workflows.
