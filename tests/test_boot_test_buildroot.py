@@ -1,0 +1,44 @@
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "boot-test-buildroot.py"
+SPEC = importlib.util.spec_from_file_location("boot_test_buildroot", SCRIPT)
+BOOT_TEST = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BOOT_TEST)
+
+
+def test_rootfs_asset_check_requires_all_release_assets(tmp_path, monkeypatch):
+    monkeypatch.setattr(BOOT_TEST.shutil, "which", lambda _: "/usr/sbin/debugfs")
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command[2])
+        return SimpleNamespace(returncode=0, stdout="Inode: 12 Type: regular", stderr="")
+
+    monkeypatch.setattr(BOOT_TEST.subprocess, "run", fake_run)
+    assert BOOT_TEST.verify_rootfs_assets(tmp_path, required=True) is True
+    assert len(calls) == 3
+
+
+def test_rootfs_asset_check_fails_when_dashboard_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(BOOT_TEST.shutil, "which", lambda _: "/usr/sbin/debugfs")
+    monkeypatch.setattr(
+        BOOT_TEST.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout="File not found by ext2_lookup", stderr=""
+        ),
+    )
+    with pytest.raises(SystemExit, match="missing required assets"):
+        BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
+
+
+def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypatch):
+    monkeypatch.setattr(BOOT_TEST.shutil, "which", lambda _: None)
+    assert BOOT_TEST.verify_rootfs_assets(tmp_path, required=False) is False
+    with pytest.raises(SystemExit, match="debugfs is required"):
+        BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
