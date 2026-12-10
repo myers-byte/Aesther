@@ -62,7 +62,7 @@ const runtimeDbReady=new Promise(resolve=>{
 });
 async function persistRuntime(app,snapshot){
  const db=await runtimeDbReady;if(!db)return;
- const write=()=>new Promise(resolve=>{try{const tx=db.transaction('telemetry','readwrite');tx.objectStore('telemetry').add({app,at:snapshot.at,seq:snapshot.seq,payload:snapshot.payload});tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);}catch(_){resolve(false)}});
+ const write=()=>new Promise(resolve=>{try{const tx=db.transaction('telemetry','readwrite');const store=tx.objectStore('telemetry');store.add({app,at:snapshot.at,seq:snapshot.seq,payload:snapshot.payload});const keys=store.getAllKeys();keys.onsuccess=()=>{const excess=keys.result.length-512;if(excess>0)keys.result.slice(0,excess).forEach(k=>store.delete(k));};tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);}catch(_){resolve(false)}});
  if(navigator.locks&&navigator.locks.request){try{await navigator.locks.request('stochastica-runtime-journal',{mode:'exclusive',ifAvailable:true},lock=>lock?write():false);}catch(_){}}
  else await write();
 }
