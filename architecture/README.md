@@ -7,7 +7,7 @@ The canonical 20-plane and 20-technology registries are implemented in src/aethe
 | Linux OS | Buildroot x86_64 systemd image and Debian live workstation build | Partial |
 | Real-time kernel | PREEMPT_RT config fragment; no hardware latency acceptance | Hardware gate |
 | Developer SDK | Python package, Makefile, CI | Partial |
-| AI runtime | Ollama CPU Compose profile; inference integration pending | Partial |
+| AI runtime | Ollama CPU Compose profile with authenticated local prompt/status API; model and benchmark acceptance pending | Partial |
 | Agent orchestration | SQLite jobs, allowlisted read-only workers, meta-agent observer | Partial |
 | CPU workers | Host telemetry, cgroup resource advisory, worker queue | Partial |
 | GPU workers | Capability preflight only | Hardware gate |

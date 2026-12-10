@@ -12,6 +12,8 @@ services:
       AETHER_DISK: /var/lib/aether/build/aether-guest.qcow2
       AETHER_KERNEL: /aetheros-images/bzImage
       AETHER_ROOTFS: /aetheros-images/rootfs.ext4
+      AETHER_OLLAMA_URL: http://ollama:11434
+      AETHER_OLLAMA_MODEL: ${AETHER_OLLAMA_MODEL:-}
       AETHER_ALLOWED_HOSTS: localhost,127.0.0.1,control-center
       AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
     ports:

@@ -34,7 +34,7 @@ make compose-observability
 - Agent orchestrator: NATS JetStream, default-deny read-only tools; privileged
   requests are approval events only and are never executed.
 - CPU worker: bounded SHA-256 and integer-sum tasks over JetStream.
-- AI: optional Ollama CPU runtime; download a model explicitly after start.
+- AI: optional Ollama CPU runtime with an authenticated dashboard prompt endpoint; download a model explicitly after start.
 - Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
 Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
@@ -101,3 +101,7 @@ The Control Center includes token-gated QEMU disk creation, start, pause, resume
 The Buildroot target installs a systemd control service and QEMU system/Linux-user targets for x86_64, AArch64, ARM and RISC-V64. The OS workflow builds the image and boots its kernel/rootfs under QEMU TCG, requiring the control service to announce its loopback API. On first Buildroot boot, the operator token is generated at /var/lib/aether/operator-token.
 
 The local API binds to loopback by default. POST operations require the Bearer token entered into the dashboard; it is not stored in browser persistence. Compose remote binding is explicitly gated and the published port remains host-loopback-only.
+
+### Local AI activation
+
+Set AETHER_OLLAMA_MODEL in .env, run make compose-ai, then run docker compose exec ollama ollama pull qwen2.5:1.5b. The Control Center AI Runtime panel then checks the local model and sends authenticated, bounded prompts to Ollama. No cloud model endpoint is used by this integration.
