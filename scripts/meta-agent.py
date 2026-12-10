@@ -55,24 +55,33 @@ def analyse(snapshot: dict, policy: dict) -> dict:
             "risk": "none", "requires_human_approval": False}
 
 
-def simulate(snapshot: dict, proposal: dict) -> dict:
-    # Digital-twin gate is deliberately conservative: this model predicts no
-    # host-side effect; it only checks proposal shape and bounded resource scope.
-    allowed = proposal.get("action") in set()
-    return {"accepted": allowed, "model": "conservative-no-actuation-v1",
-            "note": "No host state is changed by simulation."}
+def simulate(snapshot: dict, proposal: dict, policy: dict) -> dict:
+    # Deterministic resource model for policy screening, not a hardware twin.
+    action = proposal.get("action")
+    baseline = snapshot.get("memory_used_ratio")
+    relief = float(policy.get("simulated_memory_relief", 0.03))
+    projected = None
+    if action == "recommend_reduce_batch_concurrency" and baseline is not None:
+        projected = max(0.0, baseline - max(0.0, min(relief, 0.10)))
+    allowed = action in set(policy.get("allowed_actions", []))
+    improves = projected is not None and projected < baseline
+    return {"accepted": bool(allowed and improves), "model": "deterministic-memory-pressure-v1",
+            "baseline_memory_used_ratio": baseline,
+            "projected_memory_used_ratio": projected,
+            "policy_allowlisted": bool(allowed), "improves": bool(improves),
+            "note": "Heuristic simulation only; no host state is changed."}
 
 
 def cycle(policy: dict) -> dict:
     snapshot = observe()
     proposal = analyse(snapshot, policy)
-    twin = simulate(snapshot, proposal)
+    twin = simulate(snapshot, proposal, policy)
     canary = {"passed": proposal["action"] == "none" or
               (proposal["requires_human_approval"] and twin["accepted"]),
               "note": "Canary is a policy gate only; no workload was modified."}
     return {"observed": snapshot, "proposal": proposal,
             "digital_twin": twin, "canary": canary,
-            "decision": "observe_only" if proposal["action"] != "none" else "no_change",
+            "decision": ("observe_only" if proposal["action"] != "none" and not canary["passed"] else ("approval_required" if proposal["action"] != "none" else "no_change")),
             "actuation": "disabled"}
 
 
