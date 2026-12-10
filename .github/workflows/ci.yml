@@ -78,3 +78,10 @@ jobs:
           echo "$authorized" | grep -q '"ok": true'
           host="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/host)"
           echo "$host" | grep -q '"machine"'
+
+      - name: Install Chromium browser test runner
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Run live Chromium integration smoke test
+        run: node tests/browser/stochastica-smoke.mjs
