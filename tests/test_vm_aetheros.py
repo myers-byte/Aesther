@@ -9,7 +9,7 @@ def test_start_aetheros_uses_kernel_and_writable_overlay(tmp_path,monkeypatch):
         calls.append(cmd); (tmp_path/"vms"/"aetheros-overlay.qcow2").write_bytes(b"overlay")
     monkeypatch.setattr("aether.vm.subprocess.run",fake_run)
     captured={}
-    def fake_launch(cmd,selected,memory,cpus,disk,mode,extra=None):
+    def fake_launch(self,cmd,selected,memory,cpus,disk,mode,extra=None):
         captured.update(command=cmd,accelerator=selected,disk=str(disk),mode=mode,extra=extra)
         return {"status":"running","boot_mode":mode}
     monkeypatch.setattr(VMManager,"_launch",fake_launch)
