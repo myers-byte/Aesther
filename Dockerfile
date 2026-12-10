@@ -1,11 +1,12 @@
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AETHER_HOST=0.0.0.0 AETHER_ALLOW_REMOTE_BIND=1 AETHER_PORT=8787 AETHER_DATA_DIR=/var/lib/aether AETHER_BUILD_DIR=/var/lib/aether/build AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2
-RUN apt-get update && apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && rm -rf /var/lib/apt/lists/*\nWORKDIR /opt/aether
+RUN apt-get update && apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/aether
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY ui ./ui
-RUN pip install --no-cache-dir .
+RUN python -m pip install --no-cache-dir .
 RUN useradd --system --uid 10001 --create-home aether && mkdir -p /var/lib/aether && chown -R aether:aether /opt/aether /var/lib/aether
 USER aether
 EXPOSE 8787
-CMD ["python", "-m", "aether.api"]
+CMD ["python","-m","aether.api"]
