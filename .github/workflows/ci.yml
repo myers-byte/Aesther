@@ -110,3 +110,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run live Chromium integration smoke test
         run: node tests/browser/stochastica-smoke.mjs
+
+      - name: Run authenticated Control Center browser acceptance
+        env:
+          AETHER_BASE_URL: http://127.0.0.1:8787
+          AETHER_OPERATOR_TOKEN: ci-test-operator-token-not-for-deployment
+        run: node tests/browser/control-center-smoke.mjs
