@@ -752,7 +752,7 @@ $('bTest').onclick=async()=>{const T=[];let pass=0,warnN=0,fail=0;const t=(n,v)=
   t('signing key non-extractable',privKey&&privKey.extractable===false)}
  t('PDM/IMU live',health('imu')==='LIVE'?true:'DEGRADED');
  for(const k of ['clk','mic','tch','mag','cam'])t('source '+k+' '+health(k),health(k)==='LIVE'?true:'DEGRADED');
- if(pool.n>=2560){const r=suitePure(pool.peek(2560));t('harvested pool passes suite (apen '+r.apen.toFixed(3)+', χ² p '+r.chiP.toFixed(3)+')',judge(r)||'DEGRADED')}else t('pool ≥ 2560 B for suite ('+pool.n+')','DEGRADED');
+ if(pool.n>=2560){const r=suitePure(pool.peek(2560));t('sensor telemetry pool diagnostic suite (not entropy credit) (apen '+r.apen.toFixed(3)+', χ² p '+r.chiP.toFixed(3)+')',judge(r)||'DEGRADED')}else t('pool ≥ 2560 B for suite ('+pool.n+')','DEGRADED');
  t('persistence (IndexedDB)',!!window.indexedDB||'DEGRADED');
  $('tst').innerHTML=T.join('\n')+'\n<b>'+pass+' pass · '+warnN+' warn · '+fail+' fail</b>';L('self-test '+pass+'/'+T.length)};
 /* ============ BOOT ============ */
