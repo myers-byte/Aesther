@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "memory_pressure_threshold": 0.90,
+  "allowed_actions": [],
+  "privileged_actions_require_human_approval": true,
+  "automatic_actuation": false,
+  "digital_twin_required": true,
+  "canary_required": true
+}
