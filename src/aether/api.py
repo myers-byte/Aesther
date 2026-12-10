@@ -109,6 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
         if path=="/api/audit": return self.send_json(200,{"events":self.store.list_audit()})
         if path=="/api/vm": return self.send_json(200,self.vm.status())
+        if path=="/api/vm/log": return self.send_json(200,self.vm.log_tail())
         if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
         if path=="/api/meta/assessment":
             result=MetaEngine(self.vm).assess()

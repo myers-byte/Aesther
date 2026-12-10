@@ -22,7 +22,7 @@ Open http://127.0.0.1:8787. In another terminal run `make host-check`,
 
 ```bash
 cp .env.example .env
-# Set GRAFANA_ADMIN_PASSWORD before enabling observability.
+# Set GRAFANA_ADMIN_PASSWORD and AETHER_OPERATOR_TOKEN before starting Compose.
 make compose-up
 make compose-agents
 make compose-workers
@@ -96,7 +96,7 @@ boot or production deployment.
 
 ## VM lifecycle and AetherOS boot
 
-The Control Center includes token-gated QEMU disk creation, start, pause, resume, stop, offline snapshots and direct AetherOS image boot. KVM is selected only when accessible; otherwise QEMU uses TCG. A blank qcow2 guest disk is not a bootable operating system.
+The Control Center includes token-gated QEMU disk creation, start, pause, resume, stop, offline snapshots, direct AetherOS image boot and a read-only serial-console log view. KVM is selected only when accessible; otherwise QEMU uses TCG. A blank qcow2 guest disk is not a bootable operating system.
 
 The Buildroot target installs a systemd control service and QEMU system/Linux-user targets for x86_64, AArch64, ARM and RISC-V64. The OS workflow builds the image and boots its kernel/rootfs under QEMU TCG, requiring the control service to announce its loopback API. On first Buildroot boot, the operator token is generated at /var/lib/aether/operator-token.
 

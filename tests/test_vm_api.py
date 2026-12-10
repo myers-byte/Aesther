@@ -17,6 +17,8 @@ def test_vm_read_status_and_operator_gated_stop(tmp_path,monkeypatch):
             assert json.loads(response.read())["status"]=="stopped"
         with urlopen(base+"/api/preflight",timeout=3) as response:
             assert json.loads(response.read())["disk_exists"] is False
+        with urlopen(base+"/api/vm/log",timeout=3) as response:
+            assert "log" in json.loads(response.read())
         request=Request(base+"/api/vm/stop",data=b"{}",headers={
             "Content-Type":"application/json","Authorization":"Bearer test-token"},method="POST")
         with urlopen(request,timeout=3) as response:

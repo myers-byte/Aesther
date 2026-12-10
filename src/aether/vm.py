@@ -68,6 +68,16 @@ class VMManager:
 
     def status(self): return self._read()
 
+    def log_tail(self,max_bytes=8192):
+        if type(max_bytes) is not int or not 1<=max_bytes<=65536:
+            raise VMError("Log read size must be 1..65536 bytes")
+        _,path=self._paths("default")
+        if not path.exists(): return {"log":"","path":str(path)}
+        with path.open("rb") as stream:
+            stream.seek(max(0,path.stat().st_size-max_bytes))
+            data=stream.read(max_bytes)
+        return {"log":data.decode("utf-8",errors="replace"),"path":str(path)}
+
     def preflight(self):
         qemu,img=shutil.which("qemu-system-x86_64"),shutil.which("qemu-img")
         kvm=Path("/dev/kvm").exists() and os.access("/dev/kvm",os.R_OK|os.W_OK)
