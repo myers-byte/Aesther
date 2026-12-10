@@ -30,6 +30,6 @@ try {
  await harvester.locator('#auditout').filter({hasText:'PASS'}).waitFor({timeout:10000});
  await page.locator('[data-view="platform"]').click();
  await page.locator('#run-probes').click();
- await page.waitForFunction(()=>/\\d+\\/30 available/.test(document.querySelector('#probe-summary')?.textContent||''),null,{timeout:30000});
+ await page.waitForFunction(()=>document.querySelector('#probe-summary')?.textContent.includes('/30 available'),null,{timeout:30000});
  console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG, HARVESTER audit, 30-capability matrix');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
