@@ -1,7 +1,6 @@
 name: AETHER software supply chain
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
