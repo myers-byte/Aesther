@@ -1137,4 +1137,16 @@ LED.ready.then(() => { seal('BOOT', 'v6'); L('online. Start: Enable mic + motion
   .catch(e => L('ledger init failed: ' + e.message + ' (WebCrypto needs a secure context: https or localhost)'));
 
 </script>
+
+<script src="../runtime-adapter.js"></script>
+<script>
+StochasticaRuntime.attach({app:'convergence',
+ read:()=>{
+  const sources={};for(const [k,s] of Object.entries(SRC))sources[k]=String(s.status||'UNKNOWN');
+  return {armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errSig)||0,rate:Number(rateEma)||0,pool:Number(credited)||0,samples:Number(states.length)||0,ledger:Number(LED.recs.length)||0,perm:Number(permEnt())||0,scene:String(curScene||''),sources};
+ },
+ command:action=>setArm(action==='arm')
+});
+</script>
+
 </body></html>

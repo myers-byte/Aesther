@@ -41,3 +41,14 @@ The v1 code also contains a counter-overlap risk in its AES-CTR squeeze loop: en
 - Microphone, camera, motion, WebGPU, Ed25519, and AudioWorklet are hardware/browser/permission-gated.
 - The v6 HTML scripts pass Node syntax checking. Browser interaction and hardware-dependent paths require runtime testing on a secure-context deployment and target device.
 - No FIPS validation, NIST SP 800-90B certification, physical entropy certification, or 100% operational claim is made.
+
+
+## Unified runtime coordinator (v8 integration layer)
+
+The operator shell now hosts a shared, versioned runtime contract for both original engines. Each engine publishes a one-second, read-only summary through a same-origin postMessage adapter. The shell verifies protocol, frame identity, app identity, sequence monotonicity, finite numeric fields, and expected data shape before accepting a snapshot. Duplicate/out-of-order sequence numbers are dropped. Raw sensor samples, reservoir vectors, model weights, keys, and each engine's persistence remain inside the originating frame.
+
+The shared control plane can issue explicit arm/disarm commands to both engines; each engine still owns its own sentinel state and audit behavior. The shell aggregates the latest summaries, emits a BroadcastChannel event for other same-origin operator tabs, and writes a bounded-rate append-only telemetry journal to IndexedDB. Web Locks serialize journal writes when available. Persistence is optional and failure does not block engine loops. A PerformanceObserver records long tasks when the browser exposes that API.
+
+This is an integration boundary, not a destructive merge of the two distinct reservoir algorithms. It avoids duplicating either engine's core computation and keeps telemetry/control asynchronous. The one-second reporting interval adds bounded messaging and journal overhead; the IndexedDB journal retains at most 512 recent summaries. It is not a proof of zero latency. The engine-specific wiring delegates to one shared adapter implementation to avoid duplicated bridge logic. Sensor access, cryptographic keys, and full model-state synchronization are intentionally not shared. The runtime UI reports only engine summaries and does not claim hardware validation.
+
+The 15-item platform capability matrix remains capability-gated. In particular, WebGPU, Ed25519, AudioWorklet, Web Locks, and SIMD availability depends on the browser/runtime. A capability probe is not proof of acceleration, certification, or production readiness.

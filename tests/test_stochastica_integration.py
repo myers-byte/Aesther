@@ -89,3 +89,26 @@ def test_all_stochastica_inline_javascript_parses():
                     check=False,
                 )
             assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
+    result = subprocess.run(["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
+                            text=True, capture_output=True, check=False)
+    assert result.returncode == 0, f"runtime-adapter.js: {result.stderr}"
+
+
+def test_shared_runtime_contract_is_wired_into_both_engines():
+    shell = (ROOT / "stochastica/index.html").read_text()
+    convergence = (ROOT / "stochastica/legacy/stochastica-v6.html").read_text()
+    autonomous = (ROOT / "stochastica/legacy/stochastica-omega-v6.html").read_text()
+    assert "stochastica.runtime.v1" in shell
+    assert 'id="shared-runtime"' in shell
+    assert 'id="frame-convergence"' in shell and 'id="frame-autonomous"' in shell
+    for source, app in ((convergence, "convergence"), (autonomous, "autonomous")):
+        assert 'src="../runtime-adapter.js"' in source
+        assert "StochasticaRuntime.attach" in source
+        assert f"app:'{app}'" in source
+    adapter = (ROOT / "stochastica/runtime-adapter.js").read_text()
+    assert "stochastica.runtime.v1" in adapter
+    assert "kind:'telemetry'" in adapter
+    assert "d.kind!=='command'" in adapter
+    assert "root.parent" in adapter
+    assert "runtimeSeq" in shell and "persistRuntime" in shell
+    assert "BroadcastChannel('stochastica-suite-runtime-v1')" in shell
