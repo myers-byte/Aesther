@@ -11,7 +11,7 @@ def setup_registry(tmp_path):
 
 def test_empty_registry_is_only_policy_ci(tmp_path):
     manifest,root=setup_registry(tmp_path)
-    with pytest.raises(ValueError,match="empty"): verify(manifest,root)
+    with pytest.raises(ValueError,match="no model entries"): verify(manifest,root)
     assert verify(manifest,root,allow_empty=True)==[]
 
 def test_register_and_verify_artifact(tmp_path):
