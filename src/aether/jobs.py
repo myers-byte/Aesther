@@ -70,7 +70,7 @@ class JobStore:
     def list_audit(self, limit=100):
         with self.db() as connection:
             rows = connection.execute(
-                "SELECT * FROM audit_events ORDER BY created DESC LIMIT ?",
+                "SELECT * FROM audit_events ORDER BY id DESC LIMIT ?",
                 (max(1, min(int(limit), 500)),),
             ).fetchall()
         events = []
