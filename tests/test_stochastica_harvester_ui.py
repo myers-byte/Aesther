@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 STO = ROOT / "stochastica"
@@ -47,4 +46,7 @@ def test_platform_matrix_contains_thirty_runtime_capabilities():
     assert "Origin Private File System" in shell
     assert "WebCodecs video configuration" in shell
     assert "Worker transferable buffer" in shell
-    assert shell.count("['") >= 30
+    start = shell.index("const techs=[")
+    end = shell.index("];\\nasync function runProbes", start)
+    entries = [line for line in shell[start:end].splitlines() if line.strip().startswith("['")]
+    assert len(entries) == 30
