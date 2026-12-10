@@ -11,7 +11,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 
 ## Build targets
 
-- **Buildroot**: compact x86_64 development/appliance image; not the graphical workstation.
+- **Buildroot**: compact x86_64 development/appliance image with an optional Linux 6.12.y PREEMPT_RT kernel fragment.
 - **Debian live**: intended XFCE graphical workstation image, built separately by `.github/workflows/desktop-image.yml`.
 - The Debian ISO is not accepted until the workflow succeeds, the ISO checksum is verified, and a boot test is recorded.
 - A successful Python CI run validates the control plane only. It does not prove VM acceleration, real-time scheduling, GPU passthrough, secure boot, TPM attestation or physical desktop boot.
@@ -22,6 +22,8 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
 - `make compose-workers`: NATS JetStream and Redis infrastructure only; worker consumers are not yet implemented.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
+- `make meta-once`: one evidence-first meta-agent cycle; `make meta` runs the observer continuously.
+- `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
 - `make compose-down`: stop Compose services without deleting named data volumes.
 
 ## Acceptance gates
@@ -33,6 +35,8 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 5. UI/API checks cover health, host telemetry, architecture, coverage and allowlisted job queue.
 6. Privileged actions remain disabled until authentication, CSRF protection, capability-scoped authorization, audit logging and explicit approval are implemented.
 7. KVM, VFIO, PREEMPT_RT, TPM and GPU tests run only on matching self-hosted hardware. GitHub-hosted TCG CI is the portable fallback.
+8. The meta-agent is observe-only. The digital-twin stage is a conservative policy gate, not a physical-system simulator; no tuning is applied automatically.
+9. The RT kernel fragment must survive Kconfig merge and be verified in the built kernel configuration before RT capability is claimed.
 
 ## Current engineering boundary
 
