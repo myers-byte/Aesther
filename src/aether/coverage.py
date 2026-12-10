@@ -42,7 +42,7 @@ FEATURES = [
     ("Digital twin simulation", "not_implemented", "No scenario runner or snapshot replay harness."),
     ("SBOM and provenance", "not_implemented", "No Syft/Cosign/SLSA workflow."),
     ("Multi-architecture builds", "partial", "Host architecture detection only; no arm64/riscv64 image matrix."),
-    ("Backup and rollback", "not_implemented", "No backup/restore or verified rollback implementation."),
+    ("Offline VM disk snapshots and rollback", "implemented", "scripts/vm-snapshot.sh creates standalone QCOW2 backups, verifies SHA-256 and qemu-img integrity, refuses open disks, and preserves a pre-restore backup; automated tests cover create/list/restore and safety gates."),
     ("GitHub CI tests", "implemented", "Latest branch-head AETHER CI passed: compileall, pytest, shell syntax and Docker Compose validation; QEMU TCG/QMP smoke passed in its dedicated workflow."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
