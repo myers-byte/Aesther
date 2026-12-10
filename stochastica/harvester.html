@@ -65,7 +65,7 @@ function startWorker(){
 async function workerDigest(bytes){
  if(!worker)return sha(bytes);
  const payload=bytes.slice().buffer,id=++workerSeq;
- const result=await new Promise(resolve=>{workerPending.set(id,resolve);try{worker.postMessage({id,payload},[payload])}catch(_){workerPending.delete(id);resolve(null)}});
+ const result=await new Promise(resolve=>{const timeout=setTimeout(()=>{workerPending.delete(id);resolve(null)},5000);workerPending.set(id,value=>{clearTimeout(timeout);resolve(value)});try{worker.postMessage({id,payload},[payload])}catch(_){clearTimeout(timeout);workerPending.delete(id);resolve(null)}});
  return result||sha(bytes);
 }
 function enqueueLane(lane,material){
@@ -76,9 +76,11 @@ function enqueueLane(lane,material){
 function start(){if(running)return;running=true;startWorker();lastTick=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=Math.max(0,Math.round((n-lastTick)*1000));lastTick=n;sample('clock',delta&255);$('rate').textContent=String(state.clock.samples)+' samples';},50);addEventListener('pointermove',onPointer,{passive:true});$('status').textContent='Clock and touch diagnostics active; no entropy credit.';seal('start').catch(()=>{});}
 function onPointer(e){sample('touch',Math.round((e.timeStamp+e.clientX*7+e.clientY*11)*1000)&255)}
 async function enableMic(){
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});audio=new AudioContext();const src=audio.createMediaStreamSource(stream),an=audio.createAnalyser();an.fftSize=256;src.connect(an);const data=new Uint8Array(an.fftSize);const tick=()=>{if(!stream)return;an.getByteTimeDomainData(data);let sum=0;for(const v of data)sum+=(v-128)**2;sample('microphone',Math.round(Math.sqrt(sum/data.length))&255);if(stream)requestAnimationFrame(tick)};tick();state.microphone.status='LIVE';$('status').textContent='Microphone active for signal diagnostics only.';await seal('permission-granted','microphone')}catch(e){state.microphone.status='DENIED';$('status').textContent='Microphone unavailable: '+e.name;update()}
+ if(stream)return;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true});audio=new AudioContext();const src=audio.createMediaStreamSource(stream),an=audio.createAnalyser();an.fftSize=256;src.connect(an);const data=new Uint8Array(an.fftSize);const tick=()=>{if(!stream)return;an.getByteTimeDomainData(data);let sum=0;for(const v of data)sum+=(v-128)**2;sample('microphone',Math.round(Math.sqrt(sum/data.length))&255);if(stream)requestAnimationFrame(tick)};tick();state.microphone.status='LIVE';$('status').textContent='Microphone active for signal diagnostics only.';await seal('permission-granted','microphone')}catch(e){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}state.microphone.status='DENIED';$('status').textContent='Microphone unavailable: '+e.name;update()}
 }
 async function enableMotion(){
+ if(motionHandler)return;
  try{if(typeof DeviceMotionEvent==='undefined')throw Error('DeviceMotionEvent unavailable');if(typeof DeviceMotionEvent.requestPermission==='function'){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted')throw Error('permission not granted')}
  motionHandler=e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!==null)sample('motion',Math.round((a.x*1000+a.y*31+a.z*17))&255)};
  addEventListener('devicemotion',motionHandler);state.motion.status='LIVE';$('status').textContent='Motion diagnostics active; no entropy credit.';await seal('permission-granted','motion')}catch(e){state.motion.status='DENIED';$('status').textContent='Motion unavailable: '+e.message;update()}
