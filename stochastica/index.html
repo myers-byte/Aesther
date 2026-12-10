@@ -129,11 +129,32 @@ const techs=[
  ['Worker transferable buffer',async()=>await new Promise(resolve=>{const u=URL.createObjectURL(new Blob(['onmessage=e=>postMessage(e.data,[e.data])'],{type:'text/javascript'})),w=new Worker(u),a=new Uint8Array([4,2]);const timer=setTimeout(()=>{w.terminate();URL.revokeObjectURL(u);resolve(false)},1500);w.onmessage=e=>{clearTimeout(timer);const ok=new Uint8Array(e.data).join(',')==='4,2';w.terminate();URL.revokeObjectURL(u);resolve(ok)};w.postMessage(a.buffer,[a.buffer])}),'Transfers an ArrayBuffer to and from a dedicated worker.'],
  ['WebRTC peer connection',async()=>typeof window.RTCPeerConnection==='function','Detects local peer-connection capability; this probe does not connect to external peers.'],
 ];
-async function runProbes(){const grid=$('probe-grid');grid.innerHTML='';let pass=0,fail=0;const lines=[];
- for(const [name,fn,desc] of techs){let ok=false,detail='';try{ok=!!(await fn());detail=ok?'available':'unavailable'}catch(e){detail=e.name+': '+e.message}
-  if(ok)pass++;else fail++;const d=document.createElement('div');d.className='tech';const b=document.createElement('b');b.textContent=name;const st=document.createElement('span');st.className='status '+(ok?'pass':'warn');st.textContent=ok?'AVAILABLE':'NOT AVAILABLE';const p=document.createElement('div');p.className='muted';p.textContent=desc;const q=document.createElement('small');q.textContent=detail;d.append(b,st,p,q);grid.append(d);lines.push((ok?'PASS ':'INFO ')+name+' — '+detail)}
- $('probe-summary').textContent=pass+'/'+techs.length+' available · '+fail+' unavailable';$('probe-log').textContent=lines.join('\n');
+async function runProbes(){
+ const grid=$('probe-grid');grid.innerHTML='';
+ const results=await Promise.all(techs.map(async([name,fn,desc])=>{
+  let ok=false,detail='';
+  let timer;
+  try{
+   const result=await Promise.race([Promise.resolve().then(fn),new Promise(resolve=>{timer=setTimeout(()=>resolve('__probe_timeout__'),2500)})]);
+   ok=result!=='__probe_timeout__'&&!!result;
+   detail=result==='__probe_timeout__'?'timed out after 2.5 s':ok?'available':'unavailable';
+  }catch(e){detail=e.name+': '+e.message}
+  finally{if(timer)clearTimeout(timer)}
+  return{name,ok,detail,desc};
+ }));
+ let pass=0,fail=0;const lines=[];
+ for(const r of results){
+  if(r.ok)pass++;else fail++;
+  const d=document.createElement('div');d.className='tech';
+  const b=document.createElement('b');b.textContent=r.name;
+  const st=document.createElement('span');st.className='status '+(r.ok?'pass':'warn');st.textContent=r.ok?'AVAILABLE':'NOT AVAILABLE';
+  const p=document.createElement('div');p.className='muted';p.textContent=r.desc;
+  const q=document.createElement('small');q.textContent=r.detail;d.append(b,st,p,q);grid.append(d);
+  lines.push((r.ok?'PASS ':'INFO ')+r.name+' — '+r.detail);
+ }
+ $('probe-summary').textContent=pass+'/'+techs.length+' available · '+fail+' unavailable';
+ $('probe-log').textContent=lines.join('\n');
 }
-$('run-probes').onclick=runProbes;runProbes();
+$('run-probes').onclick=runProbes;
 try{const bc=new BroadcastChannel('stochastica-suite');bc.onmessage=e=>{const p=$('probe-log');p.textContent+='\nEVENT '+JSON.stringify(e.data).slice(0,500)};}catch{}
 </script></body></html>
