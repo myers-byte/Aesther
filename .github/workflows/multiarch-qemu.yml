@@ -1,0 +1,22 @@
+name: QEMU multi-architecture capability
+on:
+  push:
+    paths: ["scripts/run-multiarch-vm.sh", ".github/workflows/multiarch-qemu.yml"]
+  pull_request:
+    paths: ["scripts/run-multiarch-vm.sh", ".github/workflows/multiarch-qemu.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qemu-machines:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system emulators
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-system-arm qemu-system-misc
+      - name: Verify available machine targets
+        run: |
+          qemu-system-x86_64 -machine help | grep -q q35
+          qemu-system-aarch64 -machine help | grep -q virt
+          qemu-system-riscv64 -machine help | grep -q virt
+          bash -n scripts/run-multiarch-vm.sh
