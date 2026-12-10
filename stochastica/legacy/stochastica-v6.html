@@ -1138,19 +1138,15 @@ LED.ready.then(() => { seal('BOOT', 'v6'); L('online. Start: Enable mic + motion
 
 </script>
 
-<script id="stochastica-runtime-adapter">
-(()=>{'use strict';
- const protocol='stochastica.runtime.v1',app='convergence';let seq=0;
- function publish(){
-  try{
-   const sources={};for(const [k,s] of Object.entries(SRC))sources[k]=String(s.status||'UNKNOWN');
-   const payload={armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errSig)||0,rate:Number(rateEma)||0,pool:Number(credited)||0,samples:Number(states.length)||0,ledger:Number(LED.recs.length)||0,perm:Number(permEnt())||0,scene:String(curScene||''),sources};
-   parent.postMessage({protocol,kind:'telemetry',app,seq:++seq,at:Date.now(),payload},location.origin);
-  }catch(_){}
- }
- addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin)return;const d=e.data;if(!d||d.protocol!==protocol||d.kind!=='command')return;if(d.action==='arm')setArm(true);else if(d.action==='disarm')setArm(false);});
- publish();setInterval(publish,1000);
-})();
+<script src="../runtime-adapter.js"></script>
+<script>
+StochasticaRuntime.attach({app:'convergence',
+ read:()=>{
+  const sources={};for(const [k,s] of Object.entries(SRC))sources[k]=String(s.status||'UNKNOWN');
+  return {armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errSig)||0,rate:Number(rateEma)||0,pool:Number(credited)||0,samples:Number(states.length)||0,ledger:Number(LED.recs.length)||0,perm:Number(permEnt())||0,scene:String(curScene||''),sources};
+ },
+ command:action=>setArm(action==='arm')
+});
 </script>
 
 </body></html>
