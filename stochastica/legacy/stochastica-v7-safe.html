@@ -464,7 +464,7 @@ function statSuite(bytes) {
   return { mono, runs, apen, chiP, ser };
 }
 const judge = r => r.mono >= 0.01 && r.runs >= 0.01 && r.apen > 0.6 && r.apen < 0.79 && r.chiP >= 0.001 && Math.abs(r.ser) < 4 / Math.sqrt(2000);
-/* NIST SP 800-90B §6.3.1 most-common-value min-entropy estimate (bits per byte) */
+/* MCV-style sample statistic for research diagnostics only; not a validated entropy assessment. */
 function mcv(buf) { const n = buf.length; if (n < 256) return 0; const f = new Uint32Array(256); for (let i = 0; i < n; i++) f[buf[i]]++;
   let mx = 0; for (let i = 0; i < 256; i++) if (f[i] > mx) mx = f[i]; const p = mx / n, pu = Math.min(1, p + 2.576 * Math.sqrt(p * (1 - p) / (n - 1)));
   return Math.max(0, -Math.log2(pu)); }
@@ -472,7 +472,7 @@ function mcv(buf) { const n = buf.length; if (n < 256) return 0; const f = new U
 function critBinom(n, p, alpha) { const pmf = new Float64Array(n + 1), lp = Math.log(p), lq = Math.log1p(-p); let lc = 0;
   for (let k = 0; k <= n; k++) { pmf[k] = Math.exp(lc + k * lp + (n - k) * lq); lc += Math.log((n - k) / (k + 1)); }
   let tail = 0; for (let c = n; c >= 0; c--) { tail += pmf[c]; if (tail > alpha) return c + 1; } return 1; }
-/* SP 800-90B §4.4 continuous health tests: Repetition Count + Adaptive Proportion (W=512, α=2^-20) */
+/* RCT/APT-like continuous health alarms for research telemetry; not a validated source-health assessment. */
 class Health90B {
   constructor(H = 1) { this.W = 512; this.setH(H); this.last = -1; this.rc = 0; this.wpos = 0; this.ref = 0; this.ac = 0; this.fails = { rct: 0, apt: 0 }; this.failAt = -1e9; }
   setH(H) { H = Math.max(0.5, Math.min(8, H)); if (this.H && Math.abs(H - this.H) < 0.25) return; this.H = H; this.C = 1 + Math.ceil(20 / H); this.Capt = critBinom(this.W, Math.pow(2, -H), Math.pow(2, -20)); }
@@ -634,7 +634,7 @@ async function selfTests() {
   { const d = new FSKDecoder(), res = simFSK(d), live = res.filter(o => o.berR !== undefined);
     const br = d.bits.r / (d.bits.n || 1), be = d.bits.e / (d.bits.n || 1);
     t('FSK decoder calibrates + decodes', d.model && br < 0.1, `BER res ${(br * 100).toFixed(1)}% vs energy ${(be * 100).toFixed(1)}%, off ${d.calAcc && d.calAcc.offMs.toFixed(0)}ms`); }
-  { const h = new Health90B(4); for (let i = 0; i < 40; i++) h.feed(42); t('90B RCT trips on stuck source', h.fails.rct > 0, 'C=' + h.C); }
+  { const h = new Health90B(4); for (let i = 0; i < 40; i++) h.feed(42); t('heuristic RCT alarm trips on stuck source', h.fails.rct > 0, 'C=' + h.C); }
   { const h = new Health90B(8); t('APT diagnostic cutoff (H=8,W=512) = 13', h.Capt === 13, 'C_apt=' + h.Capt); }
   { const b = new Uint8Array(4000); globalThis.crypto.getRandomValues(b); const s = statSuite(b); t('stat suite accepts CSPRNG', judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} ApEn ${s.apen.toFixed(3)} χ² ${s.chiP.toFixed(2)}`); }
   { const b = new Uint8Array(4000); for (let i = 0; i < b.length; i++) b[i] = i & 0xff; t('stat suite rejects counter', !judge(statSuite(b))); }
@@ -1054,7 +1054,7 @@ setInterval(() => { metricHist.push([rateEma / 1000, div, gripConf, errSig, PROX
   if (selfInt > 4) { LA('self-anomaly ' + selfInt.toFixed(1) + 'σ'); seal('AUTO', 'self-anomaly ' + selfInt.toFixed(1)); }
   if (POOL.n > 30000) { const d = drain(4096 * 8); if (d) { LA('pool escrow: drained 4096 B to keep it fresh'); seal('AUTO', 'escrow'); } }
   if (armed && baseMu && div < 1) { calmSince ||= Date.now(); if (Date.now() - calmSince > 60000) { if (rebaseline('auto-calm')) LA('calm for 60 s → re-baselined'); calmSince = 0; } } else calmSince = 0;
-  if (now() - lastPhys > 30000 && !LA.warned) { LA.warned = true; LA('entropy guard: no physical source live for 30 s — pure-mode keys will be refused'); seal('AUTO', 'entropy-guard'); } else if (now() - lastPhys < 30000) LA.warned = false;
+  if (now() - lastPhys > 30000 && !LA.warned) { LA.warned = true; LA('entropy guard: no physical source live for 30 s — legacy sensor key release is disabled; sensor credit is zero'); seal('AUTO', 'entropy-guard'); } else if (now() - lastPhys < 30000) LA.warned = false;
 }, 4000);
 let battLow = false; if (navigator.getBattery) navigator.getBattery().then(b => { const g = () => { battLow = b.level < 0.2 && !b.charging; }; g(); b.addEventListener('levelchange', g); b.addEventListener('chargingchange', g); });
 let lastDrift = null, chronoCool = 0; setInterval(() => { const dr = (Date.now() - performance.timeOrigin) - now(); if (lastDrift !== null) { const rate = dr - lastDrift;
@@ -1073,7 +1073,7 @@ function runRules() { const t = now(); for (const r of RULES) { const ok = r.ors
   if (t - r.since >= r.hold && t - r.cool > 3000) { r.cool = t; ACTIONS[r.act](); LA('rule fired → ' + r.act + '  [' + r.src + ']'); } } }
 /* chaos drill */
 $('chStuck').onclick = () => { chaos.imu = now() + 5000; const f0 = SRC.imu.hp.fails.rct + SRC.imu.hp.fails.apt; const iv = setInterval(() => { if (now() > chaos.imu) return clearInterval(iv); if (!IMU.on) { push('imu', 42); push('imu', 42); push('imu', 42); } }, 20);
-  LA('chaos: stuck IMU injected for 5 s'); setTimeout(() => { const f1 = SRC.imu.hp.fails.rct + SRC.imu.hp.fails.apt, caught = f1 > f0; $('chaosOut').innerHTML = `stuck IMU → 90B health tests: <span class="${caught ? 'ok' : 'bad'}">${caught ? 'caught (' + (f1 - f0) + ' trips)' : 'missed'}</span>`; seal('CHAOS', 'imu caught=' + caught); }, 5500); };
+  LA('chaos: stuck IMU injected for 5 s'); setTimeout(() => { const f1 = SRC.imu.hp.fails.rct + SRC.imu.hp.fails.apt, caught = f1 > f0; $('chaosOut').innerHTML = `stuck IMU → heuristic health alarms: <span class="${caught ? 'ok' : 'bad'}">${caught ? 'caught (' + (f1 - f0) + ' trips)' : 'missed'}</span>`; seal('CHAOS', 'imu caught=' + caught); }, 5500); };
 $('chSilent').onclick = () => { if (!AUD.on) { $('chaosOut').textContent = 'enable the microphone first'; return; } chaos.mic = now() + 5000; LA('chaos: microphone silenced for 5 s');
   setTimeout(() => { const s = srcStatus('mic'), caught = s !== 'LIVE'; $('chaosOut').innerHTML += `<br>silent mic → status <span class="${caught ? 'ok' : 'bad'}">${s}</span>`; seal('CHAOS', 'mic ' + s); }, 4000); };
 $('chReplay').onclick = () => { chaos.replay = now() + 4000; chaos.ctr = 0; SRC.clk.ring.clear(); LA('chaos: clock source replaced by a byte counter for 4 s');
