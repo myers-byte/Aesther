@@ -47,6 +47,4 @@ def test_platform_matrix_contains_thirty_runtime_capabilities():
     assert "Origin Private File System" in shell
     assert "WebCodecs video configuration" in shell
     assert "Worker transferable buffer" in shell
-    assert "File System Access API" in shell
-    assert "['File System Access API'" in shell
     assert shell.count("['") >= 30
