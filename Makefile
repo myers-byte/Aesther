@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
+.PHONY: help install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-down"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta gaming compose-up compose-ai compose-workers compose-observability compose-down"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -13,6 +13,14 @@ vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
 	scripts/run-vm.sh
+vm-snapshot-list:
+	bash scripts/vm-snapshot.sh list
+vm-snapshot-create:
+	@test -n "$(NAME)" || (echo 'Usage: make vm-snapshot-create NAME=before-upgrade' >&2; exit 2)
+	bash scripts/vm-snapshot.sh create "$(NAME)"
+vm-snapshot-restore:
+	@test -n "$(NAME)" || (echo 'Usage: make vm-snapshot-restore NAME=before-upgrade' >&2; exit 2)
+	bash scripts/vm-snapshot.sh restore "$(NAME)" "RESTORE:$(NAME)"
 host-check:
 	scripts/verify-platform.sh
 os:
