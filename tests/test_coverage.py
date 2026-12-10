@@ -12,7 +12,7 @@ def test_coverage_matrix_is_evidence_based_and_complete():
             "VFIO GPU passthrough", "Authenticated UI operations",
             "Cloud Hypervisor", "Firecracker microVM",
             "Verified AI model registry and signing",
-            "Transactional OSTree/RAUC updates",
+            "OSTree/RAUC updates",
             "Secure Boot, signed UKI and dm-verity",
             "OSTree/RAUC updates"} <= names
     assert "Transactional OSTree/RAUC updates" not in names
