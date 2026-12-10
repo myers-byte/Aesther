@@ -110,6 +110,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/audit": return self.send_json(200,{"events":self.store.list_audit()})
         if path=="/api/vm": return self.send_json(200,self.vm.status())
         if path=="/api/vm/log": return self.send_json(200,self.vm.log_tail())
+        if path=="/api/vm/snapshots": return self.send_json(200,self.vm.list_snapshots())
         if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
         if path=="/api/meta/assessment":
             result=MetaEngine(self.vm).assess()
@@ -167,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path=="/api/vm/pause": result=self.vm.pause()
             elif path=="/api/vm/resume": result=self.vm.resume()
             elif path=="/api/vm/snapshot": result=self.vm.snapshot(data.get("name",""))
+            elif path=="/api/vm/restore": result=self.vm.restore_snapshot(data.get("name",""),data.get("confirmation",""))
             else: return self.send_json(404,{"error":"not found"})
             self.store.audit("authenticated_operator","vm_action",path,{"result":result})
             status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 200

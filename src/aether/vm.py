@@ -205,6 +205,71 @@ class VMManager:
         self._write(state)
         return state
 
+    def _assert_disk_closed(self,active_disk):
+        disk_real=str(Path(active_disk).resolve())
+        for fd in Path("/proc").glob("[0-9]*/fd/*"):
+            try:
+                if os.path.realpath(str(fd))==disk_real:
+                    raise VMError("Virtual disk is open by PID {0}; stop that process first".format(fd.parts[2]))
+            except (FileNotFoundError,PermissionError,IndexError):
+                continue
+
+    def list_snapshots(self):
+        items=[]
+        for sidecar in sorted(self.vm_dir.glob("*.qcow2.sha256")):
+            disk=sidecar.with_suffix("")
+            if not disk.is_file(): continue
+            try: digest=sidecar.read_text().split()[0]
+            except (OSError,IndexError): continue
+            items.append({"name":disk.stem,"path":str(disk),"sha256":digest})
+        return {"snapshots":items}
+
+    def restore_snapshot(self,name,confirmation):
+        if not isinstance(name,str) or not name or len(name)>48 or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
+            raise VMError("Snapshot name may contain only letters, numbers, _ and -")
+        if confirmation!="RESTORE:"+name:
+            raise VMError("Restore confirmation must exactly match RESTORE:"+name)
+        state=self._read()
+        if state.get("status")!="stopped": raise VMError("Stop the VM before restoring")
+        source=self.vm_dir/(name+".qcow2")
+        source_sidecar=source.with_suffix(source.suffix+".sha256")
+        if not source.is_file() or not source_sidecar.is_file(): raise VMError("Snapshot or SHA-256 sidecar is missing")
+        expected=source_sidecar.read_text().split()[0]
+        with source.open("rb") as stream: actual=hashlib.file_digest(stream,"sha256").hexdigest()
+        if actual!=expected: raise VMError("Snapshot SHA-256 verification failed")
+        tool=shutil.which("qemu-img")
+        if not tool: raise VMError("qemu-img is not installed")
+        subprocess.run([tool,"check",str(source)],check=True,capture_output=True,text=True,timeout=120)
+        active_disk=Path(state.get("disk",self.disk))
+        self._assert_disk_closed(active_disk)
+        active_disk.parent.mkdir(parents=True,exist_ok=True)
+        stamp=str(int(time.time()))
+        backup=active_disk.with_name(active_disk.stem+".pre-restore-"+stamp+".qcow2")
+        backup_digest=None
+        if active_disk.exists():
+            if backup.exists(): raise VMError("Pre-restore backup path already exists")
+            subprocess.run([tool,"convert","-O","qcow2",str(active_disk),str(backup)],
+                           check=True,capture_output=True,text=True,timeout=300)
+            subprocess.run([tool,"check",str(backup)],check=True,capture_output=True,text=True,timeout=120)
+            with backup.open("rb") as stream: backup_digest=hashlib.file_digest(stream,"sha256").hexdigest()
+            backup.with_suffix(backup.suffix+".sha256").write_text(backup_digest+"  "+backup.name+"\n")
+        tmp=active_disk.with_name("."+active_disk.name+".restore.tmp.qcow2")
+        if tmp.exists(): raise VMError("A previous restore temporary file needs inspection")
+        try:
+            subprocess.run([tool,"convert","-O","qcow2",str(source),str(tmp)],
+                           check=True,capture_output=True,text=True,timeout=300)
+            subprocess.run([tool,"check",str(tmp)],check=True,capture_output=True,text=True,timeout=120)
+            os.replace(tmp,active_disk)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+        state.update(disk=str(active_disk),status="stopped",pid=None,paused=False)
+        self._write(state)
+        with active_disk.open("rb") as stream: restored_digest=hashlib.file_digest(stream,"sha256").hexdigest()
+        return {"restored":name,"disk":str(active_disk),"sha256":restored_digest,
+                "pre_restore_backup":str(backup) if backup_digest else None,
+                "pre_restore_backup_sha256":backup_digest}
+
     def snapshot(self,name):
         if not isinstance(name,str) or not name or len(name)>48 or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
             raise VMError("Snapshot name may contain only letters, numbers, _ and -")
@@ -212,13 +277,7 @@ class VMManager:
         if state.get("status")!="stopped": raise VMError("Stop the VM before snapshotting")
         active_disk=Path(state.get("disk",self.disk))
         if not active_disk.is_file(): raise VMError("Virtual disk does not exist")
-        disk_real=str(active_disk.resolve())
-        for fd in Path("/proc").glob("[0-9]*/fd/*"):
-            try:
-                if os.path.realpath(str(fd))==disk_real:
-                    raise VMError("Virtual disk is open by PID {0}; stop that process first".format(fd.parts[2]))
-            except (FileNotFoundError,PermissionError,IndexError):
-                continue
+        self._assert_disk_closed(active_disk)
         tool=shutil.which("qemu-img")
         if not tool: raise VMError("qemu-img is not installed")
         dest=self.vm_dir/(name+".qcow2")

@@ -19,10 +19,19 @@ def test_vm_read_status_and_operator_gated_stop(tmp_path,monkeypatch):
             assert json.loads(response.read())["disk_exists"] is False
         with urlopen(base+"/api/vm/log",timeout=3) as response:
             assert "log" in json.loads(response.read())
+        with urlopen(base+"/api/vm/snapshots",timeout=3) as response:
+            assert json.loads(response.read())["snapshots"] == []
         request=Request(base+"/api/vm/stop",data=b"{}",headers={
             "Content-Type":"application/json","Authorization":"Bearer test-token"},method="POST")
         with urlopen(request,timeout=3) as response:
             assert json.loads(response.read())["status"]=="stopped"
+        restore=Request(base+"/api/vm/restore",data=b'{"name":"checkpoint","confirmation":"wrong"}',headers={
+            "Content-Type":"application/json","Authorization":"Bearer test-token"},method="POST")
+        try:
+            urlopen(restore,timeout=3)
+            assert False,"restore must require exact confirmation"
+        except Exception as error:
+            assert getattr(error,"code",None)==400
         assert any(event["event"]=="vm_action" for event in Handler.store.list_audit())
     finally:
         server.shutdown(); server.server_close(); thread.join(timeout=2)
