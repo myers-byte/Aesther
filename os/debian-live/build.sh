@@ -31,20 +31,6 @@ if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
   echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
   exit 4
 fi
-# The Debian live-build binary syslinux stage also reads this host path.
-# Copy real files (not symlinks) here as well as into includes.chroot below.
-HOST_ISOLINUX="/root/isolinux"
-mkdir -p "$HOST_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
-for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
-  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
-  fi
-done
-test -s "$HOST_ISOLINUX/isolinux.bin"
-test -s "$HOST_ISOLINUX/vesamenu.c32"
 CHROOT_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
 mkdir -p "$CHROOT_ISOLINUX"
 install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
@@ -80,6 +66,23 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+# lb config may reset the live-build workspace and host bootloader staging.
+# Stage the host-side files only after configuration, immediately before build.
+# The Debian live-build binary syslinux stage also reads this host path.
+# Copy real files (not symlinks) here as well as into includes.chroot below.
+HOST_ISOLINUX="/root/isolinux"
+mkdir -p "$HOST_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
+  fi
+done
+test -s "$HOST_ISOLINUX/isolinux.bin"
+test -s "$HOST_ISOLINUX/vesamenu.c32"
+
 lb build
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
