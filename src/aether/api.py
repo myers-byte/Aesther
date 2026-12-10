@@ -1,6 +1,8 @@
 import hmac
 import json
+import mimetypes
 import os
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,urlsplit
 
@@ -94,6 +96,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
+
+        if path=="/stochastica" or path.startswith("/stochastica/"):
+            root=(Path(__file__).resolve().parents[2]/"stochastica").resolve()
+            relative=path[len("/stochastica"):].lstrip("/") or "index.html"
+            target=(root/relative).resolve()
+            if target!=root and root not in target.parents:
+                return self.send_json(404,{"error":"not found"})
+            if target.is_dir(): target=target/"index.html"
+            if not target.is_file():
+                return self.send_json(404,{"error":"not found"})
+            body=target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type",(mimetypes.guess_type(str(target))[0] or "application/octet-stream"))
+            self.send_header("Content-Length",str(len(body)))
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'")
+            self.send_header("Permissions-Policy","microphone=(self), camera=(self), accelerometer=(self), gyroscope=(self)")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path=="/":
             body=UI_FILE.read_bytes()
             self.send_response(200)

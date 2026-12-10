@@ -1,0 +1,1140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>STOCHASTICA-Ω v6 // CONVERGENCE</title>
+<style>
+:root{color-scheme:light;--bg:#e9eef2;--p:#ffffff;--p2:#f3f6f8;--brd:#c7d2dc;--fg:#0f1a24;--dim:#5b6a7a;--acc:#087f6d;--accbg:#dff3ef;--ok:#127a43;--warn:#9a6200;--bad:#c0263f;--vio:#6a4bd0;--cv:#f6f9fb;--grid:#d9e2ea;--code:#0b5d50}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#04060a;--p:#0b0f16;--p2:#0e141d;--brd:#1a2332;--fg:#dfe7f0;--dim:#6d7c90;--acc:#35e0c0;--accbg:#0e2a24;--ok:#3ddc84;--warn:#ffc857;--bad:#ff5470;--vio:#a78bfa;--cv:#000;--grid:#141c28;--code:#9ff0d8}}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:12px/1.45 ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;display:flex;flex-direction:column;overflow:hidden}
+header{padding:6px 10px calc(6px) 10px;padding-top:max(6px,env(safe-area-inset-top));background:var(--p);border-bottom:1px solid var(--brd);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header h1{font-size:13px;letter-spacing:.14em;color:var(--acc);font-weight:700}
+#leds{font-size:9px;color:var(--dim);display:flex;flex-wrap:wrap;gap:2px 6px}
+#leds span{white-space:nowrap}
+.led{width:7px;height:7px;border-radius:50%;background:var(--grid);display:inline-block;margin-left:2px;vertical-align:middle}
+.led.on{background:var(--ok);box-shadow:0 0 5px var(--ok)}.led.w{background:var(--warn);box-shadow:0 0 5px var(--warn)}.led.b{background:var(--bad);box-shadow:0 0 5px var(--bad)}
+#clk{margin-left:auto;font-size:10px;color:var(--dim)}
+nav{display:flex;overflow-x:auto;background:var(--p);border-bottom:1px solid var(--brd);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);font:inherit;font-size:11px;padding:9px 11px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--acc);border-color:var(--acc)}
+main{flex:1;overflow-y:auto;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+section{display:none;max-width:860px;margin:0 auto}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}
+.g{background:var(--p);border:1px solid var(--brd);border-radius:5px;padding:4px 5px;min-width:0}
+.g .t{color:var(--dim);font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g .v{font-size:12px;color:var(--acc);font-variant-numeric:tabular-nums}
+.card{background:var(--p);border:1px solid var(--brd);border-radius:8px;padding:8px;margin-bottom:7px}
+.card h2{font-size:11px;font-weight:700;color:var(--fg);margin-bottom:2px}
+.card p.hint{color:var(--dim);font-size:10px;margin-bottom:5px}
+canvas{display:block;width:100%;height:72px;background:var(--cv);border:1px solid var(--brd);border-radius:4px;margin-top:4px}
+canvas.tall{height:110px}
+.row{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+button.act{background:var(--accbg);border:1px solid var(--acc);color:var(--acc);font:inherit;font-size:11px;padding:8px 9px;border-radius:6px;min-height:36px;cursor:pointer}
+button.act:active{background:var(--acc);color:var(--p)}
+button.act.q{background:var(--p2);border-color:var(--brd);color:var(--fg)}
+button.act[aria-pressed=true]{background:var(--acc);color:var(--p)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+select,input,textarea{background:var(--p2);border:1px solid var(--brd);color:var(--fg);font:inherit;padding:6px;border-radius:6px;width:100%;margin:2px 0}
+label.ck{display:inline-flex;align-items:center;gap:4px;color:var(--dim);margin-right:8px}label.ck input{width:auto;margin:0}
+textarea{height:58px;resize:vertical}
+pre{background:var(--cv);border:1px solid var(--brd);border-radius:6px;padding:6px;font-size:10px;color:var(--code);white-space:pre-wrap;word-break:break-word;max-height:170px;overflow-y:auto;margin-top:5px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.vio{color:var(--vio)}.k{color:var(--dim)}
+.out{font-size:11px;margin-top:4px;color:var(--dim)}
+@media (max-width:420px){.grid{grid-template-columns:repeat(4,1fr)}.g .v{font-size:11px}}
+@media (prefers-reduced-motion:reduce){.led{box-shadow:none!important}}
+</style></head><body>
+<header><h1>STOCHASTICA-Ω v6</h1>
+<div id="leds">
+<span>CLK<i class="led" id="sClk"></i></span><span>IMU<i class="led" id="sImu"></i></span><span>MIC<i class="led" id="sMic"></i></span><span>TCH<i class="led" id="sTch"></i></span><span>CAM<i class="led" id="sCam"></i></span><span>MAG<i class="led" id="sMag"></i></span><span>AW<i class="led" id="sAw"></i></span><span>RES<i class="led" id="sRes"></i></span><span>POOL<i class="led" id="sPool"></i></span><span>WL<i class="led" id="sWl"></i></span><span>AUT<i class="led" id="sAut"></i></span><span>GOV<i class="led" id="sGov"></i></span><span>LDG<i class="led" id="sLdg"></i></span>
+</div><span id="clk"></span></header>
+<nav role="tablist">
+<button role="tab" data-t="cock" aria-selected="true">Cockpit</button><button role="tab" data-t="res">Reservoir</button><button role="tab" data-t="bank">Bank</button><button role="tab" data-t="link">Link</button><button role="tab" data-t="auto">Autonomy</button><button role="tab" data-t="evid">Evidence</button><button role="tab" data-t="mem">Memory</button><button role="tab" data-t="test">Test</button>
+</nav>
+<main>
+<!-- COCKPIT -->
+<section id="t-cock" class="on">
+<div class="grid">
+<div class="g"><div class="t">credited bits</div><div class="v" id="gPool">0</div></div>
+<div class="g"><div class="t">rate b/s</div><div class="v" id="gRate">0</div></div>
+<div class="g"><div class="t">H̄ bits/byte</div><div class="v" id="gH">—</div></div>
+<div class="g"><div class="t">BPM (conf)</div><div class="v" id="gHR">—</div></div>
+<div class="g"><div class="t">err/σ</div><div class="v" id="gErr">—</div></div>
+<div class="g"><div class="t">grip</div><div class="v" id="gGrip">—</div></div>
+<div class="g"><div class="t">divergence</div><div class="v" id="gDiv">—</div></div>
+<div class="g"><div class="t">scene</div><div class="v" id="gScene">—</div></div>
+<div class="g"><div class="t">proximity</div><div class="v" id="gProx">—</div></div>
+<div class="g"><div class="t">perm-ent</div><div class="v" id="gPerm">—</div></div>
+<div class="g"><div class="t">self-anom</div><div class="v" id="gSelf">—</div></div>
+<div class="g"><div class="t">frame jitter ms</div><div class="v" id="gJit">—</div></div>
+</div>
+<div class="card"><h2>Live spectrum and drive</h2><p class="hint">Goertzel bins 250 Hz–21.5 kHz (log), then the 20 Hz drive signal.</p><canvas id="cSpec"></canvas><canvas id="cLive"></canvas></div>
+<div class="card"><h2>Sensors and entropy sources</h2><p class="hint">Each source runs SP 800-90B repetition-count and adaptive-proportion tests continuously. Min-entropy is the 90B most-common-value estimate.</p>
+<div class="row"><button class="act" id="bSens">Enable mic + motion</button><button class="act q" id="bCam">Enable camera</button></div>
+<pre id="srcOut">sources idle</pre></div>
+<div class="card"><h2>Sentinel and classifiers</h2><p class="hint">Hold each pose for 3 s while it records. Baseline needs ~6 s of running data.</p>
+<div class="row"><button class="act q" id="bBase">Record baseline</button><button class="act q" id="bArm" aria-pressed="false">Arm sentinel</button><button class="act q" id="bGripOwn">Grip: in hand</button><button class="act q" id="bGripTab">Grip: on table</button><button class="act q" id="bScA">Scene A</button><button class="act q" id="bScB">Scene B</button></div></div>
+<div class="card"><h2>Vault</h2><p class="hint">Gated release checks the evidence policy. Only a SHA-256 fingerprint of released material is sealed to the ledger.</p>
+<select id="keyMode"><option value="hybrid">Hybrid: pool ⊕ OS CSPRNG via SHA-256</option><option value="pure">Pure: pool only (needs 256 credited bits)</option></select>
+<div class="row"><button class="act" id="bKeyG">Release gated key</button><button class="act q" id="bKey">Release key</button><button class="act q" id="bOtp">6-digit OTP</button></div><pre id="vaultOut">—</pre></div>
+<div class="card"><h2>System log</h2><pre id="sysLog"></pre></div>
+</section>
+<!-- RESERVOIR -->
+<section id="t-res">
+<div class="card"><h2>Architecture</h2>
+<select id="arch"><option value="esn">Sparse ESN</option><option value="delay">Delay-line (time-multiplexed)</option><option value="deep">Deep ESN (2 layers)</option></select>
+<input id="pP" value='{"N":120,"radius":0.95,"leak":1,"inScale":0.5}' aria-label="Parameters JSON">
+<div class="row"><button class="act" id="bBuild">Build</button></div><div id="archInfo" class="out"></div></div>
+<div class="card"><h2>Certification</h2><p class="hint">Held-out R² capacities, Benettin exponent on a weight-sharing clone, participation-ratio rank.</p>
+<div class="row"><button class="act" id="bESP">ESP</button><button class="act" id="bMC">Memory curve</button><button class="act" id="bNL">Nonlinear capacity</button><button class="act" id="bLyap">Lyapunov λ</button><button class="act" id="bKQ">Effective rank</button></div>
+<canvas id="cMCv"></canvas><div id="certOut" class="out">—</div></div>
+<div class="card"><h2>Benchmarks and tuning</h2>
+<div class="row"><button class="act" id="bNarma">NARMA-10</button><button class="act" id="bParity">Parity-3</button><button class="act" id="bForce">True FORCE</button></div>
+<select id="tuneObj"><option value="mc">Tune for memory capacity</option><option value="narma">Tune for NARMA-10</option></select>
+<div class="row"><button class="act" id="bTune">Auto-tune</button></div>
+<canvas id="cForce"></canvas><div id="benchOut" class="out">—</div></div>
+<div class="card"><h2>Live drive</h2>
+<select id="drive"><option value="narma">NARMA-10 (predict y)</option><option value="white">White (forecast u — control, expect NMSE≈1)</option><option value="mic">Microphone RMS (forecast)</option><option value="vib">Accelerometer (forecast)</option></select>
+<div class="row"><button class="act" id="bLive" aria-pressed="false">Start live prediction</button><button class="act q" id="bExpM">Export model JSON</button><button class="act q" id="bExpC">Export deployable C</button></div>
+<div id="liveOut" class="out">—</div><canvas id="cHeat"></canvas><canvas id="cPCA"></canvas></div>
+</section>
+<!-- BANK -->
+<section id="t-bank">
+<div class="grid">
+<div class="g"><div class="t">bank dim</div><div class="v" id="bDim">0</div></div>
+<div class="g"><div class="t">MMAC/s</div><div class="v" id="bFlops">0</div></div>
+<div class="g"><div class="t">live MC (k1–5)</div><div class="v" id="bMC">—</div></div>
+<div class="g"><div class="t">live NL-MC</div><div class="v" id="bNl">—</div></div>
+<div class="g"><div class="t">live λ</div><div class="v" id="bLam">—</div></div>
+<div class="g"><div class="t">state entropy</div><div class="v" id="bSE">—</div></div>
+<div class="g"><div class="t">gain μ</div><div class="v" id="bGain">—</div></div>
+<div class="g"><div class="t">regime</div><div class="v" id="bReg">—</div></div>
+</div>
+<div class="card"><h2>Channels and encoding</h2>
+<label class="ck"><input type="checkbox" id="chSyn" checked>synth</label><label class="ck"><input type="checkbox" id="chMic">mic</label><label class="ck"><input type="checkbox" id="chVib" checked>vibration</label><label class="ck"><input type="checkbox" id="chTch">touch</label><label class="ck"><input type="checkbox" id="chUla">ultrasound</label>
+<select id="enc"><option value="raw">Raw scalar</option><option value="spike">Delta-spike events</option><option value="band">Band envelopes (mic, ultrasound)</option></select>
+<select id="synSel"><option value="white">Synth: white</option><option value="narma">Synth: NARMA-10</option></select>
+<input id="pN" value='{"N":48,"radius":0.9,"leak":0.5}' aria-label="Per-channel ESN JSON">
+<div class="row"><button class="act" id="bBank">Build bank</button><button class="act q" id="bPlast" aria-pressed="true">Homeostatic gain on</button><button class="act q" id="bTap" aria-pressed="false">State tap off</button></div>
+<div id="bankInfo" class="out">—</div>
+<canvas id="cMC2"></canvas><canvas id="cBank"></canvas><canvas id="cCoh"></canvas></div>
+<div class="card"><h2>Forecast and regimes</h2>
+<select id="hTarget"><option value="narmaY">Target: NARMA y (needs synth NARMA)</option><option value="vib">Target: vibration</option><option value="mic">Target: mic RMS</option><option value="syn">Target: synth u (control)</option></select>
+<div class="row"><button class="act" id="bPred">Forecast h = 1 / 5 / 10</button><button class="act q" id="bCalA">Learn regime A</button><button class="act q" id="bCalB">Learn regime B</button><button class="act q" id="bCalC">Learn regime C</button></div><div id="outInfo" class="out">—</div></div>
+<div class="card"><h2>Acoustic transfer fingerprint</h2><p class="hint">Plays 8 tones (14–21.5 kHz) and keeps only pair-orderings that were stable across all 5 enrollments. It identifies this speaker→mic path in this spot; it is not a silicon PUF.</p>
+<div class="row"><button class="act" id="bPufE">Enroll ×5</button><button class="act" id="bPufV">Verify</button></div><div id="pufOut" class="out">—</div></div>
+</section>
+<!-- LINK -->
+<section id="t-link">
+<div class="grid">
+<div class="g"><div class="t">BER reservoir</div><div class="v" id="lBerR">—</div></div>
+<div class="g"><div class="t">BER energy</div><div class="v" id="lBerE">—</div></div>
+<div class="g"><div class="t">sync offset</div><div class="v" id="lOff">—</div></div>
+<div class="g"><div class="t">bits decoded</div><div class="v" id="lN">0</div></div>
+</div>
+<div class="card"><h2>Binary-FSK loopback: reservoir vs energy detector</h2><p class="hint">1200/1800 Hz, 60 ms symbols. The first 3 bursts calibrate latency and the readout; later bursts are scored against a matched energy detector on the same audio.</p>
+<div class="row"><button class="act" id="bDec" aria-pressed="false">Start FSK loopback</button></div><pre id="decOut">—</pre></div>
+<div class="card"><h2>Acoustic beacon (8-FSK, RF-silent)</h2><p class="hint">650 Hz preamble, then 3-bit symbols on 850–2250 Hz with CRC-8. Sends your callsign and the ledger root prefix.</p>
+<input id="call" value="SENZYO" maxlength="6" aria-label="Callsign">
+<div class="row"><button class="act" id="bMeshRx" aria-pressed="false">Listen</button><button class="act" id="bBeacon">Send beacon</button><button class="act q" id="bAutoB" aria-pressed="false">Auto-send every 20 s</button></div><pre id="pLog">—</pre></div>
+</section>
+<!-- AUTONOMY -->
+<section id="t-auto">
+<div class="card"><h2>Meta-controller</h2><p class="hint">Bounded policies: pool escrow, calm re-baseline, self-anomaly, chrono watch, entropy guard, probe governor. Every act is sealed; this button is the kill switch.</p>
+<div class="row"><button class="act" id="bAuto" aria-pressed="false">Autonomy off</button></div><pre id="aLog">—</pre></div>
+<div class="card"><h2>Rules</h2><p class="hint">IF metric op value [AND|OR …] [FOR n] THEN action. Metrics: div grip err prox perm pool jit hr rate self ber scene. Actions: buzz seal arm disarm beacon rebaseline.</p>
+<textarea id="rules">IF div>3 AND grip<0 FOR 2 THEN buzz
+IF perm>0.95 AND pool>4000 THEN seal
+IF scene==B THEN disarm</textarea>
+<div class="row"><button class="act q" id="bRules">Commit rules</button></div><div id="ruleOut" class="out">—</div></div>
+<div class="card"><h2>Chaos drill</h2><p class="hint">Proves which monitor catches which fault, including one the min-entropy estimator alone misses.</p>
+<div class="row"><button class="act q" id="chStuck">Stuck IMU</button><button class="act q" id="chSilent">Silent mic</button><button class="act q" id="chReplay">Counter replay on clock</button></div><div id="chaosOut" class="out">—</div></div>
+</section>
+<!-- EVIDENCE -->
+<section id="t-evid">
+<div class="card"><h2>Release policy</h2><textarea id="pol">{"grip":0.4,"div":2.5,"pool":512,"scene":"*"}</textarea><div class="row"><button class="act q" id="bPol">Commit policy</button></div></div>
+<div class="card"><h2>Ledger</h2><p class="hint">SHA-256 hash chain, ECDSA P-256 signatures (full, verifiable), RFC 6962 Merkle root. Public keys ship in the export so anyone can verify offline.</p>
+<div class="row"><button class="act q" id="bVer">Verify ledger</button><button class="act q" id="bExp">Export bundle</button><button class="act q" id="bStego">Hide root in PNG</button><button class="act q" id="bStegoV">Check PNG</button></div>
+<input type="file" id="fStego" accept="image/png" hidden><pre id="ledOut">—</pre></div>
+</section>
+<!-- MEMORY -->
+<section id="t-mem">
+<div class="card"><h2>Memory fabric</h2><div class="row"><button class="act q" id="bMem">Refresh</button><button class="act q" id="bPurgeEp">Purge episodic</button><button class="act q" id="bSnap">Snapshot semantic</button></div><pre id="memOut">—</pre></div>
+<div class="card"><h2>Case-based recall</h2><pre id="cbrOut">No alarm cases yet.</pre></div>
+</section>
+<!-- TEST -->
+<section id="t-test">
+<div class="card"><h2>Verification harness</h2><p class="hint">Unit battery (same code verified under Node before shipping) plus live runtime checks.</p><div class="row"><button class="act" id="bTest">Run full self-test</button></div><pre id="tst">—</pre></div>
+</section>
+</main>
+<script>
+/* ============================================================
+   STOCHASTICA-Ω v6 CORE — pure, DOM-free, unit-tested in Node
+   ============================================================ */
+const CORE = (() => {
+'use strict';
+/* ---------- PRNG / util ---------- */
+const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = r => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+const mean = a => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s / (a.length || 1); };
+const hex = b => { const a = b instanceof Uint8Array ? b : new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16); return s; };
+const unhex = h => { const o = new Uint8Array(h.length >> 1); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; };
+
+/* O(1) ring buffer (replaces Array.push/shift, which was O(n) per byte) */
+class Ring {
+  constructor(cap, T = Uint8Array) { this.b = new T(cap); this.cap = cap; this.h = 0; this.n = 0; }
+  push(v) { this.b[(this.h + this.n) % this.cap] = v; if (this.n < this.cap) this.n++; else this.h = (this.h + 1) % this.cap; }
+  at(i) { return this.b[(this.h + i) % this.cap]; }
+  take(k) { if (this.n < k) return null; const o = new this.b.constructor(k);
+    for (let i = 0; i < k; i++) o[i] = this.b[(this.h + i) % this.cap]; this.h = (this.h + k) % this.cap; this.n -= k; return o; }
+  last(k) { k = Math.min(k, this.n); const o = new this.b.constructor(k); for (let i = 0; i < k; i++) o[i] = this.at(this.n - k + i); return o; }
+  clear() { this.h = 0; this.n = 0; }
+}
+
+/* ---------- linear algebra: Cholesky ridge (no explicit inverse) ---------- */
+function cholesky(A, n) {
+  const L = new Float64Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const Lj = j * n; let s = A[Lj + j];
+    for (let k = 0; k < j; k++) s -= L[Lj + k] * L[Lj + k];
+    if (!(s > 1e-14)) return null;
+    const d = Math.sqrt(s); L[Lj + j] = d;
+    for (let i = j + 1; i < n; i++) { const Li = i * n; let t = A[Li + j];
+      for (let k = 0; k < j; k++) t -= L[Li + k] * L[Lj + k]; L[Li + j] = t / d; }
+  }
+  return L;
+}
+function cholSolve(L, n, B, m) {
+  for (let c = 0; c < m; c++) {
+    for (let i = 0; i < n; i++) { let s = B[i * m + c]; const Li = i * n; for (let k = 0; k < i; k++) s -= L[Li + k] * B[k * m + c]; B[i * m + c] = s / L[Li + i]; }
+    for (let i = n - 1; i >= 0; i--) { let s = B[i * m + c]; for (let k = i + 1; k < n; k++) s -= L[k * n + i] * B[k * m + c]; B[i * m + c] = s / L[i * n + i]; }
+  }
+  return B;
+}
+/* ridge regression, single or multi-target, optional bias. One Gram matrix serves all targets. */
+function ridge(X, Y, lam = 1e-4, bias = true) {
+  const n = X.length; if (!n) return null;
+  const d0 = X[0].length, d = d0 + (bias ? 1 : 0), multi = typeof Y[0] !== 'number', m = multi ? Y[0].length : 1;
+  const G = new Float64Array(d * d), B = new Float64Array(d * m), x = new Float64Array(d);
+  for (let r = 0; r < n; r++) {
+    const xr = X[r]; for (let i = 0; i < d0; i++) x[i] = xr[i]; if (bias) x[d0] = 1;
+    const yr = Y[r];
+    for (let i = 0; i < d; i++) { const xi = x[i]; if (xi === 0) continue; const gi = i * d;
+      for (let j = i; j < d; j++) G[gi + j] += xi * x[j];
+      if (multi) for (let c = 0; c < m; c++) B[i * m + c] += xi * yr[c]; else B[i] += xi * yr; }
+  }
+  for (let i = 0; i < d; i++) { for (let j = 0; j < i; j++) G[i * d + j] = G[j * d + i]; G[i * d + i] += lam + 1e-10; }
+  let L = cholesky(G, d);
+  if (!L) { for (let i = 0; i < d; i++) G[i * d + i] += 1e-3 * (1 + G[i * d + i]); L = cholesky(G, d); if (!L) return null; }
+  const W = cholSolve(L, d, B, m);
+  return { W, d0, d, m, bias,
+    predict(xv, c = 0) { let s = bias ? W[d0 * m + c] : 0; for (let i = 0; i < d0; i++) s += W[i * m + c] * xv[i]; return s; },
+    weights(c = 0) { const w = new Float64Array(d); for (let i = 0; i < d; i++) w[i] = W[i * m + c]; return w; } };
+}
+function nmse(y, p) { const mu = mean(y); let a = 0, b = 0; for (let i = 0; i < y.length; i++) { a += (y[i] - p[i]) ** 2; b += (y[i] - mu) ** 2; } return a / (b || 1e-12); }
+function corr2(y, p) { const my = mean(y), mp = mean(p); let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < y.length; i++) { const a = y[i] - my, b = p[i] - mp; sxy += a * b; sxx += a * a; syy += b * b; }
+  return sxx > 0 && syy > 0 ? (sxy * sxy) / (sxx * syy) : 0; }
+
+/* RLS with forgetting + windup guard */
+class RLS {
+  constructor(d, lam = 0.995, delta = 100) { this.d = d; this.lam = lam; this.delta = delta; this.w = new Float64Array(d); this.Px = new Float64Array(d); this.reset(); }
+  reset() { const d = this.d; this.P = new Float64Array(d * d); for (let i = 0; i < d; i++) this.P[i * d + i] = this.delta; this.n = 0; }
+  predict(x) { let s = 0; for (let i = 0; i < this.d; i++) s += this.w[i] * x[i]; return s; }
+  update(x, y) {
+    const d = this.d, P = this.P, Px = this.Px; let xPx = 0;
+    for (let i = 0; i < d; i++) { let s = 0; const pi = i * d; for (let j = 0; j < d; j++) s += P[pi + j] * x[j]; Px[i] = s; xPx += x[i] * s; }
+    const den = this.lam + xPx, e = y - this.predict(x), il = 1 / this.lam;
+    for (let i = 0; i < d; i++) { const ki = Px[i] / den; this.w[i] += ki * e; const pi = i * d; for (let j = 0; j < d; j++) P[pi + j] = (P[pi + j] - ki * Px[j]) * il; }
+    if (++this.n % 400 === 0) { let tr = 0; for (let i = 0; i < d; i++) tr += P[i * d + i]; if (!isFinite(tr) || tr > 1e6 * d) { const w = this.w; this.reset(); this.w = w; } }
+    return e;
+  }
+}
+
+/* ---------- reservoirs ---------- */
+class ESN {
+  constructor(o = {}) {
+    const N = this.N = o.N || 100; this.kind = 'esn';
+    this.leak = o.leak ?? 0.3; this.inDim = o.inDim || 1; this.inScale = o.inScale ?? 1; this.fbDim = o.fb ? 1 : 0; this.fbScale = o.fbScale ?? 1;
+    this.seed = o.seed ?? 11; this.density = o.density ?? Math.min(1, 10 / N); this.gain = 1;
+    const r = mulberry32(this.seed), ptr = [0], idx = [], val = [];
+    for (let i = 0; i < N; i++) { let c = 0; for (let j = 0; j < N; j++) if (r() < this.density) { idx.push(j); val.push(r() * 2 - 1); c++; }
+      if (!c) { idx.push((r() * N) | 0); val.push(r() * 2 - 1); } ptr.push(idx.length); }
+    this.ptr = Int32Array.from(ptr); this.idx = Int32Array.from(idx); this.val = Float64Array.from(val);
+    this.Win = new Float64Array(N * this.inDim); for (let i = 0; i < this.Win.length; i++) this.Win[i] = r() * 2 - 1;
+    this.Wfb = new Float64Array(N); for (let i = 0; i < N; i++) this.Wfb[i] = r() * 2 - 1;
+    this.bias = new Float64Array(N); const bs = o.biasScale ?? 0.1; for (let i = 0; i < N; i++) this.bias[i] = (r() * 2 - 1) * bs;
+    const rho = ESN.spectralRadius(this), target = o.radius ?? 0.9, f = target / (rho || 1);
+    for (let k = 0; k < this.val.length; k++) this.val[k] *= f;
+    this.radius = target; this.x = new Float64Array(N); this._nx = new Float64Array(N);
+  }
+  /* geometric-mean growth of power iteration: converges to |λmax| even for complex dominant pairs */
+  static spectralRadius(e) {
+    const N = e.N, r = mulberry32(3); let v = new Float64Array(N), w = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = r() - 0.5;
+    let acc = 0, cnt = 0;
+    for (let it = 0; it < 200; it++) {
+      for (let i = 0; i < N; i++) { let s = 0; for (let k = e.ptr[i]; k < e.ptr[i + 1]; k++) s += e.val[k] * v[e.idx[k]]; w[i] = s; }
+      let n = 0; for (let i = 0; i < N; i++) n += w[i] * w[i]; n = Math.sqrt(n); if (n === 0) return 0;
+      for (let i = 0; i < N; i++) v[i] = w[i] / n; if (it >= 80) { acc += Math.log(n); cnt++; }
+    }
+    return Math.exp(acc / cnt);
+  }
+  step(u, fb = 0) {
+    const N = this.N, x = this.x, nx = this._nx, a = this.leak, g = this.inScale * this.gain, D = this.inDim, num = typeof u === 'number';
+    for (let i = 0; i < N; i++) {
+      let s = this.bias[i];
+      for (let k = this.ptr[i]; k < this.ptr[i + 1]; k++) s += this.val[k] * x[this.idx[k]];
+      if (num) s += this.Win[i * D] * u * g; else for (let j = 0; j < D; j++) s += this.Win[i * D + j] * (u[j] || 0) * g;
+      if (this.fbDim) s += this.Wfb[i] * fb * this.fbScale;
+      nx[i] = (1 - a) * x[i] + a * Math.tanh(s);
+    }
+    this._nx = x; this.x = nx; return nx;
+  }
+  state() { return this.x; }
+  setState(v) { this.x.set(v); }
+  reset() { this.x.fill(0); }
+  clone() { const c = Object.create(ESN.prototype); Object.assign(c, this); c.x = Float64Array.from(this.x); c._nx = new Float64Array(this.N); return c; }
+  get params() { return { N: this.N, radius: this.radius, leak: this.leak, inScale: this.inScale, density: +this.density.toFixed(3), seed: this.seed }; }
+  exportC(name = 'res') { /* deployable: sparse CSR reservoir + input weights + bias */
+    const f = a => Array.from(a, v => (+v).toPrecision(7)).join(',');
+    return `#define ${name.toUpperCase()}_N ${this.N}\n#define ${name.toUpperCase()}_IN ${this.inDim}\n#define ${name.toUpperCase()}_NNZ ${this.val.length}\n` +
+      `static const float ${name}_leak=${this.leak}f, ${name}_inscale=${this.inScale * this.gain}f;\n` +
+      `static const int ${name}_ptr[${this.ptr.length}]={${Array.from(this.ptr).join(',')}};\n` +
+      `static const int ${name}_idx[${this.idx.length}]={${Array.from(this.idx).join(',')}};\n` +
+      `static const float ${name}_val[${this.val.length}]={${f(this.val)}};\n` +
+      `static const float ${name}_win[${this.Win.length}]={${f(this.Win)}};\n` +
+      `static const float ${name}_bias[${this.N}]={${f(this.bias)}};\n` +
+      `static void ${name}_step(float*x,float*nx,const float*u){for(int i=0;i<${this.N};i++){float s=${name}_bias[i];` +
+      `for(int k=${name}_ptr[i];k<${name}_ptr[i+1];k++)s+=${name}_val[k]*x[${name}_idx[k]];` +
+      `for(int j=0;j<${this.inDim};j++)s+=${name}_win[i*${this.inDim}+j]*u[j]*${name}_inscale;` +
+      `nx[i]=(1.0f-${name}_leak)*x[i]+${name}_leak*tanhf(s);}for(int i=0;i<${this.N};i++)x[i]=nx[i];}\n`;
+  }
+}
+/* Appeltant-style time-multiplexed delay reservoir: every input sample is held for one
+   full delay period and drives ALL θ virtual nodes (v5 only updated one node per sample). */
+class DelayRes {
+  constructor(o = {}) {
+    this.kind = 'delay'; this.N = this.th = o.th || 100; this.sig = o.sig ?? 0.5; this.eta = o.eta ?? 0.9; this.inScale = o.inScale ?? 1;
+    const r = mulberry32(o.seed ?? 7); this.mask = new Float64Array(this.th); for (let i = 0; i < this.th; i++) this.mask[i] = r() * 2 - 1;
+    this.x = new Float64Array(this.th); this.prev = new Float64Array(this.th);
+  }
+  step(u) { const th = this.th, p = this.prev; p.set(this.x); let nb = p[th - 1];
+    for (let k = 0; k < th; k++) { const v = (1 - this.sig) * nb + this.sig * Math.tanh(this.eta * p[k] + this.mask[k] * u * this.inScale); this.x[k] = v; nb = v; }
+    return this.x; }
+  state() { return this.x; } setState(v) { this.x.set(v); } reset() { this.x.fill(0); }
+  clone() { const c = Object.create(DelayRes.prototype); Object.assign(c, this); c.x = Float64Array.from(this.x); c.prev = new Float64Array(this.th); return c; }
+  get params() { return { th: this.th, sig: this.sig, eta: this.eta, inScale: this.inScale }; }
+}
+/* Deep ESN: layer-2 now receives a proper N×N input matrix (v5 reused one row for all neurons) */
+class DeepESN {
+  constructor(o = {}) { const N = o.N || 80; this.kind = 'deep';
+    this.l1 = new ESN({ ...o, N, seed: 11 }); this.l2 = new ESN({ ...o, N, inDim: N, inScale: o.inScale2 ?? 0.6, seed: 23 });
+    this.N = 2 * N; this.out = new Float64Array(this.N); }
+  step(u) { const a = this.l1.step(u); const b = this.l2.step(a); this.out.set(a); this.out.set(b, this.l1.N); return this.out; }
+  state() { return this.out; }
+  setState(v) { this.l1.setState(v.subarray(0, this.l1.N)); this.l2.setState(v.subarray(this.l1.N)); this.out.set(v); }
+  reset() { this.l1.reset(); this.l2.reset(); this.out.fill(0); }
+  clone() { const c = Object.create(DeepESN.prototype); c.kind = 'deep'; c.l1 = this.l1.clone(); c.l2 = this.l2.clone(); c.N = this.N; c.out = Float64Array.from(this.out); return c; }
+  get params() { return { N: this.l1.N, radius: this.l1.radius, leak: this.l1.leak, inScale: this.l1.inScale }; }
+}
+function makeRes(kind, p = {}) { return kind === 'delay' ? new DelayRes(p) : kind === 'deep' ? new DeepESN(p) : new ESN(p); }
+
+/* ---------- signal generators ---------- */
+const white = (seed, amp = 1) => { const r = mulberry32(seed); return () => (r() * 2 - 1) * amp; };
+/* Correct NARMA-10: y(t+1)=0.3y(t)+0.05y(t)Σ_{i=0..9}y(t-i)+1.5u(t-9)u(t)+0.1 ; g.y holds y(t+1) */
+function narma10(seed) {
+  const r = mulberry32(seed), uh = new Float64Array(10), yh = new Float64Array(10);
+  const g = () => { const ut = r() * 0.5; uh.copyWithin(1, 0, 9); uh[0] = ut;
+    let s = 0; for (let i = 0; i < 10; i++) s += yh[i];
+    let yn = 0.3 * yh[0] + 0.05 * yh[0] * s + 1.5 * uh[9] * uh[0] + 0.1;
+    if (!isFinite(yn) || Math.abs(yn) > 5) { yh.fill(0); yn = 0.1; }
+    yh.copyWithin(1, 0, 9); yh[0] = yn; g.y = yn; return ut; };
+  g.y = 0; return g;
+}
+function collect(res, gen, n, wash = 200) {
+  res.reset(); for (let i = 0; i < wash; i++) res.step(gen());
+  const S = [], U = [], Y = [];
+  for (let t = 0; t < n; t++) { const u = gen(); res.step(u); S.push(Float64Array.from(res.state())); U.push(u); if (gen.y !== undefined) Y.push(gen.y); }
+  return { S, U, Y };
+}
+
+/* ---------- certification & benchmarks ---------- */
+/* Memory capacity: x(t) → u(t−k), held-out R². (FULCRUM v2/v3 regressed x(t−k) → u(t): a forecast of
+   i.i.d. noise, so its "live MC" was structurally ≈0.) */
+function memoryCapacity(res, K = 20, seed = 21, nTr = 1200, nTe = 500) {
+  const tot = nTr + nTe + K, c = collect(res, white(seed), tot);
+  const X = [], Y = [];
+  for (let t = K; t < tot; t++) { X.push(c.S[t]); const y = new Float64Array(K); for (let k = 1; k <= K; k++) y[k - 1] = c.U[t - k]; Y.push(y); }
+  const m = ridge(X.slice(0, nTr), Y.slice(0, nTr), 1e-5 * nTr); if (!m) return { mc: 0, curve: new Array(K).fill(0) };
+  const curve = []; for (let k = 0; k < K; k++) { const yt = [], yp = []; for (let i = nTr; i < X.length; i++) { yt.push(Y[i][k]); yp.push(m.predict(X[i], k)); } curve.push(corr2(yt, yp)); }
+  return { mc: curve.reduce((a, b) => a + b, 0), curve };
+}
+function nonlinearCapacity(res, K = 6, seed = 22, nTr = 1200, nTe = 500) {
+  const tot = nTr + nTe + K + 1, c = collect(res, white(seed), tot), X = [], Y = [];
+  for (let t = K + 1; t < tot; t++) { X.push(c.S[t]); const y = new Float64Array(K); for (let k = 1; k <= K; k++) y[k - 1] = c.U[t - k] * c.U[t - k - 1]; Y.push(y); }
+  const m = ridge(X.slice(0, nTr), Y.slice(0, nTr), 1e-5 * nTr); if (!m) return { nl: 0, curve: [] };
+  const curve = []; for (let k = 0; k < K; k++) { const yt = [], yp = []; for (let i = nTr; i < X.length; i++) { yt.push(Y[i][k]); yp.push(m.predict(X[i], k)); } curve.push(corr2(yt, yp)); }
+  return { nl: curve.reduce((a, b) => a + b, 0), curve };
+}
+function espTest(res, steps = 600) {
+  const a = res.clone(), b = res.clone(), r = mulberry32(99), N = a.state().length, va = new Float64Array(N), vb = new Float64Array(N);
+  for (let i = 0; i < N; i++) { va[i] = gauss(r) * 0.5; vb[i] = gauss(r) * 0.5; } a.setState(va); b.setState(vb);
+  const g = white(9); let d0 = 0, dE = 0;
+  for (let i = 0; i < steps; i++) { const u = g(), sa = a.step(u), sb = b.step(u); let d = 0; for (let j = 0; j < N; j++) d += (sa[j] - sb[j]) ** 2; d = Math.sqrt(d); if (i === 0) d0 = d; dE = d; }
+  return dE / (d0 || 1);
+}
+/* Benettin largest conditional Lyapunov exponent on a true weight-sharing clone (v3 compared two different networks) */
+function lyapunov(res, steps = 800, wash = 200) {
+  const base = res.clone(); base.reset(); const g = white(13); for (let i = 0; i < wash; i++) base.step(g());
+  const pert = base.clone(), N = base.state().length, d0 = 1e-8, r = mulberry32(5), v = Float64Array.from(base.state());
+  let nn = 0; const dir = new Float64Array(N); for (let i = 0; i < N; i++) { dir[i] = gauss(r); nn += dir[i] ** 2; } nn = Math.sqrt(nn);
+  for (let i = 0; i < N; i++) v[i] += dir[i] / nn * d0; pert.setState(v);
+  let acc = 0;
+  for (let t = 0; t < steps; t++) { const u = g(), sb = base.step(u), sp = pert.step(u); let d = 0; for (let i = 0; i < N; i++) d += (sp[i] - sb[i]) ** 2; d = Math.sqrt(d) || 1e-300;
+    acc += Math.log(d / d0); const s = d0 / d; for (let i = 0; i < N; i++) v[i] = sb[i] + (sp[i] - sb[i]) * s; pert.setState(v); }
+  return acc / steps;
+}
+/* NARMA-10 regresses the system OUTPUT y (v5/FULCRUM regressed the input u → trivially near-zero NMSE) */
+function narmaBench(res, nTr = 2000, nTe = 1000) {
+  const a = collect(res, narma10(77), nTr), b = collect(res, narma10(78), nTe);
+  const m = ridge(a.S, a.Y, 1e-6 * nTr); if (!m) return { nmse: NaN };
+  return { nmse: nmse(b.Y, b.S.map(s => m.predict(s))), trainNmse: nmse(a.Y, a.S.map(s => m.predict(s))) };
+}
+function parity3(res, n = 1500, nTe = 500) {
+  const r = mulberry32(41), u = []; for (let i = 0; i < n + nTe + 200; i++) u.push(r() < 0.5 ? 1 : -1);
+  let k = 0; const gen = () => u[k++]; const c = collect(res, gen, n + nTe, 200), X = [], Y = [];
+  for (let t = 3; t < c.U.length; t++) { X.push(c.S[t]); Y.push(c.U[t - 1] * c.U[t - 2] * c.U[t - 3]); }
+  const m = ridge(X.slice(0, n), Y.slice(0, n), 1e-3 * n); let acc = 0, cnt = 0;
+  for (let i = n; i < X.length; i++) { cnt++; if ((m.predict(X[i]) > 0 ? 1 : -1) === Y[i]) acc++; } return acc / cnt;
+}
+function effRank(res, n = 500) {
+  const c = collect(res, white(31), n), N = c.S[0].length, mu = new Float64Array(N);
+  for (const s of c.S) for (let i = 0; i < N; i++) mu[i] += s[i] / n;
+  const C = new Float64Array(N * N);
+  for (const s of c.S) for (let i = 0; i < N; i++) { const a = s[i] - mu[i]; for (let j = i; j < N; j++) C[i * N + j] += a * (s[j] - mu[j]); }
+  let tr = 0, tr2 = 0; for (let i = 0; i < N; i++) { tr += C[i * N + i]; for (let j = i; j < N; j++) tr2 += (i === j ? 1 : 2) * C[i * N + j] ** 2; }
+  return tr * tr / (tr2 || 1);
+}
+/* True FORCE (Sussillo & Abbott 2009): chaotic network, output fed back, RLS on readout, then free-run test. */
+function force(o = {}) {
+  const N = o.N || 250, net = new ESN({ N, radius: o.g ?? 1.5, leak: o.leak ?? 0.15, inDim: 1, inScale: 0, fb: true, fbScale: 1, density: 0.1, seed: o.seed ?? 5, biasScale: 0 });
+  const r = mulberry32(9); for (let i = 0; i < N; i++) net.x[i] = (r() - 0.5);
+  const T1 = o.T1 ?? 100, T2 = o.T2 ?? 200, f = t => (Math.sin(2 * Math.PI * t / T1) + 0.5 * Math.sin(2 * Math.PI * t / T2)) * 0.8;
+  const w = new Float64Array(N), P = new Float64Array(N * N), Px = new Float64Array(N); for (let i = 0; i < N; i++) P[i * N + i] = 1;
+  const nTr = o.nTr ?? 8000, nTe = o.nTe ?? 1200; let z = 0, trErr = 0; const zs = [], fs = [];
+  for (let t = 0; t < nTr; t++) {
+    const x = net.step(0, z); z = 0; for (let i = 0; i < N; i++) z += w[i] * x[i];
+    if (t % 2 === 0) { let xPx = 0; for (let i = 0; i < N; i++) { let s = 0; const pi = i * N; for (let j = 0; j < N; j++) s += P[pi + j] * x[j]; Px[i] = s; xPx += x[i] * s; }
+      const den = 1 + xPx, e = z - f(t);
+      for (let i = 0; i < N; i++) { w[i] -= e * Px[i] / den; const ki = Px[i] / den, pi = i * N; for (let j = 0; j < N; j++) P[pi + j] -= ki * Px[j]; } }
+    if (t >= nTr - 500) trErr += (z - f(t)) ** 2;
+  }
+  const yt = [], yp = [];
+  for (let t = nTr; t < nTr + nTe; t++) { const x = net.step(0, z); z = 0; for (let i = 0; i < N; i++) z += w[i] * x[i]; yt.push(f(t)); yp.push(z); if (t < nTr + 300) { zs.push(z); fs.push(f(t)); } }
+  return { trainRmse: Math.sqrt(trErr / 500), freeNmse: nmse(yt, yp), zs, fs };
+}
+function autoTune(kind = 'esn', objective = 'mc', N = 80) {
+  const grid = kind === 'delay' ? { a: [0.2, 0.5, 0.8], b: [0.5, 0.9, 1.2], c: [0.3, 1] } : { a: [0.5, 0.8, 0.95, 1.1], b: [0.15, 0.3, 0.6, 1], c: [0.25, 1] };
+  let best = null; const table = [];
+  for (const a of grid.a) for (const b of grid.b) for (const c of grid.c) {
+    const p = kind === 'delay' ? { th: N, sig: a, eta: b, inScale: c } : { N, radius: a, leak: b, inScale: c };
+    const res = makeRes(kind, p);
+    const score = objective === 'narma' ? -narmaBench(res, 1200, 500).nmse : memoryCapacity(res, 15, 21, 800, 300).mc;
+    table.push({ p, score }); if (!best || score > best.score) best = { p, score };
+  }
+  return { best, table };
+}
+
+/* ---------- randomness statistics ---------- */
+function erfc(x) { const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+  const y = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? y : 2 - y; }
+function statSuite(bytes) {
+  const n = bytes.length * 8; let ones = 0; for (const b of bytes) { let v = b; while (v) { ones += v & 1; v >>= 1; } }
+  const bit = i => (bytes[i >> 3] >> (7 - (i & 7))) & 1;
+  const mono = erfc(Math.abs(2 * ones - n) / Math.sqrt(n) / Math.SQRT2), pi = ones / n;
+  let runs = 0; if (Math.abs(pi - 0.5) < 2 / Math.sqrt(n)) { let V = 1; for (let i = 1; i < n; i++) if (bit(i) !== bit(i - 1)) V++; runs = erfc(Math.abs(V - 2 * n * pi * (1 - pi)) / (2 * Math.sqrt(2 * n) * pi * (1 - pi))); }
+  const c2 = new Float64Array(4), c3 = new Float64Array(8); for (let i = 0; i < n - 2; i++) { const k2 = bit(i) * 2 + bit(i + 1); c2[k2]++; c3[k2 * 2 + bit(i + 2)]++; }
+  const phi = c => { const s = c.reduce((a, b) => a + b, 0); let o = 0; for (const v of c) if (v) o += v / s * Math.log(v / s); return o; };
+  const apen = phi(c2) - phi(c3);
+  const f = new Float64Array(256); for (const b of bytes) f[b]++; const E = bytes.length / 256; let chi = 0; for (const v of f) chi += (v - E) ** 2 / E;
+  const k = 255, zz = (Math.cbrt(chi / k) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k)), chiP = 0.5 * erfc(zz / Math.SQRT2);
+  let sxy = 0, sx = 0, sxx = 0; for (let i = 0; i < bytes.length; i++) { const a = bytes[i], b = bytes[(i + 1) % bytes.length]; sx += a; sxx += a * a; sxy += a * b; }
+  const L = bytes.length, ser = (L * sxy - sx * sx) / (L * sxx - sx * sx || 1);
+  return { mono, runs, apen, chiP, ser };
+}
+const judge = r => r.mono >= 0.01 && r.runs >= 0.01 && r.apen > 0.6 && r.apen < 0.79 && r.chiP >= 0.001 && Math.abs(r.ser) < 4 / Math.sqrt(2000);
+/* NIST SP 800-90B §6.3.1 most-common-value min-entropy estimate (bits per byte) */
+function mcv(buf) { const n = buf.length; if (n < 256) return 0; const f = new Uint32Array(256); for (let i = 0; i < n; i++) f[buf[i]]++;
+  let mx = 0; for (let i = 0; i < 256; i++) if (f[i] > mx) mx = f[i]; const p = mx / n, pu = Math.min(1, p + 2.576 * Math.sqrt(p * (1 - p) / (n - 1)));
+  return Math.max(0, -Math.log2(pu)); }
+/* smallest c with P(X ≥ c) ≤ α for X~Bin(n,p) */
+function critBinom(n, p, alpha) { const pmf = new Float64Array(n + 1), lp = Math.log(p), lq = Math.log1p(-p); let lc = 0;
+  for (let k = 0; k <= n; k++) { pmf[k] = Math.exp(lc + k * lp + (n - k) * lq); lc += Math.log((n - k) / (k + 1)); }
+  let tail = 0; for (let c = n; c >= 0; c--) { tail += pmf[c]; if (tail > alpha) return c + 1; } return 1; }
+/* SP 800-90B §4.4 continuous health tests: Repetition Count + Adaptive Proportion (W=512, α=2^-20) */
+class Health90B {
+  constructor(H = 1) { this.W = 512; this.setH(H); this.last = -1; this.rc = 0; this.wpos = 0; this.ref = 0; this.ac = 0; this.fails = { rct: 0, apt: 0 }; this.failAt = -1e9; }
+  setH(H) { H = Math.max(0.5, Math.min(8, H)); if (this.H && Math.abs(H - this.H) < 0.25) return; this.H = H; this.C = 1 + Math.ceil(20 / H); this.Capt = critBinom(this.W, Math.pow(2, -H), Math.pow(2, -20)); }
+  feed(b, now = 0) {
+    if (b === this.last) { if (++this.rc >= this.C) { this.fails.rct++; this.failAt = now; this.rc = 0; } } else { this.last = b; this.rc = 1; }
+    if (this.wpos === 0) { this.ref = b; this.ac = 1; } else if (b === this.ref) this.ac++;
+    if (++this.wpos === this.W) { if (this.ac >= this.Capt) { this.fails.apt++; this.failAt = now; } this.wpos = 0; }
+  }
+}
+
+/* ---------- acoustic codecs ---------- */
+function crc8(b) { let c = 0; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let j = 0; j < 8; j++) c = (c & 1) ? ((c >> 1) ^ 0x8C) : (c >> 1); } return c; }
+function frameBytes(payload) { const f = new Uint8Array(payload.length + 2); f[0] = payload.length; f.set(payload, 1); f[payload.length + 1] = crc8(payload); return f; }
+/* continuous 3-bit packing (v5 sent 3+3+2 bits but decoded 3+3+3 → every byte after the first was misaligned) */
+function packSyms(bytes) { const s = []; let acc = 0, nb = 0;
+  for (const b of bytes) { acc = (acc << 8) | b; nb += 8; while (nb >= 3) { nb -= 3; s.push((acc >> nb) & 7); } acc &= (1 << nb) - 1; }
+  if (nb) s.push((acc << (3 - nb)) & 7); return s; }
+function unpackSyms(syms, nBytes) { const o = new Uint8Array(nBytes); let acc = 0, nb = 0, k = 0;
+  for (const v of syms) { acc = (acc << 3) | v; nb += 3; if (nb >= 8 && k < nBytes) { nb -= 8; o[k++] = (acc >> nb) & 255; acc &= (1 << nb) - 1; } }
+  return k === nBytes ? o : null; }
+const symsFor = nBytes => Math.ceil(nBytes * 8 / 3);
+/* Slot-synchronous 8-FSK beacon receiver: preamble falling edge → fixed symbol grid */
+class BeaconRx {
+  constructor(o = {}) { this.sym = o.sym ?? 0.06; this.tone = o.tone ?? 0.045; this.gap = o.gap ?? 0.05; this.reset(); this.floor = 1e-4; }
+  reset() { this.st = 0; this.preT = 0; this.peak = 0; this.slots = []; this.need = 0; this.lastT = 0; }
+  frame(t, ePre, eS) {
+    const dt = this.lastT ? Math.min(0.05, t - this.lastT) : 0; this.lastT = t; let mx = 0; for (const v of eS) if (v > mx) mx = v;
+    if (this.st === 0) {
+      if (ePre < this.floor * 4) this.floor = this.floor * 0.98 + ePre * 0.02;
+      if (ePre > Math.max(1e-3, this.floor * 8) && ePre > 2 * mx) { this.preT += dt; this.peak = Math.max(this.peak, ePre); if (this.preT > 0.2) this.st = 1; }
+      else { this.preT = 0; this.peak = 0; }
+    } else if (this.st === 1) {
+      this.peak = Math.max(this.peak, ePre);
+      if (ePre < this.peak * 0.3) { this.t0 = t - 0.003 + this.gap; this.st = 2; this.slots = []; this.need = symsFor(1); }
+      else if ((this.preT += dt) > 1) this.reset();
+    } else {
+      const rel = t - this.t0, k = Math.floor(rel / this.sym), ph = rel - k * this.sym;
+      if (k >= 0 && ph > 0.008 && ph < this.tone - 0.004) { if (!this.slots[k]) this.slots[k] = new Float64Array(8); for (let i = 0; i < 8; i++) this.slots[k][i] += eS[i]; }
+      const done = Math.floor((rel - this.tone) / this.sym) + 1;
+      if (done >= 3 && this.need === symsFor(1)) { const b = unpackSyms(this.decSyms(3), 1); if (!b || b[0] < 1 || b[0] > 60) { this.reset(); return { err: 'len' }; } this.need = symsFor(b[0] + 2); }
+      if (done >= this.need && this.need > symsFor(1)) {
+        const syms = this.decSyms(this.need); this.reset();
+        const len = unpackSyms(syms.slice(0, 3), 1)[0], fr = unpackSyms(syms, len + 2); if (!fr) return { err: 'short' };
+        const pl = fr.slice(1, 1 + len); return crc8(pl) === fr[1 + len] ? { payload: pl } : { err: 'crc' };
+      }
+      if (rel > 8) this.reset();
+    }
+    return null;
+  }
+  decSyms(n) { const o = []; for (let k = 0; k < n; k++) { const a = this.slots[k]; let b = 0; if (a) for (let i = 1; i < 8; i++) if (a[i] > a[b]) b = i; o.push(b); } return o; }
+}
+
+/* ---------- binary-FSK decoder: reservoir vs matched energy detector ---------- */
+class FSKDecoder {
+  constructor(o = {}) { this.sym = o.sym ?? 0.06; this.calNeed = o.calNeed ?? 3; this.res = new ESN({ N: o.N ?? 48, radius: 0.7, leak: 0.6, inDim: 2, inScale: 1.5, seed: 77 });
+    this.frames = []; this.txs = []; this.cal = []; this.model = null; this.off = null; this.offE = null; this.peak = 1e-9;
+    this.offs = []; for (let o2 = 0; o2 <= 0.4001; o2 += 0.005) this.offs.push(o2); this.bits = { r: 0, e: 0, n: 0 }; this.calAcc = null; }
+  frame(t, e0, e1) { const s = e0 + e1 + 1e-12; this.peak = Math.max(s, this.peak * 0.9995); const d = (e1 - e0) / s, lv = 2 * s / this.peak - 1;
+    const x = this.res.step([d, lv]); this.frames.push({ t, x: Float32Array.from(x), d }); while (this.frames.length && this.frames[0].t < t - 8) this.frames.shift(); }
+  tx(start, bits) { this.txs.push({ start, bits }); }
+  near(t) { const F = this.frames; let lo = 0, hi = F.length - 1; if (hi < 0) return null; while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].t < t) lo = m + 1; else hi = m; } return F[lo]; }
+  sample(tx) { return this.offs.map(o => tx.bits.map((b, i) => { const f = this.near(tx.start + (i + 0.75) * this.sym + o); return f ? { x: f.x, d: f.d, y: b ? 1 : -1 } : null; })); }
+  poll(now) {
+    const out = [];
+    while (this.txs.length && now > this.txs[0].start + this.txs[0].bits.length * this.sym + 0.5) {
+      const tx = this.txs.shift(), S = this.sample(tx);
+      if (!this.model) { this.cal.push(S); if (this.cal.length >= this.calNeed) out.push({ cal: this.calibrate() }); }
+      else { let er = 0, ee = 0, n = 0; const so = S[this.off], se = S[this.offE];
+        for (let i = 0; i < tx.bits.length; i++) { if (!so[i] || !se[i]) continue; n++; if ((this.model.predict(so[i].x) > 0 ? 1 : -1) !== so[i].y) er++; if ((se[i].d > 0 ? 1 : -1) !== se[i].y) ee++; }
+        this.bits.r += er; this.bits.e += ee; this.bits.n += n; out.push({ berR: er / (n || 1), berE: ee / (n || 1) }); }
+    }
+    return out;
+  }
+  calibrate() {
+    let best = -1, bo = 0, bestE = -1, boE = 0;
+    for (let oi = 0; oi < this.offs.length; oi++) {
+      const folds = this.cal.map(c => c[oi].filter(Boolean)); let hit = 0, tot = 0, hitE = 0, totE = 0;
+      for (let f = 0; f < folds.length; f++) { const tr = folds.filter((_, j) => j !== f).flat(); if (tr.length < 20) continue;
+        const m = ridge(tr.map(s => s.x), tr.map(s => s.y), 1e-1); if (!m) continue;
+        for (const s of folds[f]) { tot++; if ((m.predict(s.x) > 0 ? 1 : -1) === s.y) hit++; } }
+      for (const s of folds.flat()) { totE++; if ((s.d > 0 ? 1 : -1) === s.y) hitE++; }
+      if (tot && hit / tot > best) { best = hit / tot; bo = oi; } if (totE && hitE / totE > bestE) { bestE = hitE / totE; boE = oi; }
+    }
+    const all = this.cal.map(c => c[bo].filter(Boolean)).flat(); this.model = ridge(all.map(s => s.x), all.map(s => s.y), 1e-1);
+    this.off = bo; this.offE = boE; this.calAcc = { res: best, energy: bestE, offMs: this.offs[bo] * 1000, offEms: this.offs[boE] * 1000 }; return this.calAcc;
+  }
+}
+
+/* ---------- acoustic transfer fingerprint (gain-invariant pairwise-order bits + reliability mask) ---------- */
+function orderBits(v) { const b = []; for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) b.push(v[i] > v[j] ? 1 : 0); return b; }
+function fpEnroll(caps, margin = 0.15) { const n = caps[0].length, mu = new Float64Array(n);
+  for (const c of caps) for (let i = 0; i < n; i++) mu[i] += Math.log(c[i] + 1e-9) / caps.length;
+  const ref = [], mask = []; let k = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const bit = mu[i] > mu[j] ? 1 : 0; ref.push(bit);
+    mask.push(Math.abs(mu[i] - mu[j]) > margin && caps.every(c => (c[i] > c[j] ? 1 : 0) === bit) ? 1 : 0); k++; }
+  return { ref, mask, stable: mask.reduce((a, b) => a + b, 0), total: k }; }
+function fpVerify(en, cap) { const b = orderBits(cap); let hd = 0, n = 0; for (let i = 0; i < b.length; i++) if (en.mask[i]) { n++; if (b[i] !== en.ref[i]) hd++; } return { hd, n, match: n ? 1 - hd / n : 0 }; }
+
+/* ---------- SHA-256 hash chain + RFC 6962 Merkle tree ---------- */
+const subtle = () => globalThis.crypto.subtle;
+const enc = s => new TextEncoder().encode(s);
+async function sha256(data) { return new Uint8Array(await subtle().digest('SHA-256', typeof data === 'string' ? enc(data) : data)); }
+const cat = (...a) => { const n = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(n); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; };
+async function leafHash(hx) { return hex(await sha256(cat(Uint8Array.of(0), unhex(hx)))); }
+async function nodeHash(a, b) { return hex(await sha256(cat(Uint8Array.of(1), unhex(a), unhex(b)))); }
+async function merkleLevels(leavesHex) {
+  if (!leavesHex.length) return [[]];
+  let lv = await Promise.all(leavesHex.map(leafHash)); const levels = [lv];
+  while (lv.length > 1) { const nx = []; for (let i = 0; i < lv.length; i += 2) nx.push(i + 1 < lv.length ? await nodeHash(lv[i], lv[i + 1]) : lv[i]); levels.push(nx); lv = nx; }
+  return levels;
+}
+function merkleProof(levels, idx) { const p = []; for (let l = 0; l < levels.length - 1; l++) { const lv = levels[l], sib = idx ^ 1; if (sib < lv.length) p.push({ h: lv[sib], side: idx & 1 ? 'L' : 'R' }); idx >>= 1; } return p; }
+async function merkleVerify(leafHex, proof, root) { let h = await leafHash(leafHex); for (const s of proof) h = s.side === 'L' ? await nodeHash(s.h, h) : await nodeHash(h, s.h); return h === root; }
+function canon(o) { return JSON.stringify(o, Object.keys(o).sort()); }
+
+/* ---------- simulators (shared by Node tests + in-app self-test) ---------- */
+function simFSK(dec, nTx = 6, seed = 3, lat = 0.12, snr = 8) {
+  const r = mulberry32(seed), fr = 256 / 48000; let t = 0, e0 = 0, e1 = 0, rv0 = 0, rv1 = 0; const sym = dec.sym, res = [];
+  for (let k = 0; k < nTx; k++) {
+    const bits = []; for (let i = 0; i < 24; i++) bits.push(r() < 0.5 ? 0 : 1); const start = t + 0.05; dec.tx(start, bits);
+    const end = start + bits.length * sym + 0.7;
+    for (; t < end; t += fr) {
+      const rel = t - start - lat, i = Math.floor(rel / sym), on = i >= 0 && i < bits.length && rel - i * sym < sym - 0.005;
+      const a0 = on && !bits[i] ? 1 : 0, a1 = on && bits[i] ? 1 : 0; rv0 = rv0 * 0.86 + a0 * 0.35; rv1 = rv1 * 0.86 + a1 * 0.35;
+      e0 = e0 * 0.5 + (a0 + rv1 * 0.5 + rv0) * 0.5; e1 = e1 * 0.5 + (a1 + rv0 * 0.5 + rv1) * 0.5;
+      dec.frame(t, Math.max(0, e0 + gauss(r) / snr) + 0.01, Math.max(0, e1 + gauss(r) / snr) + 0.01);
+      for (const o of dec.poll(t)) res.push(o);
+    }
+  }
+  return res;
+}
+function simBeacon(payload, seed = 4, lat = 0.09, noise = 0.05) {
+  const r = mulberry32(seed), rx = new BeaconRx(), syms = packSyms(frameBytes(payload)), fr = 256 / 48000, t0 = 0.3;
+  let out = null;
+  for (let t = 0; t < t0 + 0.35 + syms.length * 0.06 + 1; t += fr) {
+    const rel = t - lat - t0, pre = rel >= 0 && rel < 0.30 ? 1 : 0, ds = rel - 0.35, k = Math.floor(ds / 0.06), on = k >= 0 && k < syms.length && ds - k * 0.06 < 0.045;
+    const eS = new Array(8).fill(0).map((_, i) => Math.abs(gauss(r)) * noise + (on && syms[k] === i ? 1 : 0));
+    const o = rx.frame(t, pre + Math.abs(gauss(r)) * noise, eS); if (o) { out = o; break; }
+  }
+  return out;
+}
+
+/* ---------- self-test battery ---------- */
+async function selfTests() {
+  const T = []; const t = (name, ok, detail = '') => T.push({ name, ok: !!ok, detail });
+  { const r = mulberry32(1), X = [], Y = []; for (let i = 0; i < 300; i++) { const x = [r(), r(), r()]; X.push(x); Y.push(2 * x[0] - 3 * x[1] + 0.5 * x[2] + 1); }
+    const m = ridge(X, Y, 1e-9), w = m.weights(); t('ridge recovers known weights', Math.abs(w[0] - 2) < 1e-4 && Math.abs(w[3] - 1) < 1e-4, w.slice(0, 4).map(v => v.toFixed(3)).join(',')); }
+  { const r = mulberry32(2), q = new RLS(4, 1); for (let i = 0; i < 400; i++) { const x = [r(), r(), r(), 1]; q.update(x, 3 * x[0] - x[1] + 0.2); } t('RLS converges', Math.abs(q.w[0] - 3) < 1e-3, q.w[0].toFixed(4)); }
+  { const e = new ESN({ N: 100, radius: 0.9 }); const rho = ESN.spectralRadius(e); t('spectral radius scaled', Math.abs(rho - 0.9) < 0.03, rho.toFixed(3)); }
+  { const e = new ESN({ N: 100, radius: 0.9 }), c = espTest(e); t('ESP contraction < 1e-3', c < 1e-3, c.toExponential(2)); }
+  { const e = new ESN({ N: 100, radius: 0.9, leak: 1, inScale: 0.5 }), m = memoryCapacity(e); t('ESN MC ≥ 8', m.mc >= 8, m.mc.toFixed(2)); }
+  { const e = new DelayRes({ th: 100 }), m = memoryCapacity(e); t('delay-res MC ≥ 3', m.mc >= 3, m.mc.toFixed(2)); }
+  { const e = new ESN({ N: 100, radius: 0.9, leak: 1, inScale: 0.5 }), l = lyapunov(e); t('λ < 0 (echo state)', l < 0, l.toFixed(3)); }
+  { const e = new ESN({ N: 100, radius: 0.95, leak: 1, inScale: 0.5 }), b = narmaBench(e); t('NARMA-10 NMSE < 0.5 (target = y)', b.nmse < 0.5, b.nmse.toFixed(3)); }
+  { const d = new DeepESN({ N: 60 }), c = espTest(d); t('deep-ESN ESP', c < 1e-2, c.toExponential(2)); }
+  { const pl = enc('{"c":"SENZYO","r":"0123abcd"}'), fr = frameBytes(pl), back = unpackSyms(packSyms(fr), fr.length);
+    t('3-bit symbol pack/unpack round-trip', back && back.every((v, i) => v === fr[i]), packSyms(fr).length + ' syms'); }
+  { const pl = enc('{"c":"NODE7","r":"9f00aa11"}'), o = simBeacon(pl); t('beacon RX decodes simulated channel', o && o.payload && new TextDecoder().decode(o.payload) === '{"c":"NODE7","r":"9f00aa11"}', o ? (o.err || 'ok') : 'none'); }
+  { const d = new FSKDecoder(), res = simFSK(d), live = res.filter(o => o.berR !== undefined);
+    const br = d.bits.r / (d.bits.n || 1), be = d.bits.e / (d.bits.n || 1);
+    t('FSK decoder calibrates + decodes', d.model && br < 0.1, `BER res ${(br * 100).toFixed(1)}% vs energy ${(be * 100).toFixed(1)}%, off ${d.calAcc && d.calAcc.offMs.toFixed(0)}ms`); }
+  { const h = new Health90B(4); for (let i = 0; i < 40; i++) h.feed(42); t('90B RCT trips on stuck source', h.fails.rct > 0, 'C=' + h.C); }
+  { const h = new Health90B(8); t('90B APT cutoff (H=8,W=512) = 13', h.Capt === 13, 'C_apt=' + h.Capt); }
+  { const b = new Uint8Array(4000); globalThis.crypto.getRandomValues(b); const s = statSuite(b); t('stat suite accepts CSPRNG', judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} ApEn ${s.apen.toFixed(3)} χ² ${s.chiP.toFixed(2)}`); }
+  { const b = new Uint8Array(4000); for (let i = 0; i < b.length; i++) b[i] = i & 0xff; t('stat suite rejects counter', !judge(statSuite(b))); }
+  { const leaves = []; for (let i = 0; i < 7; i++) leaves.push(hex(await sha256('rec' + i))); const L = await merkleLevels(leaves), root = L[L.length - 1][0];
+    let all = true; for (let i = 0; i < 7; i++) all = all && await merkleVerify(leaves[i], merkleProof(L, i), root);
+    const bad = await merkleVerify(leaves[2], merkleProof(L, 3), root); t('Merkle proofs (RFC 6962, odd count)', all && !bad, root.slice(0, 16)); }
+  { const r = mulberry32(8), base = [1, 0.7, 0.4, 0.9, 0.2, 0.55, 0.3, 0.8], cap = () => base.map(v => v * (0.8 + 0.4 * r()) * (1 + 0.05 * gauss(r)));
+    const caps = [0, 1, 2, 3, 4].map(() => { const g = 0.5 + r(); return cap().map(v => v * g); }); const en = fpEnroll(caps), v = fpVerify(en, cap());
+    t('fingerprint gain-invariant bits', v.match >= 0.9 && en.stable >= 10, `${en.stable}/${en.total} stable, match ${(v.match * 100).toFixed(0)}%`); }
+  { const f = force(); t('true FORCE free-run (feedback, no teacher)', f.freeNmse < 0.05, `train RMSE ${f.trainRmse.toFixed(4)}, free NMSE ${f.freeNmse.toFixed(4)}`); }
+  return T;
+}
+
+return { mulberry32, gauss, mean, hex, unhex, Ring, ridge, nmse, corr2, RLS, ESN, DelayRes, DeepESN, makeRes, white, narma10, collect,
+  memoryCapacity, nonlinearCapacity, espTest, lyapunov, narmaBench, parity3, effRank, force, autoTune, erfc, statSuite, judge, mcv, critBinom, Health90B,
+  crc8, frameBytes, packSyms, unpackSyms, symsFor, BeaconRx, FSKDecoder, orderBits, fpEnroll, fpVerify, sha256, merkleLevels, merkleProof, merkleVerify, canon, cat, enc,
+  simFSK, simBeacon, selfTests };
+})();
+
+
+</script>
+<script>
+'use strict';
+const C = CORE, $ = id => document.getElementById(id), now = () => performance.now();
+const ts = () => new Date().toLocaleTimeString().slice(0, 8);
+function logTo(id, m, max = 400) { const e = $(id); if (!e) return; if (e.textContent === '—' || e.dataset.fresh !== '1') { e.textContent = ''; e.dataset.fresh = '1'; }
+  e.textContent += '[' + ts() + '] ' + m + '\n'; const lines = e.textContent.split('\n'); if (lines.length > max) e.textContent = lines.slice(-max).join('\n'); e.scrollTop = 1e9; }
+const L = m => logTo('sysLog', m), LA = m => logTo('aLog', m), LG = m => logTo('ledOut', m);
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const setLed = (id, c) => { const e = $(id); if (e) e.className = 'led' + (c ? ' ' + c : ''); };
+const toggle = (btn, on, a, b) => { btn.setAttribute('aria-pressed', on); btn.textContent = on ? a : b; };
+const download = (name, data, type = 'application/json') => { const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(new Blob([data], { type })); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+/* run heavy synchronous work after the button repaints */
+function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = 'working…';
+  setTimeout(async () => { try { await fn(); } catch (e) { L('ERROR ' + btn.id + ': ' + e.message); } btn.disabled = false; btn.textContent = t; }, 30); }
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let COL = {}; const readCols = () => { COL = { acc: css('--acc'), ok: css('--ok'), warn: css('--warn'), bad: css('--bad'), vio: css('--vio'), dim: css('--dim'), grid: css('--grid'), cv: css('--cv'), fg: css('--fg') }; };
+readCols(); matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', readCols);
+function ctx(id) { const c = $(id); const w = c.clientWidth | 0, h = c.clientHeight | 0; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.clearRect(0, 0, w, h); return { x, w, h }; }
+function bars(id, vals, max = 1, labels) { const { x, w, h } = ctx(id); const n = vals.length, bw = w / n;
+  vals.forEach((v, i) => { const f = Math.max(0, Math.min(1, v / max)); x.fillStyle = f > 0.66 ? COL.acc : f > 0.33 ? COL.warn : COL.vio; x.fillRect(i * bw + 1, h - f * (h - 4), bw - 2, f * (h - 4)); });
+  if (labels) { x.fillStyle = COL.dim; x.font = '9px monospace'; x.fillText(labels, 4, 10); } }
+function lines(id, series, lo, hi) { const { x, w, h } = ctx(id); let mn = lo, mx = hi;
+  if (mn === undefined) { mn = Infinity; mx = -Infinity; for (const s of series) for (const v of s.d) { if (v < mn) mn = v; if (v > mx) mx = v; } if (mx - mn < 1e-9) { mx += 1; mn -= 1; } }
+  for (const s of series) { x.strokeStyle = s.c; x.lineWidth = 1.3; x.beginPath(); s.d.forEach((v, i) => { const px = i / Math.max(1, s.d.length - 1) * w, py = h - 3 - (v - mn) / (mx - mn) * (h - 6); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); } }
+
+/* ---------- storage: artifact window.storage → OPFS → memory (never localStorage) ---------- */
+const Store = { mem: {}, readFailed: false, backend: 'memory',
+  async init() { if (window.storage && window.storage.get) this.backend = 'artifact'; else if (navigator.storage && navigator.storage.getDirectory) { try { this.dir = await navigator.storage.getDirectory(); this.backend = 'opfs'; } catch (e) {} } },
+  async get(k) { try { if (this.backend === 'artifact') { const r = await window.storage.get(k, false); return JSON.parse(r.value); }
+      if (this.backend === 'opfs') { const h = await this.dir.getFileHandle(k + '.json'); return JSON.parse(await (await h.getFile()).text()); } }
+    catch (e) { if (e && e.code === 'read_failed') { this.readFailed = true; L('storage read failed — saving disabled so existing data is not overwritten'); } }
+    return this.mem[k] ?? null; },
+  async set(k, v) { this.mem[k] = v; if (this.readFailed) return; const s = JSON.stringify(v);
+    try { if (this.backend === 'artifact') await window.storage.set(k, s, false);
+      else if (this.backend === 'opfs') { const h = await this.dir.getFileHandle(k + '.json', { create: true }), w = await h.createWritable(); await w.write(s); await w.close(); } } catch (e) {} } };
+
+/* ---------- ledger: hash chain + ECDSA P-256 + RFC 6962 Merkle ---------- */
+const LED = { recs: [], keys: {}, kid: null, priv: null, levels: [[]], root: '—', roots: [], seq: 0, policy: { grip: 0.4, div: 2.5, pool: 512, scene: '*' } };
+let sealQ = Promise.resolve(), persistT = 0, merkT = 0;
+LED.ready = (async () => {
+  await Store.init();
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.publicKey), pub = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+  LED.priv = kp.privateKey; LED.kid = C.hex(await C.sha256(C.canon(pub))).slice(0, 16);
+  const s = await Store.get('stoch6-state');
+  if (s) { LED.recs = s.recs || []; LED.keys = s.keys || {}; LED.policy = s.policy || LED.policy; LED.roots = s.roots || []; LED.seq = LED.recs.length ? LED.recs[LED.recs.length - 1].i + 1 : 0; }
+  LED.keys[LED.kid] = pub; $('pol').value = JSON.stringify(LED.policy);
+  L(`ledger ready: ${LED.recs.length} records, signing key ${LED.kid}, storage=${Store.backend}`); scheduleMerkle();
+})();
+function persist() { clearTimeout(persistT); persistT = setTimeout(() => Store.set('stoch6-state', { recs: LED.recs, keys: LED.keys, policy: LED.policy, roots: LED.roots.slice(-50) }), 800); }
+async function merkleNow() { clearTimeout(merkT); LED.levels = await C.merkleLevels(LED.recs.map(r => r.sha));
+  const top = LED.levels[LED.levels.length - 1]; const nr = top && top[0] ? top[0] : '—'; if (nr !== LED.root && nr !== '—') { LED.roots.push(nr); if (LED.roots.length > 50) LED.roots.shift(); } LED.root = nr; setLed('sLdg', 'on'); }
+function scheduleMerkle() { clearTimeout(merkT); merkT = setTimeout(merkleNow, 500); }
+function seal(kind, payload = '') {
+  sealQ = sealQ.then(async () => { await LED.ready;
+    const prev = LED.recs.length ? LED.recs[LED.recs.length - 1].sha : '0'.repeat(64);
+    const body = { i: LED.seq++, ts: new Date().toISOString(), kind, payload: String(payload).slice(0, 240), prev, kid: LED.kid };
+    const sha = C.hex(await C.sha256(C.canon(body)));
+    const sig = C.hex(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, LED.priv, C.unhex(sha)));
+    const rec = { ...body, sha, sig }; LED.recs.push(rec); if (LED.recs.length > 2000) LED.recs.shift(); scheduleMerkle(); persist(); return rec;
+  }).catch(e => { L('seal error: ' + e.message); return null; });
+  return sealQ;
+}
+async function verifyLedger() { const keyObj = {}; let ok = 0, bad = [], chain = 0;
+  for (const [kid, jwk] of Object.entries(LED.keys)) keyObj[kid] = await crypto.subtle.importKey('jwk', { ...jwk, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  for (let i = 0; i < LED.recs.length; i++) { const r = LED.recs[i], { sha, sig, ...body } = r;
+    const h = C.hex(await C.sha256(C.canon(body))); const k = keyObj[r.kid];
+    const sv = k ? await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, C.unhex(sig), C.unhex(sha)) : false;
+    const link = i === 0 || r.prev === LED.recs[i - 1].sha; if (link) chain++;
+    if (h === sha && sv && link) ok++; else bad.push(`#${r.i}${h !== sha ? ' hash' : ''}${!sv ? ' sig' : ''}${!link ? ' link' : ''}`); }
+  return { ok, n: LED.recs.length, chain, bad, keys: Object.keys(keyObj).length }; }
+
+/* ---------- entropy engine ---------- */
+const SRC = {}; ['clk', 'imu', 'mic', 'tch', 'cam', 'mag', 'rsv'].forEach(k => SRC[k] = { ring: new C.Ring(4096), hp: new C.Health90B(1), h: 0, last: 0, status: 'OFF', credit: k === 'rsv' ? 0 : 1, credited: 0 });
+const POOL = new C.Ring(32768); let credited = 0, rateEma = 0, lastHarvest = now(), chaos = { imu: 0, mic: 0, replay: 0 };
+function push(k, b) { const s = SRC[k], t = now(); b &= 255; s.ring.push(b); s.hp.feed(b, t); s.last = t; }
+function srcStatus(k) { const s = SRC[k], t = now(); if (!s.last) return 'OFF'; if (t - s.last > 3000) return 'STALE'; if (t - s.hp.failAt < 3000) return 'FAIL-90B';
+  if (k === 'mic' && AUD.rms < 1e-5) return 'SILENT'; return 'LIVE'; }
+let WK = null; const wq = new Map(); let wid = 0;
+try { WK = new Worker(URL.createObjectURL(new Blob(['self.onmessage=async e=>{const d=e.data;const h=await crypto.subtle.digest("SHA-256",d.b);self.postMessage({id:d.id,h},[h])}'], { type: 'text/javascript' })));
+  WK.onmessage = e => { const f = wq.get(e.data.id); if (f) { wq.delete(e.data.id); f(new Uint8Array(e.data.h)); } }; WK.onerror = () => { WK = null; }; } catch (e) { WK = null; }
+/* fixed: v5 never put the bytes or the id into the message, so the worker hashed `undefined` and the pool never filled */
+function hashOff(u8) { return new Promise(res => { const main = () => crypto.subtle.digest('SHA-256', u8).then(h => res(new Uint8Array(h)));
+  if (!WK) return main(); const id = ++wid; wq.set(id, res); const buf = u8.slice().buffer;
+  try { WK.postMessage({ id, b: buf }, [buf]); } catch (e) { wq.delete(id); WK = null; return main(); }
+  setTimeout(() => { if (wq.has(id)) { wq.delete(id); WK = null; main(); } }, 1500); }); }
+setInterval(() => { let em = 0; const t = now();
+  for (const k in SRC) { const s = SRC[k], st = s.status = srcStatus(k), led = $('s' + k[0].toUpperCase() + k.slice(1));
+    if (led) setLed(led.id, st === 'LIVE' ? 'on' : st === 'OFF' ? '' : st === 'STALE' ? '' : 'w');
+    if (st !== 'LIVE' || s.ring.n < 512) continue;
+    s.h = C.mcv(s.ring.last(2048)); s.hp.setH(s.h); if (s.h < 0.08) continue;
+    const need = Math.ceil(320 / s.h); if (need > 4000 || s.ring.n < need) continue;
+    const blk = s.ring.take(need); const cr = 256 * s.credit; em += cr;
+    hashOff(blk).then(d => { for (const v of d) POOL.push(v); credited = Math.min(credited + cr, POOL.n * 8); s.credited += cr; }); }
+  const dt = (t - lastHarvest) / 1000; lastHarvest = t; rateEma = rateEma * 0.8 + (em / dt) * 0.2;
+  $('gPool').textContent = credited; $('gRate').textContent = rateEma.toFixed(0);
+  const hs = Object.values(SRC).filter(s => s.status === 'LIVE' && s.h > 0); $('gH').textContent = hs.length ? C.mean(hs.map(s => s.h)).toFixed(2) : '—';
+  setLed('sPool', credited >= 512 ? 'on' : credited > 0 ? 'w' : '');
+  $('srcOut').textContent = Object.entries(SRC).map(([k, s]) => `${k.padEnd(4)} ${s.status.padEnd(9)} H=${s.h.toFixed(2)} RCT/APT fails ${s.hp.fails.rct}/${s.hp.fails.apt} cutoffs ${s.hp.C}/${s.hp.Capt} credited ${s.credited}${s.credit ? '' : ' (no credit: deterministic)'}`).join('\n'); }, 250);
+function drain(bits) { const n = bits >> 3; if (credited < bits || POOL.n < n) return null; credited -= bits; return POOL.take(n); }
+
+/* clock jitter + frame jitter */
+const jitSer = []; let jfLast = 0;
+(function jf() { requestAnimationFrame(jf); let p = now(); for (let i = 0; i < 64; i++) { const t = now(); push('clk', (((t - p) * 1e6) | 0) & 255); p = t; }
+  if (now() < chaos.replay) for (let i = 0; i < 64; i++) push('clk', (chaos.ctr = ((chaos.ctr || 0) + 1) & 255));
+  const n = now(); if (jfLast) { jitSer.push(n - jfLast); if (jitSer.length > 60) jitSer.shift(); } jfLast = n; })();
+addEventListener('pointermove', e => { push('tch', (e.timeStamp * 1000) | 0); TCH.v = (e.movementY || 0) * 0.1; }, { passive: true });
+const TCH = { v: 0 };
+
+/* ---------- motion ---------- */
+const IMU = { buf: [], last: 0, on: false };
+function onMotion(e) { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; IMU.on = true;
+  if (now() < chaos.imu) { push('imu', 42); push('imu', 42); push('imu', 42); IMU.buf.push(9.81); }
+  else { push('imu', (a.x * 1000) | 0); push('imu', (a.y * 1000) | 0); push('imu', (a.z * 1000) | 0); IMU.buf.push(Math.hypot(a.x, a.y, a.z)); }
+  if (IMU.buf.length > 256) IMU.buf.shift(); IMU.last = IMU.buf[IMU.buf.length - 1] - 9.81; }
+addEventListener('devicemotion', onMotion, { passive: true });
+try { if (window.Magnetometer) { const mg = new Magnetometer({ frequency: 5 }); mg.onreading = () => { push('mag', (mg.x * 100) | 0); push('mag', (mg.z * 100) | 0); }; mg.start(); } } catch (e) {}
+
+/* ---------- audio: one worklet, 21 phasor-Goertzel bins every 256 samples ---------- */
+const FREQS = [250, 500, 1200, 1800, 650, 850, 1050, 1250, 1450, 1650, 1850, 2050, 2250, 14000, 15000, 16000, 17000, 18500, 19500, 20500, 21500];
+const BI = { bank: [0, 1, 2, 3], f0: 2, f1: 3, pre: 4, sym: [5, 6, 7, 8, 9, 10, 11, 12], pf: [13, 14, 15, 16, 17, 18, 19, 20], ultra: [17, 18, 19, 20] };
+const BEACON_F = [850, 1050, 1250, 1450, 1650, 1850, 2050, 2250];
+const AUD = { ctx: null, src: null, stream: null, on: false, aw: false, rms: 0, e: new Float32Array(FREQS.length), t: 0, listeners: [], starting: null };
+const AWSRC = `class G extends AudioWorkletProcessor{constructor(o){super();const F=o.processorOptions.F;this.K=F.length;this.cw=new Float64Array(this.K);this.sw=new Float64Array(this.K);
+this.c=new Float64Array(this.K).fill(1);this.s=new Float64Array(this.K);this.re=new Float64Array(this.K);this.im=new Float64Array(this.K);
+for(let k=0;k<this.K;k++){const w=2*Math.PI*F[k]/sampleRate;this.cw[k]=Math.cos(w);this.sw[k]=Math.sin(w);}this.n=0;this.acc=0;this.ent=[];}
+process(inp){const ch=inp[0]&&inp[0][0];if(!ch)return true;const K=this.K;
+for(let i=0;i<ch.length;i++){const x=ch[i];this.acc+=x*x;if(this.ent.length<32&&(i&3)===0)this.ent.push(((x*32768)|0)&255);
+for(let k=0;k<K;k++){const c=this.c[k],s=this.s[k];this.re[k]+=x*c;this.im[k]+=x*s;this.c[k]=c*this.cw[k]-s*this.sw[k];this.s[k]=c*this.sw[k]+s*this.cw[k];}}
+this.n+=ch.length;if(this.n>=256){const e=new Float32Array(K);for(let k=0;k<K;k++){e[k]=2*Math.hypot(this.re[k],this.im[k])/this.n;this.re[k]=0;this.im[k]=0;
+const m=Math.hypot(this.c[k],this.s[k]);this.c[k]/=m;this.s[k]/=m;}
+this.port.postMessage({t:currentTime,rms:Math.sqrt(this.acc/this.n),e,ent:this.ent});this.n=0;this.acc=0;this.ent=[];}return true}}
+registerProcessor('goertzel6',G);`;
+function onFrame(d) { if (now() < chaos.mic) { AUD.rms = 0; AUD.e.fill(0); } else { AUD.rms = d.rms; AUD.e = d.e; for (const b of d.ent) push('mic', b); }
+  AUD.t = d.t; for (const f of AUD.listeners) f(AUD); }
+async function initAudio() {
+  if (AUD.on) return true; if (AUD.starting) return AUD.starting;
+  AUD.starting = (async () => {
+    try { AUD.ctx = AUD.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (AUD.ctx.state === 'suspended') await AUD.ctx.resume();
+      AUD.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      AUD.src = AUD.ctx.createMediaStreamSource(AUD.stream);
+      if (AUD.ctx.sampleRate < 44100) L('sample rate ' + AUD.ctx.sampleRate + ' Hz: bins above Nyquist read as zero');
+      try { await AUD.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([AWSRC], { type: 'text/javascript' })));
+        const node = new AudioWorkletNode(AUD.ctx, 'goertzel6', { processorOptions: { F: FREQS } }); AUD.src.connect(node);
+        node.port.onmessage = e => onFrame(e.data); AUD.aw = true; setLed('sAw', 'on'); L('AudioWorklet: 21 Goertzel bins @ ' + AUD.ctx.sampleRate + ' Hz');
+      } catch (e) { fallbackAudio(); }
+      AUD.on = true; seal('SENSOR', 'audio:' + (AUD.aw ? 'worklet' : 'analyser')); schedProbe(); return true;
+    } catch (e) { L('microphone unavailable: ' + e.name + ' — allow mic access, or open this file directly in a mobile browser over https'); return false; }
+    finally { AUD.starting = null; } })();
+  return AUD.starting;
+}
+function fallbackAudio() { const an = AUD.ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; AUD.src.connect(an);
+  const fd = new Float32Array(an.frequencyBinCount), td = new Float32Array(an.fftSize), hz = AUD.ctx.sampleRate / an.fftSize; setLed('sAw', 'w'); L('AudioWorklet unavailable → analyser fallback (33 ms frames)');
+  setInterval(() => { an.getFloatFrequencyData(fd); an.getFloatTimeDomainData(td); let s = 0; const ent = []; for (let i = 0; i < td.length; i++) { s += td[i] * td[i]; if (i % 64 === 0) ent.push(((td[i] * 32768) | 0) & 255); }
+    const e = new Float32Array(FREQS.length); FREQS.forEach((f, k) => { const b = Math.round(f / hz); e[k] = b < fd.length ? Math.pow(10, fd[b] / 20) : 0; });
+    onFrame({ t: AUD.ctx.currentTime, rms: Math.sqrt(s / td.length), e, ent }); }, 33); }
+setInterval(() => { if (AUD.on && AUD.ctx && AUD.ctx.state === 'running' && now() - SRC.mic.last > 5000 && now() > chaos.mic) { L('self-heal: audio input stalled, restarting stream');
+  try { AUD.stream.getTracks().forEach(t => t.stop()); } catch (e) {} AUD.on = false; initAudio(); } }, 5000);
+/* single-owner acoustic bus: probe, FSK, beacon and fingerprint no longer talk over each other */
+const BUS = { owner: null, until: 0, take(name, ms) { const t = now(); if (this.owner && t < this.until && this.owner !== name) return false; this.owner = name; this.until = t + ms; return true; } };
+function tone(f, t0, dur, amp = 0.5) { const A = AUD.ctx, o = A.createOscillator(), g = A.createGain(); o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.005); g.gain.setValueAtTime(amp, t0 + dur - 0.005); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(A.destination); o.start(t0); o.stop(t0 + dur + 0.02); }
+/* ultrasonic proximity probe */
+const PROX = { win: [0, 0], probeE: 0, baseE: 0, v: 0 }; let govMode = false;
+AUD.listeners.push(a => { let u = 0; for (const i of BI.ultra) u += a.e[i]; if (a.t >= PROX.win[0] && a.t <= PROX.win[1] + 0.1) PROX.probeE = PROX.probeE * 0.7 + u * 0.3; else PROX.baseE = PROX.baseE * 0.97 + u * 0.03; PROX.v = Math.max(0, PROX.probeE - PROX.baseE); });
+function schedProbe() { setTimeout(() => { if (AUD.on && !govMode && BUS.take('probe', 300)) { const A = AUD.ctx, t = A.currentTime + 0.05; PROX.win = [t, t + 0.2];
+  const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(18500, t); o.frequency.linearRampToValueAtTime(21500, t + 0.15);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.01); g.gain.setValueAtTime(0.3, t + 0.14); g.gain.linearRampToValueAtTime(0.0001, t + 0.2); o.connect(g); g.connect(A.destination); o.start(t); o.stop(t + 0.22); }
+  schedProbe(); }, govMode ? 5000 : 2500); }
+$('bSens').onclick = async () => {
+  if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { try { const r = await DeviceMotionEvent.requestPermission(); L('motion permission: ' + r); } catch (e) { L('motion permission error: ' + e.message); } }
+  const ok = await initAudio(); if (ok) $('bSens').textContent = 'Mic + motion on'; };
+
+/* ---------- camera rPPG: autocorrelation over 10 s instead of zero-crossing PLL ---------- */
+const CAM = { on: false, g: [], tt: [], hr: 0, conf: 0 };
+$('bCam').onclick = () => { if (CAM.on) return; navigator.mediaDevices.getUserMedia({ video: { width: 64, height: 64, facingMode: 'environment' } }).then(st => {
+  const vid = document.createElement('video'); vid.srcObject = st; vid.muted = true; vid.playsInline = true; vid.play(); const cc = document.createElement('canvas'); cc.width = cc.height = 32; const x = cc.getContext('2d', { willReadFrequently: true }); CAM.on = true; $('bCam').textContent = 'Camera on'; seal('SENSOR', 'camera');
+  (function cp() { if (!CAM.on) return; setTimeout(cp, 33); try { x.drawImage(vid, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data; let sg = 0;
+    for (let i = 0; i < d.length; i += 4) { sg += d[i + 1]; push('cam', d[i + 1] ^ (d[i] << 1) ^ (d[i + 2] << 3)); }
+    CAM.g.push(sg / (d.length / 4) / 255); CAM.tt.push(now()); if (CAM.g.length > 330) { CAM.g.shift(); CAM.tt.shift(); } } catch (e) {} })(); }, () => L('camera denied')); };
+setInterval(() => { const g = CAM.g, n = g.length; if (n < 150) return; const fps = (n - 1) / ((CAM.tt[n - 1] - CAM.tt[0]) / 1000), w = Math.max(3, Math.round(fps)), y = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { s += g[j]; c++; } y[i] = g[i] - s / c; }
+  let v0 = 0; for (const v of y) v0 += v * v; let best = 0, bl = 0; const lo = Math.floor(fps * 60 / 180), hi = Math.ceil(fps * 60 / 40);
+  for (let L2 = lo; L2 <= Math.min(hi, n - 10); L2++) { let s = 0; for (let i = L2; i < n; i++) s += y[i] * y[i - L2]; const r = s / (v0 || 1); if (r > best) { best = r; bl = L2; } }
+  if (bl) { CAM.hr = 60 * fps / bl; CAM.conf = best; } $('gHR').textContent = CAM.conf > 0.3 ? CAM.hr.toFixed(0) + ' (' + CAM.conf.toFixed(2) + ')' : '—'; }, 1000);
+
+/* ================= COCKPIT: 208-dim physical feature ensemble ================= */
+const XD = 208, DRES = new C.DelayRes({ th: 100, sig: 0.5, eta: 0.9, seed: 7 });
+let acouCur = new Float64Array(22), acouPrev = new Float64Array(22); const mems = new Float64Array(64); let mi = 0;
+const states = [], uSer = [], predErr = [], FLIGHT = [], cases = []; let errSig = 0, errRatio = 0, prevPred = null, pdm = null;
+const grip = new C.RLS(XD), sceneR = new C.RLS(XD); grip.trained = sceneR.trained = false;
+let baseMu = null, baseSd = null, armed = false, div = 0, alarmCool = 0, gripConf = 0, curScene = '', cal = null, wakeLock = null, selfInt = 0;
+function acoustic() { const v = new Float64Array(22); for (let i = 0; i < 21; i++) v[i] = Math.max(0, Math.min(1, Math.log10(AUD.e[i] + 1e-6) / 6 + 1)); v[21] = Math.min(1, AUD.rms * 10); return v; }
+function permEnt() { const b = IMU.buf; if (b.length < 64) return 0; const c = new Float64Array(6), n = b.length - 2;
+  for (let i = 0; i < n; i++) { const a = b[i], q = b[i + 1], r = b[i + 2]; c[a <= q ? (q <= r ? 0 : a <= r ? 1 : 2) : (a <= r ? 3 : r <= q ? 4 : 5)]++; }
+  let H = 0; for (const v of c) if (v) { const p = v / n; H -= p * Math.log2(p); } return H / Math.log2(6); }
+function cosSim(a, b) { let d = 0, m1 = 0, m2 = 0; for (let j = 0; j < a.length; j++) { d += a[j] * b[j]; m1 += a[j] * a[j]; m2 += b[j] * b[j]; } return d / (Math.sqrt(m1 * m2) || 1); }
+function alarm(kind, vec) { let sug = ''; for (let i = cases.length - 1; i >= 0; i--) if (cosSim(vec, cases[i].v) > 0.9) { sug = ' (recalls ' + cases[i].kind + ' @' + new Date(cases[i].t).toLocaleTimeString() + ')'; break; }
+  cases.push({ t: Date.now(), kind, v: vec }); if (cases.length > 50) cases.shift(); L('ALARM ' + kind + sug); buzz([120, 40, 120]); seal('ALARM', kind + sug); }
+function setArm(v) { armed = v; toggle($('bArm'), v, 'Disarm sentinel', 'Arm sentinel');
+  if (v) { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wakeLock = w; setLed('sWl', 'on'); }, () => setLed('sWl', 'w')); else setLed('sWl', 'w'); L('sentinel armed'); }
+  else { if (wakeLock) { wakeLock.release(); wakeLock = null; } setLed('sWl', ''); L('sentinel disarmed'); } seal('ARM', v ? 'on' : 'off'); }
+function rebaseline(tag = 'manual') { const b = states.slice(-120); if (b.length < 60) { L('baseline needs ~6 s of running data'); return false; }
+  baseMu = new Float64Array(XD); baseSd = new Float64Array(XD); for (const s of b) for (let j = 0; j < XD; j++) baseMu[j] += s[j] / b.length;
+  for (const s of b) for (let j = 0; j < XD; j++) baseSd[j] += (s[j] - baseMu[j]) ** 2 / b.length; for (let j = 0; j < XD; j++) baseSd[j] = Math.max(1e-3, Math.sqrt(baseSd[j]));
+  L('baseline recorded (' + XD + ' dims, ' + tag + ')'); seal('BASELINE', tag); return true; }
+function startCal(which, lab) { cal = { which, lab, until: now() + 3000 }; (which === 'grip' ? grip : sceneR).trained = false; L('recording ' + which + (lab > 0 ? ' +' : ' −') + ' for 3 s'); }
+$('bGripOwn').onclick = () => startCal('grip', 1); $('bGripTab').onclick = () => startCal('grip', -1);
+$('bScA').onclick = () => startCal('scene', 1); $('bScB').onclick = () => startCal('scene', -1);
+$('bArm').onclick = () => setArm(!armed); $('bBase').onclick = () => rebaseline();
+function tick() {
+  acouPrev = acouCur; acouCur = acoustic();
+  const u = IMU.buf.length ? IMU.last : (AUD.on ? AUD.rms * 20 : 0);
+  DRES.step(Math.max(-3, Math.min(3, u))); mems[mi++ % 64] = u;
+  const X = new Float64Array(XD); X.set(DRES.state(), 0); X.set(acouCur, 100); X.set(acouPrev, 122); for (let j = 0; j < 64; j++) X[144 + j] = mems[(mi + j) % 64];
+  states.push(X); uSer.push(u); if (states.length > 400) { states.shift(); uSer.shift(); }
+  FLIGHT.push([Date.now(), +u.toFixed(4), +div.toFixed(3), +gripConf.toFixed(3), curScene, +errSig.toFixed(4)]); if (FLIGHT.length > 1200) FLIGHT.shift();
+  if (pdm) { let pr = pdm.predict(X);
+    if (prevPred !== null) { const e = Math.abs(prevPred - u); predErr.push(e); if (predErr.length > 200) predErr.shift();
+      if (predErr.length > 60) { const me = C.mean(predErr); let vd = 0; for (const v of predErr) vd += (v - me) ** 2; errSig = Math.sqrt(vd / predErr.length); errRatio = errSig ? (e - me) / errSig : 0;
+        if (errRatio > 4 && now() - alarmCool > 5000) { alarmCool = now(); alarm('predictive', [div, e, gripConf, PROX.v, permEnt(), 1]); } } }
+    prevPred = pr; }
+  if (cal && now() < cal.until) (cal.which === 'grip' ? grip : sceneR).update(X, cal.lab);
+  else if (cal) { (cal.which === 'grip' ? grip : sceneR).trained = true; L(cal.which + ' classifier updated'); seal('CALIB', cal.which + (cal.lab > 0 ? '+' : '-')); cal = null; }
+  if (grip.trained) { gripConf = gripConf * 0.8 + Math.max(-2, Math.min(2, grip.predict(X))) * 0.2; $('gGrip').textContent = gripConf.toFixed(2); }
+  if (sceneR.trained) { const sc = sceneR.predict(X) > 0 ? 'A' : 'B'; if (sc !== curScene) { if (curScene) { L('scene → ' + sc); seal('SCENE', sc); buzz(40); } curScene = sc; } $('gScene').textContent = curScene; }
+  if (armed && baseMu) { let d2 = 0; for (let j = 0; j < XD; j++) d2 += Math.min(10, Math.abs(X[j] - baseMu[j]) / baseSd[j]); div = d2 / XD;
+    $('gDiv').textContent = div.toFixed(2); $('gDiv').className = 'v ' + (div > 4 ? 'bad' : div > 2.5 ? 'warn' : 'ok');
+    if (div > 4 && now() - alarmCool > 5000) { alarmCool = now(); alarm('sentinel', [div, errSig, gripConf, PROX.v, permEnt(), 2]); } }
+  runRules(); bankTick(); if (live.on) liveTick();
+  $('gProx').textContent = AUD.on ? (PROX.v * 1000).toFixed(1) : '—'; $('gPerm').textContent = permEnt().toFixed(2); $('gErr').textContent = pdm ? errRatio.toFixed(1) : '—';
+  setLed('sRes', 'on');
+}
+setInterval(tick, 50);
+setInterval(() => { if (states.length < 201) return; const m = C.ridge(states.slice(-201, -1), uSer.slice(-200), 1.0); if (m) pdm = m; }, 10000);
+setInterval(() => { $('clk').textContent = new Date().toLocaleTimeString(); $('gJit').textContent = jitSer.length ? C.mean(jitSer).toFixed(1) : '—';
+  const c = ctx('cSpec'); const n = FREQS.length, bw = c.w / n; for (let i = 0; i < n; i++) { const v = Math.max(0, Math.min(1, Math.log10(AUD.e[i] + 1e-6) / 6 + 1)); c.x.fillStyle = i < 4 ? COL.acc : i < 13 ? COL.vio : COL.warn; c.x.fillRect(i * bw + 1, c.h - v * (c.h - 3), bw - 2, v * (c.h - 3)); }
+  lines('cLive', [{ d: uSer.slice(-120), c: COL.acc }]); }, 200);
+
+/* ================= RESERVOIR LAB ================= */
+let RES = null; const lastMetrics = {}; const live = { on: false, S: [], U: [], Y: [], w: null, err: [], pred: null, gen: null, nm: [] };
+function build() { let p = {}; try { p = JSON.parse($('pP').value || '{}'); } catch (e) { L('parameters are not valid JSON'); return; }
+  RES = C.makeRes($('arch').value, p); $('archInfo').textContent = RES.kind + ' N=' + RES.N + ' ' + JSON.stringify(RES.params); L('built ' + RES.kind + ' N=' + RES.N); }
+$('arch').onchange = () => { $('pP').value = { esn: '{"N":120,"radius":0.95,"leak":1,"inScale":0.5}', delay: '{"th":100,"sig":0.5,"eta":0.9,"inScale":1}', deep: '{"N":80,"radius":0.9,"leak":0.7,"inScale":0.5}' }[$('arch').value]; };
+$('bBuild').onclick = () => { build(); seal('BUILD', RES.kind + ':' + JSON.stringify(RES.params)); }; build();
+const cert = h => { $('certOut').innerHTML = h; };
+$('bESP').onclick = function () { busy(this, () => { const c = C.espTest(RES); lastMetrics.esp = c; cert(`ESP contraction <span class="${c < 1e-3 ? 'ok' : c < 0.1 ? 'warn' : 'bad'}">${c.toExponential(2)}</span> (two random states, same drive, 600 steps)`); seal('CERT', 'esp ' + c.toExponential(2)); }); };
+$('bMC').onclick = function () { busy(this, () => { const m = C.memoryCapacity(RES, 30); lastMetrics.mc = m.mc; bars('cMCv', m.curve, 1, 'R² vs delay k=1…30'); cert(`MC = <span class="ok">${m.mc.toFixed(2)}</span> / ${RES.N} (bound = N). Held-out R² per delay.`); seal('CERT', 'mc ' + m.mc.toFixed(2)); }); };
+$('bNL').onclick = function () { busy(this, () => { const m = C.nonlinearCapacity(RES); lastMetrics.nl = m.nl; bars('cMCv', m.curve, 1, 'R² of u(t−k)·u(t−k−1)'); cert(`quadratic capacity = <span class="vio">${m.nl.toFixed(2)}</span> (k=1…6)`); }); };
+$('bLyap').onclick = function () { busy(this, () => { const l = C.lyapunov(RES); lastMetrics.lyap = l; cert(`λ = <span class="${l < 0 ? 'ok' : 'bad'}">${l.toFixed(4)}</span> per step ${l < 0 ? '(stable, echo-state regime)' : '(chaotic under drive — ESP fails)'}`); seal('CERT', 'lyap ' + l.toFixed(4)); }); };
+$('bKQ').onclick = function () { busy(this, () => { const r = C.effRank(RES); lastMetrics.effRank = r; cert(`effective rank (participation ratio) = ${r.toFixed(1)} / ${RES.N}`); }); };
+$('bNarma').onclick = function () { busy(this, () => { const b = C.narmaBench(RES); lastMetrics.narma = b.nmse; $('benchOut').innerHTML = `NARMA-10 test NMSE <span class="${b.nmse < 0.3 ? 'ok' : 'warn'}">${b.nmse.toFixed(4)}</span> (train ${b.trainNmse.toFixed(4)}; target = system output y)`; seal('BENCH', 'narma ' + b.nmse.toFixed(4)); }); };
+$('bParity').onclick = function () { busy(this, () => { const a = C.parity3(RES); lastMetrics.parity = a; $('benchOut').innerHTML = `parity-3 held-out accuracy ${(a * 100).toFixed(1)}% (chance 50%)`; }); };
+$('bForce').onclick = function () { busy(this, () => { const f = C.force(); lastMetrics.force = f.freeNmse; lines('cForce', [{ d: f.fs, c: COL.dim }, { d: f.zs, c: COL.acc }]);
+  $('benchOut').innerHTML = `FORCE: chaotic net (g=1.5, N=250) with output feedback. Train RMSE ${f.trainRmse.toFixed(4)} → free-running NMSE <span class="${f.freeNmse < 0.05 ? 'ok' : 'warn'}">${f.freeNmse.toFixed(4)}</span> (plot: target grey, generated teal)`; seal('BENCH', 'force ' + f.freeNmse.toFixed(4)); }); };
+$('bTune').onclick = function () { busy(this, () => { const kind = $('arch').value === 'delay' ? 'delay' : 'esn', obj = $('tuneObj').value, r = C.autoTune(kind, obj, 80);
+  const p = { ...r.best.p }; if (kind === 'esn') p.N = 120; else p.th = 100; $('arch').value = kind; $('pP').value = JSON.stringify(p); build();
+  $('benchOut').innerHTML = `auto-tune (${r.table.length} configs, ${obj}) best ${JSON.stringify(r.best.p)} score ${r.best.score.toFixed(3)} → rebuilt at full size`; seal('TUNE', JSON.stringify(r.best.p)); }); };
+$('bLive').onclick = () => { live.on = !live.on; toggle($('bLive'), live.on, 'Stop live prediction', 'Start live prediction');
+  if (live.on) { RES.reset(); live.S = []; live.U = []; live.Y = []; live.w = null; live.err = []; live.nm = []; const d = $('drive').value; live.gen = d === 'narma' ? C.narma10(5) : d === 'white' ? C.white(5) : null; if ((d === 'mic' && !AUD.on) || (d === 'vib' && !IMU.on)) L('drive "' + d + '" has no live sensor yet — enable it on the Cockpit'); } };
+function liveTick() {
+  const d = $('drive').value, u = live.gen ? live.gen() : d === 'mic' ? AUD.rms * 20 : IMU.last;
+  const st = Float64Array.from(RES.step(u)); live.S.push(st); live.U.push(u); live.Y.push(d === 'narma' ? live.gen.y : NaN); if (live.S.length > 400) { live.S.shift(); live.U.shift(); live.Y.shift(); }
+  const n = live.S.length, tgt = i => d === 'narma' ? live.Y[i] : live.U[i + 1];
+  if (live.pred !== null && n > 2) { const actual = d === 'narma' ? live.Y[n - 2] : u; live.nm.push([actual, live.pred]); if (live.nm.length > 200) live.nm.shift();
+    const e = Math.abs(live.pred - actual); live.err.push(e); if (live.err.length > 120) live.err.shift();
+    if (live.err.length > 40) { const m = C.mean(live.err); let v = 0; for (const x of live.err) v += (x - m) ** 2; const sd = Math.sqrt(v / live.err.length); if (sd > 0 && e > m + 5 * sd) L('live anomaly: error ' + e.toFixed(4)); } }
+  if (n >= 220 && n % 80 === 0) { const X = [], Y = []; for (let i = n - 220; i < n - 1; i++) { X.push(live.S[i]); Y.push(tgt(i)); } live.w = C.ridge(X, Y, 1e-4 * X.length); }
+  live.pred = live.w ? live.w.predict(st) : null;
+  if (live.nm.length > 50 && n % 20 === 0) { const nm = C.nmse(live.nm.map(p => p[0]), live.nm.map(p => p[1])); $('liveOut').textContent = `rolling NMSE ${nm.toFixed(3)} over ${live.nm.length} steps (${d === 'narma' ? 'predicting y' : 'one-step forecast'})`; }
+  if (n % 4 === 0) { const { x, w, h } = ctx('cHeat'), cols = Math.min(120, n), rows = Math.min(48, RES.N), cw = w / cols, rh = h / rows;
+    for (let c = 0; c < cols; c++) { const s = live.S[n - cols + c]; for (let r = 0; r < rows; r++) { const v = Math.max(-1, Math.min(1, s[Math.floor(r * RES.N / rows)])); x.fillStyle = `hsl(${170 - (v + 1) * 60},70%,${25 + Math.abs(v) * 35}%)`; x.fillRect(c * cw, r * rh, cw + 0.5, rh + 0.5); } } }
+}
+/* PCA: projections computed once per power iteration (v3 recomputed them inside the neuron loop: O(N²·S) per frame) */
+function pca2(S) { const N = S[0].length, n = S.length, mu = new Float64Array(N); for (const s of S) for (let i = 0; i < N; i++) mu[i] += s[i] / n;
+  const pc = defl => { const r = C.mulberry32(2); let v = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = r() - 0.5; const p = new Float64Array(n);
+    for (let it = 0; it < 20; it++) { for (let m = 0; m < n; m++) { let s = 0; for (let i = 0; i < N; i++) s += (S[m][i] - mu[i]) * v[i]; p[m] = s; }
+      const nv = new Float64Array(N); for (let m = 0; m < n; m++) for (let i = 0; i < N; i++) nv[i] += (S[m][i] - mu[i]) * p[m];
+      if (defl) { let d = 0; for (let i = 0; i < N; i++) d += nv[i] * defl[i]; for (let i = 0; i < N; i++) nv[i] -= d * defl[i]; }
+      let nr = 0; for (const x of nv) nr += x * x; nr = Math.sqrt(nr) || 1; for (let i = 0; i < N; i++) v[i] = nv[i] / nr; }
+    return v; };
+  const v1 = pc(null), v2 = pc(v1); return S.map(s => { let a = 0, b = 0; for (let i = 0; i < N; i++) { const c = s[i] - mu[i]; a += c * v1[i]; b += c * v2[i]; } return [a, b]; }); }
+setInterval(() => { if (!live.on || live.S.length < 100) return; const P = pca2(live.S.slice(-200)), { x, w, h } = ctx('cPCA'); let mx = 1e-9; for (const p of P) mx = Math.max(mx, Math.abs(p[0]), Math.abs(p[1]));
+  P.forEach((p, i) => { x.fillStyle = `hsla(${i / P.length * 300},70%,55%,.85)`; x.fillRect(w / 2 + p[0] / mx * (w / 2 - 4), h / 2 - p[1] / mx * (h / 2 - 4), 2, 2); }); }, 2000);
+$('bExpM').onclick = () => { download('reservoir-model.json', JSON.stringify({ schema: 'stochastica-6-reservoir', arch: RES.kind, params: RES.params, metrics: lastMetrics, readout: live.w ? Array.from(live.w.weights()) : null, ledgerRoot: LED.root, exported: new Date().toISOString() })); seal('EXPORT', 'model-json'); };
+$('bExpC').onclick = () => { if (RES.kind !== 'esn') { L('deployable C export supports the sparse ESN; switch architecture to Sparse ESN'); return; }
+  const w = live.w ? Array.from(live.w.weights()) : null;
+  const src = `/* STOCHASTICA-Ω v6 reservoir — ${new Date().toISOString()} — ledger root ${LED.root}\n   metrics: ${JSON.stringify(lastMetrics)} */\n#include <math.h>\n` + RES.exportC('res') +
+    (w ? `static const float res_w[${w.length}]={${w.map(v => v.toPrecision(7)).join(',')}};\nstatic float res_readout(const float*x){float s=res_w[${w.length - 1}];for(int i=0;i<${RES.N};i++)s+=res_w[i]*x[i];return s;}\n` : '/* no readout yet: run live prediction to train one */\n');
+  download('reservoir.h', src, 'text/plain'); seal('EXPORT', 'model-c'); L('exported reservoir.h (' + (w ? 'with' : 'without') + ' readout)'); };
+
+/* ================= BANK (multi-channel, live certification fixed) ================= */
+const BANK = { ch: {}, keys: [], dim: 0, shadow: null, lam: 0, plast: true, tap: false, n: 0, hist: [], tgt: { narmaY: [], vib: [], mic: [], syn: [] }, act: {}, gen: null, synU: [], mcR: [], nlR: null, mcS: [], nlS: [0, 0], mc: [0, 0, 0, 0, 0], nl: 0, cls: null, calLab: null, calSets: {}, spike: {} };
+const CHS = ['syn', 'mic', 'vib', 'tch', 'ula'], chId = c => 'ch' + c[0].toUpperCase() + c.slice(1);
+function encDim(c) { return $('enc').value === 'band' && (c === 'mic' || c === 'ula') ? 4 : 1; }
+function buildBank() { let p = {}; try { p = JSON.parse($('pN').value || '{}'); } catch (e) { L('bank parameters are not valid JSON'); return; }
+  BANK.ch = {}; BANK.dim = 0; BANK.hist = []; for (const k in BANK.tgt) BANK.tgt[k] = []; BANK.act = {}; BANK.spike = {}; BANK.synU = []; BANK.cls = null; BANK.calSets = {};
+  CHS.forEach((c, i) => { if (!$(chId(c)).checked) return; BANK.ch[c] = new C.ESN({ N: p.N || 48, radius: p.radius ?? 0.9, leak: p.leak ?? 0.5, inDim: encDim(c), inScale: p.inScale ?? 1, seed: 11 + i * 7 }); BANK.dim += BANK.ch[c].N; BANK.act[c] = []; });
+  BANK.keys = Object.keys(BANK.ch); BANK.gen = $('synSel').value === 'narma' ? C.narma10(6) : C.white(5);
+  const k0 = BANK.keys[0]; BANK.shadow = k0 ? BANK.ch[k0].clone() : null; if (BANK.shadow) BANK.shadow.x[0] += 1e-6; BANK.lam = 0; BANK.lw = []; BANK.lsum = 0;
+  const sN = BANK.ch.syn ? BANK.ch.syn.N + 1 : 0; BANK.mcR = sN ? [1, 2, 3, 4, 5].map(() => new C.RLS(sN, 0.998)) : []; BANK.nlR = sN ? new C.RLS(sN, 0.998) : null; BANK.mcS = [1, 2, 3, 4, 5].map(() => [0, 0]); BANK.nlS = [0, 0];
+  $('bDim').textContent = BANK.dim; $('bankInfo').textContent = `channels ${BANK.keys.join(', ') || 'none'} · dim ${BANK.dim} · encoding ${$('enc').value}${BANK.ch.syn ? '' : ' · live MC needs the synth channel'}`; L('bank built: ' + BANK.keys.join(',')); }
+$('bBank').onclick = () => { buildBank(); seal('BANK', BANK.keys.join(',') + ':' + BANK.dim); }; $('synSel').onchange = buildBank;
+$('bPlast').onclick = () => { BANK.plast = !BANK.plast; toggle($('bPlast'), BANK.plast, 'Homeostatic gain on', 'Homeostatic gain off'); };
+$('bTap').onclick = () => { BANK.tap = !BANK.tap; toggle($('bTap'), BANK.tap, 'State tap on', 'State tap off'); L('state tap ' + (BANK.tap ? 'on — mixed into the pool with zero entropy credit (reservoir state is a deterministic function of its inputs)' : 'off')); };
+function rawDrive(c, synU) { const band = $('enc').value === 'band';
+  if (c === 'syn') return [synU]; if (c === 'vib') return [IMU.last || 0]; if (c === 'tch') { const v = TCH.v; TCH.v *= 0.8; return [v]; }
+  if (c === 'mic') return band ? BI.bank.map(i => Math.min(1, AUD.e[i] * 20)) : [AUD.rms * 8];
+  if (c === 'ula') return band ? BI.ultra.map(i => Math.min(1, AUD.e[i] * 50)) : [BI.ultra.reduce((s, i) => s + AUD.e[i], 0) * 20]; return [0]; }
+function encode(c, v) { if ($('enc').value !== 'spike') return v; const d = v[0] - (BANK.spike[c] ?? v[0]); BANK.spike[c] = v[0]; return [Math.abs(d) > 0.15 ? Math.sign(d) : 0]; }
+/* Benettin step on a weight-sharing clone, taken before homeostatic gain changes (otherwise every gain update
+   injects a fake divergence spike); reported as a 400-step windowed mean */
+function shadowStep(b, v) { const sh = BANK.shadow; if (!sh) return; sh.gain = b.gain; const sp = sh.step(v); let d = 0; for (let i = 0; i < b.N; i++) d += (sp[i] - b.x[i]) ** 2; d = Math.sqrt(d) || 1e-300;
+  const l = Math.log(d / 1e-6); BANK.lw.push(l); BANK.lsum += l; if (BANK.lw.length > 400) BANK.lsum -= BANK.lw.shift(); BANK.lam = BANK.lsum / BANK.lw.length;
+  const s = 1e-6 / d; for (let i = 0; i < b.N; i++) sh.x[i] = b.x[i] + (sp[i] - b.x[i]) * s; }
+function bankTick() {
+  if (!BANK.keys.length) return; BANK.n++; const synU = BANK.gen(), state = new Float32Array(BANK.dim); let off = 0, macs = 0;
+  for (const c of BANK.keys) { const r = BANK.ch[c], v = encode(c, rawDrive(c, synU)); const x = r.step(v); if (c === BANK.keys[0]) shadowStep(r, v); state.set(x, off); off += r.N; macs += r.val.length + r.N * r.inDim;
+    let m = 0; for (const q of x) m += Math.abs(q); m /= r.N; BANK.act[c].push(m); if (BANK.act[c].length > 200) BANK.act[c].shift();
+    if (BANK.plast && BANK.n % 50 === 0) { if (m > 0.9) r.gain = Math.max(0.1, r.gain * 0.95); else if (m < 0.2) r.gain = Math.min(10, r.gain * 1.05); } }
+  BANK.hist.push(state); if (BANK.hist.length > 400) BANK.hist.shift();
+  const T = BANK.tgt; T.narmaY.push(BANK.gen.y ?? NaN); T.vib.push(IMU.last || 0); T.mic.push(AUD.rms); T.syn.push(synU); for (const k in T) if (T[k].length > 400) T[k].shift();
+  if (BANK.ch.syn) { const s = BANK.ch.syn, x = new Float64Array(s.N + 1); x.set(s.x); x[s.N] = 1; BANK.synU.push(synU); if (BANK.synU.length > 8) BANK.synU.shift(); const U = BANK.synU, n = U.length;
+    for (let k = 1; k <= 5; k++) if (n > k) { const y = U[n - 1 - k], e = y - BANK.mcR[k - 1].predict(x); BANK.mcR[k - 1].update(x, y); const S = BANK.mcS[k - 1]; S[0] = S[0] * 0.995 + e * e; S[1] = S[1] * 0.995 + y * y; BANK.mc[k - 1] = Math.max(0, 1 - S[0] / (S[1] || 1)); }
+    if (n > 3) { const y = U[n - 2] * U[n - 3], e = y - BANK.nlR.predict(x); BANK.nlR.update(x, y); BANK.nlS[0] = BANK.nlS[0] * 0.995 + e * e; BANK.nlS[1] = BANK.nlS[1] * 0.995 + y * y; BANK.nl = Math.max(0, 1 - BANK.nlS[0] / (BANK.nlS[1] || 1)); } }
+  if (BANK.tap) for (let i = 0; i < 4; i++) push('rsv', ((state[(i * 37 + BANK.n) % state.length] * 1e5) | 0) & 255);
+  if (BANK.calLab && now() < BANK.calUntil) { (BANK.calSets[BANK.calLab] ||= []).push(Float64Array.from(state)); }
+  else if (BANK.calLab) { L('regime ' + BANK.calLab + ' captured (' + BANK.calSets[BANK.calLab].length + ' states)'); BANK.calLab = null; trainRegimes(); }
+  if (BANK.cls) { let b = 0, bv = -1e9; for (let c = 0; c < 3; c++) { const v = BANK.cls.predict(state, c); if (v > bv) { bv = v; b = c; } } const lab = 'ABC'[b]; if (lab !== BANK.reg) { BANK.reg = lab; seal('REGIME', lab); } $('bReg').textContent = lab; }
+  if (BANK.n % 4 === 0) {
+    $('bFlops').textContent = (macs * 20 / 1e6).toFixed(2); $('bLam').textContent = BANK.lam.toFixed(3); $('bLam').className = 'v ' + (BANK.lam < 0 ? 'ok' : 'bad');
+    $('bMC').textContent = BANK.ch.syn ? BANK.mc.reduce((a, b) => a + b, 0).toFixed(2) : '—'; $('bNl').textContent = BANK.ch.syn ? BANK.nl.toFixed(2) : '—';
+    const hb = new Float64Array(8); for (const v of state) hb[Math.min(7, (Math.abs(v) * 8) | 0)]++; let se = 0; for (const v of hb) if (v) { const p = v / state.length; se -= p * Math.log2(p); } $('bSE').textContent = (se / 3).toFixed(2);
+    $('bGain').textContent = C.mean(BANK.keys.map(c => BANK.ch[c].gain)).toFixed(2);
+    if (document.querySelector('#t-bank.on')) { bars('cMC2', [...BANK.mc, BANK.nl], 1, 'live R²: k=1…5 then quadratic');
+      const { x, w, h } = ctx('cBank'), rh = h / BANK.keys.length; BANK.keys.forEach((c, ki) => { const r = BANK.ch[c], cols = Math.min(64, r.N), cw = w / cols; for (let i = 0; i < cols; i++) { const v = Math.max(-1, Math.min(1, r.x[Math.floor(i * r.N / cols)])); x.fillStyle = `hsl(${170 - (v + 1) * 60},70%,${25 + Math.abs(v) * 35}%)`; x.fillRect(i * cw, ki * rh, cw + 0.5, rh - 1); } }); }
+  }
+  if (BANK.n % 20 === 0 && document.querySelector('#t-bank.on')) { const K = BANK.keys, n = K.length, { x, w, h } = ctx('cCoh'), gw = w / n, gh = h / n; x.font = '9px monospace';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = BANK.act[K[i]], b = BANK.act[K[j]], L2 = Math.min(a.length, b.length); const r = L2 > 10 ? Math.sqrt(C.corr2(a.slice(-L2), b.slice(-L2))) : 0;
+      x.fillStyle = `hsl(${200 - r * 160},65%,${18 + r * 40}%)`; x.fillRect(i * gw, j * gh, gw - 1, gh - 1); if (i === j) { x.fillStyle = COL.fg; x.fillText(K[i], i * gw + 3, j * gh + 11); } } }
+}function trainRegimes() { const labs = Object.keys(BANK.calSets); if (labs.length < 2) { $('outInfo').textContent = 'learn at least two regimes'; return; }
+  const X = [], Y = []; for (const lb of labs) for (const s of BANK.calSets[lb]) { X.push(s); const y = [0, 0, 0]; y['ABC'.indexOf(lb)] = 1; Y.push(y); }
+  BANK.cls = C.ridge(X, Y, 1); $('outInfo').textContent = 'regime classifier live: ' + labs.map(l => l + '=' + BANK.calSets[l].length).join(' '); seal('REGIME-TRAIN', labs.join('')); }
+['A', 'B', 'C'].forEach(l => $('bCal' + l).onclick = () => { BANK.calLab = l; BANK.calUntil = now() + 3000; BANK.calSets[l] = []; L('hold regime ' + l + ' for 3 s'); });
+$('bPred').onclick = function () { busy(this, () => { const tk = $('hTarget').value, T = BANK.tgt[tk], H = BANK.hist; if (H.length < 250) { $('outInfo').textContent = 'needs ~13 s of bank history'; return; }
+  if (tk === 'narmaY' && $('synSel').value !== 'narma') { $('outInfo').textContent = 'select "Synth: NARMA-10" first'; return; }
+  const sh = tk === 'narmaY' ? 1 : 0; /* stored narmaY(t) is already y(t+1) */
+  const res = [1, 5, 10].map(h => { const X = [], Y = []; for (let i = 0; i + h - sh < H.length; i++) { X.push(H[i]); Y.push(T[i + h - sh]); } const nTr = X.length - 80, m = C.ridge(X.slice(0, nTr), Y.slice(0, nTr), 1e-4 * nTr);
+    return m ? C.nmse(Y.slice(nTr), X.slice(nTr).map(x => m.predict(x))) : NaN; });
+  $('outInfo').textContent = `held-out NMSE (${tk}) h1=${res[0].toFixed(3)} h5=${res[1].toFixed(3)} h10=${res[2].toFixed(3)}${tk === 'syn' ? ' — control: i.i.d. input is unforecastable, ≈1 is correct' : ''}`; seal('FORECAST', tk + ':' + res.map(v => v.toFixed(3)).join('/')); }); };
+/* fingerprint */
+let FP = null;
+function fpCapture() { return new Promise(res => { if (!AUD.on) return res(null); if (!BUS.take('fp', 700)) return res('busy'); const A = AUD.ctx, t0 = A.currentTime + 0.06; BI.pf.forEach(i => tone(FREQS[i], t0, 0.4, 0.1));
+  const acc = new Float64Array(8); let n = 0; const f = a => { if (a.t > t0 + 0.12 && a.t < t0 + 0.35) { BI.pf.forEach((i, k) => acc[k] += a.e[i]); n++; } if (a.t > t0 + 0.42) { AUD.listeners.splice(AUD.listeners.indexOf(f), 1); res(n ? Array.from(acc, v => v / n) : null); } }; AUD.listeners.push(f); }); }
+$('bPufE').onclick = async () => { if (!AUD.on) { $('pufOut').textContent = 'enable the microphone first'; return; } const caps = [];
+  for (let i = 0; i < 5; i++) { const c = await fpCapture(); if (c === 'busy') { i--; await new Promise(r => setTimeout(r, 300)); continue; } if (!c) { $('pufOut').textContent = 'capture failed'; return; } caps.push(c); await new Promise(r => setTimeout(r, 250)); }
+  FP = C.fpEnroll(caps); $('pufOut').textContent = `enrolled: ${FP.stable}/${FP.total} pair-bits stable (pairs that disagreed in any enrollment are masked)`; seal('FP-ENROLL', FP.stable + '/' + FP.total); };
+$('bPufV').onclick = async () => { if (!FP) { $('pufOut').textContent = 'enroll first'; return; } let c = await fpCapture(); if (c === 'busy') { await new Promise(r => setTimeout(r, 400)); c = await fpCapture(); } if (!c || c === 'busy') return;
+  const v = C.fpVerify(FP, c); $('pufOut').innerHTML = `match <span class="${v.match >= 0.9 ? 'ok' : 'warn'}">${(v.match * 100).toFixed(0)}%</span> (${v.hd} of ${v.n} stable bits flipped)`; seal('FP-VERIFY', (v.match * 100).toFixed(0) + '%'); };
+
+/* ================= LINK: FSK loopback + 8-FSK beacon ================= */
+const LINK = { fsk: false, dec: null, rx: false, brx: new C.BeaconRx(), auto: false };
+AUD.listeners.push(a => { if (LINK.fsk && LINK.dec) { LINK.dec.frame(a.t, a.e[BI.f0], a.e[BI.f1]); for (const o of LINK.dec.poll(a.t)) linkOut(o); }
+  if (LINK.rx) { const o = LINK.brx.frame(a.t, a.e[BI.pre], BI.sym.map(i => a.e[i])); if (o) beaconOut(o); } });
+function linkOut(o) { const d = LINK.dec;
+  if (o.cal) { logTo('decOut', `calibrated: latency ≈ ${o.cal.offMs.toFixed(0)} ms (+45 ms sample point); CV accuracy reservoir ${(o.cal.res * 100).toFixed(1)}% vs energy ${(o.cal.energy * 100).toFixed(1)}%`); $('lOff').textContent = o.cal.offMs.toFixed(0) + ' ms'; seal('FSK-CAL', o.cal.offMs.toFixed(0) + 'ms'); return; }
+  const br = d.bits.r / d.bits.n, be = d.bits.e / d.bits.n; $('lBerR').textContent = (br * 100).toFixed(1) + '%'; $('lBerE').textContent = (be * 100).toFixed(1) + '%'; $('lN').textContent = d.bits.n;
+  logTo('decOut', `burst: reservoir ${(o.berR * 100).toFixed(0)}% vs energy ${(o.berE * 100).toFixed(0)}% errors`); }
+function fskLoop() { if (!LINK.fsk) return; setTimeout(fskLoop, 2600); if (!BUS.take('fsk', 2300)) return;
+  const A = AUD.ctx, t0 = A.currentTime + 0.08, r = crypto.getRandomValues(new Uint8Array(24)), bits = Array.from(r, v => v & 1);
+  bits.forEach((b, i) => tone(b ? 1800 : 1200, t0 + i * 0.06, 0.06, 0.45)); LINK.dec.tx(t0, bits); }
+$('bDec').onclick = async () => { if (!LINK.fsk && !(await initAudio())) return; LINK.fsk = !LINK.fsk; toggle($('bDec'), LINK.fsk, 'Stop FSK loopback', 'Start FSK loopback');
+  if (LINK.fsk) { LINK.dec = new C.FSKDecoder(); logTo('decOut', 'calibrating on 3 bursts — keep the phone still, volume up'); fskLoop(); seal('FSK', 'start'); } };
+function beaconOut(o) { if (o.err) { if (o.err !== 'len') logTo('pLog', 'frame rejected (' + o.err + ')'); return; }
+  try { const m = JSON.parse(new TextDecoder().decode(o.payload)); const self = m.c === ($('call').value || '').toUpperCase(); logTo('pLog', (self ? 'loopback ' : 'PEER ') + m.c + ' root:' + m.r); seal('PEER', m.c + ':' + m.r); } catch (e) { logTo('pLog', 'CRC ok, payload not JSON'); } }
+function txBeacon() { if (!AUD.on) { logTo('pLog', 'enable the microphone first (needed for the audio clock)'); return; }
+  const call = ($('call').value || 'ANON').slice(0, 6).toUpperCase(), fr = C.frameBytes(C.enc(JSON.stringify({ c: call, r: LED.root.slice(0, 8) }))), syms = C.packSyms(fr), dur = 0.35 + syms.length * 0.06;
+  if (!BUS.take('beacon', dur * 1000 + 300)) { logTo('pLog', 'speaker busy, retry in a moment'); return; }
+  const t = AUD.ctx.currentTime + 0.1; tone(650, t, 0.30, 0.6); syms.forEach((s, i) => tone(BEACON_F[s], t + 0.35 + i * 0.06, 0.045, 0.6));
+  logTo('pLog', `TX ${fr.length} B as ${syms.length} symbols (${dur.toFixed(1)} s)`); seal('BEACON-TX', call); }
+$('bBeacon').onclick = txBeacon;
+$('bMeshRx').onclick = async () => { if (!LINK.rx && !(await initAudio())) return; LINK.rx = !LINK.rx; LINK.brx.reset(); toggle($('bMeshRx'), LINK.rx, 'Stop listening', 'Listen'); logTo('pLog', LINK.rx ? 'listening (your own beacon will show as loopback)' : 'stopped'); };
+$('bAutoB').onclick = () => { LINK.auto = !LINK.auto; toggle($('bAutoB'), LINK.auto, 'Auto-send on', 'Auto-send every 20 s'); (function ab() { if (!LINK.auto) return; txBeacon(); setTimeout(ab, 20000); })(); };
+
+/* ================= AUTONOMY ================= */
+let autoOn = false, calmSince = 0; const metricHist = []; let selfModel = null, selfSd = 1, lastPhys = now();
+$('bAuto').onclick = () => { autoOn = !autoOn; toggle($('bAuto'), autoOn, 'Autonomy on', 'Autonomy off'); setLed('sAut', autoOn ? 'on' : ''); seal('AUTONOMY', autoOn ? 'on' : 'off'); LA('autonomy ' + (autoOn ? 'ON' : 'OFF')); };
+setInterval(() => { metricHist.push([rateEma / 1000, div, gripConf, errSig, PROX.v * 100, permEnt()]); if (metricHist.length > 200) metricHist.shift();
+  if (metricHist.length > 60 && metricHist.length % 15 === 0) { const X = [], Y = []; for (let i = 8; i < metricHist.length - 1; i++) { X.push(metricHist.slice(i - 8, i).flat()); Y.push(metricHist[i + 1][1]); }
+    selfModel = C.ridge(X, Y, 1); if (selfModel) { let s = 0; X.forEach((x, i) => s += (selfModel.predict(x) - Y[i]) ** 2); selfSd = Math.max(0.05, Math.sqrt(s / X.length)); } }
+  if (selfModel && metricHist.length > 9) { selfInt = Math.abs(selfModel.predict(metricHist.slice(-9, -1).flat()) - div) / selfSd; $('gSelf').textContent = selfInt.toFixed(1); }
+  if (['imu', 'mic', 'tch', 'cam', 'mag'].some(k => SRC[k].status === 'LIVE')) lastPhys = now();
+  const jm = jitSer.length ? C.mean(jitSer) : 0, want = jm > 12 || battLow; if (want !== govMode) { govMode = want; setLed('sGov', want ? 'w' : ''); LA('governor: ' + (want ? 'probe rate halved (jitter ' + jm.toFixed(1) + ' ms' + (battLow ? ', battery low' : '') + ')' : 'normal')); }
+  if (!autoOn) return;
+  if (selfInt > 4) { LA('self-anomaly ' + selfInt.toFixed(1) + 'σ'); seal('AUTO', 'self-anomaly ' + selfInt.toFixed(1)); }
+  if (POOL.n > 30000) { const d = drain(4096 * 8); if (d) { LA('pool escrow: drained 4096 B to keep it fresh'); seal('AUTO', 'escrow'); } }
+  if (armed && baseMu && div < 1) { calmSince ||= Date.now(); if (Date.now() - calmSince > 60000) { if (rebaseline('auto-calm')) LA('calm for 60 s → re-baselined'); calmSince = 0; } } else calmSince = 0;
+  if (now() - lastPhys > 30000 && !LA.warned) { LA.warned = true; LA('entropy guard: no physical source live for 30 s — pure-mode keys will be refused'); seal('AUTO', 'entropy-guard'); } else if (now() - lastPhys < 30000) LA.warned = false;
+}, 4000);
+let battLow = false; if (navigator.getBattery) navigator.getBattery().then(b => { const g = () => { battLow = b.level < 0.2 && !b.charging; }; g(); b.addEventListener('levelchange', g); b.addEventListener('chargingchange', g); });
+let lastDrift = null, chronoCool = 0; setInterval(() => { const dr = (Date.now() - performance.timeOrigin) - now(); if (lastDrift !== null) { const rate = dr - lastDrift;
+  if (Math.abs(rate) > 80 && Date.now() - chronoCool > 60000) { chronoCool = Date.now(); LA('chrono anomaly: wall clock moved ' + rate.toFixed(0) + ' ms vs monotonic'); seal('CHRONO', rate.toFixed(0)); } } lastDrift = dr; }, 2000);
+/* rules VM v3 */
+let RULES = []; const METRICS = { div: () => div, grip: () => gripConf, err: () => errRatio, prox: () => PROX.v * 1000, perm: permEnt, pool: () => credited, jit: () => jitSer.length ? jitSer[jitSer.length - 1] : 0, hr: () => CAM.conf > 0.3 ? CAM.hr : 0, rate: () => rateEma, self: () => selfInt, ber: () => LINK.dec && LINK.dec.bits.n ? LINK.dec.bits.r / LINK.dec.bits.n * 100 : 0, scene: () => curScene };
+const ACTIONS = { buzz: () => buzz([60, 30, 60]), seal: () => seal('RULE', 'fired'), arm: () => setArm(true), disarm: () => setArm(false), beacon: txBeacon, rebaseline: () => rebaseline('rule') };
+$('bRules').onclick = () => { const out = [], R = [];
+  $('rules').value.split('\n').forEach((ln, i) => { ln = ln.trim(); if (!ln) return; const m = ln.match(/^IF\s+(.+?)\s+(?:FOR\s+([\d.]+)\s+)?THEN\s+(\w+)$/i); if (!m) { out.push(`line ${i + 1}: expected IF … THEN action`); return; }
+    if (!ACTIONS[m[3].toLowerCase()]) { out.push(`line ${i + 1}: unknown action "${m[3]}"`); return; } let bad = null;
+    const ors = m[1].split(/\s+OR\s+/i).map(g => g.split(/\s+AND\s+/i).map(c => { const q = c.trim().match(/^(\w+)\s*(<=|>=|==|<|>)\s*([-\w.]+)$/); if (!q || !METRICS[q[1]]) { bad = c; return null; } return { m: q[1], op: q[2], v: q[3] }; }));
+    if (bad) { out.push(`line ${i + 1}: cannot read condition "${bad}"`); return; } R.push({ ors, hold: +(m[2] || 0) * 1000, act: m[3].toLowerCase(), since: 0, cool: 0, src: ln }); });
+  RULES = R; $('ruleOut').innerHTML = `<span class="ok">${R.length} rules active</span>` + (out.length ? `<br><span class="bad">${out.join('<br>')}</span>` : ''); seal('RULES', R.length + ' ok, ' + out.length + ' errors'); };
+function cond(c) { const x = METRICS[c.m](); if (c.op === '==') return String(x) === c.v; const v = +c.v, n = +x; return c.op === '>' ? n > v : c.op === '<' ? n < v : c.op === '>=' ? n >= v : n <= v; }
+function runRules() { const t = now(); for (const r of RULES) { const ok = r.ors.some(g => g.every(cond)); if (!ok) { r.since = 0; continue; } r.since ||= t;
+  if (t - r.since >= r.hold && t - r.cool > 3000) { r.cool = t; ACTIONS[r.act](); LA('rule fired → ' + r.act + '  [' + r.src + ']'); } } }
+/* chaos drill */
+$('chStuck').onclick = () => { chaos.imu = now() + 5000; const f0 = SRC.imu.hp.fails.rct + SRC.imu.hp.fails.apt; const iv = setInterval(() => { if (now() > chaos.imu) return clearInterval(iv); if (!IMU.on) { push('imu', 42); push('imu', 42); push('imu', 42); } }, 20);
+  LA('chaos: stuck IMU injected for 5 s'); setTimeout(() => { const f1 = SRC.imu.hp.fails.rct + SRC.imu.hp.fails.apt, caught = f1 > f0; $('chaosOut').innerHTML = `stuck IMU → 90B health tests: <span class="${caught ? 'ok' : 'bad'}">${caught ? 'caught (' + (f1 - f0) + ' trips)' : 'missed'}</span>`; seal('CHAOS', 'imu caught=' + caught); }, 5500); };
+$('chSilent').onclick = () => { if (!AUD.on) { $('chaosOut').textContent = 'enable the microphone first'; return; } chaos.mic = now() + 5000; LA('chaos: microphone silenced for 5 s');
+  setTimeout(() => { const s = srcStatus('mic'), caught = s !== 'LIVE'; $('chaosOut').innerHTML += `<br>silent mic → status <span class="${caught ? 'ok' : 'bad'}">${s}</span>`; seal('CHAOS', 'mic ' + s); }, 4000); };
+$('chReplay').onclick = () => { chaos.replay = now() + 4000; chaos.ctr = 0; SRC.clk.ring.clear(); LA('chaos: clock source replaced by a byte counter for 4 s');
+  setTimeout(() => { const b = SRC.clk.ring.last(2048), h = C.mcv(b), s = C.statSuite(b), rej = !C.judge(s); $('chaosOut').innerHTML += `<br>counter replay → min-entropy estimate ${h.toFixed(2)} bits/byte (<span class="warn">MCV alone is fooled</span>), statistical suite <span class="${rej ? 'ok' : 'bad'}">${rej ? 'rejects it' : 'passes it'}</span>`; seal('CHAOS', 'replay mcv=' + h.toFixed(2) + ' suiteReject=' + rej); }, 4300); };
+
+/* ================= VAULT ================= */
+function gateCheck() { const P = LED.policy; const g = [[`grip ${gripConf.toFixed(2)} ≥ ${P.grip}`, grip.trained && gripConf >= P.grip], [`divergence ${div.toFixed(2)} ≤ ${P.div}`, div <= P.div], [`credited ${credited} ≥ ${P.pool}`, credited >= P.pool], [`scene ${curScene || '—'} ∈ ${P.scene}`, P.scene === '*' || curScene === P.scene]]; return { ok: g.every(x => x[1]), g }; }
+async function releaseKey(gated) { await LED.ready; const gc = gateCheck(), rat = gc.g.map(x => (x[1] ? '✓ ' : '✗ ') + x[0]).join('  ');
+  if (gated && !gc.ok) { logTo('vaultOut', 'REFUSED  ' + rat); seal('REFUSE', rat); buzz(60); return; }
+  let key; const mode = $('keyMode').value;
+  if (mode === 'pure') { if (now() - lastPhys > 30000) { logTo('vaultOut', 'refused: no physical source live (entropy guard)'); return; } key = drain(256); if (!key) { logTo('vaultOut', 'need 256 credited bits; have ' + credited); return; } }
+  else { const p = drain(256) || new Uint8Array(32), os = crypto.getRandomValues(new Uint8Array(32)); key = await C.sha256(C.cat(p, os)); if (p.every(v => v === 0)) logTo('vaultOut', 'pool short: hybrid key is OS-CSPRNG only'); }
+  const fp = C.hex(await C.sha256(key)).slice(0, 16); logTo('vaultOut', `${mode.toUpperCase()} key ${C.hex(key)}  (fingerprint ${fp})${gated ? '  ' + rat : ''}`); seal('KEY-' + mode.toUpperCase(), 'fp:' + fp); }
+$('bKeyG').onclick = () => releaseKey(true); $('bKey').onclick = () => releaseKey(false);
+$('bOtp').onclick = () => { for (let tries = 0; tries < 8; tries++) { const p = drain(24); if (!p) { logTo('vaultOut', 'OTP needs 24 credited bits'); return; } const v = p[0] << 16 | p[1] << 8 | p[2]; if (v < 16000000) { logTo('vaultOut', 'OTP ' + String(v % 1000000).padStart(6, '0')); seal('OTP', '**'); return; } } };
+
+/* ================= EVIDENCE ================= */
+$('bPol').onclick = () => { try { const p = JSON.parse($('pol').value); if (typeof p.grip !== 'number' || typeof p.div !== 'number' || typeof p.pool !== 'number' || typeof p.scene !== 'string') throw 0; LED.policy = p; persist(); seal('POLICY', JSON.stringify(p)); LG('policy committed'); } catch (e) { LG('policy rejected: needs numeric grip, div, pool and a string scene'); } };
+$('bVer').onclick = async () => { await LED.ready; await sealQ; await merkleNow(); const r = await verifyLedger(); const L2 = LED.levels; let proofOk = '—';
+  if (LED.recs.length && L2.length) { const i = LED.recs.length - 1; proofOk = await C.merkleVerify(LED.recs[i].sha, C.merkleProof(L2, i), LED.root); }
+  LG(`${r.ok}/${r.n} records verified (hash + ECDSA + chain), ${r.keys} signing keys, root ${LED.root.slice(0, 16)}…, latest-record inclusion proof ${proofOk}` + (r.bad.length ? '\nfailures: ' + r.bad.slice(0, 10).join(', ') : '')); setLed('sLdg', r.bad.length ? 'b' : 'on'); };
+$('bExp').onclick = async () => { await sealQ; await merkleNow(); const L2 = LED.levels;
+  download('stochastica6-bundle.json', JSON.stringify({ schema: 'stochastica-6-bundle', merkle: 'RFC6962 SHA-256 (leaf=H(0x00||sha), node=H(0x01||l||r), odd node promoted)', record: 'sha=SHA-256(JSON of {i,kind,kid,payload,prev,ts} with sorted keys); sig=ECDSA-P256-SHA256 over sha bytes, raw r||s hex',
+    root: LED.root, pubkeys: LED.keys, ledger: LED.recs, proofs: LED.recs.map((_, i) => C.merkleProof(L2, i)), flight: FLIGHT, policy: LED.policy, cases, exported: new Date().toISOString() })); seal('EXPORT', 'bundle ' + LED.recs.length); };
+$('bStego').onclick = () => { if (LED.root === '—') { LG('ledger is empty'); return; } const root = C.unhex(LED.root), bits = [], put = (v, n) => { for (let j = n - 1; j >= 0; j--) bits.push((v >> j) & 1); };
+  put(0x5336, 16); root.forEach(b => put(b, 8)); put(C.crc8(root), 8);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), im = x.createImageData(128, 128), noise = crypto.getRandomValues(new Uint8Array(128 * 128));
+  for (let i = 0; i < noise.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = noise[i]; im.data[i * 4 + 3] = 255; }
+  bits.forEach((b, k) => { const p = (k / 3 | 0) * 4 + k % 3; im.data[p] = (im.data[p] & 0xFE) | b; }); x.putImageData(im, 0, 0);
+  const a = document.createElement('a'); a.download = 'stochastica-root.png'; a.href = c.toDataURL('image/png'); a.click(); LG('root hidden in PNG LSBs (16-bit magic + 256-bit root + CRC-8)'); seal('STEGO', LED.root.slice(0, 16)); };
+$('bStegoV').onclick = () => $('fStego').click();
+$('fStego').onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, 128, 128).data, bits = []; for (let k = 0; k < 280; k++) bits.push(d[(k / 3 | 0) * 4 + k % 3] & 1); const rd = (o, n) => bits.slice(o, o + n).reduce((a, b) => a * 2 + b, 0);
+  if (rd(0, 16) !== 0x5336) { LG('PNG: no STOCHASTICA-6 marker found'); return; } const root = new Uint8Array(32); for (let i = 0; i < 32; i++) root[i] = rd(16 + i * 8, 8);
+  if (C.crc8(root) !== rd(272, 8)) { LG('PNG: marker found but CRC fails (image was altered or recompressed)'); return; } const h = C.hex(root), hi = LED.roots.indexOf(h);
+  LG('PNG root ' + h.slice(0, 16) + '… ' + (h === LED.root ? 'MATCHES current root ✓' : hi >= 0 ? 'matches an earlier root of this ledger ✓' : 'valid embedding, not a root of this ledger')); }; img.src = URL.createObjectURL(f); e.target.value = ''; };
+
+/* ================= MEMORY ================= */
+$('bMem').onclick = () => { $('memOut').textContent = `episodic   flight recorder ${FLIGHT.length} frames (60 s @ 20 Hz)\nsemantic   ${cases.length} alarm cases · baseline ${baseMu ? 'yes' : 'no'} · grip ${grip.trained ? 'trained' : '—'} · scene ${sceneR.trained ? 'trained' : '—'} · regimes ${Object.keys(BANK.calSets).join('') || '—'} · fingerprint ${FP ? FP.stable + ' bits' : '—'}\nprocedural ${RULES.length} rules · policy ${JSON.stringify(LED.policy)} · reservoir ${RES.kind} ${JSON.stringify(RES.params)}\nstorage    ${Store.backend}${Store.readFailed ? ' (read failed — writes paused)' : ''} · ledger ${LED.recs.length} records · root ${LED.root.slice(0, 16)}`;
+  $('cbrOut').textContent = cases.length ? cases.slice(-10).map(c => new Date(c.t).toLocaleTimeString() + ' ' + c.kind + ' [' + c.v.map(x => (+x).toFixed(2)).join(', ') + ']').join('\n') : 'No alarm cases yet.'; };
+$('bPurgeEp').onclick = () => { FLIGHT.length = 0; L('episodic memory purged'); seal('MEM', 'purge-episodic'); };
+$('bSnap').onclick = async () => { await Store.set('stoch6-semantic-' + Date.now(), { cases, baseline: baseMu ? { mu: Array.from(baseMu), sd: Array.from(baseSd) } : null, root: LED.root, rules: RULES.map(r => r.src) }); L('semantic snapshot saved (' + Store.backend + ')'); seal('MEM', 'snapshot'); };
+
+/* ================= TEST ================= */
+$('bTest').onclick = function () { busy(this, async () => { const out = []; const t = (n, v, d = '') => out.push(`${v === true ? 'PASS' : v === 'DEGRADED' ? 'WARN' : 'FAIL'}  ${n}${d ? '  · ' + d : ''}`);
+  for (const r of await C.selfTests()) t(r.name, r.ok, r.detail);
+  const ids = ['gPool', 'cSpec', 'bSens', 'bESP', 'bAuto', 'bMem', 'bBeacon', 'bVer', 'bTest', 'pP', 'rules', 'pol', 'bDec', 'bPufE', 'cCoh', 'cForce', 'lBerR']; const miss = ids.filter(i => !$(i)); t('DOM integrity (' + ids.length + ')', !miss.length, miss.join(','));
+  t('hash worker', WK ? true : 'DEGRADED', WK ? 'off-main-thread SHA-256' : 'main-thread fallback'); t('AudioWorklet', AUD.aw ? true : AUD.on ? 'DEGRADED' : 'DEGRADED', AUD.on ? (AUD.aw ? '21 bins' : 'analyser fallback') : 'mic not enabled');
+  t('storage', Store.backend !== 'memory' ? true : 'DEGRADED', Store.backend); t('wake lock API', navigator.wakeLock ? true : 'DEGRADED');
+  for (const k of ['clk', 'imu', 'mic', 'tch', 'cam', 'mag']) t('source ' + k, SRC[k].status === 'LIVE' ? true : 'DEGRADED', SRC[k].status + ' H=' + SRC[k].h.toFixed(2));
+  if (POOL.n >= 2500) { const s = C.statSuite(POOL.last(2500)); t('pool output statistics', C.judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} ApEn ${s.apen.toFixed(3)} χ²p ${s.chiP.toFixed(2)}`); } else t('pool output statistics', 'DEGRADED', 'pool ' + POOL.n + ' B < 2500 B — run sensors longer');
+  await seal('TEST', 'probe'); await sealQ; const v = await verifyLedger(); t('ledger chain + signatures', v.ok === v.n && v.n > 0, v.ok + '/' + v.n);
+  const pass = out.filter(x => x.startsWith('PASS')).length; $('tst').textContent = out.join('\n') + `\n\n${pass}/${out.length} pass`; L('self-test ' + pass + '/' + out.length); seal('SELFTEST', pass + '/' + out.length); }); };
+
+/* ================= NAV + BOOT ================= */
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 't-' + b.dataset.t)); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { LED.hidAt = Date.now(); seal('PAUSE', 'hidden'); } else if (LED.hidAt) { seal('RESUME', ((Date.now() - LED.hidAt) / 1000).toFixed(0) + 's'); LED.hidAt = 0; } });
+buildBank();
+LED.ready.then(() => { seal('BOOT', 'v6'); L('online. Start: Enable mic + motion → Reservoir: Memory curve / NARMA / FORCE → Cockpit: grip + scene + baseline → Arm → Link: FSK loopback → Test.'); })
+  .catch(e => L('ledger init failed: ' + e.message + ' (WebCrypto needs a secure context: https or localhost)'));
+
+</script>
+</body></html>
