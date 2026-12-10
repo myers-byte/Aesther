@@ -9,7 +9,7 @@
 <div class="warn"><b>Security boundary:</b> microphone, motion, touch and timing samples are untrusted telemetry. Health alarms and statistical summaries do not prove entropy. Sensor-derived credited bits are hard-set to <b>0</b>. No Fortuna generator, SHA-3 sponge, or NIST SP 800-90B validation is claimed here. Cryptographic randomness remains the browser OS CSPRNG via WebCrypto.</div>
 <div class="grid">
  <div class="card"><div class="muted">sensor entropy credited</div><div class="metric" id="credited">0 bits</div></div>
- <div class="card"><div class="muted">telemetry rate</div><div class="metric" id="rate">0 B/s</div></div>
+ <div class="card"><div class="muted">clock samples</div><div class="metric" id="rate">0 B/s</div></div>
  <div class="card"><div class="muted">diagnostic hash lanes</div><div class="metric">32</div></div>
  <div class="card"><div class="muted">audit events</div><div class="metric" id="events">0</div></div>
 </div>
@@ -28,23 +28,29 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), names=['clock','touch','microphone','motion'];
-const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,apt:0,ref:null,window:0,lane:n==='clock'?0:n==='touch'?1:n==='microphone'?2:3}]));
+const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:n==='clock'?0:n==='touch'?1:n==='microphone'?2:3}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
-let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null;
+let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve();
 const enc=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 async function sha(b){return hex(await crypto.subtle.digest('SHA-256',b))}
-function sourceRow(){ $('sources').innerHTML=names.map(n=>{const s=state[n];return '<tr><td>'+n+'</td><td>'+s.status+'</td><td>'+s.samples+'</td><td>'+s.run+' / '+s.apt+'</td><td>'+s.lane+'</td></tr>'}).join('');}
+function sourceRow(){ $('sources').innerHTML=names.map(n=>{const s=state[n];return '<tr><td>'+n+'</td><td>'+s.status+'</td><td>'+s.samples+'</td><td>'+s.rct+' / '+s.apt+'</td><td>'+s.lane+'</td></tr>'}).join('');}
 function update(){sourceRow();$('credited').textContent='0 bits';$('events').textContent=events.length;$('lanes').textContent=lanes.filter(x=>x.count).map(x=>'lane '+String(x.id).padStart(2,'0')+' · events '+x.count+' · '+x.hash).join('\n')||'No telemetry yet.';}
-async function seal(kind,source='system',sample=''){
- const record={seq:events.length+1,at:new Date().toISOString(),kind,source,sample:String(sample).slice(0,80)};
- const body=enc(chain+'|'+JSON.stringify(record));chain=await sha(body);record.previous=events.length?events[events.length-1].hash:'0'.repeat(64);record.hash=chain;events.push(record);
- const lane=(record.seq*2654435761>>>0)&31;lanes[lane].hash=await sha(enc(lanes[lane].hash+'|'+record.hash));lanes[lane].count++;update();
+function seal(kind,source='system',sample=''){
+ const task=auditQueue.then(async()=>{
+  const record={seq:events.length+1,at:new Date().toISOString(),kind,source,sample:String(sample).slice(0,80)};
+  const previous=chain;chain=await sha(enc(previous+'|'+JSON.stringify(record)));
+  record.previous=previous;record.hash=chain;events.push(record);
+  const lane=(record.seq*2654435761>>>0)&31;lanes[lane].hash=await sha(enc(lanes[lane].hash+'|'+record.hash));lanes[lane].count++;update();
+ });
+ auditQueue=task.catch(()=>{});return task;
 }
 function sample(source,value){
  const s=state[source];if(!running&&source!=='microphone'&&source!=='motion')return;
  const b=value&255;s.samples++;s.last=Date.now();
- if(s.ref===b)s.run++;else{s.ref=b;s.run=1}
- s.window++;if(s.window===512){if(s.run>32)s.apt++;s.window=0}
+ if(s.ref===b)s.run++;else{s.ref=b;s.run=1;s.runAlarm=false}
+ if(s.run>=32&&!s.runAlarm){s.rct++;s.runAlarm=true}
+ const count=++s.freq[b];if(count>s.windowMax)s.windowMax=count;
+ s.window++;if(s.window===512){if(s.windowMax>=64)s.apt++;s.window=0;s.windowMax=0;s.freq.fill(0)}
  s.status='LIVE';const lane=(s.lane+(b&31))&31;
  const payload=new Uint8Array([source.length,...enc(source),b,Date.now()&255]);
  if(worker){worker.postMessage({lane,payload:payload.buffer},[payload.buffer])}
@@ -56,7 +62,7 @@ function startWorker(){
  workerUrl=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
  try{worker=new Worker(workerUrl);worker.onmessage=e=>{const l=lanes[e.data.lane];l.hash=e.data.hash;l.count++;update()};$('worker').textContent='AVAILABLE · worker SHA-256'}catch(e){$('worker').textContent='UNAVAILABLE · '+e.name}
 }
-function start(){if(running)return;running=true;startWorker();lastTick=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=Math.max(0,Math.round((n-lastTick)*1000));lastTick=n;sample('clock',delta&255);$('rate').textContent=Math.round(state.clock.samples*1.0)+' samples/s';},50);addEventListener('pointermove',onPointer,{passive:true});$('status').textContent='Clock and touch diagnostics active; no entropy credit.';seal('start').catch(()=>{});}
+function start(){if(running)return;running=true;startWorker();lastTick=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=Math.max(0,Math.round((n-lastTick)*1000));lastTick=n;sample('clock',delta&255);$('rate').textContent=String(state.clock.samples)+' samples';},50);addEventListener('pointermove',onPointer,{passive:true});$('status').textContent='Clock and touch diagnostics active; no entropy credit.';seal('start').catch(()=>{});}
 function onPointer(e){sample('touch',Math.round((e.timeStamp+e.clientX*7+e.clientY*11)*1000)&255)}
 async function enableMic(){
  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});audio=new AudioContext();const src=audio.createMediaStreamSource(stream),an=audio.createAnalyser();an.fftSize=256;src.connect(an);const data=new Uint8Array(an.fftSize);const tick=()=>{if(!stream)return;an.getByteTimeDomainData(data);let sum=0;for(const v of data)sum+=(v-128)**2;sample('microphone',Math.round(Math.sqrt(sum/data.length))&255);if(stream)requestAnimationFrame(tick)};tick();state.microphone.status='LIVE';$('status').textContent='Microphone active for signal diagnostics only.';await seal('permission-granted','microphone')}catch(e){state.microphone.status='DENIED';$('status').textContent='Microphone unavailable: '+e.name;update()}
@@ -71,7 +77,7 @@ $('start').onclick=start;$('mic').onclick=enableMic;$('motion').onclick=enableMo
 $('testrng').onclick=()=>{try{const b=crypto.getRandomValues(new Uint8Array(32));$('osrng').textContent='PASS · 32 bytes from WebCrypto OS CSPRNG · '+hex(awaitDigestPlaceholder(b));seal('os-csprng-test','webcrypto','32 bytes').catch(()=>{})}catch(e){$('osrng').textContent='FAIL · '+e.name}};
 function awaitDigestPlaceholder(b){return b.slice(0,4).reduce((s,x)=>s+x.toString(16).padStart(2,'0'),'')}
 $('audit').onclick=()=>seal('operator-seal').then(()=>{$('auditout').textContent='Sealed '+events.length+' events. Chain head '+chain});
-$('verify').onclick=async()=>{let prev='0'.repeat(64),ok=true;for(const e of events){const r={seq:e.seq,at:e.at,kind:e.kind,source:e.source,sample:e.sample};const h=await sha(enc(prev+'|'+JSON.stringify(r)));if(h!==e.hash){ok=false;break}prev=h}$('auditout').textContent=(ok?'PASS':'FAIL')+' · '+events.length+' audit records · head '+prev};
+$('verify').onclick=async()=>{await auditQueue;let prev='0'.repeat(64),ok=true;for(const e of events){const r={seq:e.seq,at:e.at,kind:e.kind,source:e.source,sample:e.sample};const h=await sha(enc(prev+'|'+JSON.stringify(r)));if(h!==e.hash||e.previous!==prev){ok=false;break}prev=h}$('auditout').textContent=(ok?'PASS':'FAIL')+' · '+events.length+' audit records · head '+prev};
 $('export').onclick=()=>{const data={schema:'stochastica.harvester.audit.v1',entropy_credit_bits:0,security_note:'Sensor telemetry is not credited as cryptographic entropy.',events,lanes};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='stochastica-harvester-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 sourceRow();update();startWorker();
 </script></body></html>
