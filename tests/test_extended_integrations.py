@@ -32,3 +32,33 @@ def test_model_registry_rejects_path_traversal(tmp_path):
     }))
     with pytest.raises(ValueError):
         verify(manifest,tmp_path)
+
+def test_model_registry_rejects_empty_manifest_by_default(tmp_path):
+    (tmp_path / "models").mkdir()
+    manifest = tmp_path / "registry.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "policy": {"root": "models", "allow_remote_downloads": False, "allowed_formats": ["onnx"]},
+        "models": []
+    }))
+    with pytest.raises(ValueError, match="no model entries"):
+        verify(manifest, tmp_path)
+    assert verify(manifest, tmp_path, allow_empty=True) == []
+
+
+def test_model_registry_rejects_duplicate_model_paths(tmp_path):
+    (tmp_path / "models").mkdir()
+    artifact = tmp_path / "models" / "tiny.onnx"
+    artifact.write_bytes(b"example-model")
+    digest = hashlib.sha256(b"example-model").hexdigest()
+    manifest = tmp_path / "registry.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "policy": {"root": "models", "allow_remote_downloads": False, "allowed_formats": ["onnx"]},
+        "models": [
+            {"name": "tiny-a", "path": "tiny.onnx", "sha256": digest},
+            {"name": "tiny-b", "path": "tiny.onnx", "sha256": digest}
+        ]
+    }))
+    with pytest.raises(ValueError, match="paths must be unique"):
+        verify(manifest, tmp_path)
