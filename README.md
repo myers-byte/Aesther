@@ -43,6 +43,8 @@ dashboards publicly without a separate authenticated/TLS deployment design.
 ## VM, gaming and hardware
 
 - `make vm-run`: x86_64 QEMU with KVM when accessible and TCG fallback.
+- Containerized KVM is opt-in: set `KVM_GID=$(stat -c %g /dev/kvm)` and run Compose with `-f compose.yaml -f compose.kvm.yaml`; without the override the control center remains TCG-only. The KVM device is never exposed automatically.
+- The control-center container has a dashboard HTTP healthcheck, PID limit and configurable CPU/memory ceilings (`AETHER_CONTROL_CPU_LIMIT`, `AETHER_CONTROL_MEMORY_LIMIT`).
 - `make vm-multiarch`: QEMU system emulator selection for x86_64, aarch64 and
   riscv64. The guest disk must match the selected architecture.
 - `make gaming`: safe host gaming preflight.
