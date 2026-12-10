@@ -15,8 +15,9 @@ try {
  await page.locator('#rt-disarm').click();
  await page.waitForFunction(()=>document.querySelector('#rt-control-status')?.textContent.includes('Command acknowledged'),null,{timeout:10000});
  await page.locator('[data-view="crypto"]').click();
- const cryptoPage=page.frame({url:/secure-rng\\.html/});
- if(!cryptoPage)throw new Error('secure crypto iframe was not found');
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>/secure-rng\.html/.test(f.src)),null,{timeout:10000});
+ const cryptoPage=page.frame({url:/secure-rng\.html/});
+ if(!cryptoPage)throw new Error('secure crypto iframe was not found after its source loaded');
  await cryptoPage.locator('#gen').click();
  await cryptoPage.waitForFunction(()=>document.querySelector('#random')?.textContent.includes('SHA-256 fingerprint:'),undefined,{timeout:10000});
  const seedOutput=await cryptoPage.locator('#random').textContent();
