@@ -18,6 +18,31 @@ deb https://security.debian.org/debian-security bookworm-security main contrib n
 EOF
 tar -C "$ROOT" --exclude=.git --exclude=build --exclude=.venv --exclude=var -cf - . | tar -C "$WORK/config/includes.chroot/opt/aesther" -xf -
 chmod +x "$WORK/config/includes.chroot/opt/aesther"/scripts/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/debian-live/*.sh
+# live-build's binary syslinux stage resolves boot files inside its build
+# environment. Host-only symlinks are not visible there; stage real files in
+# includes.chroot so both the build chroot and generated image have the assets.
+ISOLINUX_BIN="$(dpkg -L isolinux 2>/dev/null | awk '/\\/isolinux[.]bin$/ {print; exit}')"
+VESAMENU="$(dpkg -L syslinux-common 2>/dev/null | awk '/\\/modules\\/bios\\/vesamenu[.]c32$/ {print; exit}')"
+if [[ -z "$ISOLINUX_BIN" || ! -s "$ISOLINUX_BIN" ]]; then
+  echo "Required BIOS bootloader isolinux.bin was not found; install isolinux" >&2
+  exit 4
+fi
+if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
+  echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
+  exit 4
+fi
+CHROOT_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
+mkdir -p "$CHROOT_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | awk -v name="/modules/bios/$module" 'index($0, name) {print; exit}')"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
+  fi
+done
+test -s "$CHROOT_ISOLINUX/isolinux.bin"
+test -s "$CHROOT_ISOLINUX/vesamenu.c32"
 cat > "$WORK/config/includes.chroot/etc/skel/.config/autostart/aether-control.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
