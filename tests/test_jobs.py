@@ -25,3 +25,22 @@ def test_audit_retention_is_bounded(tmp_path, monkeypatch):
     events = store.list_audit(500)
     assert len(events) == 3
     assert [event["subject"] for event in events] == ["4", "3", "2"]
+
+
+def test_terminal_job_retention_is_bounded(tmp_path, monkeypatch):
+    import aether.jobs as jobs
+    monkeypatch.setattr(jobs, "MAX_TERMINAL_JOBS", 2)
+    store = JobStore(str(tmp_path / "jobs.db"))
+    for index in range(4):
+        store.submit("host_snapshot")
+        claimed = store.claim()
+        store.complete(claimed["id"], {"sequence": index})
+    assert len(store.list()) == 2
+    assert all(item["status"] == "completed" for item in store.list())
+
+
+def test_sqlite_uses_wal_mode(tmp_path):
+    store = JobStore(str(tmp_path / "jobs.db"))
+    with store.db() as connection:
+        mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode.lower() == "wal"
