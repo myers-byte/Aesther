@@ -92,7 +92,7 @@ case "$ACTION" in
     require_vm_stopped
     SOURCE="$(snapshot_path "$NAME")"
     verify_snapshot "$SOURCE" || { echo "Snapshot missing or integrity check failed: $NAME" >&2; exit 5; }
-    PRE="pre-restore-$(date -u +%Y%m%dT%H%M%S)-$"
+    PRE="pre-restore-$(date -u +%Y%m%dT%H%M%S%N)"
     create_snapshot "$PRE"
     RESTORE_TMP="$(mktemp "$(dirname "$DISK")/.aether-restore.XXXXXX")"
     trap 'rm -f "$RESTORE_TMP"' EXIT
