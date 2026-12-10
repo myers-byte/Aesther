@@ -26,6 +26,8 @@ try {
  await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});
  await harvester.locator('#audit').click();
  await harvester.locator('#auditout').filter({hasText:'Sealed 1 events'}).waitFor({timeout:10000});
+ await harvester.locator('#merkle-test').click();
+ await harvester.locator('#merkle').filter({hasText:'BATCH 1'}).waitFor({timeout:30000});
  await harvester.locator('#verify').click();
  await harvester.locator('#auditout').filter({hasText:'PASS'}).waitFor({timeout:10000});
  await page.locator('[data-view="platform"]').click();
