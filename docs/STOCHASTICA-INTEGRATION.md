@@ -51,7 +51,7 @@ The shared control plane can issue explicit arm/disarm commands to both engines;
 
 This is an integration boundary, not a destructive merge of the two distinct reservoir algorithms. It avoids duplicating either engine's core computation and keeps telemetry/control asynchronous. The one-second reporting interval adds bounded messaging and journal overhead; the IndexedDB journal retains at most 512 recent summaries. It is not a proof of zero latency. The engine-specific wiring delegates to one shared adapter implementation to avoid duplicated bridge logic. Sensor access, cryptographic keys, and full model-state synchronization are intentionally not shared. The runtime UI reports only engine summaries and does not claim hardware validation.
 
-The 15-item platform capability matrix remains capability-gated. In particular, WebGPU, Ed25519, AudioWorklet, Web Locks, and SIMD availability depends on the browser/runtime. A capability probe is not proof of acceleration, certification, or production readiness.
+The platform capability matrix is expanded to 30 capability-gated checks. In particular, WebGPU, Ed25519, AudioWorklet, Web Locks, and SIMD availability depends on the browser/runtime. A capability probe is not proof of acceleration, certification, or production readiness.
 
 
 ## Runtime adapter verification
@@ -74,5 +74,18 @@ The shared adapter validates the telemetry payload before publishing, enforces s
 CI installs Chromium and runs `tests/browser/stochastica-smoke.mjs` against a local HTTP deployment. The smoke test waits for live telemetry from both engines, issues arm/disarm and waits for their acknowledgements, then exercises the secure CSPRNG lab. This is real headless-browser execution, not a substitute for microphone/camera/motion testing on the Redmi Note 12 5G. Physical device validation remains an external gate.
 
 
-### Vault hardening applied to both legacy engines
-Both preserved v6 interfaces now refuse to derive released keys or OTPs from the sensor/timing pools. Key material and OTP values are generated directly from WebCrypto's OS-backed CSPRNG with rejection sampling for unbiased six-digit OTPs. The raw key is not displayed or copied to the clipboard; only a short fingerprint is logged. Sensor-derived statistics remain available for research telemetry and gating diagnostics, but are not treated as cryptographic key entropy.
+### Legacy vault disposition
+The original v6 sources contain legacy key/OTP paths that are not suitable for cryptographic use: sensor-derived pool credit is not established by a validated source assessment, and key-display behavior is not appropriate for a production secure vault. The original files are preserved for audit and comparison, not activated as the secure vault. The active v7-safe forks disable those legacy key/OTP controls. Use the isolated WebCrypto lab for OS-CSPRNG-backed operations; its seed display is fingerprint-only and its seed buffer is zeroized after HKDF derivation.
+
+
+## HARVESTER safe diagnostics and active engine forks
+
+The original `stochastica-v6.html` and `stochastica-omega-v6.html` artifacts remain preserved unchanged. The operator shell now loads separate v7-safe forks. In those active forks, sensor-derived entropy credit is forced to zero and the legacy key/OTP controls are disabled; cryptographic operations are routed to the isolated WebCrypto lab. This avoids presenting heuristic health/statistical output as credited entropy.
+
+`stochastica/harvester.html` adds an operator-facing source diagnostics panel for clock/touch telemetry and permission-gated microphone/motion signals. It reports heuristic repetition/adaptive-proportion alarms, routes audit digests through 32 SHA-256 diagnostic lanes, serializes audit-chain writes, verifies previous-hash linkage, computes RFC 6962-style SHA-256 Merkle roots for exact 64-event batches, verifies those roots, and exports evidence JSON. The 32 lanes are not Fortuna pools, and the panel does not generate cryptographic output from sensor data. It explicitly reports zero sensor entropy credit, no SHA-3/SHAKE implementation, and no six-estimator SP 800-90B assessment.
+
+## Expanded runtime capability matrix
+
+The original 15 runtime checks remain and 15 additional browser capabilities are now probed, for 30 total: SharedArrayBuffer/Atomics, OffscreenCanvas readback, gzip compression round-trip, TransformStream, MessageChannel, OPFS write/read/delete, storage quota, persisted-storage status, WebCodecs audio/video configuration, WebNN, WebTransport, scheduler.postTask, transferable worker buffers, and WebRTC API presence. These are live browser capability checks or small local smoke tests, not 15 newly deployed independent subsystems. Unsupported APIs are reported as unavailable rather than simulated.
+
+The Chromium smoke test now additionally exercises the fingerprint-only seed display, HARVESTER audit sealing and verification, and completion of the 30-entry capability probe run. The CI workflow syntax-checks the new active HTML modules. Browser E2E and CI results are recorded by the workflow run associated with the PR head; no target-device claim is inferred from headless Chromium.

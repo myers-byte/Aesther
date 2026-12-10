@@ -6,7 +6,7 @@
 </style></head><body>
 <header><h1>STOCHASTICA-Ω // V7 CONVERGENCE SUITE</h1><div class="muted">Aesther subsystem · independent module isolation · runtime capability verification</div>
 <nav class="tabs" aria-label="Subsystem navigation">
-<button data-view="convergence" aria-selected="true">Convergence v6</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v6</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">15 technology matrix</button>
+<button data-view="convergence" aria-selected="true">Convergence v7-safe</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v7-safe</button><button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">30 technology matrix</button>
 </nav></header><main>
 <div class="note"><b>Security boundary:</b> the legacy sensor/timing harvesters are research telemetry, not certified entropy sources. Physical sensor samples receive zero cryptographic entropy credit. Use the separate OS-CSPRNG/WebCrypto lab for cryptographic operations. No SP 800-90B or FIPS certification is claimed.</div>
 
@@ -24,8 +24,9 @@
  <pre id="rt-events">Shared runtime event journal ready.</pre>
 </section>
 
-<section id="view-convergence" class="panel"><p class="muted">Original Convergence edition preserved as an isolated module.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v6" src="legacy/stochastica-v6.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
-<section id="view-autonomous" class="panel hidden"><p class="muted">Original Autonomous edition preserved as an isolated module.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v6" src="legacy/stochastica-omega-v6.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-convergence" class="panel"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v7-safe" src="legacy/stochastica-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-autonomous" class="panel hidden"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v7-safe" src="legacy/stochastica-omega-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-harvester" class="panel hidden"><p class="muted">Live physical-signal diagnostics, source health alarms and tamper-evident telemetry audit. Sensor data is never credited as cryptographic entropy.</p><iframe class="frame" title="HARVESTER safe diagnostics" src="harvester.html"></iframe></section>
 <section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
 <section id="view-platform" class="panel hidden"><h2>Runtime technology verification</h2><p class="muted">Live feature probes. “Available” means the browser exposes the API; it does not imply hardware acceleration or production certification.</p><button id="run-probes">Run all probes</button> <span id="probe-summary" class="muted">Not run</span><div id="probe-grid" class="grid" style="margin-top:10px"></div><pre id="probe-log">Ready.</pre></section>
 </main>
@@ -34,7 +35,7 @@
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
-  ['convergence','autonomous','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  ['convergence','autonomous','harvester','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
 }));
 
 /* Shared runtime coordinator: telemetry-only bridge; model state remains engine-owned. */
@@ -111,13 +112,49 @@ const techs=[
  ['WebAssembly',async()=>{const b=new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);const m=await WebAssembly.instantiate(b);return m.instance.exports.add(20,22)===42},'Instantiates and executes a real WebAssembly integer-add smoke test.'],
  ['WebAssembly SIMD',async()=>{const b=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);return WebAssembly.validate(b)},'SIMD module validation probe; not a benchmark.'],
  ['WebGPU compute smoke test',async()=>{if(!navigator.gpu)return false;const a=await navigator.gpu.requestAdapter();if(!a)return false;const d=await a.requestDevice();const m=d.createShaderModule({code:'@group(0) @binding(0) var<storage, read_write> data: array<u32>; @compute @workgroup_size(1) fn main(){data[0]=40u+2u;}'});const p=d.createComputePipeline({layout:'auto',compute:{module:m,entryPoint:'main'}});const b=d.createBuffer({size:4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});const o=d.createBuffer({size:4,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});const e=d.createCommandEncoder();const pass=e.beginComputePass();pass.setPipeline(p);pass.setBindGroup(0,d.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:b}}]}));pass.dispatchWorkgroups(1);pass.end();e.copyBufferToBuffer(b,0,o,0,4);d.queue.submit([e.finish()]);await o.mapAsync(GPUMapMode.READ);const value=new Uint32Array(o.getMappedRange())[0];o.unmap();b.destroy();o.destroy();d.destroy();return value===42},'Dispatches a WGSL compute kernel and validates its readback when a GPU is available.'],
- ['AudioWorklet',async()=>!!(window.AudioContext&&AudioWorkletNode&&AudioContext.prototype.audioWorklet),'Low-latency audio processing capability.']
+ ['AudioWorklet',async()=>!!(window.AudioContext&&AudioWorkletNode&&AudioContext.prototype.audioWorklet),'Low-latency audio processing capability.'],
+ ['SharedArrayBuffer + Atomics',async()=>{if(typeof SharedArrayBuffer==='undefined')return false;const a=new Int32Array(new SharedArrayBuffer(4));Atomics.store(a,0,40);return Atomics.add(a,0,2)===40&&Atomics.load(a,0)===42},'Executes a shared-memory atomic operation; requires cross-origin isolation in most browsers.'],
+ ['OffscreenCanvas readback',async()=>{if(typeof OffscreenCanvas==='undefined')return false;const c=new OffscreenCanvas(2,2),x=c.getContext('2d');if(!x)return false;x.fillStyle='#123456';x.fillRect(0,0,2,2);return x.getImageData(0,0,1,1).data[3]===255},'Renders and reads pixels without a DOM canvas.'],
+ ['CompressionStream gzip',async()=>{if(typeof CompressionStream==='undefined'||typeof DecompressionStream==='undefined')return false;const input=new TextEncoder().encode('stochastica-compression-self-test');const compressed=await new Response(new Blob([input]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();const output=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return new TextDecoder().decode(output)==='stochastica-compression-self-test'},'Performs a gzip compression/decompression round trip.'],
+ ['TransformStream pipeline',async()=>{const t=new TransformStream({transform(chunk,controller){controller.enqueue(chunk.toUpperCase())}});const writer=t.writable.getWriter(),reader=t.readable.getReader();const read=reader.read();await writer.write('aether');await writer.close();const result=await read;return result.value==='AETHER'&&result.done===false},'Executes an in-memory streaming transform.'],
+ ['MessageChannel loopback',async()=>await new Promise(resolve=>{const c=new MessageChannel(),timer=setTimeout(()=>{c.port1.close();c.port2.close();resolve(false)},1500);c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();c.port2.close();resolve(e.data===42)};c.port2.postMessage(42)}),'Tests structured-clone messaging through a real MessageChannel.'],
+ ['Origin Private File System',async()=>{if(!navigator.storage?.getDirectory)return false;const root=await navigator.storage.getDirectory(),name='stochastica-probe-'+crypto.randomUUID()+'.tmp';try{const h=await root.getFileHandle(name,{create:true}),w=await h.createWritable();await w.write('opfs-ok');await w.close();const f=await h.getFile();return await f.text()==='opfs-ok'}finally{try{await root.removeEntry(name)}catch(_){}}},'Creates, reads and removes a temporary OPFS file.'],
+ ['Storage quota estimate',async()=>{if(!navigator.storage?.estimate)return false;const x=await navigator.storage.estimate();return Number.isFinite(x.quota)&&x.quota>0},'Reads browser-managed quota and usage metadata.'],
+ ['Persistent storage status',async()=>{if(!navigator.storage?.persisted)return false;const p=await navigator.storage.persisted();return typeof p==='boolean'},'Checks whether browser storage is currently persistence-protected; does not request a permission.'],
+ ['WebCodecs video configuration',async()=>{if(!window.VideoEncoder?.isConfigSupported)return false;const r=await VideoEncoder.isConfigSupported({codec:'vp8',width:16,height:16,bitrate:100000,framerate:1});return !!r.supported},'Checks a real browser video-encoder configuration without encoding user media.'],
+ ['WebCodecs audio configuration',async()=>{if(!window.AudioEncoder?.isConfigSupported)return false;const r=await AudioEncoder.isConfigSupported({codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:16000});return !!r.supported},'Checks a real browser audio-encoder configuration without capturing audio.'],
+ ['WebNN API',async()=>!!navigator.ml,'Detects the Web Neural Network API; availability does not imply a configured accelerator.'],
+ ['WebTransport API',async()=>typeof window.WebTransport==='function','Detects secure HTTP/3 WebTransport support; no remote endpoint is contacted.'],
+ ['scheduler.postTask',async()=>{if(!navigator.scheduler?.postTask)return false;return await navigator.scheduler.postTask(()=>42)===42},'Schedules and awaits a browser-managed task.'],
+ ['Worker transferable buffer',async()=>await new Promise(resolve=>{const u=URL.createObjectURL(new Blob(['onmessage=e=>postMessage(e.data,[e.data])'],{type:'text/javascript'})),w=new Worker(u),a=new Uint8Array([4,2]);const timer=setTimeout(()=>{w.terminate();URL.revokeObjectURL(u);resolve(false)},1500);w.onmessage=e=>{clearTimeout(timer);const ok=new Uint8Array(e.data).join(',')==='4,2';w.terminate();URL.revokeObjectURL(u);resolve(ok)};w.postMessage(a.buffer,[a.buffer])}),'Transfers an ArrayBuffer to and from a dedicated worker.'],
+ ['WebRTC peer connection',async()=>typeof window.RTCPeerConnection==='function','Detects local peer-connection capability; this probe does not connect to external peers.'],
 ];
-async function runProbes(){const grid=$('probe-grid');grid.innerHTML='';let pass=0,fail=0;const lines=[];
- for(const [name,fn,desc] of techs){let ok=false,detail='';try{ok=!!(await fn());detail=ok?'available':'unavailable'}catch(e){detail=e.name+': '+e.message}
-  if(ok)pass++;else fail++;const d=document.createElement('div');d.className='tech';const b=document.createElement('b');b.textContent=name;const st=document.createElement('span');st.className='status '+(ok?'pass':'warn');st.textContent=ok?'AVAILABLE':'NOT AVAILABLE';const p=document.createElement('div');p.className='muted';p.textContent=desc;const q=document.createElement('small');q.textContent=detail;d.append(b,st,p,q);grid.append(d);lines.push((ok?'PASS ':'INFO ')+name+' — '+detail)}
- $('probe-summary').textContent=pass+'/'+techs.length+' available · '+fail+' unavailable';$('probe-log').textContent=lines.join('\n');
+async function runProbes(){
+ const grid=$('probe-grid');grid.innerHTML='';
+ const results=await Promise.all(techs.map(async([name,fn,desc])=>{
+  let ok=false,detail='';
+  let timer;
+  try{
+   const result=await Promise.race([Promise.resolve().then(fn),new Promise(resolve=>{timer=setTimeout(()=>resolve('__probe_timeout__'),2500)})]);
+   ok=result!=='__probe_timeout__'&&!!result;
+   detail=result==='__probe_timeout__'?'timed out after 2.5 s':ok?'available':'unavailable';
+  }catch(e){detail=e.name+': '+e.message}
+  finally{if(timer)clearTimeout(timer)}
+  return{name,ok,detail,desc};
+ }));
+ let pass=0,fail=0;const lines=[];
+ for(const r of results){
+  if(r.ok)pass++;else fail++;
+  const d=document.createElement('div');d.className='tech';
+  const b=document.createElement('b');b.textContent=r.name;
+  const st=document.createElement('span');st.className='status '+(r.ok?'pass':'warn');st.textContent=r.ok?'AVAILABLE':'NOT AVAILABLE';
+  const p=document.createElement('div');p.className='muted';p.textContent=r.desc;
+  const q=document.createElement('small');q.textContent=r.detail;d.append(b,st,p,q);grid.append(d);
+  lines.push((r.ok?'PASS ':'INFO ')+r.name+' — '+r.detail);
+ }
+ $('probe-summary').textContent=pass+'/'+techs.length+' available · '+fail+' unavailable';
+ $('probe-log').textContent=lines.join('\n');
 }
-$('run-probes').onclick=runProbes;runProbes();
+$('run-probes').onclick=runProbes;
 try{const bc=new BroadcastChannel('stochastica-suite');bc.onmessage=e=>{const p=$('probe-log');p.textContent+='\nEVENT '+JSON.stringify(e.data).slice(0,500)};}catch{}
 </script></body></html>

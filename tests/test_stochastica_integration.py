@@ -122,3 +122,12 @@ def test_external_harvester_provider_parses_and_runtime_contract_ack_is_wired():
     shell=(ROOT/"stochastica"/"index.html").read_text()
     assert "command-result" in adapter and "command-result" in shell
     assert "seen.has(d.id)" in adapter and "validSnapshot" in adapter
+
+
+def test_secure_lab_never_displays_raw_csprng_seed_and_zeroizes_after_derivation():
+    source = (ROOT / "stochastica" / "secure-rng.html").read_text()
+    assert "hx(seed)" not in source
+    assert "SHA-256 fingerprint:" in source
+    assert "Raw seed bytes are never displayed or copied." in source
+    assert "finally{material.fill(0)}" in source
+    assert "const material=seed;seed=null" in source

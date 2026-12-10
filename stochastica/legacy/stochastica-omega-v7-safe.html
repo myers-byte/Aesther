@@ -1,0 +1,774 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060a">
+<title>STOCHASTICA-Ω v7 SAFE // AUTONOM</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--p:#fff;--p2:#f1f5f9;--brd:#c9d4e0;--fg:#0d1722;--dim:#556578;--acc:#007a69;--accb:#d6f3ed;--ok:#11773b;--warn:#9a5f00;--bad:#c01d3b;--vio:#6a46d6;--cv:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#04060a;--p:#0b0f16;--p2:#0f1520;--brd:#1c2738;--fg:#dfe7f0;--dim:#8697ab;--acc:#35e0c0;--accb:#0e2a24;--ok:#3ddc84;--warn:#ffc857;--bad:#ff5470;--vio:#a78bfa;--cv:#000}}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top)}
+header{background:var(--p);border-bottom:1px solid var(--brd);padding:6px 10px 4px}
+.top{display:flex;align-items:baseline;justify-content:space-between}
+.top b{color:var(--acc);font-size:15px;letter-spacing:1.5px}
+#clkT{color:var(--dim);font-size:12px}
+.strip{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:3px;font-size:11px;color:var(--dim)}
+.lp{display:inline-flex;align-items:center;gap:3px}
+.led{width:9px;height:9px;border-radius:50%;background:var(--brd);display:inline-block}
+.led.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}.led.w{background:var(--warn);box-shadow:0 0 6px var(--warn)}.led.b{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+main{flex:1;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch}
+nav{display:flex;overflow-x:auto;background:var(--p);border-top:1px solid var(--brd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1 0 auto;min-width:62px;min-height:48px;background:none;border:0;border-top:3px solid transparent;color:var(--dim);font:inherit;font-size:12px;padding:0 8px}
+nav button.on{color:var(--acc);border-color:var(--acc)}
+section{display:none}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:5px;margin-bottom:8px}
+.g{background:var(--p);border:1px solid var(--brd);border-radius:6px;padding:5px 7px}
+.g .t{color:var(--dim);font-size:10px}.g .v{font-size:15px;color:var(--acc);font-variant-numeric:tabular-nums}
+.card{background:var(--p);border:1px solid var(--brd);border-radius:8px;padding:9px;margin-bottom:8px}
+.card h2{font-size:12px;color:var(--acc);margin-bottom:6px;font-weight:700}
+canvas{display:block;width:100%;height:76px;background:var(--cv);border:1px solid var(--brd);border-radius:4px;margin-top:4px}
+button.act{background:var(--accb);border:1px solid var(--acc);color:var(--acc);font:inherit;min-height:44px;padding:0 12px;border-radius:7px;margin:3px 3px 3px 0}
+button.act:active{background:var(--acc);color:var(--bg)}
+button.g2{background:var(--p2);border-color:var(--brd);color:var(--dim)}
+button.g2:active{color:var(--fg)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--vio);outline-offset:1px}
+select,input,textarea{background:var(--p2);border:1px solid var(--brd);color:var(--fg);font:inherit;min-height:44px;padding:6px 8px;border-radius:7px;margin:3px 0;width:100%}
+input[type=range]{min-height:32px;padding:0}
+textarea{height:76px;min-height:60px}
+pre{background:var(--cv);border:1px solid var(--brd);border-radius:6px;padding:6px;font-size:11px;color:var(--fg);white-space:pre-wrap;word-break:break-word;max-height:190px;overflow-y:auto;margin-top:6px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.vio{color:var(--vio)}.k{color:var(--dim)}
+.k{margin-top:4px;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="top"><b>STOCHASTICA-Ω v6</b><span id="clkT"></span></div>
+<div class="strip" title="grey=idle/stale  green=live  amber=degraded">
+<span class="lp">CLK<i class="led" id="sClk"></i></span><span class="lp">IMU<i class="led" id="sImu"></i></span><span class="lp">MIC<i class="led" id="sMic"></i></span><span class="lp">TCH<i class="led" id="sTch"></i></span><span class="lp">CAM<i class="led" id="sCam"></i></span><span class="lp">MAG<i class="led" id="sMag"></i></span><span class="lp">AW<i class="led" id="sAw"></i></span><span class="lp">RES<i class="led" id="sRes"></i></span><span class="lp">POOL<i class="led" id="sPool"></i></span><span class="lp">WL<i class="led" id="sWl"></i></span><span class="lp">AUT<i class="led" id="sAut"></i></span><span class="lp">GOV<i class="led" id="sGov"></i></span></div></header>
+<main>
+<section id="t-cock" class="on">
+<div class="grid">
+<div class="g"><div class="t">research buffer bits · uncredited</div><div class="v" id="gPool">0</div></div>
+<div class="g"><div class="t">credited entropy rate · disabled</div><div class="v" id="gRate">0</div></div>
+<div class="g"><div class="t">MC</div><div class="v" id="gMC">—</div></div>
+<div class="g"><div class="t">BPM</div><div class="v" id="gHR">—</div></div>
+<div class="g"><div class="t">ERR z</div><div class="v" id="gErr">—</div></div>
+<div class="g"><div class="t">GRIP</div><div class="v" id="gGrip">—</div></div>
+<div class="g"><div class="t">DIV</div><div class="v" id="gDiv">—</div></div>
+<div class="g"><div class="t">SCENE</div><div class="v" id="gScene">—</div></div>
+<div class="g"><div class="t">PROX</div><div class="v" id="gProx">—</div></div>
+<div class="g"><div class="t">PERM</div><div class="v" id="gPerm">—</div></div>
+<div class="g"><div class="t">SELF-INT</div><div class="v" id="gSelf">—</div></div>
+<div class="g"><div class="t">JITTER ms</div><div class="v" id="gJit">—</div></div>
+</div>
+<div class="card"><canvas id="cSpec"></canvas><canvas id="cLive"></canvas></div>
+<div class="card"><h2>Sensing</h2>
+<button class="act" id="bMic">Enable mic</button><button class="act g2" id="bCam">Enable camera</button>
+<button class="act g2" id="bProbe">Probe: on</button><button class="act g2" id="bProbeCal">Calibrate probe</button>
+<label class="k" for="probeG">Probe gain</label><input type="range" id="probeG" min="0" max="0.5" step="0.01" value="0.15">
+<div id="sensOut" class="k">Camera: cover lens + flash with a fingertip for pulse (BPM).</div></div>
+<div class="card"><h2>Sentinel</h2>
+<button class="act g2" id="bBase">Set baseline</button><button class="act g2" id="bArm">Arm</button>
+<button class="act g2" id="bGripOwn">Grip: mine (3 s)</button><button class="act g2" id="bGripTab">Grip: table (3 s)</button>
+<button class="act g2" id="bScA">Scene A (3 s)</button><button class="act g2" id="bScB">Scene B (3 s)</button>
+<div id="calOut" class="k">No classifiers trained. Record both classes of a pair; held-out accuracy is reported.</div></div>
+<div class="card"><h2>Vault</h2>
+<label class="k" for="keyMode">Key mode</label>
+<select id="keyMode" disabled><option value="os">OS CSPRNG only · sensor data is telemetry, not key entropy</option></select>
+<button class="act" id="bKeyG" disabled>Key release disabled</button><button class="act g2" id="bKey" disabled>Key release disabled</button><button class="act g2" id="bOtp" disabled>OTP disabled</button>
+<div id="keyOut" class="k">Full key is never shown or stored — fingerprint only.</div></div>
+</section>
+<section id="t-res">
+<div class="card"><h2>Architecture</h2>
+<select id="arch"><option value="esn">SPARSE ESN</option><option value="delay">DELAY-LINE (delayed feedback)</option><option value="deep">DEEP-ESN</option></select>
+<input id="pP" aria-label="parameters JSON" placeholder='{"N":120,"radius":0.9,"leak":0.3,"ins":1}' value='{"N":120,"radius":0.9,"leak":0.3,"ins":1}'>
+<button class="act" id="bBuild">Build</button><div id="archInfo" class="k"></div></div>
+<div class="card"><h2>Certification &amp; benchmarks (held-out)</h2>
+<button class="act" id="bESP">ESP + Lyapunov</button><button class="act" id="bMC">MC curve</button><button class="act" id="bKQ">Eff. rank</button>
+<button class="act" id="bNarma">NARMA-10</button><button class="act" id="bParity">Parity-3</button><button class="act" id="bForce">FORCE</button>
+<button class="act" id="bTune">Auto-tune</button><canvas id="cMCv"></canvas>
+<div id="certOut" class="k">—</div><div id="benchOut" class="k">—</div><div id="tuneOut" class="k">—</div></div>
+<div class="card"><h2>Physical drive</h2>
+<select id="drive"><option value="white">white noise</option><option value="narma">NARMA input</option><option value="mic">mic level</option><option value="vib">motion (MEMS)</option></select>
+<button class="act" id="bLive">Live prediction</button><canvas id="cHeat"></canvas><canvas id="cPCA"></canvas>
+<button class="act g2" id="bExpM">Export model</button></div>
+</section>
+<section id="t-auto">
+<div class="card"><h2>Meta-controller</h2>
+<button class="act" id="bAuto">Autonomy: OFF</button>
+<div class="k">Bounded policies: pool-escrow, self-anomaly, calm-rebaseline, load governor, chrono-watch. Every act is signed into the ledger. This button is the kill-switch.</div>
+<pre id="aLog">—</pre></div>
+<div class="card"><h2>Rule VM v3</h2>
+<textarea id="rules" aria-label="rules">IF div>3 AND grip<0 THEN buzz
+IF perm>0.95 AND pool>4000 THEN seal</textarea>
+<div class="k">Metrics: div grip err prox perm pool jit hr selfint mc rate scene · ops: &gt; &lt; &gt;= &lt;= == != · AND/OR · actions: buzz seal arm disarm tx baseline log</div>
+<button class="act g2" id="bRules">Commit rules (signed)</button><div id="ruleOut" class="k">—</div></div>
+<div class="card"><h2>Chaos drill</h2>
+<button class="act g2" id="chStuck">Stuck IMU</button><button class="act g2" id="chSilent">Silent mic</button><button class="act g2" id="chFlood">Degenerate clock</button>
+<div id="chaosOut" class="k">—</div></div>
+</section>
+<section id="t-mem">
+<div class="card"><h2>Memory fabric</h2>
+<button class="act g2" id="bMem">Refresh tiers</button><button class="act g2" id="bPurgeEp">Purge episodic</button><button class="act g2" id="bSnap">Snapshot semantic</button><button class="act g2" id="bWipe">Wipe all local data</button>
+<pre id="memOut">—</pre></div>
+<div class="card"><h2>Case-based recall</h2><pre id="cbrOut">no cases yet</pre></div>
+</section>
+<section id="t-mesh">
+<div class="card"><h2>Acoustic beacon (8-FSK, CRC-16, RF-silent)</h2>
+<input id="call" aria-label="call sign" value="SENZYO" maxlength="6">
+<select id="bcnMode"><option value="aud">AUDIBLE 0.85–2.25 kHz (reliable)</option><option value="ult">NEAR-ULTRASONIC 17–20.5 kHz (device-dependent)</option></select>
+<button class="act" id="bMeshRx">Enable beacon RX</button><button class="act" id="bBeacon">TX beacon</button><button class="act g2" id="bAutoB">Auto-TX 20 s</button><button class="act g2" id="bLoop">Loopback test</button>
+<pre id="pLog">—</pre></div>
+</section>
+<section id="t-evid">
+<div class="card"><h2>Policy VM</h2><textarea id="pol" aria-label="policy JSON">{"grip":0.4,"div":2.5,"pool":512,"scene":"*"}</textarea>
+<button class="act g2" id="bPol">Commit policy</button></div>
+<div class="card"><h2>Ledger / proofs / stego</h2>
+<button class="act g2" id="bVer">Re-verify</button><button class="act g2" id="bExp">Export bundle</button>
+<button class="act g2" id="bStego">Signed stego PNG</button><input type="file" id="fStego" accept="image/png" style="display:none">
+<button class="act g2" id="bStegoV">Verify stego</button>
+<pre id="ledOut">—</pre></div>
+</section>
+<section id="t-test">
+<div class="card"><h2>Verification harness</h2><button class="act" id="bTest">Full self-test</button><pre id="tst">—</pre></div>
+<div class="card"><h2>Environment &amp; accelerators</h2><button class="act g2" id="bEnv">Probe capabilities</button><button class="act g2" id="bGpu">WebGPU reservoir bench</button><pre id="envOut">—</pre></div>
+</section>
+</main>
+<nav><button data-t="cock" class="on">Cockpit</button><button data-t="res">Reservoir</button><button data-t="auto">Autonomy</button><button data-t="mem">Memory</button><button data-t="mesh">Mesh</button><button data-t="evid">Evidence</button><button data-t="test">Test</button></nav>
+<script>
+'use strict';
+/*==PURE-BEGIN==*/
+function hex(b){const a=b instanceof Uint8Array?b:new Uint8Array(b);let s='';for(let i=0;i<a.length;i++)s+=(a[i]<16?'0':'')+a[i].toString(16);return s}
+function unhex(h){const o=new Uint8Array(h.length>>1);for(let i=0;i<o.length;i++)o[i]=parseInt(h.substr(i*2,2),16);return o}
+function rng(s){s>>>=0;return function(){s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const y=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))));return x>=0?y:2-y}
+function suitePure(bytes){
+ const nb=bytes.length,n=nb*8,b=new Uint8Array(n);
+ for(let i=0;i<nb;i++)for(let j=0;j<8;j++)b[i*8+j]=(bytes[i]>>(7-j))&1;
+ let o=0;for(let i=0;i<n;i++)o+=b[i];
+ const mono=erfc(Math.abs(2*o-n)/Math.sqrt(n)/Math.SQRT2);
+ const pi=o/n;let runs=0,V=1;for(let i=1;i<n;i++)if(b[i]!==b[i-1])V++;
+ if(Math.abs(pi-0.5)<=2/Math.sqrt(n))runs=erfc(Math.abs(V-2*n*pi*(1-pi))/(2*Math.sqrt(2*n)*pi*(1-pi)));
+ const c2=new Float64Array(4),c3=new Float64Array(8);
+ for(let i=0;i<n-2;i++){const k2=b[i]*2+b[i+1];c2[k2]++;c3[k2*2+b[i+2]]++}
+ const phi=(c,N)=>{let s=0;for(let k=0;k<c.length;k++)if(c[k]){const p=c[k]/N;s+=p*Math.log(p)}return s};
+ const apen=phi(c2,n-2)-phi(c3,n-2);
+ const f=new Float64Array(256);for(let i=0;i<nb;i++)f[bytes[i]]++;
+ const E=nb/256;let chi=0;for(let k=0;k<256;k++)chi+=(f[k]-E)*(f[k]-E)/E;
+ const z=(Math.pow(chi/255,1/3)-(1-2/(9*255)))/Math.sqrt(2/(9*255));
+ const chiP=erfc(Math.abs(z)/Math.SQRT2);
+ let sx=0,sxx=0,sxy=0;for(let i=0;i<nb;i++){const x=bytes[i],y=bytes[(i+1)%nb];sx+=x;sxx+=x*x;sxy+=x*y}
+ const sc=(nb*sxy-sx*sx)/((nb*sxx-sx*sx)||1);
+ return{mono,runs,apen,chiP,sc,len:nb}}
+function judge(r){return r.mono>=0.01&&r.runs>=0.01&&r.apen>0.60&&r.apen<0.79&&r.chiP>=0.001&&Math.abs(r.sc)<4/Math.sqrt(r.len)}
+function chol(A,n){for(let j=0;j<n;j++){let s=A[j*n+j];for(let k=0;k<j;k++)s-=A[j*n+k]*A[j*n+k];if(!(s>1e-12))return false;const d=Math.sqrt(s);A[j*n+j]=d;for(let i=j+1;i<n;i++){let t=A[i*n+j];for(let k=0;k<j;k++)t-=A[i*n+k]*A[j*n+k];A[i*n+j]=t/d}}return true}
+function cholSolve(A,n,b){const y=new Float64Array(n);for(let i=0;i<n;i++){let s=b[i];for(let k=0;k<i;k++)s-=A[i*n+k]*y[k];y[i]=s/A[i*n+i]}for(let i=n-1;i>=0;i--){let s=y[i];for(let k=i+1;k<n;k++)s-=A[k*n+i]*y[k];y[i]=s/A[i*n+i]}return y}
+function ridgeLS(X,y,lam){const n=X.length,d=X[0].length;
+ if(d<=n){const A=new Float64Array(d*d),b=new Float64Array(d);
+  for(let m=0;m<n;m++){const x=X[m],ym=y[m];for(let i=0;i<d;i++){const xi=x[i];b[i]+=xi*ym;const o=i*d;for(let j=0;j<=i;j++)A[o+j]+=xi*x[j]}}
+  for(let i=0;i<d;i++)A[i*d+i]+=lam;
+  if(!chol(A,d))return null;return cholSolve(A,d,b)}
+ const K=new Float64Array(n*n);
+ for(let i=0;i<n;i++){const xi=X[i];for(let j=0;j<=i;j++){const xj=X[j];let s=0;for(let k=0;k<d;k++)s+=xi[k]*xj[k];K[i*n+j]=s}K[i*n+i]+=lam}
+ if(!chol(K,n))return null;const a=cholSolve(K,n,y),w=new Float64Array(d);
+ for(let i=0;i<n;i++){const xi=X[i],ai=a[i];for(let k=0;k<d;k++)w[k]+=ai*xi[k]}return w}
+function ridgeFlat(Xf,n,d,y,lam){const X=[];for(let i=0;i<n;i++)X.push(Xf.subarray(i*d,i*d+d));return ridgeLS(X,y,lam)}
+function nmse(y,p){let m=0;for(let i=0;i<y.length;i++)m+=y[i];m/=y.length;let a=0,b=0;for(let i=0;i<y.length;i++){a+=(y[i]-p[i])*(y[i]-p[i]);b+=(y[i]-m)*(y[i]-m)}return a/(b||1)}
+/* memory capacity: ONE Cholesky shared by all lags, honest train/test split */
+function mcLags(S,U,K,lam,tf){const n=S.length,d=S[0].length+1,ntr=Math.floor(n*tf),z=new Float64Array(d);
+ const A=new Float64Array(d*d),aug=m=>{z.set(S[m]);z[d-1]=1};
+ for(let m=K;m<ntr;m++){aug(m);for(let i=0;i<d;i++){const zi=z[i],o=i*d;for(let j=0;j<=i;j++)A[o+j]+=zi*z[j]}}
+ for(let i=0;i<d;i++)A[i*d+i]+=lam;
+ if(!chol(A,d))return{r2:[],sum:0};
+ const r2=[];let sum=0;
+ for(let k=1;k<=K;k++){const b=new Float64Array(d);
+  for(let m=K;m<ntr;m++){aug(m);const t=U[m-k];for(let i=0;i<d;i++)b[i]+=z[i]*t}
+  const w=cholSolve(A,d,b);let mean=0,c=0;for(let m=ntr;m<n;m++){mean+=U[m-k];c++}mean/=c;
+  let sse=0,va=0;for(let m=ntr;m<n;m++){aug(m);let p=0;for(let i=0;i<d;i++)p+=w[i]*z[i];const t=U[m-k];sse+=(p-t)*(p-t);va+=(t-mean)*(t-mean)}
+  const R=Math.max(0,1-sse/(va||1));r2.push(R);sum+=R}
+ return{r2,sum}}
+class FifoRing{constructor(cap){this.a=new Uint8Array(cap);this.cap=cap;this.r=0;this.n=0;this.last=0;this.h=new Uint8Array(64);this.hw=0;this.hc=0}
+ push(v){const w=(this.r+this.n)%this.cap;this.a[w]=v;if(this.n<this.cap)this.n++;else this.r=(this.r+1)%this.cap;this.h[this.hw]=v;this.hw=(this.hw+1)&63;if(this.hc<64)this.hc++;this.last=performance.now()}
+ take(k){k=Math.min(k,this.n);const o=new Uint8Array(k);for(let i=0;i<k;i++)o[i]=this.a[(this.r+i)%this.cap];this.r=(this.r+k)%this.cap;this.n-=k;return o}
+ peek(k){k=Math.min(k,this.n);const o=new Uint8Array(k);for(let i=0;i<k;i++)o[i]=this.a[(this.r+i)%this.cap];return o}
+ hist(){const f=new Uint16Array(256);for(let i=0;i<this.n;i++)f[this.a[(this.r+i)%this.cap]]++;return f}
+ hvar(){if(this.hc<16)return 1e9;let m=0;for(let i=0;i<this.hc;i++)m+=this.h[i];m/=this.hc;let v=0;for(let i=0;i<this.hc;i++)v+=(this.h[i]-m)*(this.h[i]-m);return v/this.hc}}
+function mcvBits(f,n){if(n<512)return 0;let mx=0;for(let i=0;i<256;i++)if(f[i]>mx)mx=f[i];const p=mx/n,pu=Math.min(1,p+2.576*Math.sqrt(p*(1-p)/(n-1)));return Math.max(0,-Math.log2(pu))}
+/* ---- reservoirs (common API: step,state,snapshot,restore,reset,N,kind,params) ---- */
+class DelayRes{constructor(o){o=o||{};this.th=o.th||120;this.sig=o.sig!=null?o.sig:0.25;this.beta=o.beta!=null?o.beta:0.9;this.N=this.th;this.kind='delay';
+ this.ring=new Float64Array(this.th);this.i=0;const r=rng(7);this.mask=new Float64Array(this.th);for(let i=0;i<this.th;i++)this.mask[i]=r()<0.5?-1:1;
+ this.params={th:this.th,sig:this.sig,beta:this.beta};this.out=new Float64Array(this.th)}
+ step(u){const th=this.th,i=this.i;const prev=this.ring[(i+th-1)%th],old=this.ring[i];
+  this.ring[i]=(1-this.sig)*prev+this.sig*Math.tanh(this.beta*old+this.mask[i]*u);this.i=(i+1)%th}
+ state(){for(let j=0;j<this.th;j++)this.out[j]=this.ring[(this.i+j)%this.th];return this.out}
+ reset(p){this.ring.fill(0);if(p)this.ring[0]=p;this.i=0}
+ snapshot(){return Float64Array.from(this.ring)}restore(v){this.ring.set(v)}}
+class ESN{constructor(o){o=o||{};this.N=o.N||120;this.leak=o.leak!=null?o.leak:0.3;this.ins=o.ins!=null?o.ins:1;this.inDim=o.inDim||1;this.kind='esn';
+ const r=rng(o.seed||11),dens=o.dens||0.12,N=this.N,rp=[0],cols=[],vals=[];
+ for(let i=0;i<N;i++){for(let j=0;j<N;j++)if(r()<dens){cols.push(j);vals.push(r()*2-1)}rp.push(cols.length)}
+ this.rp=Int32Array.from(rp);this.col=Int32Array.from(cols);this.val=Float64Array.from(vals);
+ this.Win=new Float64Array(N*this.inDim);for(let i=0;i<this.Win.length;i++)this.Win[i]=r()*2-1;
+ this.x=new Float64Array(N);this.nx=new Float64Array(N);this.scaleRadius(o.radius!=null?o.radius:0.9);
+ this.params={N:N,radius:this.radius,leak:this.leak,ins:this.ins}}
+ mv(v,out){const N=this.N;for(let i=0;i<N;i++){let s=0;for(let p=this.rp[i];p<this.rp[i+1];p++)s+=this.val[p]*v[this.col[p]];out[i]=s}}
+ scaleRadius(tg){const N=this.N,r=rng(3);let v=new Float64Array(N),nv=new Float64Array(N),acc=0,cnt=0;for(let i=0;i<N;i++)v[i]=r()+0.5;
+  let nr0=0;for(let i=0;i<N;i++)nr0+=v[i]*v[i];nr0=Math.sqrt(nr0);for(let i=0;i<N;i++)v[i]/=nr0;
+  for(let k=0;k<90;k++){this.mv(v,nv);let nr=0;for(let i=0;i<N;i++)nr+=nv[i]*nv[i];nr=Math.sqrt(nr);if(!(nr>1e-300)){cnt=0;break}
+   if(k>=45){acc+=Math.log(nr);cnt++}for(let i=0;i<N;i++)v[i]=nv[i]/nr}
+  const lam=cnt?Math.exp(acc/cnt):0;if(lam>1e-9){const f=tg/lam;for(let i=0;i<this.val.length;i++)this.val[i]*=f}this.radius=tg}
+ step(u){this.stepV(u)}
+ stepV(u){const N=this.N,x=this.x,nx=this.nx,rp=this.rp,col=this.col,val=this.val,lk=this.leak,id=this.inDim,Win=this.Win,g=this.ins;
+  for(let i=0;i<N;i++){let s=0;if(id===1)s=Win[i]*g*u;else{for(let k=0;k<id;k++)s+=Win[i*id+k]*g*u[k]}
+   for(let p=rp[i];p<rp[i+1];p++)s+=val[p]*x[col[p]];nx[i]=(1-lk)*x[i]+lk*Math.tanh(s)}
+  this.x=nx;this.nx=x}
+ state(){return this.x}
+ reset(p){this.x.fill(0);this.nx.fill(0);if(p)this.x[0]=p}
+ snapshot(){return Float64Array.from(this.x)}restore(v){this.x.set(v)}}
+class DeepESN{constructor(o){o=o||{};const N=o.N||80;
+ this.l1=new ESN({N:N,radius:o.radius,leak:o.leak,ins:o.ins,seed:11});
+ this.l2=new ESN({N:N,radius:o.radius,leak:o.leak,ins:2/Math.sqrt(N),seed:23,inDim:N});
+ this.N=2*N;this.kind='deep';this.params={N:N,radius:this.l1.radius,leak:this.l1.leak,ins:this.l1.ins};this.out=new Float64Array(this.N)}
+ step(u){this.l1.step(u);this.l2.stepV(this.l1.x)}
+ state(){this.out.set(this.l1.x);this.out.set(this.l2.x,this.l1.N);return this.out}
+ reset(p){this.l1.reset(p);this.l2.reset(0)}
+ snapshot(){const a=this.l1.snapshot(),b=this.l2.snapshot(),o=new Float64Array(a.length+b.length);o.set(a);o.set(b,a.length);return o}
+ restore(v){this.l1.restore(v.subarray(0,this.l1.N));this.l2.restore(v.subarray(this.l1.N))}}
+function mkRes(kind,p){p=p||{};if(kind==='delay')return new DelayRes({th:p.th||120,sig:p.sig,beta:p.beta});
+ if(kind==='deep')return new DeepESN({N:p.N||80,radius:p.radius,leak:p.leak,ins:p.ins});
+ return new ESN({N:p.N||120,radius:p.radius,leak:p.leak,ins:p.ins})}
+function seqWhite(n,seed){const r=rng(seed),u=new Float64Array(n);for(let i=0;i<n;i++)u[i]=r()*2-1;return u}
+function narmaSeq(n,seed){const r=rng(seed);
+ for(let tr=0;tr<30;tr++){const u=new Float64Array(n),y=new Float64Array(n);let ok=true;for(let t=0;t<n;t++)u[t]=r()*0.5;
+  for(let t=9;t<n-1;t++){let s=0;for(let i=0;i<10;i++)s+=y[t-i];y[t+1]=0.3*y[t]+0.05*y[t]*s+1.5*u[t-9]*u[t]+0.1;if(!(Math.abs(y[t+1])<5)){ok=false;break}}
+  if(ok){const tg=new Float64Array(n);for(let t=0;t<n-1;t++)tg[t]=y[t+1];return{u:u,tg:tg}}}
+ return null}
+function collectSeq(res,U,warm){res.reset();const S=[];for(let t=0;t<U.length;t++){res.step(U[t]);if(t>=warm)S.push(Float64Array.from(res.state()))}return S}
+function lyap(mk,warm,steps){const eps=1e-7,a=mk(),b=mk(),U=seqWhite(warm+steps,9);a.reset();b.reset();
+ for(let t=0;t<warm;t++){a.step(U[t]);b.step(U[t])}
+ const s0=a.snapshot(),n=s0.length,dir=new Float64Array(n),r=rng(5);let nm=0;for(let i=0;i<n;i++){dir[i]=r()-0.5;nm+=dir[i]*dir[i]}nm=Math.sqrt(nm);
+ const v=Float64Array.from(s0);for(let i=0;i<n;i++)v[i]+=eps*dir[i]/nm;b.restore(v);let sum=0;
+ for(let t=0;t<steps;t++){a.step(U[warm+t]);b.step(U[warm+t]);const sa=a.snapshot(),sb=b.snapshot();let dd=0;for(let i=0;i<n;i++)dd+=(sb[i]-sa[i])*(sb[i]-sa[i]);dd=Math.sqrt(dd);
+  if(!(dd>1e-300)){sum+=Math.log(1e-30/eps);const w=Float64Array.from(sa);for(let i=0;i<n;i++)w[i]+=eps*dir[i]/nm;b.restore(w);continue}
+  sum+=Math.log(dd/eps);const w=Float64Array.from(sa);for(let i=0;i<n;i++)w[i]+=(sb[i]-sa[i])*eps/dd;b.restore(w)}
+ return sum/steps}
+function forceDemo(res,G,Ttrain,Tfree){res.reset();const N=res.N,d=N+1,w=new Float64Array(d),P=new Float64Array(d*d),x=new Float64Array(d),Px=new Float64Array(d);
+ for(let i=0;i<d;i++)P[i*d+i]=1;const f=t=>0.5*Math.sin(t/9)+0.25*Math.sin(t/4.7);let z=0,e0=0,e1=0;
+ for(let t=0;t<Ttrain;t++){res.step(G*z);const st=res.state();for(let i=0;i<N;i++)x[i]=st[i];x[N]=1;
+  z=0;for(let i=0;i<d;i++)z+=w[i]*x[i];const e=z-f(t);
+  for(let i=0;i<d;i++){let s=0;for(let j=0;j<d;j++)s+=P[i*d+j]*x[j];Px[i]=s}
+  let xp=0;for(let i=0;i<d;i++)xp+=x[i]*Px[i];const den=1+xp;
+  for(let i=0;i<d;i++){w[i]-=e*Px[i]/den;const gi=Px[i]/den;for(let j=0;j<d;j++)P[i*d+j]-=gi*Px[j]}
+  if(t<300)e0+=e*e;if(t>=Ttrain-300)e1+=e*e}
+ const yv=[],pv=[];
+ for(let t=0;t<Tfree;t++){res.step(G*z);const st=res.state();for(let i=0;i<N;i++)x[i]=st[i];x[N]=1;z=0;for(let i=0;i<d;i++)z+=w[i]*x[i];yv.push(f(Ttrain+t));pv.push(z)}
+ return{train0:Math.sqrt(e0/300),train1:Math.sqrt(e1/300),free:nmse(yv,pv),w:w}}
+/* ---- ridge classifier with frozen standardisation + block hold-out ---- */
+class RidgeClf{constructor(d){this.d=d;this.trained=false;this.acc=null;this.w=null;this.mu=null;this.sd=null}
+ static _fit(P,N,d,lam){const rows=P.concat(N),n=rows.length,mu=new Float64Array(d),sd=new Float64Array(d);
+  for(const r of rows)for(let j=0;j<d;j++)mu[j]+=r[j];for(let j=0;j<d;j++)mu[j]/=n;
+  for(const r of rows)for(let j=0;j<d;j++)sd[j]+=(r[j]-mu[j])*(r[j]-mu[j]);for(let j=0;j<d;j++)sd[j]=Math.max(Math.sqrt(sd[j]/n),0.01);
+  const Z=rows.map(r=>{const z=new Float64Array(d+1);for(let j=0;j<d;j++)z[j]=(r[j]-mu[j])/sd[j];z[d]=3;return z});
+  const y=new Float64Array(n);for(let i=0;i<P.length;i++)y[i]=1;for(let i=P.length;i<n;i++)y[i]=-1;
+  const w=ridgeLS(Z,y,lam);return w?{w:w,mu:mu,sd:sd}:null}
+ static _score(m,x,d){let s=m.w[d]*3;for(let j=0;j<d;j++)s+=m.w[j]*(x[j]-m.mu[j])/m.sd[j];return s}
+ fit(P,N,lam){lam=lam||50;const d=this.d,sp=a=>{const k=Math.floor(a.length*0.75);return[a.slice(0,k),a.slice(k)]};
+  const[Ptr,Pte]=sp(P),[Ntr,Nte]=sp(N);const m1=RidgeClf._fit(Ptr,Ntr,d,lam);let acc=null;
+  if(m1&&Pte.length&&Nte.length){let ok=0;for(const x of Pte)if(RidgeClf._score(m1,x,d)>0)ok++;for(const x of Nte)if(RidgeClf._score(m1,x,d)<=0)ok++;acc=ok/(Pte.length+Nte.length)}
+  const m=RidgeClf._fit(P,N,d,lam);if(!m)return false;this.w=m.w;this.mu=m.mu;this.sd=m.sd;this.acc=acc;this.trained=true;return true}
+ predict(x){return RidgeClf._score(this,x,this.d)}
+ dump(){return{w:this.w,mu:this.mu,sd:this.sd,acc:this.acc}}
+ load(o){this.w=Float64Array.from(o.w);this.mu=Float64Array.from(o.mu);this.sd=Float64Array.from(o.sd);this.acc=o.acc;this.trained=true}}
+/* ---- beacon codec ---- */
+const BCN_PRE=0.35,BCN_T=0.07;
+function crc16(b){let c=0xFFFF;for(let i=0;i<b.length;i++){c^=b[i]<<8;for(let j=0;j<8;j++)c=(c&0x8000)?(((c<<1)^0x1021)&0xFFFF):((c<<1)&0xFFFF)}return c}
+function bcnFrameBytes(call,rootHex){const c=[];for(const ch of call.slice(0,6))c.push(ch.charCodeAt(0)&127);
+ const r=new Uint8Array(8);const rb=unhex((rootHex||'').replace(/[^0-9a-f]/gi,'').slice(0,16).padEnd(16,'0'));r.set(rb.subarray(0,8));
+ const pl=new Uint8Array(1+c.length+8);pl[0]=c.length;pl.set(c,1);pl.set(r,1+c.length);const crc=crc16(pl),f=new Uint8Array(pl.length+3);f[0]=pl.length;f.set(pl,1);f[pl.length+1]=crc>>8;f[pl.length+2]=crc&255;return f}
+function bytesToSyms(by){const bits=[];for(const b of by)for(let j=7;j>=0;j--)bits.push((b>>j)&1);while(bits.length%3)bits.push(0);const s=[];for(let i=0;i<bits.length;i+=3)s.push(bits[i]*4+bits[i+1]*2+bits[i+2]);return s}
+function symsToBits(s){const b=[];for(const v of s)b.push((v>>2)&1,(v>>1)&1,v&1);return b}
+function bcnParse(by){const len=by[0];if(by.length<len+3||len<9||len>15)return null;const pl=by.slice(1,1+len),crc=(by[1+len]<<8)|by[2+len];if(crc16(pl)!==crc)return null;
+ const cl=pl[0];if(cl>6||1+cl+8!==len)return null;let call='';for(let i=0;i<cl;i++)call+=String.fromCharCode(pl[1+i]);return{call:call,root:hex(pl.slice(1+cl,1+cl+8))}}
+class BeaconRX{constructor(blockDur,thrMin){this.B=blockDur;this.thrMin=thrMin||0.002;this.nf=0;this.hist=[];this.reset()}
+ reset(){this.st=0;this.runStart=0;this.lastCond=0;this.t0=0;this.blk=[];this.syms=[];this.need=0}
+ thr(){return Math.max(this.thrMin,this.nf*6)}
+ feed(t,m){this.hist.push({t:t,m:m});while(this.hist.length&&this.hist[0].t<t-1.2)this.hist.shift();
+  let mx=0;for(let i=1;i<9;i++)if(m[i]>mx)mx=m[i];const pre=m[0];
+  if(this.st===0){const cond=pre>this.thr()&&pre>2.5*mx;
+   if(cond){if(!this.runStart)this.runStart=t;this.lastCond=t}
+   else{if(!this.runStart){this.nf=this.nf*0.99+Math.max(pre,mx)*0.01;return null}
+    if(t-this.lastCond>0.035){const len=this.lastCond-this.runStart;
+     if(len>=0.28&&len<=0.5){this.t0=(this.runStart+this.lastCond)/2+BCN_PRE/2-this.B/2;this.st=1;this.syms=[];this.need=0;const t0=this.t0;this.blk=this.hist.filter(x=>x.t-this.B/2>t0-this.B);this.runStart=0;return this.decode()}
+     this.runStart=0}}
+   return null}
+  this.blk.push({t:t,m:m});if(t>this.t0+((this.need||40)*BCN_T)+1.0){this.reset();return{timeout:true}}
+  return this.decode()}
+ decode(){const T=BCN_T;
+  for(;;){const k=this.syms.length;if(this.need&&k>=this.need)break;
+   const a=this.t0+k*T+0.2*T,b=this.t0+k*T+0.8*T,last=this.blk[this.blk.length-1];
+   if(!last||last.t-this.B/2<b)return null;
+   const acc=new Float64Array(8);let c=0;for(const x of this.blk){const ctr=x.t-this.B/2;if(ctr>=a&&ctr<=b){for(let i=0;i<8;i++)acc[i]+=x.m[1+i];c++}}
+   if(!c){this.reset();return null}
+   let best=0;for(let i=1;i<8;i++)if(acc[i]>acc[best])best=i;
+   if(acc[best]/c<this.thr()){this.reset();return{weak:true}}
+   this.syms.push(best);
+   if(!this.need&&this.syms.length===3){const bits=symsToBits(this.syms);let len=0;for(let i=0;i<8;i++)len=len*2+bits[i];if(len<9||len>15){this.reset();return{badlen:true}}this.need=Math.ceil(8*(len+3)/3)}}
+  const bits=symsToBits(this.syms),by=new Uint8Array(bits.length>>3);for(let i=0;i<by.length;i++){let v=0;for(let j=0;j<8;j++)v=v*2+bits[i*8+j];by[i]=v}
+  const r=bcnParse(by);this.reset();return r||{crcFail:true}}}
+function simBeacon(frame,o){o=o||{};const sr=o.sr||48000,B=512/sr,amp=o.amp||0.02,nz=o.noise||0.0008,r=rng(o.seed||3),syms=bytesToSyms(frame),tx0=o.tx0||0.6;
+ const iv=[[tx0,tx0+BCN_PRE,-1]];syms.forEach((s,k)=>iv.push([tx0+BCN_PRE+k*BCN_T,tx0+BCN_PRE+(k+1)*BCN_T,s]));const end=tx0+BCN_PRE+syms.length*BCN_T+0.8;
+ const out=[];for(let te=B;te<end;te+=B){const m=new Array(9);for(let i=0;i<9;i++)m[i]=nz*(0.5+r());
+  for(const q of iv){const ov=Math.min(te,q[1])-Math.max(te-B,q[0]);if(ov>0)m[q[2]+1]+=amp*ov/B}out.push({t:te,m:m})}return out}
+/* ---- rule VM ---- */
+const RULE_ACTS=['buzz','seal','arm','disarm','tx','baseline','log'];
+function parseRules(text,names){const rules=[],errs=[];
+ text.split('\n').forEach((ln,i)=>{ln=ln.trim();if(!ln||ln[0]==='#')return;const m=ln.match(/^IF\s+(.+?)\s+THEN\s+(\w+)$/i);if(!m){errs.push('L'+(i+1)+' syntax');return}
+  const act=m[2].toLowerCase();if(RULE_ACTS.indexOf(act)<0){errs.push('L'+(i+1)+' unknown action '+act);return}
+  let bad=null;const or=m[1].split(/\s+OR\s+/i).map(g=>g.split(/\s+AND\s+/i).map(c=>{const mm=c.trim().match(/^(\w+)\s*(>=|<=|==|!=|>|<)\s*(-?\d+(?:\.\d+)?(?:e-?\d+)?)$/i);
+   if(!mm||names.indexOf(mm[1].toLowerCase())<0){bad=c.trim();return null}return{v:mm[1].toLowerCase(),op:mm[2],n:+mm[3]}}));
+  if(bad){errs.push('L'+(i+1)+' bad condition "'+bad+'"');return}rules.push({src:ln,or:or,a:act,t:0})});
+ return{rules:rules,errs:errs}}
+function cmp(op,a,b){return op==='>'?a>b:op==='<'?a<b:op==='>='?a>=b:op==='<='?a<=b:op==='=='?a===b:a!==b}
+/* ---- simhash episodic fingerprints ---- */
+function makeProj(bits,d,seed){const r=rng(seed),P=new Float32Array(bits*d);for(let i=0;i<P.length;i++)P[i]=r()-0.5;return P}
+function simhash(P,x,mu,bits,d){let h=0,l=0;for(let b=0;b<bits;b++){let s=0;for(let j=0;j<d;j++)s+=P[b*d+j]*(x[j]-mu[j]);if(s>0){if(b<32)h|=(1<<b);else l|=(1<<(b-32))}}
+ return('00000000'+(h>>>0).toString(16)).slice(-8)+('00000000'+(l>>>0).toString(16)).slice(-8)}
+function hamming(a,b){let c=0;for(let i=0;i<2;i++){let x=(parseInt(a.substr(i*8,8),16)^parseInt(b.substr(i*8,8),16))>>>0;while(x){c+=x&1;x>>>=1}}return c}
+/*==PURE-END==*/
+/* ============ platform glue ============ */
+const $=id=>document.getElementById(id);
+const enc=s=>new TextEncoder().encode(s);
+const sha=b=>crypto.subtle.digest('SHA-256',b);
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const tstr=()=>new Date().toLocaleTimeString().slice(0,8);
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+function L(m){const e=$('aLog');if(!e)return;if(e.textContent==='—')e.textContent='';e.textContent+='['+tstr()+'] '+m+'\n';if(e.textContent.length>20000)e.textContent=e.textContent.slice(-12000);e.scrollTop=1e9}
+function LG(m){const e=$('ledOut');if(e.textContent==='—')e.textContent='';e.textContent+='['+tstr()+'] '+m+'\n';e.scrollTop=1e9}
+let COL={};function refreshCol(){const cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();COL={acc:g('--acc'),ok:g('--ok'),warn:g('--warn'),bad:g('--bad'),vio:g('--vio'),cv:g('--cv'),dim:g('--dim')}}
+refreshCol();try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',refreshCol)}catch(e){}
+function fit(cv){const dpr=window.devicePixelRatio||1,w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return{x:x,w:cv.clientWidth,h:cv.clientHeight}}
+/* ---- worker: sha / suite / ridge (with main-thread fallback) ---- */
+const WSRC=[erfc,suitePure,chol,cholSolve,ridgeLS,ridgeFlat].map(f=>f.toString()).join('\n')+`
+self.onmessage=async function(e){const d=e.data;try{
+ if(d.t==='sha'){const h=await crypto.subtle.digest('SHA-256',d.b);self.postMessage({id:d.id,r:h},[h])}
+ else if(d.t==='suite'){self.postMessage({id:d.id,r:suitePure(new Uint8Array(d.b))})}
+ else if(d.t==='ridge'){const w=ridgeFlat(new Float64Array(d.X),d.n,d.d,new Float64Array(d.y),d.lam);self.postMessage({id:d.id,r:w?w.buffer:null},w?[w.buffer]:[])}
+}catch(err){self.postMessage({id:d.id,err:String(err)})}};`;
+let WK=null,wid=0;const wq=new Map();
+try{WK=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));
+ WK.onmessage=e=>{const q=wq.get(e.data.id);if(!q)return;wq.delete(e.data.id);e.data.err?q.rej(new Error(e.data.err)):q.res(e.data.r)};
+ WK.onerror=()=>{WK=null;wq.forEach(q=>q.rej(new Error('worker')));wq.clear()}}catch(e){WK=null}
+function wcall(msg,transfer){
+ if(!WK){if(msg.t==='sha')return sha(msg.b);if(msg.t==='suite')return Promise.resolve(suitePure(new Uint8Array(msg.b)));
+  const w=ridgeFlat(new Float64Array(msg.X),msg.n,msg.d,new Float64Array(msg.y),msg.lam);return Promise.resolve(w?w.buffer:null)}
+ return new Promise((res,rej)=>{const id=++wid;msg.id=id;wq.set(id,{res:res,rej:rej});try{WK.postMessage(msg,transfer||[])}catch(e){wq.delete(id);rej(e)}})}
+/* ============ NOISE BUS ============ */
+const SRC={};for(const k of ['clk','imu','mic','tch','cam','mag'])SRC[k]=new FifoRing(4096);
+let chaosImu=0,chaosSil=0,chaosFlo=0;
+const jit=new Float64Array(60);let jitN=0,jitW=0,jfLast=0;
+function jitMean(){if(!jitN)return 0;let s=0;for(let i=0;i<jitN;i++)s+=jit[i];return s/jitN}
+(function jf(){requestAnimationFrame(jf);const now=performance.now(),fl=now<chaosFlo;let p=now;
+ for(let i=0;i<150;i++){const t=performance.now();SRC.clk.push(fl?7:(((t-p)*1e6)|0)&255);p=t}
+ if(jfLast){jit[jitW]=now-jfLast;jitW=(jitW+1)%60;if(jitN<60)jitN++}jfLast=now})();
+addEventListener('pointermove',e=>SRC.tch.push((e.timeStamp*1000)|0),{passive:true});
+const VB=new Float64Array(256);let vbW=0,vbN=0,gEma=9.81,vibLast=0;
+function vbPush(v){VB[vbW]=v;vbW=(vbW+1)%256;if(vbN<256)vbN++;vibLast=v;gEma+=(v-gEma)*0.01}
+function vbLast(k){k=Math.min(k,vbN);const o=new Float64Array(k);for(let i=0;i<k;i++)o[i]=VB[(vbW-k+i+256)%256];return o}
+addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a||a.x===null)return;
+ if(performance.now()<chaosImu){SRC.imu.push(42);SRC.imu.push(42);SRC.imu.push(42);vbPush(9.81);return}
+ SRC.imu.push((a.x*1000)|0);SRC.imu.push((a.y*1000)|0);SRC.imu.push((a.z*1000)|0);vbPush(Math.hypot(a.x,a.y,a.z))},{passive:true});
+document.addEventListener('pointerdown',()=>{try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}},{once:true});
+try{if(window.Magnetometer){const mg=new Magnetometer({frequency:5});mg.onreading=()=>{SRC.mag.push((mg.x*100)|0);SRC.mag.push((mg.z*100)|0)};mg.start()}}catch(e){}
+let micRms=0;
+function health(k){const s=SRC[k],n=performance.now();if(!s.hc||n-s.last>3000)return'STALE';return s.hvar()<0.5?'STUCK':(k==='mic'&&micRms<1e-4?'SILENT':'LIVE')}
+/* ============ AUDIO ============ */
+let AC=null,micSrc=null,micStream=null,micNode=null,muteG=null,an=null,fd=null,micOn=false,awOK=false,wlLoaded=false,healing=false,fbOn=false;
+let ultra=[0,0,0,0],probeE=0,baseE=0,proxRefl=0,probeWin=[0,0],govMode=false,probeOn=true,probeGain=0.15,probeTimer=0;
+const PROBE_F=[18500,19500,20500,21500];
+const BSETS={aud:{pre:650,f:[850,1050,1250,1450,1650,1850,2050,2250]},ult:{pre:16500,f:[17000,17500,18000,18500,19000,19500,20000,20500]}};
+const bcn={on:false,rx:null,auto:false,mode:'aud',loopWait:0};
+function bcnBank(){const S=BSETS[bcn.mode];return PROBE_F.concat([S.pre],S.f)}
+const AWSRC=`class P extends AudioWorkletProcessor{
+constructor(){super();this.B=512;this.port.onmessage=e=>{if(e.data.bank)this.setBank(e.data.bank)};this.setBank([18500,19500,20500,21500,650,850,1050,1250,1450,1650,1850,2050,2250])}
+setBank(f){this.F=f.length;this.cw=new Float64Array(this.F);this.sw=new Float64Array(this.F);for(let k=0;k<this.F;k++){const w=2*Math.PI*f[k]/sampleRate;this.cw[k]=Math.cos(w);this.sw[k]=Math.sin(w)}this.rs()}
+rs(){this.cr=new Float64Array(this.F).fill(1);this.ci=new Float64Array(this.F);this.re=new Float64Array(this.F);this.im=new Float64Array(this.F);this.n=0;this.acc=0;this.ent=[]}
+process(inputs){const ch=inputs[0]&&inputs[0][0];if(!ch)return true;
+for(let i=0;i<ch.length;i++){const s=ch[i];this.acc+=s*s;this.n++;if(this.ent.length<32)this.ent.push((s*32768|0)&255);
+for(let k=0;k<this.F;k++){this.re[k]+=s*this.cr[k];this.im[k]+=s*this.ci[k];const a=this.cr[k]*this.cw[k]-this.ci[k]*this.sw[k];this.ci[k]=this.cr[k]*this.sw[k]+this.ci[k]*this.cw[k];this.cr[k]=a}
+if(this.n>=this.B){const m=new Array(this.F);for(let k=0;k<this.F;k++)m[k]=2*Math.hypot(this.re[k],this.im[k])/this.n;
+this.port.postMessage({t:currentTime+(ch.length-1-i)/sampleRate+1/sampleRate,rms:Math.sqrt(this.acc/this.n),m:m,ent:this.ent});this.rs()}}
+return true}}registerProcessor('stoch',P);`;
+async function initMic(){if(micOn)return;
+ try{AC=AC||new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});if(AC.state==='suspended')await AC.resume();
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  micSrc=AC.createMediaStreamSource(micStream);an=AC.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0.25;micSrc.connect(an);fd=new Uint8Array(an.frequencyBinCount);
+  if(AC.audioWorklet){try{if(!wlLoaded){await AC.audioWorklet.addModule(URL.createObjectURL(new Blob([AWSRC],{type:'text/javascript'})));wlLoaded=true}
+    micNode=new AudioWorkletNode(AC,'stoch');muteG=AC.createGain();muteG.gain.value=0;micSrc.connect(micNode);micNode.connect(muteG);muteG.connect(AC.destination);
+    micNode.port.postMessage({bank:bcnBank()});micNode.port.onmessage=onAW;awOK=true;$('sAw').className='led on'}catch(e){awOK=false;L('worklet failed: '+e.name)}}
+  if(!awOK){$('sAw').className='led w';fbOn=true;(function mp(){if(!fbOn)return;setTimeout(mp,33);an.getByteFrequencyData(fd);let su=0;for(let i=0;i<fd.length;i++)su+=fd[i];micRms=performance.now()<chaosSil?0:su/fd.length/255;SRC.mic.push(su&255)})()}
+  micOn=true;L(awOK?'mic: AudioWorklet live, '+AC.sampleRate+' Hz':'mic: analyser fallback');schedProbe()}
+ catch(e){L('MIC unavailable: '+(e.name||e))}}
+function stopMic(){micOn=false;fbOn=false;awOK=false;try{micNode&&micNode.disconnect();micSrc&&micSrc.disconnect();muteG&&muteG.disconnect()}catch(e){}
+ if(micStream)micStream.getTracks().forEach(t=>t.stop());micStream=null;micNode=null;clearTimeout(probeTimer)}
+function onAW(e){const d=e.data;if(performance.now()<chaosSil){micRms=0;return}
+ micRms=d.rms;ultra=d.m.slice(0,4);for(let i=0;i<d.ent.length;i++)SRC.mic.push(d.ent[i]);
+ const uS=ultra[0]+ultra[1]+ultra[2]+ultra[3],t=AC.currentTime;
+ if(t>=probeWin[0]&&t<=probeWin[1]+0.12)probeE=probeE*0.7+uS*0.3;else baseE=baseE*0.95+uS*0.05;proxRefl=Math.max(0,probeE-baseE);
+ if(bcn.on&&bcn.rx)bcnFeed(d.t,d.m.slice(4))}
+function schedProbe(){clearTimeout(probeTimer);probeTimer=setTimeout(()=>{if(micOn&&AC&&probeOn&&!govMode&&AC.sampleRate>=44100&&!(bcn.on&&bcn.mode==='ult')&&probeGain>0){fireProbe()}schedProbe()},govMode?5000:2500)}
+function fireProbe(){const t=AC.currentTime+0.05;probeWin=[t,t+0.2];const o=AC.createOscillator(),g=AC.createGain(),pg=probeGain;o.type='sine';o.frequency.setValueAtTime(18500,t);o.frequency.linearRampToValueAtTime(21500,t+0.15);
+ g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(pg,t+0.01);g.gain.setValueAtTime(pg,t+0.14);g.gain.linearRampToValueAtTime(0.0001,t+0.2);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.22)}
+$('bMic').onclick=initMic;
+$('bProbe').onclick=()=>{probeOn=!probeOn;$('bProbe').textContent='Probe: '+(probeOn?'on':'off');persist()};
+$('probeG').oninput=e=>{probeGain=+e.target.value;persist()};
+$('bProbeCal').onclick=async()=>{if(!micOn||!awOK){$('sensOut').textContent='Enable mic with AudioWorklet first.';return}if(AC.sampleRate<44100){$('sensOut').textContent='Sample rate '+AC.sampleRate+' Hz too low for 18–21 kHz probe.';return}
+ const wasOn=probeOn;probeOn=false;await new Promise(r=>setTimeout(r,600));const quiet=[];for(let i=0;i<8;i++){await new Promise(r=>setTimeout(r,80));quiet.push(ultra[0]+ultra[1]+ultra[2]+ultra[3])}
+ let nz=0;quiet.forEach(v=>nz+=v);nz/=quiet.length;let chosen=null;
+ for(const g of [0.03,0.06,0.12,0.24,0.4]){probeGain=g;let peak=0;const t0=AC.currentTime;fireProbe();const end=performance.now()+420;while(performance.now()<end){await new Promise(r=>setTimeout(r,20));peak=Math.max(peak,ultra[0]+ultra[1]+ultra[2]+ultra[3])}
+  if(peak>nz*4+1e-5){chosen=g;break}}
+ probeOn=wasOn;if(chosen){probeGain=chosen;$('probeG').value=chosen;$('sensOut').textContent='Probe path OK — lowest detectable gain '+chosen+' (noise '+nz.toExponential(1)+'). PROX is meaningful.'}
+ else{probeGain=0.15;probeOn=false;$('bProbe').textContent='Probe: off';$('sensOut').textContent='No ultrasonic loopback detected (speaker or mic rolls off above ~18 kHz). Probe disabled — PROX will read —.'}persist()};
+/* ============ CAMERA / PPG ============ */
+let camOn=false,vid=null,cc=null,cx=null,camStream=null,hr=0,hrInt=[],pllLast=0,prevDet=0,emaF=0,emaS=0,finger=false;
+function camFrame(){try{cx.drawImage(vid,0,0,32,32);const d=cx.getImageData(0,0,32,32).data;let sr=0,sg=0,sb=0,c=0;
+ for(let i=0;i<d.length;i+=4){sr+=d[i];sg+=d[i+1];sb+=d[i+2];c++;if((i&31)===0)SRC.cam.push(((d[i]&15)<<4)|(d[i+1]&15))}
+ const R=sr/c,G=sg/c;finger=R>140&&G<R*0.45;const s=(finger?R:G)/255;if(!emaF){emaF=emaS=s}emaF+=(s-emaF)*0.35;emaS+=(s-emaS)*0.04;const det=emaF-emaS;
+ if(prevDet<0&&det>=0){const nw=performance.now();if(pllLast){const dt=(nw-pllLast)/1000;if(dt>0.33&&dt<1.6){hrInt.push(dt);if(hrInt.length>6)hrInt.shift();const so=hrInt.slice().sort((a,b)=>a-b),bpm=60/so[so.length>>1];hr=hr?hr*0.6+bpm*0.4:bpm}}pllLast=nw}prevDet=det}catch(e){}}
+$('bCam').onclick=async()=>{if(camOn)return;
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:64},height:{ideal:64},frameRate:{ideal:30}}});
+  vid=document.createElement('video');vid.srcObject=camStream;vid.muted=true;vid.playsInline=true;await vid.play();cc=document.createElement('canvas');cc.width=cc.height=32;cx=cc.getContext('2d',{willReadFrequently:true});camOn=true;
+  const tr=camStream.getVideoTracks()[0];try{const caps=tr.getCapabilities&&tr.getCapabilities();if(caps&&caps.torch){await tr.applyConstraints({advanced:[{torch:true}]});L('torch on: cover lens + flash with fingertip')}}catch(e){}
+  const loop=()=>{if(!camOn)return;camFrame();if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback(loop);else setTimeout(loop,33)};loop()}
+ catch(e){L('CAM unavailable: '+(e.name||e))}};
+/* ============ ENTROPY POOL ============ */
+const pool=new FifoRing(16384);let harvested=0,rateEma=0,lastE=performance.now(),hLast=0;
+function drain(n){return pool.n>=n?pool.take(n):null}
+setInterval(()=>{for(const k in SRC){const s=SRC[k],h=health(k),led=$('s'+k[0].toUpperCase()+k.slice(1));if(led)led.className='led '+(h==='LIVE'?'on':h==='STALE'?'':'w');
+  if(h!=='LIVE'||s.n<512)continue;const bp=mcvBits(s.hist(),s.n);if(bp<0.2)continue;const need=Math.min(s.n,Math.ceil(256/bp));if(need*bp<256)continue;
+  const bl=s.take(need),credit=0;
+  wcall({t:'sha',b:bl.buffer},[bl.buffer]).then(hh=>{const a=new Uint8Array(hh);for(let i=0;i<32;i++)pool.push(a[i]);harvested+=credit}).catch(()=>{})}
+ const nw=performance.now(),dt=(nw-lastE)/1000;lastE=nw;rateEma=rateEma*0.8+((harvested-hLast)/dt)*0.2;hLast=harvested;
+ $('gPool').textContent=pool.n*8;$('gRate').textContent=rateEma.toFixed(0);$('sPool').className='led '+(pool.n*8>512?'on':'w')},250);
+/* ============ ENSEMBLE ============ */
+const TH=100,XD=332,DRES=new DelayRes({th:TH,sig:0.25,beta:0.9});
+const acouCur=new Float64Array(64),acouPrev=new Float64Array(64),memsRing=new Float64Array(100);let mi=0;
+const SMAX=400,ST=new Float64Array(SMAX*XD),UH=new Float64Array(SMAX);let stW=0,stN=0;
+function stPush(X,u){ST.set(X,stW*XD);UH[stW]=u;stW=(stW+1)%SMAX;if(stN<SMAX)stN++}
+function stLast(n){n=Math.min(n,stN);const o=[];for(let k=n;k>=1;k--){const i=(stW-k+SMAX)%SMAX;o.push(ST.subarray(i*XD,i*XD+XD))}return o}
+function uLast(n){n=Math.min(n,stN);const o=new Float64Array(n);for(let k=n;k>=1;k--)o[n-k]=UH[(stW-k+SMAX)%SMAX];return o}
+const predErr=[];let errSig=0,errZ=0,prevPred=null,pdmW=null,pdmBusy=false,div=0,alarmCool=0,gripConf=0,curScene='',sceneCnt=0,sceneCand='',armed=false,wakeLock=null,curPerm=0,tickN=0,selfInt=0;
+let baseMu=null,baseSd=null;const FLIGHT=[];let cases=[],fps=[];
+const gripClf=new RidgeClf(XD),sceneClf=new RidgeClf(XD),calBuf={grip:{'1':[],'-1':[]},scene:{'1':[],'-1':[]}};let calAct=null;
+const PROJ=makeProj(64,XD,99),fpMu=new Float64Array(XD);
+function cal(which,lab){calAct={which:which,lab:lab,until:performance.now()+3000,rows:[]};$('calOut').textContent='Recording '+which+' '+(lab>0?'+':'−')+' for 3 s…';L('calibrate '+which+' '+lab)}
+$('bGripOwn').onclick=()=>cal('grip',1);$('bGripTab').onclick=()=>cal('grip',-1);$('bScA').onclick=()=>cal('scene',1);$('bScB').onclick=()=>cal('scene',-1);
+function finishCal(){const c=calAct;calAct=null;calBuf[c.which][String(c.lab)]=c.rows;const B=calBuf[c.which],clf=c.which==='grip'?gripClf:sceneClf;
+ if(B['1'].length>=30&&B['-1'].length>=30){const ok=clf.fit(B['1'],B['-1']);$('calOut').innerHTML=c.which+': '+(ok?'trained, held-out accuracy <span class="'+(clf.acc>=0.9?'ok':clf.acc>=0.75?'warn':'bad')+'">'+(clf.acc!=null?(clf.acc*100).toFixed(0)+'%':'n/a')+'</span> ('+B['1'].length+'+'+B['-1'].length+' samples)':'<span class="bad">fit failed</span>');if(ok)seal('CALIB',c.which+':acc='+(clf.acc!=null?clf.acc.toFixed(2):'na'));persist()}
+ else $('calOut').textContent=c.which+': recorded '+c.rows.length+' samples of '+(c.lab>0?'class +':'class −')+'. Now record the other class.'}
+function alarm(kind,vec){cases.push({t:Date.now(),kind:kind,v:vec});if(cases.length>50)cases.shift();let sug='';
+ for(let i=cases.length-2;i>=0;i--){let d=0,m1=0,m2=0;for(let j=0;j<vec.length;j++){d+=vec[j]*cases[i].v[j];m1+=vec[j]*vec[j];m2+=cases[i].v[j]*cases[i].v[j]}if(d/(Math.sqrt(m1*m2)||1)>0.9){sug=' CBR→prior:'+cases[i].kind;break}}
+ const rows=stLast(1);if(rows.length){const h=simhash(PROJ,rows[0],fpMu,64,XD);let near='';for(let i=fps.length-1;i>=0;i--)if(hamming(h,fps[i].h)<=10){near=' EPI-match:'+fps[i].tag;break}sug+=near;fps.push({t:Date.now(),h:h,tag:kind});if(fps.length>200)fps.shift()}
+ L('ALARM '+kind+sug);buzz([120,40,120]);seal('ALARM',kind+sug)}
+function permEnt(){if(vbN<64)return 0;const v=vbLast(256),n=v.length-2,c=[0,0,0,0,0,0];for(let i=0;i<n;i++){const a=v[i],b=v[i+1],d=v[i+2];c[a<=b?(b<=d?0:a<=d?1:2):(a<=d?3:d<=b?4:5)]++}
+ let H=0;for(let k=0;k<6;k++)if(c[k]){const p=c[k]/n;H-=p*Math.log2(p)}return H/Math.log2(6)}
+let nextTick=performance.now();
+function tick(){nextTick+=50;const now=performance.now();if(nextTick<now-200)nextTick=now;setTimeout(tick,Math.max(0,nextTick-now));tickN++;
+ if(an&&fd){an.getByteFrequencyData(fd);for(let i=0;i<64;i++){acouPrev[i]=acouCur[i];acouCur[i]=fd[i*8]/255}}else{for(let i=0;i<64;i++){acouPrev[i]=acouCur[i];acouCur[i]=micRms*14}}
+ const u=vbN?vibLast-gEma:(micOn?micRms*20:0);curPerm=permEnt();
+ DRES.step(u);memsRing[mi%100]=u;mi++;
+ const X=new Float64Array(XD),ds=DRES.state();for(let j=0;j<TH;j++)X[j]=ds[j];
+ for(let j=0;j<64;j++){X[100+j]=acouCur[j];X[164+j]=acouPrev[j]}for(let j=0;j<100;j++)X[228+j]=memsRing[(mi+j)%100];for(let j=0;j<4;j++)X[328+j]=ultra[j]*10;
+ stPush(X,u);for(let j=0;j<XD;j++)fpMu[j]+=(X[j]-fpMu[j])*0.002;
+ FLIGHT.push([Date.now(),+u.toFixed(4),+div.toFixed(3),+gripConf.toFixed(3),curScene,+errSig.toFixed(4)]);if(FLIGHT.length>1200)FLIGHT.shift();
+ if(pdmW){let pr=0;for(let j=0;j<XD;j++)pr+=pdmW[j]*X[j];
+  if(prevPred!==null){const e=Math.abs(prevPred-u);predErr.push(e);if(predErr.length>200)predErr.shift();
+   if(predErr.length>60){let me=0;for(const v of predErr)me+=v;me/=predErr.length;let vd=0;for(const v of predErr)vd+=(v-me)*(v-me);errSig=Math.sqrt(vd/predErr.length);errZ=errSig>0?(e-me)/errSig:0;
+    if(errSig>0&&e>me+4*errSig&&now-alarmCool>5000){alarmCool=now;alarm('pdm',[div,e,gripConf,proxRefl,curPerm,1])}}}prevPred=pr}
+ if(calAct){if(now<calAct.until)calAct.rows.push(Float64Array.from(X));else finishCal()}
+ if(gripClf.trained){gripConf=gripConf*0.8+Math.max(-3,Math.min(3,gripClf.predict(X)))*0.2}
+ if(sceneClf.trained){const sc=sceneClf.predict(X),cand=sc>0?'A':'B';
+  if(!curScene){curScene=cand;sceneCand=cand;sceneCnt=0}else if(cand!==curScene){if(cand===sceneCand)sceneCnt++;else{sceneCand=cand;sceneCnt=1}
+   if(sceneCnt>=4&&Math.abs(sc)>0.2){curScene=cand;sceneCnt=0;L('SCENE→'+cand);seal('ACTION','scene '+cand);buzz(40);setArm(cand==='A');const r=stLast(1);if(r.length){fps.push({t:Date.now(),h:simhash(PROJ,r[0],fpMu,64,XD),tag:'scene '+cand});if(fps.length>200)fps.shift()}}}else sceneCnt=0}
+ if(armed&&baseMu){let d2=0;for(let j=0;j<XD;j++)d2+=Math.abs(X[j]-baseMu[j])/baseSd[j];div=d2/XD;
+  if(div>4&&now-alarmCool>5000){alarmCool=now;alarm('sentinel',[div,errSig,gripConf,proxRefl,curPerm,2])}}
+ runRules();
+ if(tickN%4===0){$('gGrip').textContent=gripClf.trained?gripConf.toFixed(2):'—';$('gScene').textContent=curScene||'—';
+  if(armed&&baseMu){$('gDiv').textContent=div.toFixed(2);$('gDiv').className='v '+(div>4?'bad':div>2.5?'warn':'ok')}else $('gDiv').textContent='—';
+  $('gProx').textContent=awOK&&probeOn?(proxRefl*1000).toFixed(1):'—';$('gPerm').textContent=vbN>=64?curPerm.toFixed(2):'—';$('gErr').textContent=errSig?errZ.toFixed(1):'—';
+  $('gHR').textContent=hr>35&&hr<200?hr.toFixed(0):'—';$('gJit').textContent=jitN?jitMean().toFixed(1):'—';$('gSelf').textContent=selfInt?selfInt.toFixed(1):'—';$('sRes').className='led on'}}
+function setArm(v){armed=v;if(v){if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wakeLock=w;$('sWl').className='led on';w.addEventListener('release',()=>{wakeLock=null})},()=>{$('sWl').className='led w'});else $('sWl').className='led w';L('ARMED')}
+ else{if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}$('sWl').className='';L('disarmed')}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&armed&&!wakeLock&&navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{wakeLock=w;$('sWl').className='led on'}).catch(()=>{})});
+$('bArm').onclick=()=>setArm(!armed);
+function makeBaseline(rows){const n=rows.length;baseMu=new Float64Array(XD);baseSd=new Float64Array(XD);for(const r of rows)for(let j=0;j<XD;j++)baseMu[j]+=r[j];for(let j=0;j<XD;j++)baseMu[j]/=n;
+ for(const r of rows)for(let j=0;j<XD;j++)baseSd[j]+=(r[j]-baseMu[j])*(r[j]-baseMu[j]);for(let j=0;j<XD;j++)baseSd[j]=Math.sqrt(baseSd[j]/n)+1e-3}
+$('bBase').onclick=()=>{const b=stLast(120);if(b.length<60){L('need ≥3 s of live data first');return}makeBaseline(b);L('baseline set ('+XD+'-dim, '+b.length+' frames)');seal('BASELINE',b.length);persist()};
+function fitPDM(){if(pdmBusy||stN<201)return;const rows=stLast(201),n=200,Xf=new Float64Array(n*XD),y=new Float64Array(n);
+ for(let i=0;i<n;i++){Xf.set(rows[i],i*XD);y[i]=UH[(stW-200+i+SMAX)%SMAX]}pdmBusy=true;
+ wcall({t:'ridge',X:Xf.buffer,n:n,d:XD,y:y.buffer,lam:1},[Xf.buffer,y.buffer]).then(b=>{if(b)pdmW=new Float64Array(b)}).catch(()=>{}).then(()=>{pdmBusy=false})}
+setInterval(fitPDM,10000);
+/* ============ RESERVOIR LAB ============ */
+let RES=null;const lastMetrics={};let liveW=null,liveTok=0;
+function build(){let p={};try{p=JSON.parse($('pP').value||'{}')}catch(e){L('bad params JSON → defaults')}RES=mkRes($('arch').value,p);liveW=null;window._S=[];
+ $('archInfo').textContent=RES.kind+' N='+RES.N+' '+JSON.stringify(RES.params)}
+$('bBuild').onclick=()=>{build();L('built '+RES.kind);persist()};
+$('arch').onchange=()=>{$('pP').value=JSON.stringify($('arch').value==='delay'?{th:120,sig:0.25,beta:0.9}:$('arch').value==='deep'?{N:80,radius:0.9,leak:0.3,ins:1}:{N:120,radius:0.9,leak:0.3,ins:1});build()};
+const cls=(v,a,b)=>v<a?'ok':v<b?'warn':'bad';
+$('bESP').onclick=async()=>{const out=$('certOut');out.textContent='running…';await yieldUI();const mk=()=>mkRes(RES.kind,RES.params),r1=mk(),r2=mk();r1.reset(0);r2.reset(1);const U=seqWhite(400,9);let d0=0,dE=0;
+ for(let i=0;i<400;i++){r1.step(U[i]);r2.step(U[i]);const a=r1.state(),b=r2.state();let d=0;for(let j=0;j<a.length;j++)d+=(a[j]-b[j])*(a[j]-b[j]);d=Math.sqrt(d);if(i===0)d0=d;dE=d}
+ const c=dE/(d0||1);await yieldUI();const ly=lyap(mk,200,400);
+ out.innerHTML='ESP contraction=<span class="'+cls(c,0.05,0.5)+'">'+c.toExponential(2)+'</span> · Lyapunov λ=<span class="'+(ly<-0.01?'ok':ly<0.02?'warn':'bad')+'">'+ly.toFixed(3)+'</span> '+(ly<-0.01?'(stable)':ly<0.02?'(edge of chaos)':'(chaotic — ESP violated)');L('ESP '+c.toExponential(2)+' λ='+ly.toFixed(3))};
+$('bMC').onclick=async()=>{const K=24,warm=150,n=1500,U=seqWhite(n,21),S=collectSeq(RES,U,warm),r=mcLags(S,U.subarray(warm),K,1e-3,0.7);
+ const g=fit($('cMCv')),x=g.x;x.clearRect(0,0,g.w,g.h);r.r2.forEach((R,i)=>{x.fillStyle='hsl('+(170-R*120)+',80%,50%)';x.fillRect(i/K*g.w,g.h-R*(g.h-4),g.w/K-2,R*(g.h-4))});
+ lastMetrics.MC=r.sum;$('gMC').textContent=r.sum.toFixed(1);$('certOut').innerHTML+=' · MC(held-out)='+r.sum.toFixed(2)+'/'+K;L('MC '+r.sum.toFixed(2))};
+$('bKQ').onclick=()=>{const S=collectSeq(RES,seqWhite(380,31),80),N=RES.N,n=S.length,mu=new Float64Array(N);for(const s of S)for(let j=0;j<N;j++)mu[j]+=s[j];for(let j=0;j<N;j++)mu[j]/=n;
+ const C=new Float64Array(N*N);for(const s of S)for(let i=0;i<N;i++){const a=s[i]-mu[i];for(let j=0;j<N;j++)C[i*N+j]+=a*(s[j]-mu[j])}
+ let tr=0,tr2=0;for(let i=0;i<N;i++)tr+=C[i*N+i];for(let i=0;i<N*N;i++)tr2+=C[i]*C[i];const ER=tr*tr/(tr2||1);lastMetrics.effRank=ER;$('certOut').innerHTML+=' · participation rank='+ER.toFixed(1);L('rank '+ER.toFixed(1))};
+$('bNarma').onclick=async()=>{const a=narmaSeq(1500,77),b=narmaSeq(900,78);if(!a||!b){$('benchOut').innerHTML='<span class="bad">NARMA sequence diverged</span>';return}
+ const warm=200,S1=collectSeq(RES,a.u,warm).map(s=>{const z=new Float64Array(s.length+1);z.set(s);z[s.length]=1;return z});await yieldUI();
+ const w=ridgeLS(S1,a.tg.subarray(warm),1e-3);if(!w){$('benchOut').innerHTML='<span class="bad">singular</span>';return}
+ const S2=collectSeq(RES,b.u,warm),yp=[],yt=b.tg.subarray(warm);for(const s of S2){let p=w[s.length];for(let j=0;j<s.length;j++)p+=w[j]*s[j];yp.push(p)}
+ const e=nmse(yt,yp);lastMetrics.narma=e;$('benchOut').innerHTML='NARMA-10 test NMSE=<span class="'+cls(e,0.3,0.7)+'">'+e.toFixed(4)+'</span>';L('NARMA '+e.toFixed(4))};
+$('bParity').onclick=()=>{const r=rng(41),n=1500,u=new Float64Array(n),t=new Float64Array(n);for(let i=0;i<n;i++)u[i]=r()<0.5?-1:1;for(let i=3;i<n;i++)t[i]=u[i-1]*u[i-2]*u[i-3];
+ const warm=100,S=collectSeq(RES,u,warm).map(s=>{const z=new Float64Array(s.length+1);z.set(s);z[s.length]=1;return z}),y=t.subarray(warm),ntr=1000;const w=ridgeLS(S.slice(0,ntr),y.subarray(0,ntr),0.5);if(!w)return;
+ let ok=0;for(let i=ntr;i<S.length;i++){let p=0;for(let j=0;j<w.length;j++)p+=w[j]*S[i][j];if((p>0?1:-1)===y[i])ok++}const acc=ok/(S.length-ntr);lastMetrics.parity=acc;
+ $('benchOut').innerHTML+=' · parity-3 held-out='+(acc*100).toFixed(1)+'%';L('parity '+(acc*100).toFixed(1))};
+$('bForce').onclick=async()=>{$('benchOut').textContent='FORCE running…';await yieldUI();const r=forceDemo(RES,1,2500,400);lastMetrics.force=r.free;
+ $('benchOut').innerHTML+='<br>FORCE (output feedback) train RMS '+r.train0.toFixed(3)+'→'+r.train1.toFixed(4)+' · free-run NMSE=<span class="'+cls(r.free,0.1,0.6)+'">'+r.free.toFixed(3)+'</span>';L('FORCE free NMSE '+r.free.toFixed(3))};
+$('bTune').onclick=async()=>{const rh=[0.5,0.9,1.3],lk=[0.15,0.3,0.6],ins=[0.5,1,2],U=seqWhite(700,51);let best=null,done=0;
+ for(const a of rh)for(const b of lk)for(const c of ins){const r=new ESN({N:80,radius:a,leak:b,ins:c,seed:11}),S=collectSeq(r,U,100),m=mcLags(S,U.subarray(100),6,1e-3,0.7);
+  if(!best||m.sum>best.mc)best={mc:m.sum,rho:a,leak:b,ins:c};done++;$('tuneOut').textContent='tuning '+done+'/27…';await yieldUI()}
+ $('tuneOut').innerHTML='BEST ρ='+best.rho+' leak='+best.leak+' γ='+best.ins+' held-out MC6='+best.mc.toFixed(2);$('arch').value='esn';$('pP').value=JSON.stringify({N:120,radius:best.rho,leak:best.leak,ins:best.ins});build();seal('AUTOTUNE','rho'+best.rho+' leak'+best.leak+' ins'+best.ins);L('tuned');persist()};
+let narmaDrv=null;
+function driveFn(){const d=$('drive').value;if(d==='white'){const r=rng(5);return()=>r()*2-1}
+ if(d==='narma'){const q=narmaSeq(1e5,6);let i=0;return()=>q?q.u[(i++)%q.u.length]:0}
+ if(d==='mic')return()=>micRms*20;return()=>vbN?vibLast-gEma:0}
+$('bLive').onclick=()=>{const on=!liveTok;$('bLive').textContent=on?'Stop':'Live prediction';if(!on){liveTok=0;return}const tok=liveTok=Date.now();RES.reset();window._S=[];window._U=[];const drv=driveFn();let liveErr=[],prev=null;
+ (function loop(){if(liveTok!==tok)return;setTimeout(loop,50);const u=drv();RES.step(u);const st=Float64Array.from(RES.state());window._S.push(st);window._U.push(u);if(window._S.length>300){window._S.shift();window._U.shift()}
+  if(window._S.length>=200&&window._S.length%80===0){liveW=ridgeLS(window._S.slice(-200,-1),window._U.slice(-199),1.0)}
+  if(liveW&&liveW.length===st.length){let p=0;for(let j=0;j<liveW.length;j++)p+=liveW[j]*st[j];
+   if(prev!==null){const e=Math.abs(prev-u);liveErr.push(e);if(liveErr.length>120)liveErr.shift();if(liveErr.length>40){let m=0;for(const v of liveErr)m+=v;m/=liveErr.length;let v2=0;for(const v of liveErr)v2+=(v-m)*(v-m);const sg=Math.sqrt(v2/liveErr.length);if(sg>0&&e>m+4*sg)L('LIVE ANOMALY '+e.toFixed(4))}}prev=p}
+  drawHeat()})()};
+function drawHeat(){const g=fit($('cHeat')),x=g.x;if(!window._S||!window._S.length)return;const cols=Math.min(120,window._S.length),N=RES.N,rows=Math.min(N,70),cw=g.w/cols,rh=g.h/rows;x.clearRect(0,0,g.w,g.h);
+ for(let c=0;c<cols;c++){const st=window._S[window._S.length-cols+c];for(let r=0;r<rows;r++){const v=Math.max(-1,Math.min(1,st[r]||0));x.fillStyle='hsl('+(170-(v+1)*60)+',80%,'+(25+Math.abs(v)*35)+'%)';x.fillRect(c*cw,r*rh,cw+0.5,rh+0.5)}}}
+setInterval(()=>{const S=window._S;if(!S||S.length<100||!RES||S[0].length!==RES.N)return;const g=fit($('cPCA')),x=g.x,N=RES.N,A=S.slice(-200);x.clearRect(0,0,g.w,g.h);
+ const mu=new Float64Array(N);for(const s of A)for(let j=0;j<N;j++)mu[j]+=s[j];for(let j=0;j<N;j++)mu[j]/=A.length;
+ const C=new Float64Array(N*N);for(const s of A)for(let i=0;i<N;i++){const a=s[i]-mu[i];for(let j=0;j<N;j++)C[i*N+j]+=a*(s[j]-mu[j])/A.length}
+ const pow=Cm=>{const v=new Float64Array(N),r=rng(2);for(let j=0;j<N;j++)v[j]=r()+0.5;let lam=0;for(let it=0;it<20;it++){const nv=new Float64Array(N);for(let i=0;i<N;i++){let s=0;for(let j=0;j<N;j++)s+=Cm[i*N+j]*v[j];nv[i]=s}let nr=0;for(let i=0;i<N;i++)nr+=nv[i]*nv[i];nr=Math.sqrt(nr)||1;lam=nr;for(let i=0;i<N;i++)v[i]=nv[i]/nr}return{v:v,l:lam}};
+ const p1=pow(C);for(let i=0;i<N;i++)for(let j=0;j<N;j++)C[i*N+j]-=p1.l*p1.v[i]*p1.v[j];const p2=pow(C);let amx=1e-9,bmx=1e-9;const pts=[];
+ for(const s of A){let a=0,b=0;for(let j=0;j<N;j++){a+=(s[j]-mu[j])*p1.v[j];b+=(s[j]-mu[j])*p2.v[j]}pts.push([a,b]);amx=Math.max(amx,Math.abs(a));bmx=Math.max(bmx,Math.abs(b))}
+ pts.forEach((p,i)=>{x.fillStyle='hsla('+(i/pts.length*300)+',80%,55%,0.85)';x.fillRect(g.w/2+p[0]/amx*(g.w/2-6),g.h/2-p[1]/bmx*(g.h/2-6),3,3)})},2500);
+$('bExpM').onclick=()=>{const m={schema:'reservoir-omega-2',arch:RES.kind,params:RES.params,N:RES.N,metrics:lastMetrics,readout:liveW?Array.from(liveW):null,exported:new Date().toISOString()};
+ const a=document.createElement('a');a.download='reservoir-model.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/json'}));a.click();L('model exported')};
+/* ============ STORAGE + LEDGER ============ */
+const SG={ledger:[],policy:{grip:0.4,div:2.5,pool:512,scene:'*'},keys:{},anchor:'0'.repeat(64),seq:0};
+let privKey=null,kid='',rootHex='0'.repeat(64),treeDirty=true,opfs=null;
+function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('no idb'));const r=indexedDB.open('stoch6',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('k').objectStore('k').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function idbSet(k,v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+async function ensureKeys(){if(privKey)return;
+ try{const k=await idbGet('priv');if(k&&k.priv&&k.kid&&SG.keys[k.kid]){privKey=k.priv;kid=k.kid;return}}catch(e){}
+ const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']),jwk=await crypto.subtle.exportKey('jwk',kp.publicKey);
+ kid=hex(await sha(enc(jwk.x+jwk.y))).slice(0,16);privKey=kp.privateKey;SG.keys[kid]=jwk;
+ try{await idbSet('priv',{priv:kp.privateKey,kid:kid})}catch(e){L('key store unavailable: session-only signing key')}}
+function snapshotState(){return{v:6,ledger:SG.ledger,policy:SG.policy,keys:SG.keys,anchor:SG.anchor,seq:SG.seq,cases:cases,fps:fps,rules:$('rules').value,arch:$('arch').value,pP:$('pP').value,
+ base:baseMu?{mu:baseMu,sd:baseSd}:null,grip:gripClf.trained?gripClf.dump():null,scene:sceneClf.trained?sceneClf.dump():null,probe:{on:probeOn,g:probeGain}}}
+let saveT=0;
+function persist(){clearTimeout(saveT);saveT=setTimeout(async()=>{const st=snapshotState();let ok=false;try{await idbSet('state',st);ok=true}catch(e){}
+ if(!ok){try{localStorage.setItem('stoch6',JSON.stringify(Object.assign({},st,{ledger:st.ledger.slice(-300)}),(k,v)=>ArrayBuffer.isView(v)?Array.from(v):v))}catch(e){}}},900)}
+async function loadState(){let s=null;try{s=await idbGet('state')}catch(e){}
+ if(!s){try{s=JSON.parse(localStorage.getItem('stoch6')||'null')}catch(e){}}
+ if(!s||s.v!==6)return;SG.ledger=s.ledger||[];SG.policy=s.policy||SG.policy;SG.keys=s.keys||{};SG.anchor=s.anchor||SG.anchor;SG.seq=s.seq||0;cases=s.cases||[];fps=s.fps||[];
+ if(s.rules)$('rules').value=s.rules;if(s.arch){$('arch').value=s.arch}if(s.pP)$('pP').value=s.pP;$('pol').value=JSON.stringify(SG.policy);
+ if(s.base){baseMu=Float64Array.from(s.base.mu);baseSd=Float64Array.from(s.base.sd)}if(s.grip)gripClf.load(s.grip);if(s.scene)sceneClf.load(s.scene);
+ if(s.probe){probeOn=s.probe.on;probeGain=s.probe.g;$('probeG').value=probeGain;$('bProbe').textContent='Probe: '+(probeOn?'on':'off')}}
+let sealQ=Promise.resolve(),ready=null;
+function seal(kind,payload){const p=sealQ.then(async()=>{await ready;const prev=SG.ledger.length?SG.ledger[SG.ledger.length-1].sha:SG.anchor;
+  const rec={n:SG.seq++,ts:new Date().toISOString(),kind:kind,payload:String(payload),prev:prev,kid:kid};
+  rec.sha=hex(await sha(enc(JSON.stringify([rec.n,rec.ts,rec.kind,rec.payload,rec.prev,rec.kid]))));
+  rec.sig=hex(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privKey,enc(rec.sha)));
+  SG.ledger.push(rec);if(SG.ledger.length>2000){SG.anchor=SG.ledger.shift().sha}treeDirty=true;persist();return rec}).catch(e=>{console.error(e)});sealQ=p;return p}
+async function leafH(s){const x=new Uint8Array(33);x[0]=0;x.set(unhex(s),1);return new Uint8Array(await sha(x))}
+async function nodeH(a,b){const x=new Uint8Array(65);x[0]=1;x.set(a,1);x.set(b,33);return new Uint8Array(await sha(x))}
+async function buildTree(led){let lv=await Promise.all(led.map(r=>leafH(r.sha)));const t=[lv];while(lv.length>1){const nx=[];for(let i=0;i<lv.length;i+=2)nx.push(await nodeH(lv[i],lv[i+1]||lv[i]));lv=nx;t.push(lv)}return t}
+function proofOf(tree,i){const p=[];let idx=i;for(let l=0;l<tree.length-1;l++){const lv=tree[l],sib=idx%2===0?Math.min(idx+1,lv.length-1):idx-1;p.push({h:hex(lv[sib]),side:idx%2===0?'R':'L'});idx>>=1}return p}
+async function proofRoot(shaHex,proof){let h=await leafH(shaHex);for(const s of proof){const o=unhex(s.h);h=s.side==='R'?await nodeH(h,o):await nodeH(o,h)}return hex(h)}
+let treeCache=null;
+async function getRoot(){await ready;await sealQ;if(treeDirty||!treeCache){treeCache=await buildTree(SG.ledger);treeDirty=false;rootHex=SG.ledger.length?hex(treeCache[treeCache.length-1][0]):'0'.repeat(64)}return rootHex}
+async function verifyChain(led,anchor,keys){const out={ok:0,bad:0,msgs:[]},kc={};
+ for(let i=0;i<led.length;i++){const r=led[i];let ok=true,why='';
+  const sh=hex(await sha(enc(JSON.stringify([r.n,r.ts,r.kind,r.payload,r.prev,r.kid]))));if(sh!==r.sha){ok=false;why='hash'}
+  const pv=i===0?anchor:led[i-1].sha;if(r.prev!==pv){ok=false;why+=' chain'}
+  const jwk=keys[r.kid];if(!jwk){ok=false;why+=' nokey'}else{try{kc[r.kid]=kc[r.kid]||await crypto.subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},kc[r.kid],unhex(r.sig),enc(r.sha))){ok=false;why+=' sig'}}catch(e){ok=false;why+=' keyerr'}}
+  if(ok)out.ok++;else{out.bad++;out.msgs.push('#'+r.n+' '+r.kind+':'+why.trim())}}return out}
+$('bVer').onclick=async()=>{await ready;await sealQ;const v=await verifyChain(SG.ledger,SG.anchor,SG.keys),root=await getRoot();let pf='';
+ if(SG.ledger.length){const t=treeCache,i=SG.ledger.length-1,pr=await proofRoot(SG.ledger[i].sha,proofOf(t,i));pf=' · last-leaf proof '+(pr===root?'✓':'✗')}
+ LG('verify: '+v.ok+'/'+SG.ledger.length+' records valid (hash+chain+ECDSA)'+(v.bad?' · FAIL: '+v.msgs.slice(0,6).join(', '):'')+pf+' · root '+root.slice(0,16)+' · key '+kid)};
+$('bExp').onclick=async()=>{await ready;await sealQ;const root=await getRoot(),t=treeCache,bundle={schema:'stoch6',root:root,anchor:SG.anchor,keys:SG.keys,ledger:SG.ledger,proofs:SG.ledger.map((r,i)=>proofOf(t,i)),flight:FLIGHT,policy:SG.policy,cases:cases};
+ const a=document.createElement('a');a.download='stoch6-bundle.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'}));a.click();seal('EXPORT',SG.ledger.length);LG('bundle exported ('+SG.ledger.length+' records)')};
+/* signed stego: magic(2)+root(32)+kid(8)+ECDSA sig(64) in RGB LSBs of a noise PNG */
+$('bStego').onclick=async()=>{await ready;const root=await getRoot(),sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privKey,unhex(root)));
+ const pl=new Uint8Array(106);pl[0]=0x53;pl[1]=0x36;pl.set(unhex(root),2);pl.set(unhex(kid),34);pl.set(sig,42);
+ const bits=[];for(const b of pl)for(let j=7;j>=0;j--)bits.push((b>>j)&1);const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),im=x.createImageData(128,128);
+ crypto.getRandomValues(im.data);for(let i=3;i<im.data.length;i+=4)im.data[i]=255;
+ for(let i=0;i<bits.length;i++){const px=Math.floor(i/3),ch=i%3,o=px*4+ch;im.data[o]=(im.data[o]&0xFE)|bits[i]}
+ x.putImageData(im,0,0);c.toBlob(bl=>{const a=document.createElement('a');a.download='stoch-stego.png';a.href=URL.createObjectURL(bl);a.click();LG('signed stego PNG exported — share losslessly (messengers recompress and destroy it)')},'image/png')};
+$('bStegoV').onclick=()=>$('fStego').click();
+$('fStego').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=async()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,128,128);
+ const d=x.getImageData(0,0,128,128).data,by=new Uint8Array(106);for(let i=0;i<848;i++){const px=Math.floor(i/3),ch=i%3,bit=d[px*4+ch]&1;by[i>>3]=(by[i>>3]<<1)|bit}
+ if(by[0]!==0x53||by[1]!==0x36){LG('stego: no signature header (image altered or not from this app)');return}
+ const root=hex(by.subarray(2,34)),k=hex(by.subarray(34,42)),sig=by.subarray(42,106),jwk=SG.keys[k];if(!jwk){LG('stego: header found, signer key '+k+' unknown on this device');return}
+ try{const pk=await crypto.subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']),ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pk,sig,unhex(root));
+  const cur=await getRoot();LG('stego: signature '+(ok?'VALID ✓':'INVALID ✗')+' · root '+root.slice(0,16)+(root===cur?' = current ledger root':' ≠ current root (ledger advanced since)'))}catch(err){LG('stego verify error '+err)}};img.src=URL.createObjectURL(f);e.target.value=''};
+/* policy + vault */
+$('bPol').onclick=()=>{try{const p=JSON.parse($('pol').value);if(typeof p.grip!=='number'||typeof p.div!=='number'||typeof p.pool!=='number'||typeof p.scene!=='string')throw 0;SG.policy=p;persist();seal('POLICY',JSON.stringify(p));LG('policy committed')}catch(e){LG('POLICY REJECTED (need numeric grip/div/pool + string scene)')}};
+function gateRationale(){const P=SG.policy;return['grip '+gripConf.toFixed(2)+(gripClf.trained&&gripConf>=P.grip?'≥':'<')+P.grip,'div '+div.toFixed(2)+(div<=P.div?'≤':'>')+P.div,'pool '+pool.n*8+(pool.n*8>=P.pool?'≥':'<')+P.pool,'scene '+(curScene||'-')+(P.scene==='*'||curScene===P.scene?'∈':'∉')+P.scene]}
+async function releaseKey(gated){$('keyOut').textContent='DISABLED · use the isolated Secure entropy / crypto lab for cryptographic operations.';return;await ready;const rat=gateRationale(),P=SG.policy;
+ if(gated){const ok=gripClf.trained&&gripConf>=P.grip&&div<=P.div&&(P.scene==='*'||curScene===P.scene)&&pool.n*8>=P.pool;if(!ok){$('keyOut').innerHTML='<span class="bad">GATE REFUSED</span> '+rat.join(' · ');seal('REFUSE',rat.join('|'));buzz(60);return}}
+ const key=crypto.getRandomValues(new Uint8Array(32));
+ const fp=hex(await sha(key)).slice(0,12);key.fill(0);
+ seal('KEY-OS-CSPRNG','fp:'+fp+(gated?' gated':' ungated'));
+ $('keyOut').textContent='OS-CSPRNG key operation complete · raw key never displayed or copied · fingerprint '+fp+' · '+rat.join(' · ')}
+$('bKeyG').onclick=()=>releaseKey(true);$('bKey').onclick=()=>releaseKey(false);
+$('bOtp').onclick=()=>{const limit=Math.floor(4294967296/1000000)*1000000;let v=-1;for(let t=0;t<8;t++){const p=crypto.getRandomValues(new Uint32Array(1))[0];if(p<limit){v=p%1000000;break}}if(v<0){$('keyOut').textContent='OTP generation retry required';return}const code=('000000'+v).slice(-6);$('keyOut').textContent='OS-CSPRNG OTP '+code+' (hides in 15 s)';seal('OTP','issued');setTimeout(()=>{if($('keyOut').textContent.indexOf(code)>=0)$('keyOut').textContent='OTP hidden'},15000)};
+/* ============ RULE VM v3 ============ */
+const MET={div:()=>div,grip:()=>gripConf,err:()=>errZ,prox:()=>proxRefl*1000,perm:()=>curPerm,pool:()=>pool.n*8,jit:jitMean,hr:()=>hr,selfint:()=>selfInt,mc:()=>lastMetrics.MC||0,rate:()=>rateEma,scene:()=>curScene==='A'?1:curScene==='B'?-1:0};
+let RULES=[];
+function commitRules(){const r=parseRules($('rules').value,Object.keys(MET));RULES=r.rules;$('ruleOut').innerHTML=RULES.length+' rule(s) active'+(r.errs.length?' · <span class="bad">'+r.errs.join('; ')+'</span>':'');return r}
+$('bRules').onclick=()=>{const r=commitRules();seal('RULES',RULES.length+' ok,'+r.errs.length+' err');L('rules committed '+RULES.length)};
+function runRules(){const now=performance.now();for(const r of RULES){if(now-r.t<3000)continue;let ok=false;for(const g of r.or){let a=true;for(const c of g){if(!cmp(c.op,MET[c.v](),c.n)){a=false;break}}if(a){ok=true;break}}
+  if(ok){r.t=now;const a=r.a;if(a==='buzz')buzz([60,30,60]);else if(a==='seal')seal('RULE',r.src);else if(a==='disarm')setArm(false);else if(a==='arm')setArm(true);else if(a==='tx')txBeacon();else if(a==='baseline'){const b=stLast(120);if(b.length>=60)makeBaseline(b)}L('RULE → '+a+'  ['+r.src+']')}}}
+/* ============ AUTONOMY ============ */
+let autoOn=false,calmSince=0,selfW=null,selfSd=0.1,selfPred=null,pressure='',battLow=false;const metricHist=[],escrow=[];
+$('bAuto').onclick=()=>{autoOn=!autoOn;$('bAuto').textContent='Autonomy: '+(autoOn?'ON':'OFF');$('sAut').className='led '+(autoOn?'on':'');seal('AUTONOMY',autoOn?'on':'off');L('autonomy '+(autoOn?'ON':'OFF'))};
+function updGov(){const want=battLow||pressure==='serious'||pressure==='critical'||(jitN>30&&jitMean()>12);if(want&&!govMode){govMode=true;$('sGov').className='led w';L('GOV throttle (battery='+battLow+' pressure='+pressure+' jitter='+jitMean().toFixed(1)+')')}else if(!want&&govMode){govMode=false;$('sGov').className='led';L('GOV normal')}}
+try{if('PressureObserver' in window){const po=new PressureObserver(r=>{pressure=r[r.length-1].state;updGov()});po.observe('cpu',{sampleInterval:2000}).catch(()=>{})}}catch(e){}
+if(navigator.getBattery)navigator.getBattery().then(b=>{const g=()=>{battLow=b.level<0.2&&!b.charging;updGov()};g();b.addEventListener('levelchange',g);b.addEventListener('chargingchange',g)}).catch(()=>{});
+setInterval(updGov,4000);
+(function autoLoop(){setTimeout(autoLoop,4000);
+ metricHist.push([rateEma/1000,div,gripConf,errZ,proxRefl*100,curPerm]);if(metricHist.length>200)metricHist.shift();
+ if(selfPred!==null){selfInt=Math.abs(div-selfPred)/selfSd;if(autoOn&&selfInt>4){L('AUTO self-anomaly '+selfInt.toFixed(1));seal('AUTO','self-anom '+selfInt.toFixed(1))}}
+ if(metricHist.length>=60&&metricHist.length%15===0){const X=[],Y=[];for(let i=8;i<metricHist.length-1;i++){X.push(Float64Array.from([].concat.apply([],metricHist.slice(i-8,i))));Y.push(metricHist[i][1])}
+  if(X.length>30){const w=ridgeLS(X,Y,1.0);if(w){selfW=w;let se=0;for(let i=0;i<X.length;i++){let p=0;for(let j=0;j<w.length;j++)p+=w[j]*X[i][j];se+=(p-Y[i])*(p-Y[i])}selfSd=Math.max(0.05,Math.sqrt(se/X.length)*1.5)}}}
+ if(selfW&&metricHist.length>=8){const px=[].concat.apply([],metricHist.slice(-8));let p=0;for(let j=0;j<selfW.length;j++)p+=selfW[j]*px[j];selfPred=p}
+ if(!autoOn)return;
+ if(pool.n>14000){const d=drain(4096);if(d){escrow.push(d);if(escrow.length>8)escrow.shift();sha(d).then(h=>seal('AUTO','escrow4096 commit '+hex(h).slice(0,16)));L('AUTO escrow drain')}}
+ if(armed&&baseMu&&div<1){calmSince=calmSince||Date.now();if(Date.now()-calmSince>60000){const b=stLast(120);if(b.length>60){makeBaseline(b);seal('AUTO','rebaseline');L('AUTO rebaseline');calmSince=0}}}else calmSince=0})();
+/* chrono watch */
+const tOrig=performance.timeOrigin;let lastDrift=0,chronoCool=0;
+setInterval(()=>{const dr=(Date.now()-tOrig)-performance.now();if(lastDrift){const rate=dr-lastDrift;if(Math.abs(rate)>80&&Date.now()-chronoCool>60000){chronoCool=Date.now();L('CHRONO-ANOM drift '+rate.toFixed(0)+'ms');seal('CHRONO',rate.toFixed(0))}}lastDrift=dr},2000);
+/* chaos drill: every injection has a measurable pass/fail */
+function verdict(h,sensor){return h==='STALE'?'<span class="warn">no '+sensor+' data on this device — nothing to test</span>':'<span class="'+(h!=='LIVE'?'ok':'bad')+'">'+h+' → '+(h!=='LIVE'?'caught':'MISSED')+'</span>'}
+$('chStuck').onclick=()=>{chaosImu=performance.now()+5000;L('CHAOS stuck-IMU 5s');setTimeout(()=>{const h=health('imu');$('chaosOut').innerHTML='IMU: '+verdict(h,'IMU');seal('CHAOS','imu:'+h)},6000)};
+$('chSilent').onclick=()=>{chaosSil=performance.now()+5000;L('CHAOS silent-mic 5s');setTimeout(()=>{const h=health('mic');$('chaosOut').innerHTML+=' · mic: '+verdict(h,'mic');seal('CHAOS','mic:'+h)},6000)};
+$('chFlood').onclick=()=>{chaosFlo=performance.now()+4000;L('CHAOS degenerate clock 4s');const before=harvested;setTimeout(()=>{const h=health('clk'),bp=mcvBits(SRC.clk.hist(),SRC.clk.n);const caught=h==='STUCK'||bp<1;
+ $('chaosOut').innerHTML+=' · clock: <span class="'+(caught?'ok':'bad')+'">'+h+', min-entropy '+bp.toFixed(2)+' b/B → '+(caught?'credit withheld':'MISSED')+'</span>';seal('CHAOS','clk:'+h+':'+bp.toFixed(2)+':credited='+(harvested-before))},4800)};
+/* ============ BEACON ============ */
+function bcnFeed(t,m){const r=bcn.rx.feed(t,m);if(!r||r.timeout||r.weak||r.badlen)return;
+ if(r.crcFail){$('pLog').textContent+='['+tstr()+'] frame CRC fail\n';return}
+ const self=r.call===($('call').value||'').toUpperCase().slice(0,6);$('pLog').textContent+='['+tstr()+'] PEER '+r.call+' root:'+r.root+(self?' (self)':'')+'\n';
+ if(bcn.loopWait){bcn.loopWait=0;$('pLog').textContent+='LOOPBACK PASS ✓ (speaker→mic path works in '+bcn.mode+' mode)\n'}else seal('PEER',r.call+':'+r.root);$('pLog').scrollTop=1e9}
+function tone(f,t0,dur,g){g=g||0.5;const o=AC.createOscillator(),gn=AC.createGain(),r=0.008;o.frequency.value=f;gn.gain.setValueAtTime(0.0001,t0);gn.gain.linearRampToValueAtTime(g,t0+r);gn.gain.setValueAtTime(g,t0+dur-r);gn.gain.linearRampToValueAtTime(0.0001,t0+dur);o.connect(gn);gn.connect(AC.destination);o.start(t0);o.stop(t0+dur+0.01)}
+async function txBeacon(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')await AC.resume();
+ const call=(($('call').value||'ANON').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6))||'ANON',root=await getRoot(),frame=bcnFrameBytes(call,root),syms=bytesToSyms(frame),S=BSETS[bcn.mode];
+ let t=AC.currentTime+0.15;tone(S.pre,t,BCN_PRE);t+=BCN_PRE;for(const s of syms){tone(S.f[s],t,BCN_T);t+=BCN_T}
+ L('beacon TX '+frame.length+'B / '+syms.length+' symbols / '+(t-AC.currentTime).toFixed(1)+'s ('+bcn.mode+')')}
+function setBcnMode(){bcn.mode=$('bcnMode').value;if(bcn.rx&&AC)bcn.rx=new BeaconRX(512/AC.sampleRate,0.002);if(micNode)micNode.port.postMessage({bank:bcnBank()})}
+$('bcnMode').onchange=setBcnMode;
+$('bMeshRx').onclick=()=>{if(!micOn||!awOK){$('pLog').textContent+='Enable the mic (AudioWorklet required) first.\n';return}bcn.rx=new BeaconRX(512/AC.sampleRate,0.002);micNode.port.postMessage({bank:bcnBank()});bcn.on=true;$('pLog').textContent+='['+tstr()+'] beacon RX live ('+bcn.mode+')\n'};
+$('bBeacon').onclick=txBeacon;
+$('bAutoB').onclick=()=>{bcn.auto=!bcn.auto;L('auto-beacon '+bcn.auto);(function ab(){if(!bcn.auto)return;setTimeout(ab,20000);txBeacon()})()};
+$('bLoop').onclick=async()=>{if(!bcn.on){$('pLog').textContent+='Enable beacon RX first (needs mic).\n';return}bcn.loopWait=1;await txBeacon();setTimeout(()=>{if(bcn.loopWait){bcn.loopWait=0;$('pLog').textContent+='LOOPBACK FAIL — no frame decoded. Raise media volume, or try AUDIBLE mode.\n'}},7000)};
+/* ============ MEMORY ============ */
+$('bMem').onclick=()=>{$('memOut').textContent='EPISODIC   flight='+FLIGHT.length+' frames · fingerprints='+fps.length+' (SimHash-64)\nSEMANTIC   cases='+cases.length+' · baseline='+(baseMu?'yes':'no')+' · grip='+(gripClf.trained?'trained':'—')+' · scene='+(sceneClf.trained?'trained':'—')+'\nPROCEDURAL rules='+RULES.length+' · policy=1 · reservoir='+(RES?RES.kind+' N='+RES.N:'—')+'\nSTORAGE    '+(window.indexedDB?'IndexedDB':'localStorage')+' · ledger='+SG.ledger.length+' · key '+kid;
+ $('cbrOut').textContent=cases.length?cases.slice(-8).map(c=>new Date(c.t).toLocaleTimeString().slice(0,8)+' '+c.kind+' v['+c.v.map(x=>x.toFixed(2)).join(',')+']').join('\n'):'no cases yet'};
+$('bPurgeEp').onclick=()=>{FLIGHT.length=0;fps=[];L('episodic purged');seal('MEM','purge-ep');persist()};
+$('bSnap').onclick=async()=>{try{if(!navigator.storage||!navigator.storage.getDirectory)throw 0;const d=await navigator.storage.getDirectory(),h=await d.getFileHandle('semantic-'+Date.now()+'.json',{create:true}),w=await h.createWritable();await w.write(JSON.stringify({cases:cases,fps:fps,root:rootHex}));await w.close();L('semantic snapshot → OPFS')}catch(e){L('OPFS unavailable')}};
+$('bWipe').onclick=async()=>{if(!confirm('Erase ledger, signing key, models and all local data?'))return;try{localStorage.removeItem('stoch6')}catch(e){}try{indexedDB.deleteDatabase('stoch6')}catch(e){}location.reload()};
+/* ============ DRAW + NAV ============ */
+(function draw(){setTimeout(draw,200);$('clkT').textContent=new Date().toLocaleTimeString();
+ const g=fit($('cSpec')),x=g.x;x.clearRect(0,0,g.w,g.h);
+ if(fd&&micOn){const bw=g.w/256;for(let i=0;i<256;i++){const v=fd[i]/255;x.fillStyle='hsl('+(170-v*130)+',90%,'+(35+v*30)+'%)';x.fillRect(i*bw,g.h-v*(g.h-2),bw-0.4,v*(g.h-2))}}else{x.fillStyle=COL.dim;x.font='11px monospace';x.fillText('spectrum: enable mic',8,g.h/2)}
+ const g2=fit($('cLive')),x2=g2.x;x2.clearRect(0,0,g2.w,g2.h);x2.strokeStyle=COL.acc;x2.lineWidth=1.5;x2.beginPath();const u2=uLast(120);
+ for(let i=0;i<u2.length;i++){const y=g2.h/2-Math.max(-2,Math.min(2,u2[i]))*(g2.h/5);i?x2.lineTo(i/120*g2.w,y):x2.moveTo(0,y)}x2.stroke()})();
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('main section').forEach(s=>s.classList.remove('on'));$('t-'+b.dataset.t).classList.add('on');$('t-'+b.dataset.t).scrollIntoView&&0});
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();seal('PAUSE','window hidden')}else if(hidAt){seal('RESUME',((Date.now()-hidAt)/1000).toFixed(0)+'s');hidAt=0}});
+setInterval(()=>{if(micOn&&!healing&&performance.now()-SRC.mic.last>4000&&performance.now()>chaosSil+1500){healing=true;L('SELF-HEAL mic restart');stopMic();initMic().then(()=>{healing=false},()=>{healing=false})}},5000);
+/* ============ ENVIRONMENT + WEBGPU ============ */
+async function envProbe(){const o=[];const y=(n,v)=>o.push((v===true?'✓ ':v===false?'✗ ':'· ')+n+(typeof v==='string'||typeof v==='number'?': '+v:''));
+ y('secure context',window.isSecureContext);y('crossOriginIsolated',window.crossOriginIsolated);y('SharedArrayBuffer',typeof SharedArrayBuffer!=='undefined');y('Web Worker',!!WK);y('AudioWorklet',!!(window.AudioContext&&window.AudioWorkletNode));
+ let simd=false;try{simd=WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))}catch(e){}y('WASM SIMD',simd);
+ y('WebGPU',!!navigator.gpu);if(navigator.gpu){try{const ad=await navigator.gpu.requestAdapter();if(ad){const inf=ad.info||(ad.requestAdapterInfo?await ad.requestAdapterInfo():{});y('GPU adapter',(inf.vendor||'?')+' '+(inf.architecture||inf.description||''))}else y('GPU adapter','none')}catch(e){y('GPU adapter','error')}}
+ y('Compute Pressure','PressureObserver' in window);y('Wake Lock',!!navigator.wakeLock);y('IndexedDB',!!window.indexedDB);y('OPFS',!!(navigator.storage&&navigator.storage.getDirectory));y('WebCrypto subtle',!!(crypto&&crypto.subtle));
+ y('Vibration',!!navigator.vibrate);y('Battery API',!!navigator.getBattery);y('Magnetometer',!!window.Magnetometer);y('cores',navigator.hardwareConcurrency||'?');y('deviceMemory GB (capped)',navigator.deviceMemory||'?');
+ if(AC)y('audio rate Hz / base latency',AC.sampleRate+' / '+(AC.baseLatency!=null?(AC.baseLatency*1000).toFixed(1)+' ms':'?'));
+ try{if(navigator.storage&&navigator.storage.persist)y('persistent storage',await navigator.storage.persist())}catch(e){}
+ $('envOut').textContent=o.join('\n')}
+$('bEnv').onclick=envProbe;
+$('bGpu').onclick=async()=>{const out=$('envOut');const P=s=>{out.textContent+='\n'+s;out.scrollTop=1e9};if(!navigator.gpu){P('WebGPU: not available in this browser/context');return}
+ try{const ad=await navigator.gpu.requestAdapter();if(!ad){P('WebGPU: no adapter');return}const dev=await ad.requestDevice();dev.lost.then(i=>P('GPU device lost: '+i.message));
+  const N=2048,leak=0.3,r=rng(5),dens=0.1,sc=0.9/Math.sqrt(N*dens/3),W=new Float32Array(N*N),Win=new Float32Array(N);
+  for(let i=0;i<W.length;i++)W[i]=r()<dens?(r()*2-1)*sc:0;for(let i=0;i<N;i++)Win[i]=r()*2-1;
+  const code='struct P{n:u32,leak:f32,u:f32,pad:f32};@group(0)@binding(0)var<storage,read>W:array<f32>;@group(0)@binding(1)var<storage,read>Win:array<f32>;@group(0)@binding(2)var<storage,read>xin:array<f32>;@group(0)@binding(3)var<storage,read_write>xout:array<f32>;@group(0)@binding(4)var<uniform>p:P;'
+   +'@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3<u32>){let i=g.x;if(i>=p.n){return;}var s=Win[i]*p.u;let base=i*p.n;for(var j=0u;j<p.n;j=j+1u){s=s+W[base+j]*xin[j];}xout[i]=(1.0-p.leak)*xin[i]+p.leak*tanh(s);}';
+  const S=GPUBufferUsage.STORAGE,mk=(a,u)=>{const b=dev.createBuffer({size:a.byteLength,usage:u|GPUBufferUsage.COPY_DST});dev.queue.writeBuffer(b,0,a);return b};
+  const bW=mk(W,S),bIn=mk(Win,S),bx=[mk(new Float32Array(N),S|GPUBufferUsage.COPY_SRC),mk(new Float32Array(N),S|GPUBufferUsage.COPY_SRC)];
+  const pipe=dev.createComputePipeline({layout:'auto',compute:{module:dev.createShaderModule({code:code}),entryPoint:'main'}});
+  const run=async(steps,readback)=>{dev.queue.writeBuffer(bx[0],0,new Float32Array(N));dev.queue.writeBuffer(bx[1],0,new Float32Array(N));const enc2=dev.createCommandEncoder();
+   for(let k=0;k<steps;k++){const ub=dev.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}),ab=new ArrayBuffer(16),dv=new DataView(ab);dv.setUint32(0,N,true);dv.setFloat32(4,leak,true);dv.setFloat32(8,Math.sin(0.3*k),true);dev.queue.writeBuffer(ub,0,ab);
+    const bg=dev.createBindGroup({layout:pipe.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:bW}},{binding:1,resource:{buffer:bIn}},{binding:2,resource:{buffer:bx[k%2]}},{binding:3,resource:{buffer:bx[(k+1)%2]}},{binding:4,resource:{buffer:ub}}]});
+    const pass=enc2.beginComputePass();pass.setPipeline(pipe);pass.setBindGroup(0,bg);pass.dispatchWorkgroups(Math.ceil(N/64));pass.end()}
+   let st=null;if(readback){st=dev.createBuffer({size:N*4,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});enc2.copyBufferToBuffer(bx[steps%2],0,st,0,N*4)}
+   const t0=performance.now();dev.queue.submit([enc2.finish()]);await dev.queue.onSubmittedWorkDone();const ms=performance.now()-t0;
+   if(st){await st.mapAsync(GPUMapMode.READ);const o=new Float32Array(st.getMappedRange()).slice();st.unmap();return{ms:ms,x:o}}return{ms:ms}};
+  const g5=await run(5,true);let x=new Float32Array(N),nx=new Float32Array(N);const t1=performance.now();
+  for(let k=0;k<5;k++){const u=Math.fround(Math.sin(0.3*k));for(let i=0;i<N;i++){let s=Win[i]*u;const b=i*N;for(let j=0;j<N;j++)s+=W[b+j]*x[j];nx[i]=(1-leak)*x[i]+leak*Math.tanh(s)}const t=x;x=nx;nx=t}
+  const cpuMs=(performance.now()-t1)/5;let md=0;for(let i=0;i<N;i++)md=Math.max(md,Math.abs(x[i]-g5.x[i]));
+  await run(10,false);const gt=await run(100,false);P('WebGPU ESN N='+N+' (dense 16 MB) · '+(adReport(ad))+'\n  GPU '+(100/(gt.ms/1000)).toFixed(0)+' steps/s · CPU(JS) '+(1000/cpuMs).toFixed(1)+' steps/s · speedup ×'+(cpuMs/(gt.ms/100)).toFixed(0)+' · parity max|Δ|='+md.toExponential(1)+(md<1e-3?' ✓':' ✗')+'\n  NOTE: at N≈120 the CPU path is faster (dispatch overhead); GPU pays off from N≳1000.')}
+ catch(e){P('WebGPU bench failed: '+(e&&e.message||e))}};
+function adReport(ad){const i=ad.info||{};return(i.vendor||'gpu')+' '+(i.architecture||'')}
+/* ============ SELF-TEST ============ */
+$('bTest').onclick=async()=>{const T=[];let pass=0,warnN=0,fail=0;const t=(n,v)=>{const s=v===true?'PASS':v==='DEGRADED'?'WARN':'FAIL';if(v===true)pass++;else if(v==='DEGRADED')warnN++;else fail++;T.push('<span class="'+(v===true?'ok':v==='DEGRADED'?'warn':'bad')+'">'+s+'</span> '+n);$('tst').innerHTML=T.join('\n')};
+ $('tst').textContent='running…';await ready;await yieldUI();
+ const ids=['gPool','cSpec','bMic','bESP','bAuto','bMem','bBeacon','bVer','bTest','pP','rules','pol','bProbeCal','bStego','envOut','bcnMode'];t('DOM integrity ('+ids.length+' nodes)',ids.every(i=>$(i)));
+ const os=crypto.getRandomValues(new Uint8Array(2560));t('randomness suite accepts CSPRNG',judge(suitePure(os)));
+ const bad=new Uint8Array(2560);const rb=rng(1);for(let i=0;i<bad.length;i++)bad[i]=rb()<0.6?(rb()*256)|0:(rb()*64)|0;t('randomness suite REJECTS biased stream (negative control)',!judge(suitePure(bad)));
+ t('worker available',!!WK||'DEGRADED');
+ try{const b=crypto.getRandomValues(new Uint8Array(100)),h1=hex(await wcall({t:'sha',b:b.slice().buffer},[])),h2=hex(await sha(b));t('worker SHA-256 == main-thread SHA-256',h1===h2)}catch(e){t('worker SHA-256',false)}
+ try{const n=40,d=6,r=rng(4),X=new Float64Array(n*d),wt=[1,-2,0.5,3,0,-1],y=new Float64Array(n);for(let i=0;i<n;i++){let s=0;for(let j=0;j<d;j++){X[i*d+j]=r()*2-1;s+=wt[j]*X[i*d+j]}y[i]=s}
+  const wb=await wcall({t:'ridge',X:X.slice().buffer,n:n,d:d,y:y.slice().buffer,lam:1e-9},[]),w=new Float64Array(wb);let e=0;for(let j=0;j<d;j++)e=Math.max(e,Math.abs(w[j]-wt[j]));t('ridge solver recovers known weights (err '+e.toExponential(1)+')',e<1e-5);
+  const wd=ridgeFlat(X.subarray(0,5*d).slice(),5,d,y.subarray(0,5),1e-6),Xp=[];for(let i=0;i<5;i++)Xp.push(X.subarray(i*d,i*d+d));let fit5=0;for(let i=0;i<5;i++){let p=0;for(let j=0;j<d;j++)p+=wd[j]*Xp[i][j];fit5=Math.max(fit5,Math.abs(p-y[i]))}t('dual-form ridge (n<d) interpolates (err '+fit5.toExponential(1)+')',fit5<1e-3)}catch(e){t('ridge solver',false)}
+ for(const k of ['esn','delay','deep']){const mk=()=>mkRes(k,k==='delay'?{th:100}:{N:k==='deep'?60:100}),a=mk(),b=mk();a.reset(0);b.reset(1);const U=seqWhite(300,2);let d0=0,dE=0;for(let i=0;i<300;i++){a.step(U[i]);b.step(U[i]);const s=a.state(),q=b.state();let d=0;for(let j=0;j<s.length;j++)d+=(s[j]-q[j])*(s[j]-q[j]);if(i===0)d0=Math.sqrt(d);dE=Math.sqrt(d)}t('ESP '+k+' (contraction '+(dE/(d0||1)).toExponential(1)+')',dE<d0)}
+ {const U=seqWhite(1400,12),S=collectSeq(mkRes('esn',{N:100}),U,100),m=mcLags(S,U.subarray(100),10,1e-3,0.7);t('ESN memory capacity, held-out ≥ 3 ('+m.sum.toFixed(2)+')',m.sum>=3);
+  const U2=seqWhite(1400,12),S2=collectSeq(mkRes('delay',{th:100}),U2,100),m2=mcLags(S2,U2.subarray(100),10,1e-3,0.7);t('delay-line memory capacity, held-out ≥ 2 ('+m2.sum.toFixed(2)+')',m2.sum>=2)}
+ {const r=rng(8),P=[],N=[];for(let i=0;i<60;i++){const a=new Float64Array(XD),b=new Float64Array(XD);for(let j=0;j<XD;j++){a[j]=r()+(j<20?0.8:0);b[j]=r()}P.push(a);N.push(b)}const c=new RidgeClf(XD);c.fit(P,N);t('classifier held-out accuracy ≥ 90% ('+(c.acc!=null?(c.acc*100).toFixed(0):'?')+'%)',c.acc>=0.9)}
+ {const fr=bcnFrameBytes('TEST42','0123456789abcdef'),syms=bytesToSyms(fr);let ok=false;const rx=new BeaconRX(512/48000,0.002),stream=simBeacon(fr,{amp:0.02,noise:0.0008,seed:5});for(const b of stream){const r=rx.feed(b.t,b.m);if(r&&r.call){ok=r.call==='TEST42'&&r.root==='0123456789abcdef'}}
+  t('beacon: encode → noisy channel → decode ('+syms.length+' symbols)',ok);
+  const rx2=new BeaconRX(512/48000,0.002),bad2=simBeacon(fr,{amp:0.02,noise:0.0008,seed:6});let corrupted=false,got=null;for(const b of bad2){if(b.t>0.35+0.6+0.07*20&&b.t<0.35+0.6+0.07*21)b.m[1]+=0.05;const r=rx2.feed(b.t,b.m);if(r)got=r}t('beacon: corrupted symbol rejected by CRC-16',!(got&&got.call))}
+ {const r=parseRules('IF div>3 AND grip<0 THEN buzz\nIF perm>=0.9 OR pool<10 THEN seal\nIF bogus>1 THEN buzz\nIF div>1 THEN explode',Object.keys(MET));t('rule parser: 2 valid, 2 rejected',r.rules.length===2&&r.errs.length===2)}
+ {await ensureKeys();const a=await seal('TEST','a'),b=await seal('TEST','b'),c=await seal('TEST','c');await sealQ;const n=SG.ledger.length,sl=SG.ledger.slice(n-3),v=await verifyChain(sl,sl[0].prev,SG.keys);t('ledger: hash chain + ECDSA verify ('+v.ok+'/3)',v.ok===3&&v.bad===0);
+  const cl=JSON.parse(JSON.stringify(sl));cl[1].payload='tampered';const v2=await verifyChain(cl,cl[0].prev,SG.keys);t('ledger: tampering detected',v2.bad>=1);
+  const cl2=JSON.parse(JSON.stringify(sl));cl2[2].sig=cl2[2].sig.replace(/^./,x=>x==='0'?'1':'0');const v3=await verifyChain(cl2,cl2[0].prev,SG.keys);t('ledger: forged signature detected',v3.bad>=1);
+  const tr=await buildTree(SG.ledger),i=SG.ledger.length-2,pr=await proofRoot(SG.ledger[i].sha,proofOf(tr,i)),rt=hex(tr[tr.length-1][0]);t('Merkle inclusion proof reproduces root',pr===rt);
+  t('signing key non-extractable',privKey&&privKey.extractable===false)}
+ t('PDM/IMU live',health('imu')==='LIVE'?true:'DEGRADED');
+ for(const k of ['clk','mic','tch','mag','cam'])t('source '+k+' '+health(k),health(k)==='LIVE'?true:'DEGRADED');
+ if(pool.n>=2560){const r=suitePure(pool.peek(2560));t('sensor telemetry pool diagnostic suite (not entropy credit) (apen '+r.apen.toFixed(3)+', χ² p '+r.chiP.toFixed(3)+')',judge(r)||'DEGRADED')}else t('pool ≥ 2560 B for suite ('+pool.n+')','DEGRADED');
+ t('persistence (IndexedDB)',!!window.indexedDB||'DEGRADED');
+ $('tst').innerHTML=T.join('\n')+'\n<b>'+pass+' pass · '+warnN+' warn · '+fail+' fail</b>';L('self-test '+pass+'/'+T.length)};
+/* ============ BOOT ============ */
+ready=(async()=>{try{await loadState()}catch(e){console.error(e)}await ensureKeys();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}})();
+build();commitRules();tick();envProbe().catch(()=>{});
+ready.then(()=>{L('v6 online · key '+kid+' · ledger '+SG.ledger.length+' records restored');L('Order: Mic → move device → Reservoir: ESP/MC/NARMA → Cockpit: calibrate both classes, baseline, arm → Autonomy ON → Evidence: verify → Test.');seal('BOOT','v6')});
+</script>
+<script src="../runtime-adapter.js"></script>
+<script>
+StochasticaRuntime.attach({app:'autonomous',
+ read:()=>{
+  const sources={};for(const k of Object.keys(SRC))sources[k]=String(health(k)||'UNKNOWN');
+  return {armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errZ)||0,rate:Number(rateEma)||0,pool:Number(pool.n*8)||0,samples:Number(stN)||0,ledger:Number(SG.ledger.length)||0,perm:Number(curPerm)||0,scene:String(curScene||''),sources};
+ },
+ command:action=>setArm(action==='arm')
+});
+</script>
+
+</body></html>

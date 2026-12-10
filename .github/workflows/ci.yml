@@ -32,6 +32,31 @@ jobs:
           Path("/tmp/aether-dashboard.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/aether-dashboard.js
+      - name: Validate STOCHASTICA operator and HARVESTER JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          paths = [
+              Path("stochastica/index.html"),
+              Path("stochastica/harvester.html"),
+              Path("stochastica/secure-rng.html"),
+              Path("stochastica/legacy/stochastica-v7-safe.html"),
+              Path("stochastica/legacy/stochastica-omega-v7-safe.html"),
+          ]
+          out = Path("/tmp/stochastica-js")
+          out.mkdir(exist_ok=True)
+          index = 0
+          for path in paths:
+              html = path.read_text(encoding="utf-8")
+              for script in re.findall(r"<script>(.*?)</script>", html, re.S):
+                  target = out / f"script-{index}.js"
+                  target.write_text(script, encoding="utf-8")
+                  index += 1
+          if index < 5:
+              raise SystemExit(f"expected at least 5 inline scripts, found {index}")
+          PY
+          for file in /tmp/stochastica-js/*.js; do node --check "$file"; done
       - run: pytest -q
       - name: Validate local model registry policy (no model weights are committed)
         run: python scripts/model_registry.py --allow-empty
