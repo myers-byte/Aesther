@@ -16,7 +16,7 @@ def _load(manifest):
     policy = data.get("policy")
     if not isinstance(policy, dict) or policy.get("allow_remote_downloads") is not False:
         raise ValueError("registry policy must disable remote downloads")
-    if policy.get("require_sha256") is not True:
+    if policy.get("require_sha256", True) is not True:
         raise ValueError("registry policy must require SHA-256")
     allowed = policy.get("allowed_formats")
     if not isinstance(allowed, list) or not allowed or any(not isinstance(x, str) or x.lower() not in APPROVED_FORMATS for x in allowed):
@@ -42,7 +42,7 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
     if not isinstance(models, list):
         raise ValueError("models must be a list")
     if not models and not allow_empty:
-        raise ValueError("registry is empty; register an approved local model before deployment")
+        raise ValueError("registry contains no model entries; register an approved local model before deployment")
     allowed = {x.lower() for x in data["policy"]["allowed_formats"]}
     names, paths, results = set(), set(), []
     for item in models:
@@ -52,7 +52,7 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
         if not isinstance(name, str) or not name.strip() or not isinstance(rel, str) or not rel:
             raise ValueError("each model requires a non-empty name and relative path")
         if name in names or rel in paths:
-            raise ValueError("model names and paths must be unique")
+            raise ValueError("model names must be unique and paths must be unique")
         names.add(name); paths.add(rel)
         pure = PurePosixPath(rel)
         if pure.is_absolute() or ".." in pure.parts or chr(92) in rel:
@@ -101,7 +101,7 @@ def register(manifest=MANIFEST, root=ROOT, name=None, path=None):
     if any(x.get("name") == name.strip() or x.get("path") == rel for x in data["models"]):
         raise ValueError("model name or path already registered")
     data["models"].append({"name": name.strip(), "path": rel, "sha256": _digest(source)})
-    Path(manifest).write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+    Path(manifest).write_text(json.dumps(data, indent=2) + chr(10), encoding="utf-8")
     return data["models"][-1]
 
 
