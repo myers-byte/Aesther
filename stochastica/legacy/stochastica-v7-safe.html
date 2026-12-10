@@ -54,7 +54,7 @@ pre{background:var(--cv);border:1px solid var(--brd);border-radius:6px;padding:6
 <!-- COCKPIT -->
 <section id="t-cock" class="on">
 <div class="grid">
-<div class="g"><div class="t">sensor buffer bits · uncredited</div><div class="v" id="gPool">0</div></div>
+<div class="g"><div class="t">sensor entropy credit (forced 0)</div><div class="v" id="gPool">0</div></div>
 <div class="g"><div class="t">credited entropy rate · disabled</div><div class="v" id="gRate">0</div></div>
 <div class="g"><div class="t">H̄ bits/byte</div><div class="v" id="gH">—</div></div>
 <div class="g"><div class="t">BPM (conf)</div><div class="v" id="gHR">—</div></div>
@@ -635,7 +635,7 @@ async function selfTests() {
     const br = d.bits.r / (d.bits.n || 1), be = d.bits.e / (d.bits.n || 1);
     t('FSK decoder calibrates + decodes', d.model && br < 0.1, `BER res ${(br * 100).toFixed(1)}% vs energy ${(be * 100).toFixed(1)}%, off ${d.calAcc && d.calAcc.offMs.toFixed(0)}ms`); }
   { const h = new Health90B(4); for (let i = 0; i < 40; i++) h.feed(42); t('90B RCT trips on stuck source', h.fails.rct > 0, 'C=' + h.C); }
-  { const h = new Health90B(8); t('90B APT cutoff (H=8,W=512) = 13', h.Capt === 13, 'C_apt=' + h.Capt); }
+  { const h = new Health90B(8); t('APT diagnostic cutoff (H=8,W=512) = 13', h.Capt === 13, 'C_apt=' + h.Capt); }
   { const b = new Uint8Array(4000); globalThis.crypto.getRandomValues(b); const s = statSuite(b); t('stat suite accepts CSPRNG', judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} ApEn ${s.apen.toFixed(3)} χ² ${s.chiP.toFixed(2)}`); }
   { const b = new Uint8Array(4000); for (let i = 0; i < b.length; i++) b[i] = i & 0xff; t('stat suite rejects counter', !judge(statSuite(b))); }
   { const leaves = []; for (let i = 0; i < 7; i++) leaves.push(hex(await sha256('rec' + i))); const L = await merkleLevels(leaves), root = L[L.length - 1][0];
@@ -732,7 +732,7 @@ async function verifyLedger() { const keyObj = {}; let ok = 0, bad = [], chain =
 const SRC = {}; ['clk', 'imu', 'mic', 'tch', 'cam', 'mag', 'rsv'].forEach(k => SRC[k] = { ring: new C.Ring(4096), hp: new C.Health90B(1), h: 0, last: 0, status: 'OFF', credit: 0, credited: 0 });
 const POOL = new C.Ring(32768); let credited = 0, rateEma = 0, lastHarvest = now(), chaos = { imu: 0, mic: 0, replay: 0 };
 function push(k, b) { const s = SRC[k], t = now(); b &= 255; s.ring.push(b); s.hp.feed(b, t); s.last = t; }
-function srcStatus(k) { const s = SRC[k], t = now(); if (!s.last) return 'OFF'; if (t - s.last > 3000) return 'STALE'; if (t - s.hp.failAt < 3000) return 'FAIL-90B';
+function srcStatus(k) { const s = SRC[k], t = now(); if (!s.last) return 'OFF'; if (t - s.last > 3000) return 'STALE'; if (t - s.hp.failAt < 3000) return 'FAIL-HEALTH';
   if (k === 'mic' && AUD.rms < 1e-5) return 'SILENT'; return 'LIVE'; }
 let WK = null; const wq = new Map(); let wid = 0;
 try { WK = new Worker(URL.createObjectURL(new Blob(['self.onmessage=async e=>{const d=e.data;const h=await crypto.subtle.digest("SHA-256",d.b);self.postMessage({id:d.id,h},[h])}'], { type: 'text/javascript' })));
