@@ -23,7 +23,7 @@ This file reports repository evidence, not a declaration that every technology i
 
 ## Explicitly partial or hardware-gated
 
-- VM process supervision uses Linux process signals; it is not yet a production QMP supervisor with graceful guest shutdown and recovery.
+- VM lifecycle now uses QMP for pause/resume/powerdown/quit with verified process identity and signal fallback; guest recovery/restart supervision remains incomplete.
 - A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
 - Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
 - Debian desktop ISO build and boot test are separate from Buildroot AetherOS.

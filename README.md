@@ -113,3 +113,5 @@ Start the optional task planes with make compose-agents, make compose-workers or
 ### NVIDIA GPU worker
 
 The default GPU worker image uses ONNX Runtime CPU fallback. On a Linux host with a compatible NVIDIA driver and NVIDIA Container Toolkit, use make compose-gpu-nvidia to build and run the CUDA/cuDNN ONNX Runtime image with explicit GPU device reservation. Pull or place approved ONNX models under ai/models. This path is hardware-gated; the repository does not claim a GPU execution pass until a real GPU runner reports CUDAExecutionProvider and completes an inference test.
+
+The dashboard VM controller uses QMP for pause, resume and graceful guest powerdown/quit, with verified process identity and a bounded signal fallback. It also exposes the serial log, verified snapshot inventory and confirmation-gated restore with a pre-restore disk backup.

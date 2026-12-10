@@ -7,7 +7,7 @@ implementation only; hardware-dependent features require host acceptance tests.
 FEATURES = [
     ("QEMU TCG fallback", "implemented", "QEMU launcher selects TCG when /dev/kvm is unavailable; host QEMU package required."),
     ("QEMU/KVM acceleration", "partial", "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet."),
-    ("QEMU VM lifecycle API", "partial", "Bearer-token-gated API starts, stops, pauses and resumes a configured QEMU guest; process-signal supervision is a development baseline, not QMP production control."),
+    ("QEMU VM lifecycle API", "partial", "Bearer-token-gated API starts, stops, pauses and resumes a configured QEMU guest; QMP pause/resume/powerdown/quit are wired with verified process identity and signal fallback; production restart/recovery remains outstanding."),
     ("AetherOS direct boot", "partial", "Buildroot bzImage and rootfs.ext4 can be booted with a writable qcow2 overlay through the dashboard; image boot acceptance runs in the OS workflow."),
     ("Buildroot control-plane service", "partial", "External package installs the Python API, dashboard and systemd unit; final image boot acceptance remains a gate."),
     ("Cloud Hypervisor", "not_implemented", "No launcher, packaging or tests."),

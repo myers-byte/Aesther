@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -113,11 +114,57 @@ class VMManager:
         selected="kvm" if accelerator=="kvm" or (accelerator=="auto" and kvm) else "tcg"
         return qemu,selected
 
+    def _qmp_response(self,stream):
+        while True:
+            line=stream.readline()
+            if not line: raise VMError("QMP socket closed before a command response")
+            message=json.loads(line)
+            if "return" in message or "error" in message: return message
+
+    def _qmp(self,command,arguments=None,timeout=3):
+        state=self._read()
+        path=state.get("qmp_socket")
+        if not path: raise VMError("QMP socket is not recorded for this VM")
+        deadline=time.monotonic()+2
+        sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        while True:
+            try:
+                sock.connect(path)
+                break
+            except (FileNotFoundError,ConnectionRefusedError):
+                sock.close()
+                if time.monotonic()>=deadline: raise VMError("QMP socket is not ready")
+                time.sleep(.1)
+                sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+                sock.settimeout(timeout)
+        try:
+            with sock.makefile("rwb") as stream:
+                greeting=json.loads(stream.readline())
+                if "QMP" not in greeting: raise VMError("Invalid QMP greeting")
+                stream.write(b'{"execute":"qmp_capabilities"}\r\n'); stream.flush()
+                response=self._qmp_response(stream)
+                if "error" in response: raise VMError("QMP capability negotiation failed")
+                payload={"execute":command}
+                if arguments: payload["arguments"]=arguments
+                stream.write(json.dumps(payload).encode()+b"\r\n"); stream.flush()
+                response=self._qmp_response(stream)
+                if "error" in response: raise VMError("QMP {0}: {1}".format(command,response["error"]))
+                return response.get("return")
+        except (OSError,ValueError,json.JSONDecodeError) as error:
+            if isinstance(error,VMError): raise
+            raise VMError("QMP command failed: {0}".format(error))
+        finally:
+            sock.close()
+
     def _launch(self,cmd,selected,memory_mib,cpus,disk,boot_mode,extra=None):
         state=self._read()
         if state.get("status")!="stopped":
             raise VMError("VM state is not safely stopped; inspect the recorded process first")
         _,log_path=self._paths("default")
+        qmp_path=self.vm_dir/"default.qmp"
+        if qmp_path.exists(): qmp_path.unlink()
+        cmd=list(cmd)+["-qmp","unix:{0},server=on,wait=off".format(qmp_path)]
         log=log_path.open("ab",buffering=0)
         try:
             proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,
@@ -131,7 +178,7 @@ class VMManager:
             raise VMError("Cannot verify QEMU process identity through procfs")
         record={"id":"default","status":"running","pid":proc.pid,"proc_start_ticks":ticks,
                 "paused":False,"accelerator":selected,"memory_mib":memory_mib,"cpus":cpus,
-                "disk":str(disk),"boot_mode":boot_mode,"started_at":time.time()}
+                "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),"started_at":time.time()}
         if extra: record.update(extra)
         self._write(record)
         return record
@@ -167,41 +214,54 @@ class VMManager:
         return self._launch(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
                             {"kernel":str(kernel),"rootfs":str(rootfs)})
 
-    def _signal(self,sig):
-        state=self._read(); pid=state.get("pid")
-        if not pid or state.get("status") not in ("running","paused"):
-            raise VMError("VM is not running or process identity cannot be verified")
-        try: os.kill(int(pid),sig)
-        except ProcessLookupError: raise VMError("VM process has exited")
-        state["paused"]=sig==signal.SIGSTOP
-        state["status"]="paused" if state["paused"] else "running"
+    def pause(self):
+        state=self._read()
+        if state.get("status")!="running": raise VMError("Only a verified running VM can be paused")
+        self._qmp("stop")
+        state.update(status="paused",paused=True)
         self._write(state)
         return state
 
-    def pause(self): return self._signal(signal.SIGSTOP)
-    def resume(self): return self._signal(signal.SIGCONT)
+    def resume(self):
+        state=self._read()
+        if state.get("status")!="paused": raise VMError("Only a verified paused VM can be resumed")
+        self._qmp("cont")
+        state.update(status="running",paused=False)
+        self._write(state)
+        return state
 
     def stop(self):
         state=self._read(); pid=state.get("pid")
         if not pid or state.get("status")=="stopped":
             return {"id":"default","status":"stopped","pid":None}
         if state.get("status") not in ("running","paused"):
-            raise VMError("Refusing to signal an unverified VM process")
-        try: os.kill(int(pid),signal.SIGTERM)
-        except ProcessLookupError: pass
-        deadline=time.time()+8
-        while time.time()<deadline:
-            try:
-                waited,_=os.waitpid(int(pid),os.WNOHANG)
-                if waited==int(pid): break
-            except (ChildProcessError,ProcessLookupError):
-                try: os.kill(int(pid),0)
-                except ProcessLookupError: break
+            raise VMError("Refusing to stop an unverified VM process")
+        try: self._qmp("system_powerdown",timeout=3)
+        except VMError: pass
+        deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            state=self._read()
+            if state.get("status")=="stopped": break
             time.sleep(.1)
-        else:
+        state=self._read()
+        if state.get("status")!="stopped":
+            try: self._qmp("quit",timeout=3)
+            except VMError:
+                try: os.kill(int(pid),signal.SIGTERM)
+                except ProcessLookupError: pass
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                state=self._read()
+                if state.get("status")=="stopped": break
+                time.sleep(.1)
+        state=self._read()
+        if state.get("status")!="stopped":
             try: os.kill(int(pid),signal.SIGKILL)
             except ProcessLookupError: pass
-        state.update(status="stopped",pid=None,paused=False,stopped_at=time.time())
+            state.update(status="stopped",pid=None,paused=False)
+        state.update(stopped_at=time.time())
+        qmp_path=state.get("qmp_socket")
+        if qmp_path: Path(qmp_path).unlink(missing_ok=True)
         self._write(state)
         return state
 
