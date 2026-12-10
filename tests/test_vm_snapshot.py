@@ -71,7 +71,6 @@ def test_snapshot_create_list_and_verified_restore(tmp_path):
     restored = run_snapshot(tmp_path, "restore", "known-good", "RESTORE:known-good")
     assert restored.returncode == 0, restored.stderr
     assert disk.read_bytes() == b"original-guest-state"
-    assert (tmp_path / "snapshots" / "pre-restore-" ).parent == tmp_path / "snapshots"
     assert any((tmp_path / "snapshots").glob("pre-restore-*.qcow2"))
 
 
