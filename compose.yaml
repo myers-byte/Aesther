@@ -24,7 +24,7 @@ services:
     command: ["--jetstream", "--store_dir=/data"]
     ports: ["127.0.0.1:4222:4222"]
     volumes: [nats-data:/data]
-    profiles: [agents, workers]
+    profiles: [agents, workers, workers-gpu]
 
   agent-orchestrator:
     build: ./agents
@@ -49,6 +49,21 @@ services:
     cap_drop: [ALL]
     restart: unless-stopped
     profiles: [workers]
+
+  gpu-worker:
+    build: ./workers/gpu
+    environment:
+      NATS_URL: nats://nats:4222
+      AETHER_GPU_MODE: ${AETHER_GPU_MODE:-auto}
+    volumes:
+      - ./ai/models:/models:ro
+    depends_on: [nats]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    profiles: [workers-gpu]
 
   redis:
     image: redis:7-alpine
