@@ -100,7 +100,7 @@ def test_shared_runtime_contract_is_wired_into_both_engines():
     autonomous = (ROOT / "stochastica/legacy/stochastica-omega-v6.html").read_text()
     assert "stochastica.runtime.v1" in shell
     assert 'id="shared-runtime"' in shell
-    assert "frame-convergence" in shell and "frame-autonomous" in shell
+    assert 'id="frame-convergence"' in shell and 'id="frame-autonomous"' in shell
     for source, app in ((convergence, "convergence"), (autonomous, "autonomous")):
         assert 'src="../runtime-adapter.js"' in source
         assert "StochasticaRuntime.attach" in source
