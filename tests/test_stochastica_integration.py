@@ -89,3 +89,20 @@ def test_all_stochastica_inline_javascript_parses():
                     check=False,
                 )
             assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
+
+
+def test_shared_runtime_contract_is_wired_into_both_engines():
+    shell = (ROOT / "stochastica/index.html").read_text()
+    convergence = (ROOT / "stochastica/legacy/stochastica-v6.html").read_text()
+    autonomous = (ROOT / "stochastica/legacy/stochastica-omega-v6.html").read_text()
+    assert "stochastica.runtime.v1" in shell
+    assert 'id="shared-runtime"' in shell
+    assert "frame-convergence" in shell and "frame-autonomous" in shell
+    for source, app in ((convergence, "convergence"), (autonomous, "autonomous")):
+        assert 'id="stochastica-runtime-adapter"' in source
+        assert "stochastica.runtime.v1" in source
+        assert "kind:'telemetry'" in source
+        assert "kind:'command'" in source
+        assert f"app='{app}'" in source
+    assert "runtimeSeq" in shell and "persistRuntime" in shell
+    assert "BroadcastChannel('stochastica-suite-runtime-v1')" in shell
