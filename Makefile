@@ -41,6 +41,9 @@ compose-config:
 	docker compose config --quiet
 compose-up:
 	docker compose up -d --build control-center
+
+compose-agents:
+	docker compose --profile agents up -d --build
 compose-ai:
 	docker compose --profile ai-cpu up -d
 compose-workers:
