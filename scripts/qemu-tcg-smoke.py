@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QEMU TCG/QMP smoke test. Starts no guest OS and makes no host changes."""
+"""QEMU TCG/KVM QMP smoke test. Starts no guest OS and makes no host changes."""
 import json
 import os
 import shutil
@@ -34,12 +34,17 @@ def main():
     qemu = shutil.which(os.environ.get("AETHER_QEMU", "qemu-system-x86_64"))
     if not qemu:
         raise SystemExit("qemu-system-x86_64 is required for this smoke test")
+    accel = os.environ.get("AETHER_ACCEL", "tcg").lower()
+    if accel not in {"tcg", "kvm"}:
+        raise SystemExit("AETHER_ACCEL must be tcg or kvm")
+    if accel == "kvm" and not (Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK)):
+        raise SystemExit("KVM requested but /dev/kvm is unavailable or inaccessible")
     with tempfile.TemporaryDirectory(prefix="aether-qmp-") as directory:
         qmp_path = str(Path(directory) / "qmp.sock")
         process = subprocess.Popen(
             [
                 qemu,
-                "-machine", "q35,accel=tcg",
+                "-machine", f"q35,accel={accel}",
                 "-cpu", "max",
                 "-m", "128",
                 "-nodefaults",
@@ -80,7 +85,7 @@ def main():
             process.wait(timeout=5)
             if process.returncode != 0:
                 raise RuntimeError(f"QEMU exited with status {process.returncode}")
-            print("PASS: QEMU TCG launched, QMP negotiated, paused/resumed, and quit cleanly")
+            print(f"PASS: QEMU {accel.upper()} launched, QMP negotiated, paused/resumed, and quit cleanly")
         finally:
             if process.poll() is None:
                 process.terminate()
