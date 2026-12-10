@@ -100,7 +100,7 @@ The Control Center includes token-gated QEMU disk creation, start, pause, resume
 
 The Buildroot target installs a systemd control service and QEMU system/Linux-user targets for x86_64, AArch64, ARM and RISC-V64. The OS workflow builds the image and boots its kernel/rootfs under QEMU TCG, requiring the control service to announce its loopback API. On first Buildroot boot, the operator token is generated at /var/lib/aether/operator-token.
 
-The local API binds to loopback by default. POST operations require the Bearer token entered into the dashboard; it is not stored in browser persistence. Compose remote binding is explicitly gated and the published port remains host-loopback-only.
+The API binds to loopback by default. For a deliberate non-loopback deployment, set AETHER_ALLOW_REMOTE_BIND=1, AETHER_OPERATOR_TOKEN, AETHER_TLS_CERT, AETHER_TLS_KEY and an exact AETHER_ALLOWED_HOSTS list. Remote API and metrics reads as well as writes require the Bearer token; remote sockets use TLS 1.2 or newer. Keep the private key outside the repository. Compose service ports remain host-loopback-only by default.
 
 ### Local AI activation
 
