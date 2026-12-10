@@ -247,12 +247,13 @@ def main():
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
-    if not is_loopback(API_HOST):
+    container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
+    if not is_loopback(API_HOST) and not container_loopback:
         tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version=ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(os.environ["AETHER_TLS_CERT"],os.environ["AETHER_TLS_KEY"])
         server.socket=tls.wrap_socket(server.socket,server_side=True)
-    scheme="http" if is_loopback(API_HOST) else "https"
+    scheme="http" if is_loopback(API_HOST) or container_loopback else "https"
     print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
     finally:
