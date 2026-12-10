@@ -17,6 +17,6 @@ try {
  await page.locator('[data-view="crypto"]').click();
  const frame=page.frameLocator('iframe[title="Secure entropy and cryptography lab"]');
  await frame.locator('#gen').click();
- await page.waitForFunction(()=>{const f=[...document.querySelectorAll('iframe')].find(x=>x.title==='Secure entropy and cryptography lab');return f?.contentDocument?.querySelector('#random')?.textContent.includes('32 bytes from WebCrypto CSPRNG');},null,{timeout:10000});
+ await page.waitForFunction(()=>{const f=[...document.querySelectorAll('iframe')].find(x=>x.title==='Secure entropy and cryptography lab');const output=f?.contentDocument?.querySelector('#random')?.textContent||'';return output.includes('SHA-256 fingerprint:')&&output.includes('Raw seed bytes are never displayed or copied.')&&!/[a-f0-9]{64}\\n32 bytes/.test(output);},null,{timeout:10000});
  console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG lab');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
