@@ -18,6 +18,45 @@ deb https://security.debian.org/debian-security bookworm-security main contrib n
 EOF
 tar -C "$ROOT" --exclude=.git --exclude=build --exclude=.venv --exclude=var -cf - . | tar -C "$WORK/config/includes.chroot/opt/aesther" -xf -
 chmod +x "$WORK/config/includes.chroot/opt/aesther"/scripts/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/debian-live/*.sh
+# live-build's binary syslinux stage resolves boot files inside its build
+# environment. Host-only symlinks are not visible there; stage real files in
+# includes.chroot so the binary stage can find the bootloader assets.
+ISOLINUX_BIN="$(dpkg -L isolinux 2>/dev/null | grep -E '/isolinux[.]bin$' | head -n 1)"
+VESAMENU="$(dpkg -L syslinux-common 2>/dev/null | grep -F '/modules/bios/vesamenu.c32' | head -n 1)"
+if [[ -z "$ISOLINUX_BIN" || ! -s "$ISOLINUX_BIN" ]]; then
+  echo "Required BIOS bootloader isolinux.bin was not found; install isolinux" >&2
+  exit 4
+fi
+if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
+  echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
+  exit 4
+fi
+# The Debian live-build binary syslinux stage also reads this host path.
+# Copy real files (not symlinks) here as well as into includes.chroot below.
+HOST_ISOLINUX="/root/isolinux"
+mkdir -p "$HOST_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
+  fi
+done
+test -s "$HOST_ISOLINUX/isolinux.bin"
+test -s "$HOST_ISOLINUX/vesamenu.c32"
+CHROOT_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
+mkdir -p "$CHROOT_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
+  fi
+done
+test -s "$CHROOT_ISOLINUX/isolinux.bin"
+test -s "$CHROOT_ISOLINUX/vesamenu.c32"
 cat > "$WORK/config/includes.chroot/etc/skel/.config/autostart/aether-control.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
