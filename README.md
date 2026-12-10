@@ -1,39 +1,93 @@
 # AETHER-VM Ω³
 
-Capability-aware VM and AetherOS engineering platform. Preserves the initial Python control plane, SQLite allowlisted job queue, dashboard, QEMU launcher and Buildroot image target while expanding host capability reporting, QEMU auto-acceleration and the engineering documentation.
+Capability-aware VM and AetherOS engineering platform. The existing Python
+control plane, SQLite allowlisted job queue, dashboard, QEMU launcher and
+Buildroot target are preserved and extended with bounded NATS services,
+multi-architecture QEMU launch, RT kernel configuration, meta-observation,
+gaming VM preflight, and supply-chain workflows.
 
 ## Quick start
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 make install && make verify
 make api
 ```
-Open http://127.0.0.1:8787. In another terminal: `make host-check`, `make vm-disk`, `make vm-run`.
 
-## Containerized services
+Open http://127.0.0.1:8787. In another terminal run `make host-check`,
+`make vm-disk`, then `make vm-run`. The VM disk must contain a bootable OS.
+
+## Container services
 
 ```bash
 cp .env.example .env
-# Set GRAFANA_ADMIN_PASSWORD in .env before enabling observability.
+# Set GRAFANA_ADMIN_PASSWORD before enabling observability.
 make compose-up
-# Optional profiles:
-make compose-ai
+make compose-agents
 make compose-workers
+make compose-ai
 make compose-observability
 ```
-The API is published on loopback only. NATS and Redis provide infrastructure profiles; task consumers are not yet implemented. Ollama is an optional local CPU runtime; pull a model explicitly after starting it, for example `docker compose exec ollama ollama pull qwen2.5:0.5b`. Do not expose these ports publicly.
 
-## Integration evidence
-The Control Center's **Integration audit** section and `GET /api/coverage` report what is implemented, partial, hardware-gated or not implemented. Treat the registry as a roadmap, not as evidence that all listed technologies are installed.
+- Agent orchestrator: NATS JetStream, default-deny read-only tools; privileged
+  requests are approval events only and are never executed.
+- CPU worker: bounded SHA-256 and integer-sum tasks over JetStream.
+- AI: optional Ollama CPU runtime; download a model explicitly after start.
+- Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
-## Acceleration
-QEMU uses KVM only when /dev/kvm is accessible; otherwise it selects TCG. Set AETHER_ACCEL=kvm to require KVM. TCG is portable but slower. VFIO requires host IOMMU configuration and explicit device assignment; gaming command is preflight only.
+Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
+dashboards publicly without a separate authenticated/TLS deployment design.
+
+## VM, gaming and hardware
+
+- `make vm-run`: x86_64 QEMU with KVM when accessible and TCG fallback.
+- `make vm-multiarch`: QEMU system emulator selection for x86_64, aarch64 and
+  riscv64. The guest disk must match the selected architecture.
+- `make gaming`: safe host gaming preflight.
+- `make gaming-vm`: launch an existing guest; VFIO requires explicit PCI IDs,
+  complete IOMMU-group binding and operator host preparation.
+- `make rt-bench`: run only on a booted PREEMPT_RT host with rt-tests installed.
+
+TCG is a portable fallback, not a high-performance gaming accelerator.
+GPU passthrough, PREEMPT_RT latency, TPM attestation and bare-metal performance
+must be validated on matching hardware. No script automatically detaches host
+GPU devices or changes kernel boot parameters.
 
 ## AetherOS
-`make os` builds the Buildroot x86_64 development image. It is not yet a production desktop OS. Read [architecture](docs/ARCHITECTURE.md), [real-time](docs/REALTIME.md), [GPU](docs/GPU.md), [security](docs/SECURITY.md).
 
-## Implementation status
-Implemented: loopback dashboard/API, SQLite allowlisted job metadata, host capability detection, QEMU TCG/KVM selection, Buildroot bootstrap, CI tests, host verification and safe gaming/meta preflight.
-Partial: minimal Buildroot kernel/rootfs, observability and AI compose profiles, twenty-plane dashboard catalogue.
-Not implemented/validated: guest desktop, Microsoft app integration, functional AI/agent workers, GPU passthrough execution, SR-IOV/MIG, PREEMPT_RT latency, Secure Boot/TPM attestation, dm-verity/LUKS/OSTree, rollback orchestration, production auth, remote console and multi-arch boot images.
-A green GitHub CI run does not prove KVM, GPU or hard-real-time capability.
+`make os` builds the compact Buildroot x86_64 development image. A separate
+Debian/XFCE live-image workflow targets a graphical workstation. Neither should
+be described as production-ready until image build, checksum and boot tests
+have passed. The Linux 6.12.y PREEMPT_RT kernel fragment is configured in the
+Buildroot defconfig; the final merged kernel config and booted RT behavior still
+require validation.
+
+## Evidence and registries
+
+The Control Center **Integration audit** and `GET /api/coverage` distinguish
+implemented, partial, hardware-gated and not-implemented features.
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Integration matrix](docs/INTEGRATION-MATRIX.md)
+- [Function catalogue](docs/FUNCTION-CATALOG.md)
+- [Engine registry](docs/ENGINE-REGISTRY.md)
+- [Real-time kernel](docs/REALTIME.md)
+- [Gaming VM and VFIO](docs/GAMING-VM.md)
+- [Meta-agent safety](docs/META-AGENT.md)
+- [Multi-architecture](docs/MULTIARCH.md)
+- [Security](docs/SECURITY.md)
+
+## Remaining implementation boundaries
+
+Not yet complete: GPU inference/worker execution, CUDA/ROCm/Vulkan runtime
+selection, Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU, production LLM agent
+planning and WASM tool sandboxing, retry/dead-letter worker queues, transactional
+OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
+verification, production telemetry dashboards and log pipelines, native
+Microsoft desktop applications, complete CAD/BIM/scientific workspace profiles,
+multi-architecture AetherOS images, and QEMU snapshot-replay digital-twin
+validation.
+
+A green portable CI run validates repository software only. It does not prove
+KVM availability, GPU operation, hard-real-time guarantees, physical desktop
+boot or production deployment.
