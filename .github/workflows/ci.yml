@@ -20,6 +20,18 @@ jobs:
           node-version: '22'
       - run: python -m pip install pytest
       - run: python -m compileall -q src tests scripts
+      - name: Validate dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("ui/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("dashboard inline script was not found")
+          Path("/tmp/aether-dashboard.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/aether-dashboard.js
       - run: pytest -q
       - name: Validate local model registry policy (no model weights are committed)
         run: python scripts/model_registry.py --allow-empty
