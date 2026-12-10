@@ -10,7 +10,7 @@ from urllib.parse import urlparse,urlsplit
 from .ai import OllamaClient,AIError
 from .architecture import registry
 from .coverage import coverage
-from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,MAX_BODY_BYTES
+from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,STOCHASTICA_DIR,MAX_BODY_BYTES
 from .host import snapshot
 from .jobs import JobStore
 from .meta import MetaEngine
@@ -102,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized_operator(): return
 
         if path=="/stochastica" or path.startswith("/stochastica/"):
-            root=(Path(__file__).resolve().parents[2]/"stochastica").resolve()
+            root=STOCHASTICA_DIR.resolve()
             relative=path[len("/stochastica"):].lstrip("/") or "index.html"
             target=(root/relative).resolve()
             if target!=root and root not in target.parents:
