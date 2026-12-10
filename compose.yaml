@@ -2,6 +2,10 @@ name: aether-vm
 services:
   control-center:
     build: .
+    init: true
+    cpus: ${AETHER_CONTROL_CPU_LIMIT:-4}
+    mem_limit: ${AETHER_CONTROL_MEMORY_LIMIT:-4g}
+    pids_limit: 512
     environment:
       AETHER_HOST: 0.0.0.0
       AETHER_ALLOW_REMOTE_BIND: "1"
