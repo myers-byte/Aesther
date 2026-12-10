@@ -9,7 +9,7 @@
 <div class="warn"><b>Security boundary:</b> microphone, motion, touch and timing samples are untrusted telemetry. Health alarms and statistical summaries do not prove entropy. Sensor-derived credited bits are hard-set to <b>0</b>. No Fortuna generator, SHA-3 sponge, or NIST SP 800-90B validation is claimed here. Cryptographic randomness remains the browser OS CSPRNG via WebCrypto.</div>
 <div class="grid">
  <div class="card"><div class="muted">sensor entropy credited</div><div class="metric" id="credited">0 bits</div></div>
- <div class="card"><div class="muted">clock samples</div><div class="metric" id="rate">0 B/s</div></div>
+ <div class="card"><div class="muted">clock samples</div><div class="metric" id="rate">0</div></div>
  <div class="card"><div class="muted">diagnostic hash lanes</div><div class="metric">32</div></div>
  <div class="card"><div class="muted">audit events</div><div class="metric" id="events">0</div></div>
 </div>
@@ -30,7 +30,8 @@
 const $=id=>document.getElementById(id), names=['clock','touch','microphone','motion'];
 const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:n==='clock'?0:n==='touch'?1:n==='microphone'?2:3}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
-let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve();
+let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map();
+const laneQueues=Array.from({length:32},()=>Promise.resolve());
 const enc=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 async function sha(b){return hex(await crypto.subtle.digest('SHA-256',b))}
 function sourceRow(){ $('sources').innerHTML=names.map(n=>{const s=state[n];return '<tr><td>'+n+'</td><td>'+s.status+'</td><td>'+s.samples+'</td><td>'+s.rct+' / '+s.apt+'</td><td>'+s.lane+'</td></tr>'}).join('');}
@@ -40,7 +41,7 @@ function seal(kind,source='system',sample=''){
   const record={seq:events.length+1,at:new Date().toISOString(),kind,source,sample:String(sample).slice(0,80)};
   const previous=chain;chain=await sha(enc(previous+'|'+JSON.stringify(record)));
   record.previous=previous;record.hash=chain;events.push(record);
-  const lane=(record.seq*2654435761>>>0)&31;lanes[lane].hash=await sha(enc(lanes[lane].hash+'|'+record.hash));lanes[lane].count++;update();
+  const lane=(record.seq*2654435761>>>0)&31;await enqueueLane(lane,enc(record.hash));
  });
  auditQueue=task.catch(()=>{});return task;
 }
@@ -53,14 +54,24 @@ function sample(source,value){
  s.window++;if(s.window===512){if(s.windowMax>=64)s.apt++;s.window=0;s.windowMax=0;s.freq.fill(0)}
  s.status='LIVE';const lane=(s.lane+(b&31))&31;
  const payload=new Uint8Array([source.length,...enc(source),b,Date.now()&255]);
- if(worker){worker.postMessage({lane,payload:payload.buffer},[payload.buffer])}
- else{sha(payload).then(h=>{lanes[lane].hash=h;lanes[lane].count++;update()})}
+ enqueueLane(lane,payload).catch(()=>{});
 }
 function startWorker(){
  if(worker)return;
- const code='onmessage=async e=>{const d=e.data;const h=await crypto.subtle.digest("SHA-256",d.payload);postMessage({lane:d.lane,hash:Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,"0")).join("")})}';
+ const code='onmessage=async e=>{const d=e.data;const h=await crypto.subtle.digest("SHA-256",d.payload);postMessage({id:d.id,hash:Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,"0")).join("")})}';
  workerUrl=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
- try{worker=new Worker(workerUrl);worker.onmessage=e=>{const l=lanes[e.data.lane];l.hash=e.data.hash;l.count++;update()};$('worker').textContent='AVAILABLE · worker SHA-256'}catch(e){$('worker').textContent='UNAVAILABLE · '+e.name}
+ try{worker=new Worker(workerUrl);worker.onmessage=e=>{const done=workerPending.get(e.data.id);if(done){workerPending.delete(e.data.id);done(e.data.hash)}};worker.onerror=e=>{for(const done of workerPending.values())done(null);workerPending.clear();worker=null;$('worker').textContent='DEGRADED · main-thread fallback'};$('worker').textContent='AVAILABLE · worker SHA-256'}catch(e){$('worker').textContent='UNAVAILABLE · '+e.name}
+}
+async function workerDigest(bytes){
+ if(!worker)return sha(bytes);
+ const payload=bytes.slice().buffer,id=++workerSeq;
+ const result=await new Promise(resolve=>{workerPending.set(id,resolve);try{worker.postMessage({id,payload},[payload])}catch(_){workerPending.delete(id);resolve(null)}});
+ return result||sha(bytes);
+}
+function enqueueLane(lane,material){
+ const copy=material.slice();
+ laneQueues[lane]=laneQueues[lane].then(async()=>{const input=enc(lanes[lane].hash+'|'+hex(copy));lanes[lane].hash=await workerDigest(input);lanes[lane].count++;update()});
+ return laneQueues[lane];
 }
 function start(){if(running)return;running=true;startWorker();lastTick=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=Math.max(0,Math.round((n-lastTick)*1000));lastTick=n;sample('clock',delta&255);$('rate').textContent=String(state.clock.samples)+' samples';},50);addEventListener('pointermove',onPointer,{passive:true});$('status').textContent='Clock and touch diagnostics active; no entropy credit.';seal('start').catch(()=>{});}
 function onPointer(e){sample('touch',Math.round((e.timeStamp+e.clientX*7+e.clientY*11)*1000)&255)}
