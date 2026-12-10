@@ -1,0 +1,22 @@
+name: AETHER meta-agent tests
+on:
+  push:
+    paths: ["scripts/meta-agent.py", "meta/**", "tests/test_meta_agent.py", ".github/workflows/meta-agent.yml"]
+  pull_request:
+    paths: ["scripts/meta-agent.py", "meta/**", "tests/test_meta_agent.py", ".github/workflows/meta-agent.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  meta-agent:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m compileall -q scripts/meta-agent.py tests/test_meta_agent.py
+      - run: python -m pip install pytest
+      - run: PYTHONPATH=src pytest -q tests/test_meta_agent.py
+      - run: python scripts/meta-agent.py --once --output /tmp/aether-meta.jsonl
+      - run: python -c "import json; x=json.loads(open('/tmp/aether-meta.jsonl').readline()); assert x['actuation']=='disabled'"
