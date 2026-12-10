@@ -20,5 +20,15 @@ try {
  await cryptoFrame.locator('#gen').click();
  await cryptoFrame.locator('#random').filter({hasText:'SHA-256 fingerprint:'}).waitFor({timeout:10000});
  const seedOutput=await cryptoFrame.locator('#random').textContent();
- console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG lab');
+ await page.locator('[data-view="harvester"]').click();
+ const harvester=page.frameLocator('iframe[title="HARVESTER safe diagnostics"]');
+ await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});
+ await harvester.locator('#audit').click();
+ await harvester.locator('#auditout').filter({hasText:'Sealed 1 events'}).waitFor({timeout:10000});
+ await harvester.locator('#verify').click();
+ await harvester.locator('#auditout').filter({hasText:'PASS'}).waitFor({timeout:10000});
+ await page.locator('[data-view="platform"]').click();
+ await page.locator('#run-probes').click();
+ await page.waitForFunction(()=>/\\d+\\/30 available/.test(document.querySelector('#probe-summary')?.textContent||''),null,{timeout:30000});
+ console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG, HARVESTER audit, 30-capability matrix');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
