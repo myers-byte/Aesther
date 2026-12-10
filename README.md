@@ -57,7 +57,8 @@ GPU devices or changes kernel boot parameters.
 ## AetherOS
 
 `make os` builds the compact Buildroot x86_64 development image. A separate
-Debian/XFCE live-image workflow targets a graphical workstation. Neither should
+Debian/XFCE live-image workflow targets a graphical workstation; trigger it from
+GitHub Actions → AetherOS desktop ISO. Neither should
 be described as production-ready until image build, checksum and boot tests
 have passed. The Linux 6.12.y PREEMPT_RT kernel fragment is configured in the
 Buildroot defconfig; the final merged kernel config and booted RT behavior still
