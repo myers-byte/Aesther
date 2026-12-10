@@ -9,11 +9,12 @@ on:
       - "src/**"
       - "ui/**"
       - ".github/workflows/desktop-image.yml"
+      - "README.md"
 permissions:
   contents: read
 concurrency:
   group: aetheros-desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   desktop-iso:
     runs-on: ubuntu-24.04
