@@ -12,7 +12,7 @@ from .architecture import registry
 from .coverage import coverage
 from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,STOCHASTICA_DIR,MAX_BODY_BYTES
 from .host import snapshot
-from .jobs import JobStore
+from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
@@ -223,6 +223,8 @@ class Handler(BaseHTTPRequestHandler):
             self.store.audit("authenticated_operator","vm_action" if path.startswith("/api/vm/") else "bus_task_published",path,{"result":result})
             status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 202 if path.startswith("/api/bus/") else 200
             return self.send_json(status,result)
+        except JobQueueFull as error:
+            return self.send_json(429,{"error":str(error)})
         except BusError as error:
             self.store.audit("authenticated_operator","bus_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status,{"error":str(error)})
