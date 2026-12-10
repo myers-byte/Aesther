@@ -18,7 +18,7 @@ try {
  const cryptoPage=page.frame({url:/secure-rng\\.html/});
  if(!cryptoPage)throw new Error('secure crypto iframe was not found');
  await cryptoPage.locator('#gen').click();
- await cryptoPage.waitForFunction(()=>document.querySelector('#random')?.textContent.includes('SHA-256 fingerprint:'),{timeout:10000});
+ await cryptoPage.waitForFunction(()=>document.querySelector('#random')?.textContent.includes('SHA-256 fingerprint:'),undefined,{timeout:10000});
  const seedOutput=await cryptoPage.locator('#random').textContent();
  if(!seedOutput.includes('Raw seed bytes are never displayed or copied.')||/^[a-f0-9]{64}/i.test(seedOutput))throw new Error('secure seed display regression');
  console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG lab');
