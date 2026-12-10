@@ -22,7 +22,7 @@ FEATURES = [
     ("TPM measured boot", "partial", "TPM device presence detection only; no quote verification or attestation."),
     ("LUKS data encryption", "not_implemented", "No provisioning workflow."),
     ("Control-center dashboard", "implemented", "Local dashboard serves host telemetry, resource telemetry, architecture catalogue and job status/results."),
-    ("Authenticated UI operations", "implemented", "POST operations require a constant-time checked Bearer token configured by AETHER_OPERATOR_TOKEN; cross-origin requests are rejected and job/action/authentication events are recorded in the bounded SQLite audit feed. Privileged host execution remains disabled."),
+    ("Authenticated UI operations", "implemented", "Operator POST actions require a constant-time checked Bearer token; cross-origin POSTs are rejected and job/action/authentication events are recorded in the bounded SQLite audit feed. Non-loopback binds require TLS 1.2+ and remote API/metrics reads are authenticated. Privileged host execution remains disabled pending capability-scoped approval."),
     ("Privileged action execution", "not_implemented", "Requests are queued only; no privileged executor is exposed."),
     ("AI CPU inference", "partial", "Optional Ollama CPU service is wired to authenticated local prompt/status API and dashboard; model pull and inference benchmarks remain operator tasks."),
     ("CUDA/ROCm/Vulkan inference", "not_implemented", "Registry references only; backend services absent."),
