@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "models": [],
+  "policy": {
+    "root": "ai/models",
+    "allow_remote_downloads": false,
+    "require_sha256": true,
+    "allowed_formats": ["onnx", "gguf", "safetensors"]
+  }
+}

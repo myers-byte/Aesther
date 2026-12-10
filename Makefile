@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-observability compose-config compose-down clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-observability compose-config compose-down clean
 help:
 	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-observability compose-config compose-down"
 install:
@@ -60,3 +60,12 @@ verify:
 	$(PYTHON) -m pytest -q
 clean:
 	rm -rf .pytest_cache build/__pycache__ src/aether/__pycache__ tests/__pycache__
+
+platform-runtime:
+	@test -n "$(MODE)" || (echo 'Usage: make platform-runtime MODE=secure-boot-check' >&2; exit 2)
+	bash scripts/platform-runtime.sh "$(MODE)" $(ARGS)
+cgroup-run:
+	@test -n "$(PROFILE)" -a -n "$(COMMAND)" || (echo 'Usage: make cgroup-run PROFILE=balanced COMMAND="command args"' >&2; exit 2)
+	python scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
+model-verify:
+	python scripts/model_registry.py

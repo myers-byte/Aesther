@@ -14,8 +14,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pytest
-      - run: python -m compileall -q src tests
-      - run: pytest -q
+      - run: python -m compileall -q src tests scripts
+      - run: pytest -q\n      - name: Validate local model registry\n        run: python scripts/model_registry.py
       - run: bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
       - name: Validate container service definitions
         env:
