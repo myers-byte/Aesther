@@ -26,6 +26,30 @@ services:
     volumes: [nats-data:/data]
     profiles: [agents, workers]
 
+  agent-orchestrator:
+    build: ./agents
+    environment:
+      NATS_URL: nats://nats:4222
+    depends_on: [nats]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    profiles: [agents]
+
+  cpu-worker:
+    build: ./workers/cpu
+    environment:
+      NATS_URL: nats://nats:4222
+    depends_on: [nats]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+    profiles: [workers]
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
