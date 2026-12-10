@@ -1,3 +1,2 @@
-# Worker plane
-
-A local SQLite job queue and background worker are implemented. NATS JetStream, Redis, GPU scheduling, CPU affinity, cgroups v2, NUMA placement, retries and dead-letter queues are not integrated.
+# Workers
+A bounded local worker pool executes host snapshots, VM preflight, capacity estimates, gaming preflight and meta observation. NATS and Redis Compose profiles are infrastructure only; distributed consumers, cgroups enforcement and GPU/RT worker classes are not yet integrated.

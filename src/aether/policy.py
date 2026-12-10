@@ -1,5 +1,5 @@
 """Deterministic capability policy; this module never executes commands."""
-READ_ONLY_TASKS={"host_snapshot","vm_preflight","capacity_estimate"}
+READ_ONLY_TASKS={"host_snapshot","vm_preflight","capacity_estimate","gaming_preflight","meta_observe"}
 VM_ACTIONS={"vm_start","vm_stop","vm_pause","vm_resume","vm_disk_create","vm_snapshot"}
 def evaluate(action,params=None):
     params=params or {}

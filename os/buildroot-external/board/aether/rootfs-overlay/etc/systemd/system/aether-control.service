@@ -2,7 +2,6 @@
 Description=AETHER local control plane
 After=network.target
 Wants=network.target
-
 [Service]
 Type=simple
 ExecStart=/usr/bin/aether-control
@@ -17,6 +16,7 @@ ReadWritePaths=/var/lib/aether /var/log
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=
 AmbientCapabilities=
-
+StandardOutput=journal+console
+StandardError=journal+console
 [Install]
 WantedBy=multi-user.target

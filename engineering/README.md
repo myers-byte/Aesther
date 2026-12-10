@@ -1,3 +1,2 @@
-# Engineering tools
-
-CAD/BIM and simulation applications are not bundled. They should be optional guest profiles rather than silently installed. Hardware acceleration and licensing require separate validation.
+# Engineering
+The repository contains a Debian live workstation build profile and a set of engineering tool installation profiles. CAD/BIM and simulation toolchains are not yet validated as an integrated image.

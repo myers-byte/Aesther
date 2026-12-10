@@ -14,6 +14,8 @@ class MetaEngine:
             proposals.append(self._proposal("vm_disk_create",{"size_gib":16},"Create a new 16 GiB qcow2 disk"))
         if not preflight["kvm_available"]:
             findings.append({"level":"info","code":"KVM_UNAVAILABLE","message":"KVM acceleration is unavailable; TCG is the fallback"})
+        if not preflight.get("aetheros_ready"):
+            findings.append({"level":"info","code":"AETHEROS_IMAGE_MISSING","message":"Buildroot kernel/rootfs output is not available for direct AetherOS boot"})
         if vm.get("status") in ("running","paused"):
             findings.append({"level":"info","code":"VM_ACTIVE","message":"Default VM is active"})
         return {"phase":"observe-analyse-propose-simulate","host":host,"vm":vm,"preflight":preflight,
@@ -23,4 +25,4 @@ class MetaEngine:
     def _proposal(self,action,params,description):
         policy=evaluate(action,params)
         return {"action":action,"params":params,"description":description,
-                "policy":policy,"simulation":{"would_execute":False,"side_effects":[]} }
+                "policy":policy,"simulation":{"would_execute":False,"side_effects":[]}}

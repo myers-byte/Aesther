@@ -1,3 +1,2 @@
-# Observability plane
-
-Implemented: host telemetry JSON and basic Prometheus exposition at /metrics. OpenTelemetry, Prometheus server, Grafana, Loki, Tempo, eBPF probes and alerting are not integrated.
+# Observability
+Prometheus metrics are exposed at /metrics. Optional Compose profiles provide Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. End-to-end tracing, alerting and automated remediation are not yet complete.

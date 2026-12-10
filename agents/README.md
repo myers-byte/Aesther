@@ -1,3 +1,2 @@
-# Agent orchestration plane
-
-The current worker executes three read-only allowlisted host jobs. It is not a general autonomous agent, shell executor, MCP server or distributed orchestrator. Future agent actions require capability-scoped tools, sandbox isolation, signed audit records and approval for host mutations.
+# Agent orchestration
+The current baseline is a SQLite-backed allowlisted job queue, read-only workers, policy evaluation and a deterministic observe/propose/simulate meta-agent. Arbitrary shell tools, general-purpose autonomous agents and privileged actions are intentionally not exposed.

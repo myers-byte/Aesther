@@ -1,22 +1,78 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: test api vm-disk vm-run preflight verify sbom clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-observability compose-config compose-down clean
+help:
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-observability compose-config compose-down"
+install:
+	$(PYTHON) -m pip install -e '.[dev]'
 test:
 	$(PYTHON) -m pytest -q
 api:
-	PYTHONPATH=src $(PYTHON) -m aether.api
+	$(PYTHON) -m aether.api
 vm-disk:
-	mkdir -p build
-	qemu-img create -f qcow2 build/aether-guest.qcow2 16G
+	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
-	AETHER_ACCEL=$(if $(ACCEL),$(ACCEL),auto) scripts/run-vm.sh
-preflight:
-	bash scripts/aether-preflight.sh
+	bash scripts/run-vm.sh
+vm-multiarch:
+	bash scripts/run-multiarch-vm.sh
+vm-snapshot-list:
+	bash scripts/vm-snapshot.sh list
+vm-snapshot-create:
+	@test -n "$(NAME)" || (echo 'Usage: make vm-snapshot-create NAME=before-upgrade' >&2; exit 2)
+	bash scripts/vm-snapshot.sh create "$(NAME)"
+vm-snapshot-restore:
+	@test -n "$(NAME)" || (echo 'Usage: make vm-snapshot-restore NAME=before-upgrade' >&2; exit 2)
+	bash scripts/vm-snapshot.sh restore "$(NAME)" "RESTORE:$(NAME)"
+host-check:
+	bash scripts/verify-platform.sh
+os:
+	./os/build-os.sh
+	$(PYTHON) scripts/boot-test-buildroot.py
+boot-test-buildroot:
+	$(PYTHON) scripts/boot-test-buildroot.py
+desktop-image:
+	sudo bash os/debian-live/build.sh
 sbom:
 	bash scripts/supply-chain-audit.sh
+meta:
+	$(PYTHON) scripts/meta-agent.py
+meta-once:
+	$(PYTHON) scripts/meta-agent.py --once
+gaming:
+	bash scripts/gaming-mode.sh
+gaming-vm:
+	bash scripts/gaming-vm.sh
+rt-bench:
+	sudo bash scripts/rt-hardware-test.sh
+compose-config:
+	docker compose config --quiet
+compose-up:
+	docker compose up -d --build control-center
+
+compose-agents:
+	docker compose --profile agents up -d --build
+compose-ai:
+	docker compose --profile ai-cpu up -d
+compose-workers:
+	docker compose --profile workers up -d --build
+compose-gpu-workers:
+	docker compose --profile workers-gpu up -d --build
+compose-observability:
+	docker compose --profile observability up -d
+compose-down:
+	docker compose down
 verify:
-	$(PYTHON) -m compileall -q src tests
-	bash -n scripts/*.sh os/build-os.sh
+	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
+	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
 clean:
 	rm -rf .pytest_cache build/__pycache__ src/aether/__pycache__ tests/__pycache__
+
+platform-runtime:
+	@test -n "$(MODE)" || (echo 'Usage: make platform-runtime MODE=secure-boot-check' >&2; exit 2)
+	bash scripts/platform-runtime.sh "$(MODE)" $(ARGS)
+cgroup-run:
+	@test -n "$(PROFILE)" -a -n "$(COMMAND)" || (echo 'Usage: make cgroup-run PROFILE=balanced COMMAND="command args"' >&2; exit 2)
+	python scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
+model-verify:
+	python scripts/model_registry.py

@@ -1,88 +1,194 @@
+import hmac
 import json
+import os
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from urllib.parse import urlparse
-from .config import UI_FILE,DATA_DIR,API_HOST,API_PORT,MAX_BODY_BYTES
+from urllib.parse import urlparse,urlsplit
+
+from .architecture import registry
+from .coverage import coverage
+from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,MAX_BODY_BYTES
 from .host import snapshot
 from .jobs import JobStore
-from .metrics import render as render_metrics
-from .security import require_loopback
-from .vm import VMManager,VMError
-from .worker import JobWorker
-from .audit import AuditLog
 from .meta import MetaEngine
+from .resources import snapshot as resource_snapshot
+from .security import require_bind
+from .vm import VMManager,VMError
+from .workers import JobRunner
+
+ACTIONS={
+    "os_build":"os/build-os.sh",
+    "vm_preflight":"scripts/run-vm.sh",
+    "platform_verify":"scripts/verify-platform.sh",
+    "gaming_preflight":"scripts/gaming-mode.sh",
+    "meta_observe":"scripts/meta-agent.sh",
+}
+ACTION_JOBS={
+    "os_build":"os_build_request",
+    "vm_preflight":"vm_preflight",
+    "platform_verify":"host_snapshot",
+    "gaming_preflight":"gaming_preflight",
+    "meta_observe":"meta_observe",
+}
 
 class Handler(BaseHTTPRequestHandler):
-    store=None; vm=None; audit=None
-    def log_message(self,fmt,*args): print("aether-api: "+fmt%args)
+    store=None
+    vm=None
+
+    def log_message(self,fmt,*args):
+        print("aether-api:",fmt%args)
+
     def send_json(self,status,obj):
         body=json.dumps(obj,default=str).encode()
-        self.send_response(status); self.send_header("Content-Type","application/json; charset=utf-8")
-        self.send_header("Content-Length",str(len(body))); self.send_header("X-Content-Type-Options","nosniff")
-        self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(body)
-    def read_json(self):
-        n=int(self.headers.get("Content-Length","0"))
-        if n<0 or n>MAX_BODY_BYTES: raise ValueError("request body too large")
-        value=json.loads(self.rfile.read(n) if n else b"{}")
-        if not isinstance(value,dict): raise ValueError("JSON body must be an object")
-        return value
+        self.send_response(status)
+        self.send_header("Content-Type","application/json; charset=utf-8")
+        self.send_header("Content-Length",str(len(body)))
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Cache-Control","no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _allowed_host(self):
+        raw=self.headers.get("Host","")
+        try: parsed=urlsplit("//"+raw)
+        except ValueError: return False
+        configured=os.environ.get("AETHER_ALLOWED_HOSTS","localhost,127.0.0.1,[::1]")
+        allowed={item.strip().strip("[]").lower() for item in configured.split(",") if item.strip()}
+        return bool(parsed.hostname and parsed.hostname.lower() in allowed)
+
+    def _same_origin(self):
+        origin=self.headers.get("Origin")
+        if not origin: return True
+        try:
+            parsed=urlsplit(origin)
+            request_host=urlsplit("//"+self.headers.get("Host",""))
+            return parsed.scheme in {"http","https"} and parsed.hostname==request_host.hostname and parsed.port==request_host.port
+        except ValueError: return False
+
+    def _authorized_operator(self):
+        expected=os.environ.get("AETHER_OPERATOR_TOKEN","")
+        if not expected:
+            self.store.audit("anonymous","operator_actions_disabled","POST",{
+                "path":urlparse(self.path).path,
+                "reason":"AETHER_OPERATOR_TOKEN is not configured"})
+            self.send_json(503,{"error":"operator actions are disabled; configure AETHER_OPERATOR_TOKEN"})
+            return False
+        scheme,separator,supplied=self.headers.get("Authorization","").partition(" ")
+        if scheme.lower()!="bearer" or not separator or not hmac.compare_digest(supplied,expected):
+            self.store.audit("anonymous","operator_auth_failed","POST",{"path":urlparse(self.path).path})
+            self.send_json(401,{"error":"valid operator bearer token required"})
+            return False
+        return True
+
+    def _read_json(self):
+        try: length=int(self.headers.get("Content-Length","0"))
+        except ValueError: raise ValueError("invalid Content-Length")
+        if length<1 or length>MAX_BODY_BYTES: raise ValueError("request size must be 1..{0} bytes".format(MAX_BODY_BYTES))
+        data=json.loads(self.rfile.read(length))
+        if not isinstance(data,dict): raise ValueError("JSON request body must be an object")
+        return data
+
     def do_GET(self):
+        if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
         if path=="/":
             body=UI_FILE.read_bytes()
-            self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8")
-            self.send_header("Content-Length",str(len(body))); self.send_header("X-Content-Type-Options","nosniff")
-            self.end_headers(); self.wfile.write(body)
-        elif path=="/api/health": self.send_json(200,{"ok":True,"service":"aether-control","version":"0.3.0"})
-        elif path=="/api/host": self.send_json(200,snapshot())
-        elif path=="/api/jobs": self.send_json(200,{"jobs":self.store.list()})
-        elif path=="/api/vm": self.send_json(200,self.vm.status())
-        elif path=="/api/preflight": self.send_json(200,self.vm.preflight())
-        elif path=="/api/meta/assessment":
+            self.send_response(200)
+            self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Content-Security-Policy","default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path=="/api/health": return self.send_json(200,{"ok":True,"service":"aether-control","version":"0.5.0"})
+        if path=="/api/host": return self.send_json(200,snapshot())
+        if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
+        if path=="/api/resources": return self.send_json(200,resource_snapshot())
+        if path=="/api/architecture": return self.send_json(200,registry())
+        if path=="/api/coverage": return self.send_json(200,coverage())
+        if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
+        if path=="/api/audit": return self.send_json(200,{"events":self.store.list_audit()})
+        if path=="/api/vm": return self.send_json(200,self.vm.status())
+        if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
+        if path=="/api/meta/assessment":
             result=MetaEngine(self.vm).assess()
-            self.audit.record("meta_assessment",{"finding_count":len(result["findings"]),"proposal_count":len(result["proposals"])})
-            self.send_json(200,result)
-        elif path=="/api/audit": self.send_json(200,{"events":self.audit.list()})
-        elif path=="/api/capabilities":
-            self.send_json(200,{"implemented":["host-telemetry","allowlisted-job-worker","qemu-tcg-kvm-launch","vm-lifecycle","qcow2-disk-create","offline-disk-snapshot","prometheus-metrics","buildroot-x86_64-scaffold","policy-evaluation","meta-assessment","local-audit-log"],
-            "hardware_gated":["kvm-acceleration","vfio-gpu-passthrough","preempt-rt-latency","secure-boot-tpm","gpu-compute"],
-            "not_integrated":["cloud-hypervisor","firecracker","multi-architecture-images","distributed-nats-workers","signed-model-registry","graphical-os-image","ostree-updates","confidential-vms"]})
-        elif path=="/metrics":
-            body=render_metrics().encode(); self.send_response(200)
+            self.store.audit("local_ui","meta_assessment","meta",{
+                "finding_count":len(result["findings"]),"proposal_count":len(result["proposals"])})
+            return self.send_json(200,result)
+        if path=="/metrics":
+            state=snapshot()
+            caps=state.get("capabilities",{})
+            lines=[
+                "# HELP aether_cpu_threads Logical CPU threads visible to the process.",
+                "# TYPE aether_cpu_threads gauge",
+                "aether_cpu_threads {0}".format(state.get("cpu_count") or 0),
+                "# HELP aether_kvm_available Whether KVM is accessible.",
+                "# TYPE aether_kvm_available gauge",
+                "aether_kvm_available {0}".format(int(bool(caps.get("kvm")))),
+                "# HELP aether_vfio_available Whether VFIO is present.",
+                "# TYPE aether_vfio_available gauge",
+                "aether_vfio_available {0}".format(int(bool(caps.get("vfio")))),
+            ]
+            body=("\n".join(lines)+"\n").encode()
+            self.send_response(200)
             self.send_header("Content-Type","text/plain; version=0.0.4; charset=utf-8")
-            self.send_header("Content-Length",str(len(body))); self.end_headers(); self.wfile.write(body)
-        else: self.send_json(404,{"error":"not found"})
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        return self.send_json(404,{"error":"not found"})
+
     def do_POST(self):
+        if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
+        if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
+        allowed=path in {"/api/jobs","/api/actions"} or path.startswith("/api/vm/")
+        if not allowed: return self.send_json(404,{"error":"not found"})
+        if not self._authorized_operator(): return
         try:
-            data=self.read_json()
+            data=self._read_json()
             if path=="/api/jobs":
                 result=self.store.submit(str(data.get("kind","")))
-                self.audit.record("job_queued",{"job_id":result["id"],"kind":result["kind"]})
-                self.send_json(202,result); return
+                self.store.audit("authenticated_operator","job_requested",result["kind"],{"job_id":result["id"]})
+                return self.send_json(202,result)
+            if path=="/api/actions":
+                action=str(data.get("action",""))
+                if action not in ACTIONS: return self.send_json(400,{"error":"action is not allowlisted"})
+                result=self.store.submit(ACTION_JOBS[action])
+                execution="awaiting-explicit-host-operator" if result["status"]=="awaiting_operator" else "read-only-worker"
+                self.store.audit("authenticated_operator","action_requested",action,{"job_id":result["id"],"execution":execution})
+                result.update({"requested_action":action,"implementation":ACTIONS[action],"execution":execution})
+                return self.send_json(202,result)
             if path=="/api/vm/disk": result=self.vm.create_disk(data.get("size_gib",16))
             elif path=="/api/vm/start": result=self.vm.start(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
+            elif path=="/api/vm/start-aetheros": result=self.vm.start_aetheros(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
             elif path=="/api/vm/stop": result=self.vm.stop()
             elif path=="/api/vm/pause": result=self.vm.pause()
             elif path=="/api/vm/resume": result=self.vm.resume()
             elif path=="/api/vm/snapshot": result=self.vm.snapshot(data.get("name",""))
-            else: self.send_json(404,{"error":"not found"}); return
-            self.audit.record("vm_action",{"route":path,"result":result})
-            self.send_json(201 if path in ("/api/vm/disk","/api/vm/snapshot") else 200,result)
-        except (ValueError,json.JSONDecodeError,VMError) as exc:
-            self.audit.record("request_rejected",{"route":path,"reason":str(exc)})
-            self.send_json(400,{"error":str(exc)})
-        except Exception as exc:
-            self.audit.record("request_failed",{"route":path,"error":"{0}: {1}".format(type(exc).__name__,exc)})
-            self.send_json(500,{"error":"{0}: {1}".format(type(exc).__name__,exc)})
+            else: return self.send_json(404,{"error":"not found"})
+            self.store.audit("authenticated_operator","vm_action",path,{"result":result})
+            status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 200
+            return self.send_json(status,result)
+        except (ValueError,json.JSONDecodeError,VMError) as error:
+            self.store.audit("authenticated_operator","request_rejected",path,{"reason":str(error)})
+            return self.send_json(400,{"error":str(error)})
+        except Exception as error:
+            self.store.audit("authenticated_operator","request_failed",path,{"error":"{0}: {1}".format(type(error).__name__,error)})
+            return self.send_json(500,{"error":"{0}: {1}".format(type(error).__name__,error)})
 
 def main():
-    require_loopback(API_HOST); DATA_DIR.mkdir(parents=True,exist_ok=True)
-    Handler.store=JobStore(DATA_DIR/"jobs.sqlite3")
+    token=os.environ.get("AETHER_OPERATOR_TOKEN","")
+    require_bind(API_HOST,token)
+    DATA_DIR.mkdir(parents=True,exist_ok=True)
+    Handler.store=JobStore(DB_PATH)
     Handler.vm=VMManager()
-    Handler.audit=AuditLog(DATA_DIR/"audit.sqlite3")
-    worker=JobWorker(Handler.store); worker.start()
+    runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
+    runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
-    print("AETHER control plane at http://{0}:{1}".format(API_HOST,API_PORT))
+    print("AETHER control plane at http://{0}:{1}".format(API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
-    finally: server.server_close(); worker.stop()
+    finally:
+        server.server_close()
+        runner.stop()
 if __name__=="__main__": main()

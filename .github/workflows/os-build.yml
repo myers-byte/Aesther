@@ -4,18 +4,34 @@ on:
   push:
     paths:
       - "os/**"
+      - "src/aether/**"
+      - "ui/**"
+      - "scripts/boot-test-buildroot.py"
       - ".github/workflows/os-build.yml"
 permissions:
   contents: read
+concurrency:
+  group: aetheros-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Install Buildroot host dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bc cpio file rsync wget unzip libncurses-dev dwarves libelf-dev flex bison
+      - name: Install Buildroot and QEMU host dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip
       - name: Build AetherOS
         run: ./os/build-os.sh
+      - name: Boot AetherOS with QEMU TCG and verify control service
+        run: python3 scripts/boot-test-buildroot.py --timeout 240
+      - name: Verify and checksum generated images
+        run: |
+          cd build/buildroot/output/images
+          mapfile -d '' images < <(find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z)
+          (("${#images[@]}" > 0))
+          sha256sum "${images[@]}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
       - name: Upload image artifacts
         uses: actions/upload-artifact@v4
         with:

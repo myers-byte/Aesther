@@ -1,3 +1,2 @@
-# AI runtime plane
-
-No inference runtime or model registry is enabled. Planned integration points include llama.cpp/Ollama CPU inference, ONNX Runtime, model integrity metadata, offline cache and resource budgets. Do not claim model execution until runtime binaries, model acquisition, API, limits and tests are committed.
+# AI runtime
+Ollama CPU is available as an optional Compose profile. Model download, authenticated inference API, local model registry, accelerator backends and performance acceptance remain incomplete. Do not treat the service container as a validated AI runtime.

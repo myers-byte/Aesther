@@ -1,3 +1,2 @@
 # Nix
-
-A reproducible Nix flake and OS derivation are not integrated. Do not treat a development shell as a reproducible operating-system build.
+The Nix flake is a development-shell baseline. It is not yet a reproducible NixOS or Buildroot image pipeline.

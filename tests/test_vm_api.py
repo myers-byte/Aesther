@@ -1,0 +1,26 @@
+import json
+import threading
+from http.server import ThreadingHTTPServer
+from urllib.request import Request,urlopen
+from aether.api import Handler
+from aether.jobs import JobStore
+from aether.vm import VMManager
+def test_vm_read_status_and_operator_gated_stop(tmp_path,monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN","test-token")
+    Handler.store=JobStore(tmp_path/"jobs.sqlite3")
+    Handler.vm=VMManager(tmp_path/"vms",tmp_path/"guest.qcow2")
+    server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
+    base="http://127.0.0.1:{0}".format(server.server_port)
+    try:
+        with urlopen(base+"/api/vm",timeout=3) as response:
+            assert json.loads(response.read())["status"]=="stopped"
+        with urlopen(base+"/api/preflight",timeout=3) as response:
+            assert json.loads(response.read())["disk_exists"] is False
+        request=Request(base+"/api/vm/stop",data=b"{}",headers={
+            "Content-Type":"application/json","Authorization":"Bearer test-token"},method="POST")
+        with urlopen(request,timeout=3) as response:
+            assert json.loads(response.read())["status"]=="stopped"
+        assert any(event["event"]=="vm_action" for event in Handler.store.list_audit())
+    finally:
+        server.shutdown(); server.server_close(); thread.join(timeout=2)

@@ -1,23 +1,42 @@
-# AETHER platform implementation status
+# AETHER-VM Ω³ implementation status
 
-## Implemented in source
-- Loopback-bound local HTTP control plane and browser dashboard.
-- Host telemetry, capability inventory and Prometheus metrics.
-- SQLite allowlisted jobs with a background claim/execute/complete worker.
-- QEMU x86_64 lifecycle: start, stop, pause, resume, preflight and qcow2 disk creation.
-- Offline qcow2 disk-copy snapshots; VM must be stopped.
-- Deterministic meta assessment and simulation-only proposals; no autonomous host mutation.
-- Local SQLite audit events for job submissions, assessments and VM actions.
-- Buildroot x86_64 package and systemd service for the local control plane.
-- CI unit tests, shell syntax checks, Buildroot image workflow and CycloneDX SBOM workflow.
+This file reports repository evidence, not a declaration that every technology is production-ready.
 
-## Not represented as complete
-- Disk creation does not install a guest OS or prove guest boot.
-- Process-signal VM control is a development baseline, not production QMP supervision.
-- API rejects non-loopback binding. Remote exposure requires authentication, authorization, CSRF protection and TLS.
-- Buildroot image is a development baseline; image build and guest boot must pass independently.
-- PREEMPT_RT, GPU/VFIO, TPM/Secure Boot and confidential VMs require hardware and dedicated validation.
-- AI inference, signed model registry, distributed queues, multi-architecture images, cloud-hypervisor and Firecracker remain unintegrated.
-- SBOM generation is not equivalent to signed provenance or verified reproducible builds.
+## Integrated in the repository
 
-Run make verify. Python CI is not proof of hardware or OS boot validation.
+- 20-plane architecture catalogue and separate 20-technology registry.
+- Host capability detection, CPU/memory telemetry and cgroup-v2 resource budgets (advisory only).
+- Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
+- SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
+- QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
+- Direct Buildroot AetherOS boot with kernel/rootfs and writable qcow2 overlay.
+- KVM when /dev/kvm is accessible; TCG fallback otherwise.
+- Offline QCOW2 backup script with disk-open checks, integrity hashes and pre-restore backup.
+- Buildroot external tree with Python control service, systemd unit, QEMU system and Linux-user emulator selections, and PREEMPT_RT kernel fragment.
+- Buildroot TCG boot/service acceptance workflow.
+- Debian live-build workstation image pipeline with XFCE profile and headless boot-test utility.
+- QEMU TCG/QMP smoke test and multi-architecture QEMU launcher.
+- Gaming preflight and guarded VFIO/IOMMU launcher; no automatic driver unbinding.
+- eBPF exec tracepoint example and conservative meta-agent observe/analyse/simulate gate.
+- Optional Compose profiles for Ollama, NATS, Redis, Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector.
+- SPDX SBOM generation and GitHub build-provenance attestation workflow.
+
+## Explicitly partial or hardware-gated
+
+- VM process supervision uses Linux process signals; it is not yet a production QMP supervisor with graceful guest shutdown and recovery.
+- A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
+- Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
+- Debian desktop ISO build and boot test are separate from Buildroot AetherOS.
+- KVM acceleration requires a compatible host and successful KVM runner evidence.
+- VFIO GPU passthrough requires a suitable GPU, IOMMU grouping, safe host configuration and guest driver validation.
+- PREEMPT_RT latency requires cyclictest/oslat evidence on target hardware; config presence is not a real-time guarantee.
+- TPM measured boot, Secure Boot, dm-verity, LUKS and transactional OS updates are not complete.
+- eBPF sample has no production loader or adaptive scheduler.
+- NATS/Redis Compose services exist, but the job worker is still SQLite-backed; distributed consumers are not connected.
+- Ollama service is optional infrastructure; model download, inference API integration and benchmark validation remain.
+- Cloud Hypervisor, Firecracker, confidential VMs, signed model registry and GPU compute backends remain unintegrated.
+- SBOM/provenance workflow does not yet prove reproducible builds or signed OS images.
+
+## Acceptance gates
+
+A subsystem is complete only when implementation, tests, operator interface, integration path and failure behavior are committed and verified. CI success covers the tests that ran; it does not replace physical KVM, GPU, RT, TPM or guest-boot acceptance.

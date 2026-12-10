@@ -1,26 +1,28 @@
-# AETHER architecture map
+# AETHER architecture registry
 
-| Plane | Current implementation | Status |
+The canonical 20-plane and 20-technology registries are implemented in src/aether/architecture.py and exposed through /api/architecture. Runtime status and evidence are exposed through /api/coverage.
+
+| Plane | Current evidence | Status |
 |---|---|---|
-| Linux OS | Buildroot x86_64 external tree, systemd service | Development baseline |
-| Real-time kernel | PREEMPT config fragment; no PREEMPT_RT patch/measurement | Hardware/build gate |
+| Linux OS | Buildroot x86_64 systemd image and Debian live workstation build | Partial |
+| Real-time kernel | PREEMPT_RT config fragment; no hardware latency acceptance | Hardware gate |
 | Developer SDK | Python package, Makefile, CI | Partial |
-| AI runtime | Not integrated | Planned |
-| Agent orchestration | Read-only allowlisted job worker and deterministic meta assessor | Partial |
-| CPU workers | Host telemetry and background worker | Partial |
-| GPU workers | No compute backend | Hardware/planned |
-| Gaming | No integrated runtime | Planned |
-| Storage | qcow2 disk create and offline copy snapshot | Partial |
-| Network | QEMU user-mode virtio NIC | Baseline |
-| Security | Loopback API, capability allowlist, local audit | Baseline |
-| Observability | Host API and Prometheus metrics | Baseline |
-| Meta-control | Observe/analyse/propose/simulate, no autonomous apply | Partial |
-| Recovery | Offline disk-copy snapshot | Partial |
-| Benchmarks | No acceptance suite | Planned |
-| Supply chain | CycloneDX workflow and local Syft script; unsigned | Partial |
-| Multi-architecture | x86_64 only | Planned |
-| CI/CD | Python tests, OS build and SBOM workflows | Partial |
-| Bare metal | QEMU host execution | Partial |
-| Digital twin | No validated digital twin | Planned |
+| AI runtime | Ollama CPU Compose profile; inference integration pending | Partial |
+| Agent orchestration | SQLite jobs, allowlisted read-only workers, meta-agent observer | Partial |
+| CPU workers | Host telemetry, cgroup resource advisory, worker queue | Partial |
+| GPU workers | Capability preflight only | Hardware gate |
+| Gaming | Gaming preflight and guarded VFIO launcher | Partial |
+| Storage | qcow2 create, offline snapshot and restore utility | Partial |
+| Network | QEMU user networking and optional NATS/Redis infrastructure | Partial |
+| Security | Bearer token, Host/Origin checks, Rego policy example, audit | Partial |
+| Observability | Prometheus metrics and optional Grafana/Loki/Tempo/OTel | Partial |
+| Meta-control | Observe/analyse/propose/simulate; no automatic host mutation | Partial |
+| Recovery | Offline snapshot and pre-restore backup | Partial |
+| Benchmarks | QEMU smoke and RT test scripts; regression gates incomplete | Partial |
+| Supply chain | SBOM and provenance workflow; unsigned OS image | Partial |
+| Multi-architecture | QEMU system and user-mode emulation selections | Partial |
+| CI/CD | Python CI, OS build/boot, desktop, QEMU and supply-chain workflows | Partial |
+| Bare metal | Host-side QEMU/KVM execution | Partial |
+| Digital twin | Meta-agent simulation only; no validated hardware twin | Planned |
 
-A component is not considered operational merely because a directory or design document exists. See docs/PLATFORM-STATUS.md.
+A directory, dependency declaration or README is not proof of an operational subsystem.

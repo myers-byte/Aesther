@@ -1,3 +1,2 @@
-# Gaming plane
-
-No gaming runtime is integrated. Generic QEMU virtio configuration is not GPU passthrough and does not provide Proton, Wine, Gamescope, Steam, Vulkan acceleration, controller or audio integration.
+# Gaming
+Gaming mode checks dependencies and VFIO readiness. The VM launcher refuses unsafe device assumptions and never automatically detaches host drivers. Steam/Proton/Gamescope integration and real GPU passthrough require host hardware validation.

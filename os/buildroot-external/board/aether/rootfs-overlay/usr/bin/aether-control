@@ -1,7 +1,16 @@
 #!/bin/sh
 set -eu
+mkdir -p /var/lib/aether/build /var/lib/aether/vms
 export PYTHONPATH=/usr/lib/aether
 export AETHER_UI_FILE=/usr/share/aether/index.html
 export AETHER_DATA_DIR=/var/lib/aether
 export AETHER_BUILD_DIR=/var/lib/aether/build
+export AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2
+TOKEN_FILE=/var/lib/aether/operator-token
+if [ ! -s "$TOKEN_FILE" ]; then
+  umask 077
+  head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$TOKEN_FILE"
+  chmod 600 "$TOKEN_FILE"
+fi
+export AETHER_OPERATOR_TOKEN="$(cat "$TOKEN_FILE")"
 exec python3 -m aether.api

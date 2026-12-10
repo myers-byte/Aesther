@@ -1,0 +1,75 @@
+"""Evidence-based status for the AetherOS requirement catalogue.
+
+A catalogue entry is not evidence of installation. Statuses describe repository
+implementation only; hardware-dependent features require host acceptance tests.
+"""
+
+FEATURES = [
+    ("QEMU TCG fallback", "implemented", "QEMU launcher selects TCG when /dev/kvm is unavailable; host QEMU package required."),
+    ("QEMU/KVM acceleration", "partial", "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet."),
+    ("QEMU VM lifecycle API", "partial", "Bearer-token-gated API starts, stops, pauses and resumes a configured QEMU guest; process-signal supervision is a development baseline, not QMP production control."),
+    ("AetherOS direct boot", "partial", "Buildroot bzImage and rootfs.ext4 can be booted with a writable qcow2 overlay through the dashboard; image boot acceptance runs in the OS workflow."),
+    ("Buildroot control-plane service", "partial", "External package installs the Python API, dashboard and systemd unit; final image boot acceptance remains a gate."),
+    ("Cloud Hypervisor", "not_implemented", "No launcher, packaging or tests."),
+    ("Firecracker", "not_implemented", "No microVM integration."),
+    ("VFIO GPU passthrough", "hardware_gated", "Gaming VM launcher accepts explicit PCI IDs and verifies every member of each IOMMU group is bound to vfio-pci; no hardware assignment/guest driver validation has been recorded."),
+    ("SR-IOV/MIG/vGPU", "not_implemented", "No device partitioning integration."),
+    ("Buildroot AetherOS", "partial", "Systemd image packages the control API and QEMU system x86_64/AArch64/ARM/RISC-V64 plus Linux-user targets; TCG boot and service acceptance run in the OS workflow. Graphical workstation remains a separate Debian live image."),
+    ("Debian XFCE desktop ISO", "partial", "Debian live-build pipeline is configured; image build and boot validation remain outstanding."),
+    ("PREEMPT_RT kernel", "partial", "Linux 6.12.y PREEMPT_RT config fragment is wired into the Buildroot defconfig; final Kconfig and booted-kernel validation remain outstanding."),
+    ("CPU isolation and IRQ affinity", "not_implemented", "No safe host configuration controller."),
+    ("cyclictest validation", "hardware_gated", "scripts/rt-hardware-test.sh and an opt-in self-hosted PREEMPT_RT workflow run cyclictest; no target-hardware latency evidence has been recorded yet."),
+    ("OSTree/RAUC updates", "not_implemented", "No transactional updater."),
+    ("dm-verity and signed UKI", "not_implemented", "No image signing or verified boot pipeline."),
+    ("TPM measured boot", "partial", "TPM device presence detection only; no quote verification or attestation."),
+    ("LUKS data encryption", "not_implemented", "No provisioning workflow."),
+    ("Control-center dashboard", "implemented", "Local dashboard serves host telemetry, resource telemetry, architecture catalogue and job status/results."),
+    ("Authenticated UI operations", "implemented", "POST operations require a constant-time checked Bearer token configured by AETHER_OPERATOR_TOKEN; cross-origin requests are rejected and job/action/authentication events are recorded in the bounded SQLite audit feed. Privileged host execution remains disabled."),
+    ("Privileged action execution", "not_implemented", "Requests are queued only; no privileged executor is exposed."),
+    ("AI CPU inference", "partial", "Optional Ollama Compose service is wired; model loading, API integration and inference benchmarks are not implemented."),
+    ("CUDA/ROCm/Vulkan inference", "not_implemented", "Registry references only; backend services absent."),
+    ("AI model signing/registry", "not_implemented", "No model registry or signature verification."),
+    ("Agent orchestrator", "partial", "NATS JetStream orchestrator runs in a restricted non-root container with a default-deny read-only tool policy; no LLM planner, MCP server, WASM tool sandbox or privileged executor."),
+    ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
+    ("CPU worker queue", "partial", "Bounded NATS JetStream worker executes SHA-256 and integer-sum tasks in a non-root read-only container; cgroup pinning, retry and dead-letter policy remain outstanding."),
+    ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference and CPU fallback; the base image ships CPU provider only, GPU drivers/providers and device mappings require host-specific configuration."),
+    ("NATS JetStream", "partial", "JetStream is wired to a deterministic read-only agent orchestrator and bounded CPU task consumer; retry/dead-letter and authenticated multi-tenant policy remain outstanding."),
+    ("Gaming mode", "partial", "Host preflight plus QEMU gaming-VM launcher with explicit VFIO/IOMMU checks; guest OS, Proton session and hardware passthrough still require deployment validation."),
+    ("Microsoft 365 launchers", "partial", "Dashboard links to web applications; no installed PWAs or account integration."),
+    ("Browser integration", "partial", "Firefox package in desktop profile; no browser profile manager or isolation service."),
+    ("Developer SDK", "partial", "Desktop package baseline; no complete multi-language SDK provisioning profile."),
+    ("CAD/BIM/scientific tools", "not_implemented", "Named in roadmap only; no installation profiles or example workspaces."),
+    ("OpenTelemetry/Prometheus/Grafana", "partial", "Compose profiles provision Prometheus, Grafana, Loki, Tempo and an OTLP Collector; no app traces, log pipeline or dashboards yet."),
+    ("eBPF self-observation", "partial", "CO-RE exec tracepoint example and capability checks exist; no loader, production collector or adaptive scheduler."),
+    ("Redis task cache", "partial", "Redis service is available in the workers Compose profile; no worker consumer is wired."),
+    ("Digital twin simulation", "partial", "Meta-agent includes a conservative policy/schema simulation gate; no hardware model or QEMU snapshot replay harness."),
+    ("SBOM and provenance", "partial", "GitHub Actions workflow generates an SPDX SBOM and attests its provenance on main; signing/verification policy and a successful run remain to be confirmed."),
+    ("Multi-architecture VM execution", "partial", "QEMU launcher selects x86_64, aarch64 and riscv64 system emulators; AetherOS image builds remain x86_64 only."),
+    ("Offline VM disk snapshots and rollback", "implemented", "scripts/vm-snapshot.sh creates standalone QCOW2 backups, verifies SHA-256 and qemu-img integrity, refuses open disks, and preserves a pre-restore backup; automated tests cover create/list/restore and safety gates."),
+    ("Meta-agent observe/propose loop", "partial", "Runnable evidence-first loop records observations, proposals, policy simulation and canary decisions; automatic actuation is deliberately disabled."),
+    ("Cloud Hypervisor", "partial", "KVM-gated launcher validates kernel, disk, vCPU and memory inputs; runtime boot remains host-gated."),
+    ("Firecracker microVM", "partial", "KVM-gated API-socket launcher configures kernel, rootfs and machine; guest networking and device execution remain host-gated."),
+    ("Virtio-fs", "partial", "virtiofsd chroot-sandboxed launcher; guest mount and VM vhost-user integration require host configuration."),
+    ("cgroup v2 resource enforcement", "partial", "Per-command cgroup leaf applies cpu.max, memory.max and pids.max; delegated-controller enforcement needs target-host tests."),
+    ("Verified AI model registry", "partial", "Local-only manifest verifies SHA-256, allowed formats and path containment; no remote download or model-serving workflow."),
+    ("Transactional OSTree/RAUC updates", "partial", "Explicit status, OSTree stage and RAUC inspect/install commands; bootloader, slot rollback and target acceptance remain required."),
+    ("Secure Boot and dm-verity tooling", "partial", "UKI signing and guarded dm-verity formatting helpers require operator keys/devices; TPM quote verification and LUKS provisioning remain unimplemented."),
+    ("GitHub CI tests", "implemented", "Latest recorded branch-head AETHER CI and QEMU TCG/QMP smoke passed before this follow-up commit; new meta-agent tests will run on the updated head."),
+    ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
+    ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
+]
+
+
+def coverage():
+    counts = {}
+    for _, status, _ in FEATURES:
+        counts[status] = counts.get(status, 0) + 1
+    return {
+        "features": [
+            {"name": name, "status": status, "evidence": evidence}
+            for name, status, evidence in FEATURES
+        ],
+        "counts": counts,
+        "total": len(FEATURES),
+        "note": "Status is repository evidence, not proof of hardware deployment or production readiness.",
+    }

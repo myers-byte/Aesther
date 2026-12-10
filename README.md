@@ -1,36 +1,103 @@
 # AETHER-VM Ω³
 
-AETHER-VM is an evolving Linux virtualization and systems-engineering platform. The current branch contains a working development control-plane baseline, not a finished production hypervisor distribution.
-
-## Current operational baseline
-
-- Local Python API and dashboard at http://127.0.0.1:8787
-- Host telemetry, QEMU preflight and Prometheus metrics
-- SQLite allowlisted background job executor
-- QEMU x86_64 VM start/stop/pause/resume, KVM when accessible and TCG fallback
-- qcow2 disk creation and offline disk-copy snapshots
-- Deterministic meta assessment with simulation-only proposals
-- Local application audit log and fixed capability policy
-- Buildroot x86_64 package and systemd service
-- GitHub CI, OS image build and CycloneDX SBOM workflows
+Capability-aware VM and AetherOS engineering platform. The existing Python
+control plane, SQLite allowlisted job queue, dashboard, QEMU launcher and
+Buildroot target are preserved and extended with bounded NATS services,
+multi-architecture QEMU launch, RT kernel configuration, meta-observation,
+gaming VM preflight, and supply-chain workflows.
 
 ## Quick start
 
-Install Python 3.11+, pytest and QEMU (qemu-system-x86 and qemu-utils). Then:
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+make install && make verify
+export AETHER_OPERATOR_TOKEN=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+make api
+```
 
-    python3 -m pip install -e '.[dev]'
-    make verify
-    make preflight
-    make api
+Open http://127.0.0.1:8787. In another terminal run `make host-check`,
+`make vm-disk`, then `make vm-run`. The VM disk must contain a bootable OS.
 
-Open http://127.0.0.1:8787. Create a disk, install or attach a bootable OS image separately, then start the VM. A blank qcow2 disk is not a bootable operating system.
+## Container services
 
-Use the dashboard for VM lifecycle, offline snapshots, meta assessment and audit inspection. Use make sbom on a machine with Syft installed to generate a local SPDX SBOM.
+```bash
+cp .env.example .env
+# Set GRAFANA_ADMIN_PASSWORD before enabling observability.
+make compose-up
+make compose-agents
+make compose-workers
+make compose-gpu-workers
+make compose-ai
+make compose-observability
+```
 
-## Security boundary
+- Agent orchestrator: NATS JetStream, default-deny read-only tools; privileged
+  requests are approval events only and are never executed.
+- CPU worker: bounded SHA-256 and integer-sum tasks over JetStream.
+- AI: optional Ollama CPU runtime; download a model explicitly after start.
+- Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
-The API binds to loopback and refuses non-loopback binding. It has no user authentication or remote authorization; do not expose it to a LAN or the public internet. QEMU is launched with argument arrays, never through a shell. Jobs are fixed read-only task types; host/VM mutation endpoints are direct local operator actions.
+Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
+dashboards publicly without a separate authenticated/TLS deployment design.
 
-## Honest implementation status
+## VM, gaming and hardware
 
-See docs/PLATFORM-STATUS.md and architecture/README.md. Cloud Hypervisor, Firecracker, GPU passthrough, AI inference, distributed agent infrastructure, PREEMPT_RT acceptance, multi-architecture OS images, signed boot/update chain and full graphical desktop are not claimed as implemented.
+- `make vm-run`: x86_64 QEMU with KVM when accessible and TCG fallback.
+- `make vm-multiarch`: QEMU system emulator selection for x86_64, aarch64 and
+  riscv64. The guest disk must match the selected architecture.
+- `make gaming`: safe host gaming preflight.
+- `make gaming-vm`: launch an existing guest; VFIO requires explicit PCI IDs,
+  complete IOMMU-group binding and operator host preparation.
+- `make rt-bench`: run only on a booted PREEMPT_RT host with rt-tests installed.
+
+TCG is a portable fallback, not a high-performance gaming accelerator.
+GPU passthrough, PREEMPT_RT latency, TPM attestation and bare-metal performance
+must be validated on matching hardware. No script automatically detaches host
+GPU devices or changes kernel boot parameters.
+
+## AetherOS
+
+`make os` builds the compact Buildroot x86_64 development image. A separate
+Debian/XFCE live-image workflow targets a graphical workstation; trigger it from
+GitHub Actions → AetherOS desktop ISO. Neither should
+be described as production-ready until image build, checksum and boot tests
+have passed. The Linux 6.12.y PREEMPT_RT kernel fragment is configured in the
+Buildroot defconfig; the final merged kernel config and booted RT behavior still
+require validation.
+
+## Evidence and registries
+
+The Control Center **Integration audit** and `GET /api/coverage` distinguish
+implemented, partial, hardware-gated and not-implemented features.
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Integration matrix](docs/INTEGRATION-MATRIX.md)
+- [Function catalogue](docs/FUNCTION-CATALOG.md)
+- [Engine registry](docs/ENGINE-REGISTRY.md)
+- [Real-time kernel](docs/REALTIME.md)
+- [Gaming VM and VFIO](docs/GAMING-VM.md)
+- [Meta-agent safety](docs/META-AGENT.md)
+- [Multi-architecture](docs/MULTIARCH.md)
+- [Security](docs/SECURITY.md)
+
+## Remaining implementation boundaries
+
+Not yet complete: vendor GPU runtime/device integration for CUDA/ROCm/Vulkan/OpenVINO providers, Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU, production LLM agent
+planning and WASM tool sandboxing, retry/dead-letter worker queues, transactional
+OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
+verification, production telemetry dashboards and log pipelines, native
+Microsoft desktop applications, complete CAD/BIM/scientific workspace profiles,
+multi-architecture AetherOS images, and QEMU snapshot-replay digital-twin
+validation.
+
+A green portable CI run validates repository software only. It does not prove
+KVM availability, GPU operation, hard-real-time guarantees, physical desktop
+boot or production deployment.
+
+## VM lifecycle and AetherOS boot
+
+The Control Center includes token-gated QEMU disk creation, start, pause, resume, stop, offline snapshots and direct AetherOS image boot. KVM is selected only when accessible; otherwise QEMU uses TCG. A blank qcow2 guest disk is not a bootable operating system.
+
+The Buildroot target installs a systemd control service and QEMU system/Linux-user targets for x86_64, AArch64, ARM and RISC-V64. The OS workflow builds the image and boots its kernel/rootfs under QEMU TCG, requiring the control service to announce its loopback API. On first Buildroot boot, the operator token is generated at /var/lib/aether/operator-token.
+
+The local API binds to loopback by default. POST operations require the Bearer token entered into the dashboard; it is not stored in browser persistence. Compose remote binding is explicitly gated and the published port remains host-loopback-only.

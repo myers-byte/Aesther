@@ -1,0 +1,20 @@
+name: AetherOS PREEMPT_RT hardware validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  realtime:
+    runs-on: [self-hosted, linux, rt]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify RT kernel and run cyclictest
+        run: sudo bash scripts/rt-hardware-test.sh
+      - name: Upload cyclictest evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-rt-cyclictest
+          path: build/rt-cyclictest.txt
+          if-no-files-found: warn

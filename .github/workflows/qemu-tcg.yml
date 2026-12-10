@@ -1,0 +1,25 @@
+name: QEMU TCG and QMP smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/qemu-tcg-smoke.py"
+      - "scripts/run-vm.sh"
+      - ".github/workflows/qemu-tcg.yml"
+  pull_request:
+    paths:
+      - "scripts/qemu-tcg-smoke.py"
+      - "scripts/run-vm.sh"
+      - ".github/workflows/qemu-tcg.yml"
+permissions:
+  contents: read
+jobs:
+  qemu-tcg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU TCG
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
+      - name: Verify QEMU TCG and QMP lifecycle
+        run: python3 scripts/qemu-tcg-smoke.py
