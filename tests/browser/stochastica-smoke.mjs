@@ -15,8 +15,11 @@ try {
  await page.locator('#rt-disarm').click();
  await page.waitForFunction(()=>document.querySelector('#rt-control-status')?.textContent.includes('Command acknowledged'),null,{timeout:10000});
  await page.locator('[data-view="crypto"]').click();
- const frame=page.frameLocator('iframe[title="Secure entropy and cryptography lab"]');
- await frame.locator('#gen').click();
- await page.waitForFunction(()=>{const f=[...document.querySelectorAll('iframe')].find(x=>x.title==='Secure entropy and cryptography lab');const output=f?.contentDocument?.querySelector('#random')?.textContent||'';return output.includes('SHA-256 fingerprint:')&&output.includes('Raw seed bytes are never displayed or copied.')&&!/[a-f0-9]{64}\\n32 bytes/.test(output);},null,{timeout:10000});
+ const cryptoPage=page.frame({url:/secure-rng\\.html/});
+ if(!cryptoPage)throw new Error('secure crypto iframe was not found');
+ await cryptoPage.locator('#gen').click();
+ await cryptoPage.waitForFunction(()=>document.querySelector('#random')?.textContent.includes('SHA-256 fingerprint:'),{timeout:10000});
+ const seedOutput=await cryptoPage.locator('#random').textContent();
+ if(!seedOutput.includes('Raw seed bytes are never displayed or copied.')||/^[a-f0-9]{64}/i.test(seedOutput))throw new Error('secure seed display regression');
  console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG lab');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
