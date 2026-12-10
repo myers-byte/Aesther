@@ -1,0 +1,68 @@
+import { chromium } from 'playwright';
+
+const baseURL = process.env.AETHER_BASE_URL || 'http://127.0.0.1:8787';
+const operatorToken = process.env.AETHER_OPERATOR_TOKEN;
+if (!operatorToken) throw new Error('AETHER_OPERATOR_TOKEN is required for the authenticated dashboard acceptance test');
+
+let browser;
+const failures = [];
+try {
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on('pageerror', error => failures.push(error.message));
+
+  const unauthorizedHealth = page.waitForResponse(response =>
+    response.url().endsWith('/api/health') && response.status() === 401
+  );
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
+  await unauthorizedHealth;
+
+  // Every navigation item must resolve to a real section.
+  const navLinks = page.locator('nav.nav a[href^="#"]');
+  const navCount = await navLinks.count();
+  if (navCount < 12) throw new Error(`expected at least 12 dashboard navigation links, found ${navCount}`);
+  for (let index = 0; index < navCount; index += 1) {
+    const href = await navLinks.nth(index).getAttribute('href');
+    if (!href || !(await page.locator(href).count())) throw new Error(`navigation target is missing: ${href}`);
+    await navLinks.nth(index).click();
+    if (new URL(page.url()).hash !== href) throw new Error(`navigation did not reach ${href}`);
+  }
+
+  // Operator actions must be blocked client-side when no token is present.
+  let actionPosts = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/actions')) actionPosts += 1;
+  });
+  await page.getByRole('button', { name: 'Queue OS build' }).click();
+  await page.locator('#notice').filter({ hasText: 'Operator action blocked' }).waitFor();
+  if (actionPosts !== 0) throw new Error('an operator action POST was sent without an operator token');
+
+  // Authenticate only the read-only dashboard refresh; no host-changing actions are invoked.
+  await page.locator('#operator-token').fill(operatorToken);
+  await page.getByRole('button', { name: 'Refresh all' }).click();
+  await page.locator('#health').filter({ hasText: 'ONLINE' }).waitFor({ timeout: 20000 });
+  await page.locator('#cpu').filter({ hasText: /[0-9]+/ }).waitFor();
+  await page.locator('#resource-data').filter({ hasText: /cpu|memory|cgroup/i }).waitFor();
+  await page.locator('#coverage-rows tr').first().waitFor();
+  const coverageRows = await page.locator('#coverage-rows tr').count();
+  if (coverageRows < 5) throw new Error(`expected populated integration matrix, found ${coverageRows} rows`);
+
+  // Confirm the mobile layout remains within the viewport and navigation remains usable.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth
+  }));
+  if (dimensions.content > dimensions.viewport + 2) {
+    throw new Error(`mobile dashboard overflows horizontally: ${JSON.stringify(dimensions)}`);
+  }
+  await page.locator('nav.nav a[href="#overview"]').click();
+  if (new URL(page.url()).hash !== '#overview') throw new Error('mobile navigation failed');
+
+  if (failures.length) throw new Error(`browser runtime errors: ${failures.join('; ')}`);
+  console.log(`Control Center browser acceptance passed: ${navCount} navigation targets, token gate, authenticated API data, ${coverageRows} coverage rows, mobile layout`);
+} finally {
+  if (browser) await browser.close();
+}
