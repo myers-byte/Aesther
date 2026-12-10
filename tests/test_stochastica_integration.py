@@ -39,3 +39,53 @@ def test_api_static_route_is_confined_and_dashboard_embeds_suite():
     assert "root not in target.parents" in api
     assert 'href="#stochastica"' in ui
     assert 'src="/stochastica/"' in ui
+
+
+def test_all_stochastica_inline_javascript_parses():
+    import subprocess
+    import tempfile
+    from html.parser import HTMLParser
+
+    class ScriptCollector(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.in_script = False
+            self.current = []
+            self.scripts = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "script":
+                attrs = dict(attrs)
+                self.in_script = not attrs.get("src")
+                self.current = []
+
+        def handle_data(self, data):
+            if self.in_script:
+                self.current.append(data)
+
+        def handle_endtag(self, tag):
+            if tag == "script" and self.in_script:
+                self.scripts.append("".join(self.current))
+                self.in_script = False
+
+    pages = [
+        ROOT / "stochastica" / "index.html",
+        ROOT / "stochastica" / "secure-rng.html",
+        ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
+        ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
+    ]
+    for page in pages:
+        parser = ScriptCollector()
+        parser.feed(page.read_text(encoding="utf-8"))
+        assert parser.scripts, f"no inline JavaScript found in {page}"
+        for index, script in enumerate(parser.scripts):
+            with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+                handle.write(script)
+                handle.flush()
+                result = subprocess.run(
+                    ["node", "--check", handle.name],
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+            assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
