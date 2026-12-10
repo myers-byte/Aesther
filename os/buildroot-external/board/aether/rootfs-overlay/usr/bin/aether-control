@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+export PYTHONPATH=/usr/lib/aether
+export AETHER_UI_FILE=/usr/share/aether/index.html
+export AETHER_DATA_DIR=/var/lib/aether
+export AETHER_BUILD_DIR=/var/lib/aether/build
+exec python3 -m aether.api

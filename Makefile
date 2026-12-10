@@ -1,12 +1,20 @@
 SHELL := /bin/bash
-.PHONY: test api vm-disk vm-run verify
+PYTHON ?= python3
+.PHONY: test api vm-disk vm-run preflight verify clean
 test:
-	python3 -m pytest -q
+	$(PYTHON) -m pytest -q
 api:
-	python3 -m aether.api
+	PYTHONPATH=src $(PYTHON) -m aether.api
 vm-disk:
-	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
+	mkdir -p build
+	qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
-	scripts/run-vm.sh
+	AETHER_ACCEL=$(if $(ACCEL),$(ACCEL),auto) scripts/run-vm.sh
+preflight:
+	bash scripts/aether-preflight.sh
 verify:
-	python3 -m compileall -q src tests && bash -n scripts/*.sh && make test
+	$(PYTHON) -m compileall -q src tests
+	bash -n scripts/*.sh os/build-os.sh
+	$(PYTHON) -m pytest -q
+clean:
+	rm -rf .pytest_cache build/__pycache__ src/aether/__pycache__ tests/__pycache__

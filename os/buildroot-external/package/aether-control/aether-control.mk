@@ -1,0 +1,14 @@
+AETHER_CONTROL_VERSION = 0.2.0
+AETHER_CONTROL_SITE = $(BR2_EXTERNAL_AETHER_PATH)
+AETHER_CONTROL_SITE_METHOD = local
+AETHER_CONTROL_DEPENDENCIES = python3
+define AETHER_CONTROL_INSTALL_TARGET_CMDS
+	$(INSTALL) -d $(TARGET_DIR)/usr/lib/aether
+	cp -a $(AETHER_CONTROL_SITE)/../../src/aether $(TARGET_DIR)/usr/lib/aether/
+	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/../../ui/index.html $(TARGET_DIR)/usr/share/aether/index.html
+	$(INSTALL) -D -m 0755 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/usr/bin/aether-control $(TARGET_DIR)/usr/bin/aether-control
+	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service $(TARGET_DIR)/etc/systemd/system/aether-control.service
+	$(INSTALL) -d $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants
+	ln -sf ../aether-control.service $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants/aether-control.service
+endef
+$(eval $(generic-package))

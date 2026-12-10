@@ -1,0 +1,7 @@
+config BR2_PACKAGE_AETHER_CONTROL
+	bool "aether control plane"
+	depends on BR2_PACKAGE_PYTHON3
+	help
+	  Installs the AETHER local control API and browser dashboard.
+	  The API binds to loopback by default and is intended for local
+	  administration only.

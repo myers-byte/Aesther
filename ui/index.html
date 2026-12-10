@@ -1,1 +1,62 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AETHER-VM Ω³</title><style>body{margin:0;background:#0b1020;color:#e7ecf7;font:16px system-ui}.wrap{max-width:1000px;margin:auto;padding:28px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.card{background:#151e33;border:1px solid #293653;border-radius:14px;padding:20px;margin:14px 0}.muted{color:#9aa8c2}button{padding:10px 14px;border:0;border-radius:8px;background:#8bd6c5}pre{white-space:pre-wrap}</style><main class="wrap"><h1>AETHER-VM Ω³</h1><p class="muted">Local virtualization control plane · engineering preview</p><button onclick="refresh()">Refresh</button><section class="grid"><article class="card">Status<h2 id="health">Checking</h2></article><article class="card">CPU threads<h2 id="cpu">—</h2></article><article class="card">Architecture<h2 id="arch">—</h2></article><article class="card">KVM<h2 id="kvm">—</h2></article></section><section class="grid"><article class="card"><h3>Host telemetry</h3><pre id="telemetry"></pre></article><article class="card"><h3>Allowlisted jobs</h3><select id="kind"><option>host_snapshot</option><option>vm_preflight</option><option>capacity_estimate</option></select> <button onclick="queueJob()">Queue</button><pre id="jobs"></pre></article></section><p class="muted">Loopback only. Do not expose this development API to untrusted networks.</p></main><script>async function refresh(){try{let [h,d,j]=await Promise.all(['/api/health','/api/host','/api/jobs'].map(x=>fetch(x).then(r=>r.json())));health.textContent=h.ok?'ONLINE':'OFFLINE';cpu.textContent=d.cpu_count;arch.textContent=d.machine;kvm.textContent=d.kvm_device?'Available':'Unavailable';telemetry.textContent=JSON.stringify(d,null,2);jobs.textContent=JSON.stringify(j.jobs,null,2)}catch(e){health.textContent='Unavailable';telemetry.textContent=String(e)}}async function queueJob(){await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind.value})});refresh()}refresh()</script></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER-VM Ω³ Control</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#0a1020;color:#e7edf8}*{box-sizing:border-box}
+body{margin:0}.wrap{max-width:1120px;margin:auto;padding:24px}.muted{color:#9eacc4}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.card{background:#141e33;border:1px solid #2a3a58;border-radius:13px;padding:18px;margin:12px 0}
+h1{margin-bottom:4px}.metric{font-size:25px;font-weight:650;margin-top:8px}button,input,select{font:inherit;border-radius:8px;padding:10px;border:1px solid #435675;background:#202d45;color:#f3f6ff}
+button{cursor:pointer;background:#8bd6c5;color:#071c1a;border:0;font-weight:650}button.secondary{background:#293b59;color:#eef4ff}button.danger{background:#a64c5b;color:white}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c4d3eb}.status{font-weight:700}
+label{display:grid;gap:5px;color:#b9c7dd;font-size:13px}.fields{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+@media(max-width:600px){.wrap{padding:14px}.fields>*{flex:1 1 120px}}
+</style></head><body><main class="wrap">
+<h1>AETHER-VM Ω³</h1><p class="muted">Local control plane · QEMU x86_64 development integration</p>
+<div class="controls"><button onclick="refresh()">Refresh telemetry</button><span id="notice" class="muted" role="status">Connecting…</span></div>
+<section class="grid">
+<article class="card">API status<div class="metric" id="health">Checking</div></article>
+<article class="card">Host CPU threads<div class="metric" id="cpu">—</div></article>
+<article class="card">Architecture<div class="metric" id="arch">—</div></article>
+<article class="card">KVM access<div class="metric" id="kvm">—</div></article>
+</section>
+<section class="card"><h2>Virtual machine</h2><div class="grid">
+<div><span class="muted">VM state</span><div class="metric" id="vmstate">—</div></div>
+<div><span class="muted">Accelerator</span><div class="metric" id="accel">—</div></div>
+<div><span class="muted">Disk</span><pre id="disk">—</pre></div></div>
+<div class="fields">
+<label>Memory MiB<input id="memory" type="number" min="512" max="65536" value="2048"></label>
+<label>CPU cores<input id="cpus" type="number" min="1" max="64" value="2"></label>
+<label>Accelerator<select id="accelerator"><option value="auto">Auto (KVM if available)</option><option value="kvm">KVM</option><option value="tcg">TCG</option></select></label>
+<label>Disk size GiB<input id="size" type="number" min="4" max="512" value="16"></label>
+</div>
+<div class="controls">
+<button onclick="action('/api/vm/disk',{size_gib:num('size')})">Create disk</button>
+<button onclick="action('/api/vm/start',{memory_mib:num('memory'),cpus:num('cpus'),accelerator:val('accelerator')})">Start VM</button>
+<button class="secondary" onclick="action('/api/vm/pause',{})">Pause</button>
+<button class="secondary" onclick="action('/api/vm/resume',{})">Resume</button>
+<button class="danger" onclick="action('/api/vm/stop',{})">Stop</button>
+</div>
+<p class="muted">Creating a blank disk does not install an operating system. Start requires QEMU and a bootable disk to reach a usable guest.</p></section>
+<section class="grid">
+<article class="card"><h2>Host telemetry</h2><pre id="telemetry">—</pre></article>
+<article class="card"><h2>Preflight</h2><pre id="preflight">—</pre></article>
+</section>
+<section class="card"><h2>Background jobs</h2><div class="controls">
+<select id="kind"><option>host_snapshot</option><option>vm_preflight</option><option>capacity_estimate</option></select>
+<button onclick="queueJob()">Queue read-only job</button></div><pre id="jobs">—</pre></section>
+<section class="card"><h2>Implementation boundaries</h2><pre id="caps">—</pre><p class="muted">Loopback-only development API. Do not expose to untrusted networks.</p></section>
+</main><script>
+const $=id=>document.getElementById(id),val=id=>$(id).value,num=id=>Number($(id).value);
+async function request(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw new Error(d.error||r.statusText);return d}
+async function action(path,body){try{const d=await request(path,body);$('notice').textContent='Action accepted';await refresh()}catch(e){$('notice').textContent=e.message}}
+async function queueJob(){await action('/api/jobs',{kind:val('kind')})}
+async function refresh(){try{
+const [h,d,j,v,p,c]=await Promise.all(['/api/health','/api/host','/api/jobs','/api/vm','/api/preflight','/api/capabilities'].map(x=>request(x)));
+$('health').textContent=h.ok?'ONLINE':'OFFLINE';$('cpu').textContent=d.cpu_count??'—';$('arch').textContent=d.machine??'—';
+$('kvm').textContent=d.kvm_device?'Available':'Unavailable';$('telemetry').textContent=JSON.stringify(d,null,2);
+$('jobs').textContent=JSON.stringify(j.jobs,null,2);$('vmstate').textContent=v.status??'unknown';$('accel').textContent=v.accelerator??'—';
+$('disk').textContent=v.disk??p.disk??'—';$('preflight').textContent=JSON.stringify(p,null,2);$('caps').textContent=JSON.stringify(c,null,2);
+$('notice').textContent='Updated '+new Date().toLocaleTimeString();
+}catch(e){$('health').textContent='OFFLINE';$('notice').textContent=e.message}}
+refresh();setInterval(refresh,5000);
+</script></body></html>
