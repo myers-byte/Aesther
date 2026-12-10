@@ -1,0 +1,27 @@
+{
+  "system":"AETHER-VM Ω³",
+  "status_semantics":{"implemented":"Executable integration with passing test","partial":"Scaffold/config/preflight/incomplete implementation","hardware_gated":"Requires target physical hardware","missing":"No implementation"},
+  "planes":[
+    {"name":"Linux OS","status":"partial","evidence":["os/build-os.sh","os/buildroot-external/configs/aether_x86_64_defconfig"]},
+    {"name":"Virtualization","status":"partial","evidence":["scripts/run-vm.sh","scripts/vm-control.py"]},
+    {"name":"Real-time","status":"partial","evidence":["os/kernel/aether-rt.fragment","scripts/rt-bench.sh"]},
+    {"name":"Developer SDK","status":"partial","evidence":[".devcontainer/devcontainer.json"]},
+    {"name":"AI runtime","status":"partial","evidence":["scripts/ai-mode.sh","docker-compose.yml"]},
+    {"name":"Agent orchestration","status":"partial","evidence":["src/aether/jobs.py","scripts/agent-mode.sh"]},
+    {"name":"CPU workers","status":"partial","evidence":["src/aether/worker.py","scripts/worker-mode.sh"]},
+    {"name":"GPU workers","status":"partial","evidence":["scripts/gpu-preflight.sh"]},
+    {"name":"Gaming","status":"partial","evidence":["scripts/gaming-mode.sh"]},
+    {"name":"Storage acceleration","status":"partial","evidence":["scripts/run-vm.sh","os/kernel/aether-rt.fragment"]},
+    {"name":"Network acceleration","status":"partial","evidence":["scripts/run-vm.sh"]},
+    {"name":"Security","status":"partial","evidence":[".github/workflows/supply-chain.yml","security/policies/agent.rego"]},
+    {"name":"Observability","status":"partial","evidence":["docker-compose.yml","observability/prometheus/prometheus.yml"]},
+    {"name":"Meta-cognitive control","status":"partial","evidence":["scripts/meta-agent.sh"]},
+    {"name":"Recovery","status":"partial","evidence":["scripts/backup-vm.sh","scripts/restore-vm.sh"]},
+    {"name":"Benchmark","status":"partial","evidence":["scripts/bench.sh","scripts/rt-bench.sh"]},
+    {"name":"Supply chain","status":"partial","evidence":[".github/workflows/supply-chain.yml"]},
+    {"name":"Multi-arch","status":"partial","evidence":["os/buildroot-external/configs/aether_x86_64_defconfig","os/buildroot-external/configs/aether_aarch64_defconfig","os/buildroot-external/configs/aether_riscv64_defconfig"]},
+    {"name":"GitHub CI/CD","status":"partial","evidence":[".github/workflows/ci.yml",".github/workflows/kvm-selfhosted.yml"]},
+    {"name":"Self-hosted bare metal","status":"hardware_gated","evidence":[".github/workflows/gaming-selfhosted.yml",".github/workflows/kvm-selfhosted.yml"]},
+    {"name":"Digital twin","status":"partial","evidence":["scripts/digital-twin.sh","scripts/vm-control.py"]}
+  ]
+}

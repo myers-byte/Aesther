@@ -1,15 +1,19 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
-.PHONY: help verify test api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench security
+.PHONY: help verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser digital-twin supply-chain
 ACCEL ?= auto
 GPU ?= none
 AI_BACKEND ?= cpu
+ACTION ?= status
+AETHER_ARCH ?= x86_64
 help:
-	@echo 'AETHER-VM Ω³: verify test api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench security'
+	@echo 'AETHER-VM Ω³ targets: verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser digital-twin supply-chain'
 verify:
 	@bash scripts/verify.sh
 test:
 	@python3 -m pytest -q
+audit:
+	@python3 scripts/requirements-audit.py
 api:
 	@PYTHONPATH=src python3 -m aether.api
 vm-disk:
@@ -27,7 +31,7 @@ vm-shutdown:
 vm-snapshot:
 	@bash scripts/vm-control.sh $(ACTION)
 os:
-	@bash os/build-os.sh
+	@AETHER_ARCH=$(AETHER_ARCH) bash os/build-os.sh
 dev:
 	@docker compose --profile dev up -d
 gaming:
@@ -37,10 +41,28 @@ ai:
 agents:
 	@bash scripts/agent-mode.sh
 workers:
-	@GPU=$(GPU) bash scripts/worker-mode.sh
+	@bash scripts/worker-mode.sh
 meta:
 	@bash scripts/meta-agent.sh --once
 bench:
 	@bash scripts/bench.sh
+rt-bench:
+	@bash scripts/rt-bench.sh
 security:
 	@bash scripts/security-audit.sh
+backup:
+	@bash scripts/backup-vm.sh
+restore:
+	@bash scripts/restore-vm.sh $(BACKUP) $(DEST)
+desktop:
+	@bash scripts/install-desktop-profile.sh
+engineering:
+	@bash scripts/install-engineering-profile.sh
+devsdk:
+	@bash scripts/install-dev-profile.sh
+browser:
+	@bash scripts/browser-profile.sh
+digital-twin:
+	@bash scripts/digital-twin.sh $(ACTION) $(NAME)
+supply-chain:
+	@bash scripts/supply-chain-audit.sh

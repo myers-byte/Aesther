@@ -1,0 +1,23 @@
+name: AetherOS experimental multi-arch builds
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64, riscv64]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Buildroot dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc cpio file rsync wget unzip libncurses-dev
+      - name: Build experimental image
+        run: AETHER_ARCH=${{ matrix.arch }} make os
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aetheros-${{ matrix.arch }}-experimental
+          path: build/buildroot/output/images/*
+          if-no-files-found: error

@@ -1,0 +1,14 @@
+name: AETHER self-hosted KVM validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kvm:
+    runs-on: [self-hosted, linux, kvm]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require KVM device
+        run: test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+      - name: Run QEMU KVM process smoke
+        run: bash scripts/ci-kvm-smoke.sh
