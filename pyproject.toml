@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 name = "aether-vm"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["nats-py>=2.9,<3"]
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 [tool.setuptools]

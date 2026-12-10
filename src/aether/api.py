@@ -11,6 +11,7 @@ from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,MAX_BODY_BYTES
 from .host import snapshot
 from .jobs import JobStore
 from .meta import MetaEngine
+from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
 from .security import require_bind
 from .vm import VMManager,VMError
@@ -35,6 +36,7 @@ class Handler(BaseHTTPRequestHandler):
     store=None
     vm=None
     ai=None
+    bus=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -113,9 +115,18 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/vm": return self.send_json(200,self.vm.status())
         if path=="/api/vm/log": return self.send_json(200,self.vm.log_tail())
         if path=="/api/vm/snapshots": return self.send_json(200,self.vm.list_snapshots())
+        if path=="/api/bus/status":
+            try: return self.send_json(200,self.bus.status())
+            except BusError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
+        if path=="/api/bus/results":
+            try: return self.send_json(200,self.bus.results())
+            except BusError as error: return self.send_json(error.status,{"error":str(error)})
         if path=="/api/ai/status":
             try: return self.send_json(200,self.ai.status())
-            except AIError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
+            except BusError as error:
+            self.store.audit("authenticated_operator","bus_request_rejected",path,{"reason":str(error)})
+            return self.send_json(error.status,{"error":str(error)})
+        except AIError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
         if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
         if path=="/api/meta/assessment":
             result=MetaEngine(self.vm).assess()
@@ -149,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if not self._authorized_operator(): return
         try:
@@ -166,7 +177,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.store.audit("authenticated_operator","action_requested",action,{"job_id":result["id"],"execution":execution})
                 result.update({"requested_action":action,"implementation":ACTIONS[action],"execution":execution})
                 return self.send_json(202,result)
-            if path=="/api/ai/generate":
+            if path=="/api/bus/agent": result=self.bus.publish_agent(data.get("tool"),data.get("args",{}))
+            elif path=="/api/bus/cpu": result=self.bus.publish_cpu(data.get("kind"),data)
+            elif path=="/api/bus/gpu": result=self.bus.publish_gpu(data.get("kind"),data)
+            elif path=="/api/ai/generate":
                 result=self.ai.generate(data.get("prompt",""))
                 self.store.audit("authenticated_operator","ai_generate","ollama",{"model":result.get("model"),"prompt_chars":len(data.get("prompt",""))})
                 return self.send_json(200,result)
@@ -179,8 +193,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path=="/api/vm/snapshot": result=self.vm.snapshot(data.get("name",""))
             elif path=="/api/vm/restore": result=self.vm.restore_snapshot(data.get("name",""),data.get("confirmation",""))
             else: return self.send_json(404,{"error":"not found"})
-            self.store.audit("authenticated_operator","vm_action",path,{"result":result})
-            status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 200
+            self.store.audit("authenticated_operator","vm_action" if path.startswith("/api/vm/") else "bus_task_published",path,{"result":result})
+            status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 202 if path.startswith("/api/bus/") else 200
             return self.send_json(status,result)
         except AIError as error:
             self.store.audit("authenticated_operator","ai_request_rejected",path,{"reason":str(error)})
@@ -199,6 +213,7 @@ def main():
     Handler.store=JobStore(DB_PATH)
     Handler.vm=VMManager()
     Handler.ai=OllamaClient()
+    Handler.bus=JetStreamBus()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)

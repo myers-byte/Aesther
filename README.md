@@ -105,3 +105,7 @@ The local API binds to loopback by default. POST operations require the Bearer t
 ### Local AI activation
 
 Set AETHER_OLLAMA_MODEL in .env, run make compose-ai, then run docker compose exec ollama ollama pull qwen2.5:1.5b. The Control Center AI Runtime panel then checks the local model and sends authenticated, bounded prompts to Ollama. No cloud model endpoint is used by this integration.
+
+## JetStream agent and worker execution
+
+Start the optional task planes with make compose-agents, make compose-workers or make compose-gpu-workers. The Agent Bus panel publishes bounded JSON tasks to NATS JetStream and displays recent persisted results. Agent tools are read-only; CPU tasks are bounded SHA-256/integer-sum operations; GPU tasks are provider probes or ONNX inference from the offline ai/models cache. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.

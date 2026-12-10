@@ -1,2 +1,2 @@
 # Workers
-A bounded local worker pool executes host snapshots, VM preflight, capacity estimates, gaming preflight and meta observation. NATS and Redis Compose profiles are infrastructure only; distributed consumers, cgroups enforcement and GPU/RT worker classes are not yet integrated.
+A bounded local worker pool executes host snapshots, VM preflight, capacity estimates, gaming preflight and meta observation. NATS JetStream dispatch and persisted result retrieval are integrated for CPU/GPU workers. CPU tasks are bounded hashing/integer sums; GPU tasks support provider probes and offline ONNX inference with CPU fallback. cgroups enforcement and RT worker classes remain incomplete.
