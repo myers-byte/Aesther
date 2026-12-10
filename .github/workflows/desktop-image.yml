@@ -27,9 +27,14 @@ jobs:
           # Ubuntu's live-build helper expects these legacy /root/isolinux paths;
           # point them at the current packaged BIOS bootloader assets.
           sudo mkdir -p /root/isolinux
-          sudo ln -sf /usr/lib/ISOLINUX/isolinux.bin /root/isolinux/isolinux.bin
-          for module in vesamenu.c32 ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-            sudo ln -sf "/usr/lib/syslinux/modules/bios/$module" "/root/isolinux/$module"
+          ISO_BIN="$(sudo find /usr -type f -name isolinux.bin -print -quit)"
+          VESA_MENU="$(sudo find /usr -type f -name vesamenu.c32 -print -quit)"
+          test -n "$ISO_BIN" && test -n "$VESA_MENU"
+          sudo ln -sf "$ISO_BIN" /root/isolinux/isolinux.bin
+          sudo ln -sf "$VESA_MENU" /root/isolinux/vesamenu.c32
+          for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+            MODULE_PATH="$(sudo find /usr -type f -name "$module" -print -quit)"
+            if [[ -n "$MODULE_PATH" ]]; then sudo ln -sf "$MODULE_PATH" "/root/isolinux/$module"; fi
           done
           test -s /root/isolinux/isolinux.bin
           test -s /root/isolinux/vesamenu.c32
