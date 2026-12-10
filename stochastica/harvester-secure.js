@@ -1,4 +1,4 @@
-/* HARVESTER v2: cryptographic bytes from the browser OS CSPRNG only.
+/* HARVESTER v2: cryptographic bytes from crypto.getRandomValues (browser OS CSPRNG) only.
  * Sensor/timing streams remain telemetry and receive zero cryptographic entropy credit.
  * No custom PRNG, counter stream, or claimed SP 800-90B estimator is used.
  */
