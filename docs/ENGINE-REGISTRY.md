@@ -13,7 +13,7 @@
 | AI engine | Ollama CPU Compose profile | Partial | `make compose-ai` | AI | CPU fallback |
 | Agent engine | NATS JetStream allowlisted tool orchestrator | Partial | `make compose-agents` | AI & Agents | Local read-only tools |
 | CPU worker engine | NATS bounded task consumer | Partial | `make compose-workers` | Workers | Host Python |
-| GPU worker engine | Capability detection only; no inference worker | Planned | `make host-check` | Workers | CPU-only |
+| GPU worker engine | NATS JetStream ONNX Runtime inference worker with provider discovery and CPU fallback | Partial | `make compose-gpu-workers` | Workers | CPU provider; vendor GPU runtimes optional |
 | Gaming engine | Gaming preflight + QEMU guest/VFIO path | Partial | `make gaming`, `make gaming-vm` | Workers & Gaming | TCG/emulated display |
 | Real-time engine | Linux RT config fragment + cyclictest runner | Hardware-gated | `make rt-bench` | Operations/docs | Standard kernel |
 | Security engine | Bearer-token local operations, default-deny queues, host checks | Partial | `make host-check` | Security | Read-only mode |
