@@ -23,6 +23,7 @@
 <tr><td>AES-256-CTR from physical pool</td><td class="amber">Disabled; no sensor-derived DRBG output</td></tr>
 <tr><td>OS CSPRNG</td><td id="osrng">Not tested</td></tr>
 <tr><td>Worker SHA-256 audit</td><td id="worker">Not tested</td></tr>
+<tr><td>RFC 6962-style Merkle root (64-event batches)</td><td id="merkle">Awaiting first 64 audit events</td></tr>
 </tbody></table><div class="row"><button id="testrng">Test OS CSPRNG</button><button id="audit">Seal audit event</button><button id="verify">Verify audit chain</button><button id="export">Export evidence JSON</button></div><pre id="auditout">No audit events.</pre></div>
 <div class="card"><h2>32 diagnostic hash lanes</h2><p class="muted">Each lane is a SHA-256 hash-chain bucket for telemetry audit routing only. It is not an entropy pool and cannot seed a random generator.</p><pre id="lanes">No telemetry yet.</pre></div>
 <script>
@@ -30,10 +31,11 @@
 const $=id=>document.getElementById(id), names=['clock','touch','microphone','motion'];
 const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:n==='clock'?0:n==='touch'?1:n==='microphone'?2:3}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
-let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map();
+let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map(),totalSamples=0,merkleBatches=[];
 const laneQueues=Array.from({length:32},()=>Promise.resolve());
-const enc=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const enc=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''),unhex=h=>Uint8Array.from(h.match(/.{2}/g)||[],x=>parseInt(x,16));
 async function sha(b){return hex(await crypto.subtle.digest('SHA-256',b))}
+async function merkle64(hashes){if(hashes.length!==64)throw new Error('Merkle batch must contain exactly 64 event hashes');let level=await Promise.all(hashes.map(h=>sha(new Uint8Array([0,...unhex(h)]))));while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await sha(new Uint8Array([1,...unhex(level[i]),...unhex(level[i+1])])));level=next}return level[0]}
 function sourceRow(){ $('sources').innerHTML=names.map(n=>{const s=state[n];return '<tr><td>'+n+'</td><td>'+s.status+'</td><td>'+s.samples+'</td><td>'+s.rct+' / '+s.apt+'</td><td>'+s.lane+'</td></tr>'}).join('');}
 function update(){sourceRow();$('credited').textContent='0 bits';$('events').textContent=events.length;$('lanes').textContent=lanes.filter(x=>x.count).map(x=>'lane '+String(x.id).padStart(2,'0')+' · events '+x.count+' · '+x.hash).join('\n')||'No telemetry yet.';}
 function seal(kind,source='system',sample=''){
@@ -41,13 +43,14 @@ function seal(kind,source='system',sample=''){
   const record={seq:events.length+1,at:new Date().toISOString(),kind,source,sample:String(sample).slice(0,80)};
   const previous=chain;chain=await sha(enc(previous+'|'+JSON.stringify(record)));
   record.previous=previous;record.hash=chain;events.push(record);
+  if(events.length%64===0){const root=await merkle64(events.slice(-64).map(x=>x.hash));merkleBatches.push({batch:merkleBatches.length+1,first_seq:events.length-63,last_seq:events.length,root});$('merkle').textContent='BATCH '+merkleBatches.length+' · '+root}
   const lane=(record.seq*2654435761>>>0)&31;await enqueueLane(lane,enc(record.hash));
  });
  auditQueue=task.catch(()=>{});return task;
 }
 function sample(source,value){
  const s=state[source];if(!running&&source!=='microphone'&&source!=='motion')return;
- const b=value&255;s.samples++;s.last=Date.now();
+ const b=value&255;s.samples++;totalSamples++;s.last=Date.now();if(totalSamples%64===0)seal('harvest-batch',source,'sample-count='+totalSamples).catch(()=>{});
  if(s.ref===b)s.run++;else{s.ref=b;s.run=1;s.runAlarm=false}
  if(s.run>=32&&!s.runAlarm){s.rct++;s.runAlarm=true}
  const count=++s.freq[b];if(count>s.windowMax)s.windowMax=count;
@@ -89,7 +92,7 @@ function stop(){running=false;if(timer)clearInterval(timer);timer=null;removeEve
 $('start').onclick=start;$('mic').onclick=enableMic;$('motion').onclick=enableMotion;$('stop').onclick=stop;
 $('testrng').onclick=()=>{try{crypto.getRandomValues(new Uint8Array(32));$('osrng').textContent='PASS · 32 bytes from WebCrypto OS CSPRNG · sample not displayed';seal('os-csprng-test','webcrypto','32 bytes').catch(()=>{})}catch(e){$('osrng').textContent='FAIL · '+e.name}};
 $('audit').onclick=()=>seal('operator-seal').then(()=>{$('auditout').textContent='Sealed '+events.length+' events. Chain head '+chain});
-$('verify').onclick=async()=>{await auditQueue;let prev='0'.repeat(64),ok=true;for(const e of events){const r={seq:e.seq,at:e.at,kind:e.kind,source:e.source,sample:e.sample};const h=await sha(enc(prev+'|'+JSON.stringify(r)));if(h!==e.hash||e.previous!==prev){ok=false;break}prev=h}$('auditout').textContent=(ok?'PASS':'FAIL')+' · '+events.length+' audit records · head '+prev};
-$('export').onclick=()=>{const data={schema:'stochastica.harvester.audit.v1',entropy_credit_bits:0,security_note:'Sensor telemetry is not credited as cryptographic entropy.',events,lanes};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='stochastica-harvester-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('verify').onclick=async()=>{await auditQueue;let prev='0'.repeat(64),ok=true;for(const e of events){const r={seq:e.seq,at:e.at,kind:e.kind,source:e.source,sample:e.sample};const h=await sha(enc(prev+'|'+JSON.stringify(r)));if(h!==e.hash||e.previous!==prev){ok=false;break}prev=h}let rootsOk=true;for(let i=0;i<merkleBatches.length;i++){const b=events.slice(i*64,(i+1)*64);if(b.length!==64||await merkle64(b.map(x=>x.hash))!==merkleBatches[i].root){rootsOk=false;break}}$('auditout').textContent=(ok&&rootsOk?'PASS':'FAIL')+' · '+events.length+' audit records · '+merkleBatches.length+' Merkle batches · head '+prev};
+$('export').onclick=()=>{const data={schema:'stochastica.harvester.audit.v1',entropy_credit_bits:0,security_note:'Sensor telemetry is not credited as cryptographic entropy.',events,merkleBatches,lanes};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='stochastica-harvester-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 sourceRow();update();startWorker();
 </script></body></html>
