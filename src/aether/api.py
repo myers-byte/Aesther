@@ -123,10 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             except BusError as error: return self.send_json(error.status,{"error":str(error)})
         if path=="/api/ai/status":
             try: return self.send_json(200,self.ai.status())
-            except BusError as error:
-            self.store.audit("authenticated_operator","bus_request_rejected",path,{"reason":str(error)})
-            return self.send_json(error.status,{"error":str(error)})
-        except AIError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
+            except AIError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
         if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
         if path=="/api/meta/assessment":
             result=MetaEngine(self.vm).assess()
@@ -180,7 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             if path=="/api/bus/agent": result=self.bus.publish_agent(data.get("tool"),data.get("args",{}))
             elif path=="/api/bus/cpu": result=self.bus.publish_cpu(data.get("kind"),data)
             elif path=="/api/bus/gpu": result=self.bus.publish_gpu(data.get("kind"),data)
-            elif path=="/api/ai/generate":
+            if path.startswith("/api/bus/"):
+                self.store.audit("authenticated_operator","bus_task_published",path,{"result":result})
+                return self.send_json(202,result)
+            if path=="/api/ai/generate":
                 result=self.ai.generate(data.get("prompt",""))
                 self.store.audit("authenticated_operator","ai_generate","ollama",{"model":result.get("model"),"prompt_chars":len(data.get("prompt",""))})
                 return self.send_json(200,result)
@@ -196,6 +196,9 @@ class Handler(BaseHTTPRequestHandler):
             self.store.audit("authenticated_operator","vm_action" if path.startswith("/api/vm/") else "bus_task_published",path,{"result":result})
             status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 202 if path.startswith("/api/bus/") else 200
             return self.send_json(status,result)
+        except BusError as error:
+            self.store.audit("authenticated_operator","bus_request_rejected",path,{"reason":str(error)})
+            return self.send_json(error.status,{"error":str(error)})
         except AIError as error:
             self.store.audit("authenticated_operator","ai_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status,{"error":str(error)})
