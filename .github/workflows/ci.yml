@@ -42,6 +42,7 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
+          docker compose -f compose.yaml -f compose.kvm.yaml config --quiet
           docker build --tag aether-control-ci .
           docker compose build agent-orchestrator cpu-worker gpu-worker
       - name: Exercise loopback-published control API and bearer enforcement
