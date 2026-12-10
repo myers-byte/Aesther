@@ -32,6 +32,9 @@ def test_harvester_is_diagnostic_only_and_audit_is_serialized():
     assert "const lanes=Array.from({length:32}" in page
     assert "auditQueue=Promise.resolve()" in page
     assert "e.previous!==prev" in page
+    assert "async function merkle64" in page
+    assert "events.length%64===0" in page
+    assert "merkleBatches.length===Math.floor(events.length/64)" in page
     assert "NIST SP 800-90B validation is claimed here" in page
     assert "Fortuna 32-pool generator" in page
     assert "crypto.getRandomValues(new Uint8Array(32))" in page
