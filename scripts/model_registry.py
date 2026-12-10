@@ -42,7 +42,7 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
     if not isinstance(models, list):
         raise ValueError("models must be a list")
     if not models and not allow_empty:
-        raise ValueError("registry contains no model entries; register an approved local model before deployment")
+        raise ValueError("registry is empty: no model entries are registered; add an approved local model before deployment")
     allowed = {x.lower() for x in data["policy"]["allowed_formats"]}
     names, paths, results = set(), set(), []
     for item in models:
