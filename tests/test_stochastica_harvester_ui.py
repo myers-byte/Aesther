@@ -48,5 +48,4 @@ def test_platform_matrix_contains_thirty_runtime_capabilities():
     assert "Worker transferable buffer" in shell
     start = shell.index("const techs=[")
     end = shell.index("];", start, shell.index("async function runProbes", start))
-    entries = [line for line in shell[start:end].splitlines() if line.strip().startswith("['")]
-    assert len(entries) == 30
+    assert shell[start:end].split("['").length - 1 == 30
