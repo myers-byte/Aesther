@@ -1,13 +1,13 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
-.PHONY: help verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser digital-twin supply-chain
+.PHONY: help verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser microsoft-webapps digital-twin supply-chain
 ACCEL ?= auto
 GPU ?= none
 AI_BACKEND ?= cpu
 ACTION ?= status
 AETHER_ARCH ?= x86_64
 help:
-	@echo 'AETHER-VM Ω³ targets: verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser digital-twin supply-chain'
+	@echo 'AETHER-VM Ω³ targets: verify test audit api vm-disk vm-run vm-status vm-pause vm-resume vm-shutdown vm-snapshot os dev gaming ai agents workers meta bench rt-bench security backup restore desktop engineering devsdk browser microsoft-webapps digital-twin supply-chain'
 verify:
 	@bash scripts/verify.sh
 test:
@@ -62,6 +62,8 @@ devsdk:
 	@bash scripts/install-dev-profile.sh
 browser:
 	@bash scripts/browser-profile.sh
+microsoft-webapps:
+	@bash scripts/microsoft-webapps.sh
 digital-twin:
 	@bash scripts/digital-twin.sh $(ACTION) $(NAME)
 supply-chain:
