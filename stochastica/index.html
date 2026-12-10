@@ -128,7 +128,6 @@ const techs=[
  ['scheduler.postTask',async()=>{if(!navigator.scheduler?.postTask)return false;return await navigator.scheduler.postTask(()=>42)===42},'Schedules and awaits a browser-managed task.'],
  ['Worker transferable buffer',async()=>await new Promise(resolve=>{const u=URL.createObjectURL(new Blob(['onmessage=e=>postMessage(e.data,[e.data])'],{type:'text/javascript'})),w=new Worker(u),a=new Uint8Array([4,2]);const timer=setTimeout(()=>{w.terminate();URL.revokeObjectURL(u);resolve(false)},1500);w.onmessage=e=>{clearTimeout(timer);const ok=new Uint8Array(e.data).join(',')==='4,2';w.terminate();URL.revokeObjectURL(u);resolve(ok)};w.postMessage(a.buffer,[a.buffer])}),'Transfers an ArrayBuffer to and from a dedicated worker.'],
  ['WebRTC peer connection',async()=>typeof window.RTCPeerConnection==='function','Detects local peer-connection capability; this probe does not connect to external peers.'],
- ['File System Access API',async()=>typeof window.showOpenFilePicker==='function','Detects user-mediated file access support; no file picker is opened.']
 ];
 async function runProbes(){const grid=$('probe-grid');grid.innerHTML='';let pass=0,fail=0;const lines=[];
  for(const [name,fn,desc] of techs){let ok=false,detail='';try{ok=!!(await fn());detail=ok?'available':'unavailable'}catch(e){detail=e.name+': '+e.message}
