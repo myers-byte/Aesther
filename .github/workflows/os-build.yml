@@ -20,11 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Buildroot and QEMU host dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
       - name: Build AetherOS
         run: ./os/build-os.sh
       - name: Boot AetherOS with QEMU TCG and verify control service
-        run: python3 scripts/boot-test-buildroot.py --timeout 240
+        run: python3 scripts/boot-test-buildroot.py --timeout 240 --require-assets
       - name: Verify and checksum generated images
         run: |
           cd build/buildroot/output/images
