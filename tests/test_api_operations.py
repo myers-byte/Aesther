@@ -8,6 +8,9 @@ from aether.jobs import JobStore
 from aether.workers import JobRunner
 
 
+TOKEN = "test-operator-secret"
+
+
 def run_server(tmp_path):
     Handler.store = JobStore(tmp_path / "jobs.sqlite3")
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -16,56 +19,65 @@ def run_server(tmp_path):
     return server, thread
 
 
-def test_resources_endpoint_and_safe_preflight_action(tmp_path):
+def post_action(server, action, token=TOKEN, origin=None):
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["Authorization"] = "Bearer " + token
+    if origin:
+        headers["Origin"] = origin
+    request = Request(
+        f"http://127.0.0.1:{server.server_port}/api/actions",
+        data=json.dumps({"action": action}).encode(),
+        headers=headers,
+        method="POST",
+    )
+    return urlopen(request)
+
+
+def stop_server(server, thread):
+    server.shutdown()
+    server.server_close()
+    thread.join(timeout=3)
+
+
+def test_resources_endpoint_and_authenticated_preflight_action(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     server, thread = run_server(tmp_path)
     try:
         with urlopen(f"http://127.0.0.1:{server.server_port}/api/resources") as response:
             payload = json.loads(response.read())
             assert payload["enforcement"] == "not_configured_read_only"
-
-        request = Request(
-            f"http://127.0.0.1:{server.server_port}/api/actions",
-            data=json.dumps({"action": "vm_preflight"}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request) as response:
+        with post_action(server, "vm_preflight") as response:
             queued = json.loads(response.read())
             assert response.status == 202
             assert queued["execution"] == "read-only-worker"
-
         assert JobRunner(Handler.store).run_once() is True
         result = next(x for x in Handler.store.list() if x["id"] == queued["id"])
         assert result["status"] == "completed"
         assert result["result"]["execution"] == "preflight_only_no_vm_started"
+        assert any(event["event"] == "action_requested" for event in Handler.store.list_audit())
+        with urlopen(f"http://127.0.0.1:{server.server_port}/api/audit") as response:
+            audit = json.loads(response.read())
+            assert any(event["event"] == "action_requested" for event in audit["events"])
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=3)
+        stop_server(server, thread)
 
 
-def test_os_build_action_is_operator_gated(tmp_path):
+def test_os_build_action_is_operator_gated(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     server, thread = run_server(tmp_path)
     try:
-        request = Request(
-            f"http://127.0.0.1:{server.server_port}/api/actions",
-            data=json.dumps({"action": "os_build"}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urlopen(request) as response:
+        with post_action(server, "os_build") as response:
             queued = json.loads(response.read())
             assert queued["status"] == "awaiting_operator"
             assert queued["execution"] == "awaiting-explicit-host-operator"
         assert JobRunner(Handler.store).run_once() is False
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=3)
+        stop_server(server, thread)
 
 
-
-def test_rejects_untrusted_host_and_cross_origin_posts(tmp_path):
+def test_rejects_untrusted_host_and_cross_origin_posts(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     server, thread = run_server(tmp_path)
     try:
         request = Request(
@@ -77,22 +89,38 @@ def test_rejects_untrusted_host_and_cross_origin_posts(tmp_path):
             assert False, "untrusted Host must be rejected"
         except Exception as error:
             assert getattr(error, "code", None) == 400
-
-        request = Request(
-            f"http://127.0.0.1:{server.server_port}/api/actions",
-            data=json.dumps({"action": "vm_preflight"}).encode(),
-            headers={
-                "Content-Type": "application/json",
-                "Origin": "https://attacker.example",
-            },
-            method="POST",
-        )
         try:
-            urlopen(request)
+            post_action(server, "vm_preflight", origin="https://attacker.example")
             assert False, "cross-origin POST must be rejected"
         except Exception as error:
             assert getattr(error, "code", None) == 403
     finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=3)
+        stop_server(server, thread)
+
+
+def test_actions_fail_closed_without_operator_token(tmp_path, monkeypatch):
+    monkeypatch.delenv("AETHER_OPERATOR_TOKEN", raising=False)
+    server, thread = run_server(tmp_path)
+    try:
+        try:
+            post_action(server, "vm_preflight", token=None)
+            assert False, "actions must be disabled without an operator token"
+        except Exception as error:
+            assert getattr(error, "code", None) == 503
+        assert any(event["event"] == "operator_actions_disabled" for event in Handler.store.list_audit())
+    finally:
+        stop_server(server, thread)
+
+
+def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", "expected-secret")
+    server, thread = run_server(tmp_path)
+    try:
+        try:
+            post_action(server, "vm_preflight", token="wrong-secret")
+            assert False, "invalid operator token must be rejected"
+        except Exception as error:
+            assert getattr(error, "code", None) == 401
+        assert any(event["event"] == "operator_auth_failed" for event in Handler.store.list_audit())
+    finally:
+        stop_server(server, thread)

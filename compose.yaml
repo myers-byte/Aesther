@@ -6,6 +6,7 @@ services:
       AETHER_HOST: 0.0.0.0
       AETHER_PORT: "8787"
       AETHER_DB: /var/lib/aether/jobs.sqlite3
+      AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:

@@ -26,11 +26,40 @@ class JobStore:
             for name, sql_type in migrations.items():
                 if name not in columns:
                     connection.execute(f"ALTER TABLE jobs ADD COLUMN {name} {sql_type}")
+            connection.execute("""CREATE TABLE IF NOT EXISTS audit_events(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL,
+                actor TEXT NOT NULL, event TEXT NOT NULL, subject TEXT NOT NULL,
+                details TEXT NOT NULL
+            )""")
 
     def db(self):
         connection = sqlite3.connect(self.path, timeout=10)
         connection.row_factory = sqlite3.Row
         return connection
+
+    def audit(self, actor, event, subject, details=None):
+        with self.db() as connection:
+            connection.execute(
+                "INSERT INTO audit_events(created,actor,event,subject,details) VALUES(?,?,?,?,?)",
+                (time.time(), str(actor), str(event), str(subject),
+                 json.dumps(details or {}, sort_keys=True)),
+            )
+
+    def list_audit(self, limit=100):
+        with self.db() as connection:
+            rows = connection.execute(
+                "SELECT * FROM audit_events ORDER BY created DESC LIMIT ?",
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+        events = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["details"] = json.loads(item["details"])
+            except (TypeError, json.JSONDecodeError):
+                item["details"] = {}
+            events.append(item)
+        return events
 
     def submit(self, kind):
         if kind not in ALLOWED:
@@ -41,6 +70,7 @@ class JobStore:
             connection.execute(
                 "INSERT INTO jobs(id,kind,status,created) VALUES(?,?,?,?)", row
             )
+        self.audit("service", "job_submitted", kind, {"job_id": row[0], "status": status})
         return {"id": row[0], "kind": kind, "status": status, "created": row[3]}
 
     def claim(self):

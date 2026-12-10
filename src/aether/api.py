@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -114,7 +115,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, coverage())
         if path == "/api/jobs":
             return self.send_json(200, {"jobs": self.store.list()})
+        if path == "/api/audit":
+            return self.send_json(200, {"events": self.store.list_audit()})
         return self.send_json(404, {"error": "not found"})
+
+    def _authorized_operator(self):
+        expected = os.environ.get("AETHER_OPERATOR_TOKEN", "")
+        if not expected:
+            self.store.audit("anonymous", "operator_actions_disabled", "POST", {
+                "path": urlparse(self.path).path,
+                "reason": "AETHER_OPERATOR_TOKEN is not configured",
+            })
+            self.send_json(503, {
+                "error": "operator actions are disabled; configure AETHER_OPERATOR_TOKEN"
+            })
+            return False
+        authorization = self.headers.get("Authorization", "")
+        scheme, separator, supplied = authorization.partition(" ")
+        if (scheme.lower() != "bearer" or not separator
+                or not hmac.compare_digest(supplied, expected)):
+            self.store.audit("anonymous", "operator_auth_failed", "POST", {
+                "path": urlparse(self.path).path,
+            })
+            self.send_json(401, {"error": "valid operator bearer token required"})
+            return False
+        return True
 
     def do_POST(self):
         if not self._allowed_host():
@@ -124,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path not in {"/api/jobs", "/api/actions"}:
             return self.send_json(404, {"error": "not found"})
+        if not self._authorized_operator():
+            return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length < 1 or length > 1024:
@@ -133,6 +160,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if path == "/api/jobs":
                 result = self.store.submit(str(data.get("kind", "")))
+                self.store.audit("authenticated_operator", "job_requested", result["kind"], {
+                    "job_id": result["id"],
+                })
             else:
                 action = str(data.get("action", ""))
                 if action not in ACTIONS:
@@ -145,6 +175,13 @@ class Handler(BaseHTTPRequestHandler):
                     "meta_observe": "meta_observe",
                 }[action]
                 result = self.store.submit(kind)
+                self.store.audit("authenticated_operator", "action_requested", action, {
+                    "job_id": result["id"],
+                    "execution": (
+                        "awaiting_operator" if result["status"] == "awaiting_operator"
+                        else "read_only_worker"
+                    ),
+                })
                 result.update({
                     "requested_action": action,
                     "implementation": ACTIONS[action],
