@@ -1,0 +1,40 @@
+name: aether-vm
+services:
+  nats:
+    image: nats:2.10-alpine
+    command: ["-js"]
+    ports: ["127.0.0.1:4222:4222", "127.0.0.1:8222:8222"]
+    profiles: [dev, agents, workers]
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    profiles: [dev, workers]
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes: ["./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    profiles: [dev, meta]
+  grafana:
+    image: grafana/grafana:11.5.2
+    ports: ["127.0.0.1:3000:3000"]
+    profiles: [dev, meta]
+  loki:
+    image: grafana/loki:3.4.2
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes: ["./observability/loki/local-config.yaml:/etc/loki/local-config.yaml:ro"]
+    ports: ["127.0.0.1:3100:3100"]
+    profiles: [dev, meta]
+  tempo:
+    image: grafana/tempo:2.7.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes: ["./observability/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro"]
+    ports: ["127.0.0.1:3200:3200"]
+    profiles: [dev, meta]
+  ollama:
+    image: ollama/ollama:latest
+    volumes: ["aether-models:/root/.ollama"]
+    ports: ["127.0.0.1:11434:11434"]
+    profiles: [ai-cpu]
+volumes:
+  aether-models:

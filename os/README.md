@@ -1,3 +1,5 @@
 # AetherOS Buildroot scaffold
 
-This is an initial external-tree integration point for a minimal x86_64 image, not a boot-tested immutable distribution. Build on a supported Linux host after installing Buildroot prerequisites. Future work includes systemd, PREEMPT_RT, Wayland desktop, OSTree/RAUC, UKI/Secure Boot, TPM, dm-verity, LUKS and ARM64.
+Buildroot external tree currently defines x86_64, AArch64 and experimental RISC-V 64 defconfigs. Build with `AETHER_ARCH=x86_64|aarch64|riscv64 make os` on a supported Linux build host. The architecture defconfigs and kernel fragments are starting points; they are not yet boot-tested.
+
+This is not yet a production immutable distribution. Outstanding work includes validating PREEMPT_RT support on each architecture, desktop packages, OSTree/RAUC transactional updates, UKI/Secure Boot, TPM measured boot, dm-verity, LUKS provisioning, signed updates and rollback tests.
