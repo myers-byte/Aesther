@@ -44,7 +44,7 @@ create_snapshot() {
   valid_name "$name" || { echo "Invalid snapshot name" >&2; exit 2; }
   dest="$(snapshot_path "$name")"
   [[ ! -e "$dest" && ! -e "$dest.sha256" ]] || { echo "Snapshot already exists: $name" >&2; exit 4; }
-  tmp="$(mktemp "$SNAP_DIR/.$name.XXXXXX.qcow2")"
+  tmp="$(mktemp "$SNAP_DIR/.$name.XXXXXX")"
   trap 'rm -f "$tmp" "$tmp.sha256"' RETURN
   "$QEMU_IMG" convert -O qcow2 -c "$DISK" "$tmp"
   "$QEMU_IMG" check "$tmp"
@@ -61,6 +61,7 @@ ACTION="$1"
 mkdir -p "$SNAP_DIR"
 case "$ACTION" in
   list)
+    require_tools
     found=0
     for file in "$SNAP_DIR"/*.qcow2; do
       [[ -e "$file" ]] || continue
@@ -91,9 +92,9 @@ case "$ACTION" in
     require_vm_stopped
     SOURCE="$(snapshot_path "$NAME")"
     verify_snapshot "$SOURCE" || { echo "Snapshot missing or integrity check failed: $NAME" >&2; exit 5; }
-    PRE="pre-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+    PRE="pre-restore-$(date -u +%Y%m%dT%H%M%S)-$"
     create_snapshot "$PRE"
-    RESTORE_TMP="$(mktemp "$(dirname "$DISK")/.aether-restore.XXXXXX.qcow2")"
+    RESTORE_TMP="$(mktemp "$(dirname "$DISK")/.aether-restore.XXXXXX")"
     trap 'rm -f "$RESTORE_TMP"' EXIT
     "$QEMU_IMG" convert -O qcow2 "$SOURCE" "$RESTORE_TMP"
     "$QEMU_IMG" check "$RESTORE_TMP"
