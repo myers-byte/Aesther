@@ -55,6 +55,7 @@ jobs:
             exit 1
           fi
           curl -fsS http://127.0.0.1:8787/ >/dev/null
+          curl -fsS http://127.0.0.1:8787/stochastica/ >/dev/null
           unauthorized="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/health)"
           test "$unauthorized" = "401"
           authorized="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/health)"
