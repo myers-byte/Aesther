@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050a11"><title>STOCHASTICA-Ω v7 // Convergence Suite</title>
+<style>
+:root{color-scheme:dark;--bg:#050a11;--panel:#0b1420;--line:#1d3044;--fg:#e2edf7;--muted:#8aa0b8;--teal:#42e5c3;--green:#4bd48b;--amber:#f6c45b;--red:#ff647b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 ui-monospace,monospace}header{padding:16px;border-bottom:1px solid var(--line);background:#08111c;position:sticky;top:0;z-index:5}h1{font-size:17px;letter-spacing:.13em;color:var(--teal);margin:0}small,.muted{color:var(--muted)}main{padding:12px;max-width:1500px;margin:auto}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.tabs button,button{font:inherit;border:1px solid #2d5365;border-radius:8px;background:#0e2b29;color:var(--teal);padding:9px 12px;cursor:pointer}.tabs button[aria-selected=true]{background:var(--teal);color:#03100d}.tabs button.secondary{background:#111d2b;border-color:var(--line);color:var(--fg)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.frame{width:100%;height:min(78vh,950px);min-height:620px;border:1px solid var(--line);border-radius:8px;background:#04060a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.tech{padding:9px;border:1px solid var(--line);border-radius:8px;background:#09111c}.status{float:right;color:var(--muted)}.pass{color:var(--green)}.warn{color:var(--amber)}.fail{color:var(--red)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;color:#b8d8d1}.note{border-left:3px solid var(--amber);padding:9px 12px;background:#1a1710;color:#ecd8a4}.hidden{display:none!important}
+</style></head><body>
+<header><h1>STOCHASTICA-Ω // V7 CONVERGENCE SUITE</h1><div class="muted">Aesther subsystem · independent module isolation · runtime capability verification</div>
+<nav class="tabs" aria-label="Subsystem navigation">
+<button data-view="convergence" aria-selected="true">Convergence v6</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v6</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">15 technology matrix</button>
+</nav></header><main>
+<div class="note"><b>Security boundary:</b> the legacy sensor/timing harvesters are research telemetry, not certified entropy sources. Physical sensor samples receive zero cryptographic entropy credit. Use the separate OS-CSPRNG/WebCrypto lab for cryptographic operations. No SP 800-90B or FIPS certification is claimed.</div>
+<section id="view-convergence" class="panel"><p class="muted">Original Convergence edition preserved as an isolated module.</p><iframe class="frame" title="STOCHASTICA Convergence v6" src="legacy/stochastica-v6.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-autonomous" class="panel hidden"><p class="muted">Original Autonomous edition preserved as an isolated module.</p><iframe class="frame" title="STOCHASTICA Autonomous v6" src="legacy/stochastica-omega-v6.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
+<section id="view-platform" class="panel hidden"><h2>Runtime technology verification</h2><p class="muted">Live feature probes. “Available” means the browser exposes the API; it does not imply hardware acceleration or production certification.</p><button id="run-probes">Run all probes</button> <span id="probe-summary" class="muted">Not run</span><div id="probe-grid" class="grid" style="margin-top:10px"></div><pre id="probe-log">Ready.</pre></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
+  ['convergence','autonomous','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+}));
+const techs=[
+ ['WebCrypto CSPRNG',()=>!!(crypto&&crypto.getRandomValues&&crypto.subtle),'Secure random bytes via browser OS-backed CSPRNG.'],
+ ['SHA-256 digest',async()=>{await crypto.subtle.digest('SHA-256',new Uint8Array([1]));return true},'Native WebCrypto digest operation.'],
+ ['HKDF-SHA-256',async()=>{const k=await crypto.subtle.importKey('raw',new Uint8Array(32),'HKDF',false,['deriveBits']);await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(16),info:new Uint8Array([1])},k,128);return true},'Domain-separated key derivation primitive.'],
+ ['AES-256-GCM',async()=>{await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);return true},'Authenticated encryption primitive.'],
+ ['Ed25519 signatures',async()=>{await crypto.subtle.generateKey({name:'Ed25519'},false,['sign','verify']);return true},'Browser support varies; probe only, graceful fallback.'],
+ ['Dedicated Web Worker',async()=>{const u=URL.createObjectURL(new Blob(['onmessage=()=>postMessage(1)'],{type:'text/javascript'}));try{const w=new Worker(u);w.terminate();return true}finally{URL.revokeObjectURL(u)}},'Off-main-thread execution capability.'],
+ ['IndexedDB',async()=>!!window.indexedDB,'Persistent browser database API.'],
+ ['Merkle audit primitive',async()=>{const a=await crypto.subtle.digest('SHA-256',new Uint8Array([0]));const b=await crypto.subtle.digest('SHA-256',new Uint8Array([1]));await crypto.subtle.digest('SHA-256',new Uint8Array([...new Uint8Array(a),...new Uint8Array(b)]));return true},'Hash-tree building primitive; audit records live in crypto lab.'],
+ ['BroadcastChannel',async()=>{if(!('BroadcastChannel'in window))return false;const c=new BroadcastChannel('stochastica-probe');c.close();return true},'Cross-module event transport.'],
+ ['Web Locks API',async()=>!!(navigator.locks&&navigator.locks.request),'Cross-tab mutual exclusion capability.'],
+ ['PerformanceObserver',async()=>!!window.PerformanceObserver,'Runtime long-task/latency telemetry API.'],
+ ['WebAssembly',async()=>!!window.WebAssembly&&WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0])),'Portable compiled compute runtime.'],
+ ['WebAssembly SIMD',async()=>{const b=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);return WebAssembly.validate(b)},'SIMD module validation probe; not a benchmark.'],
+ ['WebGPU adapter',async()=>{if(!navigator.gpu)return false;const a=await navigator.gpu.requestAdapter();return !!a},'Hardware-gated adapter probe; no device is claimed if absent.'],
+ ['AudioWorklet',async()=>!!(window.AudioContext&&AudioWorkletNode&&AudioContext.prototype.audioWorklet),'Low-latency audio processing capability.']
+];
+async function runProbes(){const grid=$('probe-grid');grid.innerHTML='';let pass=0,fail=0;const lines=[];
+ for(const [name,fn,desc] of techs){let ok=false,detail='';try{ok=!!(await fn());detail=ok?'available':'unavailable'}catch(e){detail=e.name+': '+e.message}
+  if(ok)pass++;else fail++;const d=document.createElement('div');d.className='tech';const b=document.createElement('b');b.textContent=name;const st=document.createElement('span');st.className='status '+(ok?'pass':'warn');st.textContent=ok?'AVAILABLE':'NOT AVAILABLE';const p=document.createElement('div');p.className='muted';p.textContent=desc;const q=document.createElement('small');q.textContent=detail;d.append(b,st,p,q);grid.append(d);lines.push((ok?'PASS ':'INFO ')+name+' — '+detail)}
+ $('probe-summary').textContent=pass+'/'+techs.length+' available · '+fail+' unavailable';$('probe-log').textContent=lines.join('\n');
+}
+$('run-probes').onclick=runProbes;runProbes();
+try{const bc=new BroadcastChannel('stochastica-suite');bc.onmessage=e=>{const p=$('probe-log');p.textContent+='\nEVENT '+JSON.stringify(e.data).slice(0,500)};}catch{}
+</script></body></html>

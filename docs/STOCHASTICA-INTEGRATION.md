@@ -1,0 +1,43 @@
+# STOCHASTICA-Ω v7 convergence integration
+
+## What was integrated
+
+- The uploaded Convergence v6 and Autonomous v6 HTML applications are preserved byte-for-byte under `stochastica/legacy/`.
+- A dedicated suite shell provides isolated iframe workspaces for each edition, a secure crypto lab, and a 15-item browser-runtime capability matrix.
+- Aesther's Control Center links to the suite and embeds it at `/stochastica/`.
+- The Aesther API serves only files resolved beneath the repository's `stochastica/` directory, with path-traversal rejection, no-store, nosniff, a restrictive same-origin CSP, and sensor/microphone permissions scoped to self.
+- A browser WebCrypto lab implements OS CSPRNG bytes, HKDF-SHA-256, non-exportable AES-256-GCM keys, AES-GCM authenticated round-trip, Ed25519 sign/verify where supported, dedicated-worker SHA-256, IndexedDB read/write, hash-chain and Merkle-root checks, and performance observation.
+
+## Fifteen technology additions
+
+1. Isolated browser module workspaces (iframe boundary).
+2. WebCrypto OS-backed CSPRNG.
+3. SHA-256 digest primitive.
+4. HKDF-SHA-256 key derivation.
+5. AES-256-GCM authenticated encryption.
+6. Ed25519 signing/verification (feature-gated by browser support).
+7. IndexedDB evidence persistence.
+8. Dedicated Web Worker digest execution.
+9. Hash-chain evidence records.
+10. Merkle root construction and verification.
+11. BroadcastChannel module event bus.
+12. Web Locks API capability probe.
+13. PerformanceObserver telemetry.
+14. WebAssembly and SIMD validation probes.
+15. WebGPU adapter and AudioWorklet capability probes.
+
+The runtime matrix reports browser API availability; it does not claim GPU compute, WASM acceleration, certification, or device support where only a capability probe is present.
+
+## Entropy and cryptographic safety
+
+The pasted Harvester v1 and sensor/timing paths in the legacy applications are not accepted as cryptographic entropy providers. Their estimates are not a validated SP 800-90B assessment. In particular, timing-derived bytes and environmental sensor samples have no defensible min-entropy credit without source-specific characterization and validated health-test procedures. The new crypto lab therefore sources cryptographic randomness only from `crypto.getRandomValues` and WebCrypto key generation. It deliberately does not mix unvalidated sensor values into key material or label them as credited entropy.
+
+The v1 code also contains a counter-overlap risk in its AES-CTR squeeze loop: encrypting 32 zero bytes consumes two AES counter blocks, but incrementing the stored counter by one for the next call reuses the second counter block. Its 1 MiB threshold resets the counter rather than performing a proven reseed. The v1 "SHA-3" path relies on browser WebCrypto SHA-3 support that is not broadly available and falls back to SHA-256, so the advertised SHA-3 sponge is not guaranteed. These defects are why that code is retained as an audit input rather than activated as a security source.
+
+## Operational boundaries
+
+- The two legacy applications remain isolated. Their internal models, stores, workers, and ledgers are not merged into one mutable state store; this avoids collisions and accidental state corruption between two distinct v6 codebases.
+- The new shell is an integration surface, not proof that all legacy buttons or hardware paths work on every browser.
+- Microphone, camera, motion, WebGPU, Ed25519, and AudioWorklet are hardware/browser/permission-gated.
+- The v6 HTML scripts pass Node syntax checking. Browser interaction and hardware-dependent paths require runtime testing on a secure-context deployment and target device.
+- No FIPS validation, NIST SP 800-90B certification, physical entropy certification, or 100% operational claim is made.
