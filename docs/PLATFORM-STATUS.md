@@ -28,6 +28,7 @@ This file reports repository evidence, not a declaration that every technology i
 - Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
 - Debian desktop ISO build and boot test are separate from Buildroot AetherOS.
 - KVM acceleration requires a compatible host and successful KVM runner evidence.
+- GPU worker supports an opt-in NVIDIA CUDA/cuDNN container with Docker device reservation; actual CUDA execution requires a compatible host driver and inference acceptance.
 - VFIO GPU passthrough requires a suitable GPU, IOMMU grouping, safe host configuration and guest driver validation.
 - PREEMPT_RT latency requires cyclictest/oslat evidence on target hardware; config presence is not a real-time guarantee.
 - TPM measured boot, Secure Boot, dm-verity, LUKS and transactional OS updates are not complete.

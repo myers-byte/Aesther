@@ -24,5 +24,6 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
         run: |
           docker compose config --quiet
+          docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
           docker build --tag aether-control-ci .
           docker compose build agent-orchestrator cpu-worker gpu-worker

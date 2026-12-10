@@ -10,7 +10,7 @@ The canonical 20-plane and 20-technology registries are implemented in src/aethe
 | AI runtime | Ollama CPU Compose profile with authenticated local prompt/status API; model and benchmark acceptance pending | Partial |
 | Agent orchestration | SQLite jobs, NATS JetStream dispatch to read-only agent/CPU/GPU workers, meta-agent observer | Partial |
 | CPU workers | Host telemetry, cgroup resource advisory, worker queue | Partial |
-| GPU workers | Capability preflight only | Hardware gate |
+| GPU workers | CPU fallback plus opt-in NVIDIA CUDA/cuDNN container and device reservation | Hardware gate |
 | Gaming | Gaming preflight and guarded VFIO launcher | Partial |
 | Storage | qcow2 create, offline snapshot and restore utility | Partial |
 | Network | QEMU user networking and optional NATS/Redis infrastructure | Partial |

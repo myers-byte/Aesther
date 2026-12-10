@@ -32,7 +32,7 @@ FEATURES = [
     ("Agent orchestrator", "partial", "NATS JetStream orchestrator runs in a restricted non-root container with a default-deny read-only tool policy; no LLM planner, MCP server, WASM tool sandbox or privileged executor."),
     ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
     ("CPU worker queue", "partial", "Bounded NATS JetStream worker executes SHA-256 and integer-sum tasks in a non-root read-only container; cgroup pinning, retry and dead-letter policy remain outstanding."),
-    ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference and CPU fallback; the base image ships CPU provider only, GPU drivers/providers and device mappings require host-specific configuration."),
+    ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference and CPU fallback; optional NVIDIA CUDA/cuDNN image and Docker device reservation are included, but real CUDA execution remains hardware-gated."),
     ("NATS JetStream", "partial", "Authenticated API publishes bounded agent/CPU/GPU tasks and reads recent persisted results; retry/dead-letter and authenticated multi-tenant policy remain outstanding."),
     ("Gaming mode", "partial", "Host preflight plus QEMU gaming-VM launcher with explicit VFIO/IOMMU checks; guest OS, Proton session and hardware passthrough still require deployment validation."),
     ("Microsoft 365 launchers", "partial", "Dashboard links to web applications; no installed PWAs or account integration."),

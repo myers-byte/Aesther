@@ -109,3 +109,7 @@ Set AETHER_OLLAMA_MODEL in .env, run make compose-ai, then run docker compose ex
 ## JetStream agent and worker execution
 
 Start the optional task planes with make compose-agents, make compose-workers or make compose-gpu-workers. The Agent Bus panel publishes bounded JSON tasks to NATS JetStream and displays recent persisted results. Agent tools are read-only; CPU tasks are bounded SHA-256/integer-sum operations; GPU tasks are provider probes or ONNX inference from the offline ai/models cache. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.
+
+### NVIDIA GPU worker
+
+The default GPU worker image uses ONNX Runtime CPU fallback. On a Linux host with a compatible NVIDIA driver and NVIDIA Container Toolkit, use make compose-gpu-nvidia to build and run the CUDA/cuDNN ONNX Runtime image with explicit GPU device reservation. Pull or place approved ONNX models under ai/models. This path is hardware-gated; the repository does not claim a GPU execution pass until a real GPU runner reports CUDAExecutionProvider and completes an inference test.
