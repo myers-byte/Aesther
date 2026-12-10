@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
 help:
 	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm compose-up compose-ai compose-workers compose-observability compose-down"
 install:
