@@ -57,3 +57,18 @@ The 15-item platform capability matrix remains capability-gated. In particular, 
 ## Runtime adapter verification
 
 The CI suite now executes the shared adapter in a Node VM harness in addition to syntax-checking it. The harness verifies the telemetry envelope and cadence, same-origin parent-only command acceptance, valid arm/disarm delivery, and rejection of cross-origin, non-parent, unknown-action, and malformed-ID messages. This is a protocol-level test; it does not replace end-to-end browser tests or target-device validation.
+
+
+## Four-gate closure work
+
+### Shared engine contract
+The shared adapter validates the telemetry payload before publishing, enforces same-origin parent-only commands, rejects duplicate command IDs, and returns an explicit command result to the operator shell. The shell verifies the sending iframe and origin before accepting the result and reports completion only after both engine frames acknowledge. This is coordinated control and telemetry; it does not fuse the engines' reservoir weights or raw sensor state.
+
+### HARVESTER v2 secure backend
+`stochastica/harvester-secure.js` supplies bounded byte requests using only `crypto.getRandomValues`, including correct chunking at the WebCrypto 65,536-byte per-call limit. It provides HKDF-SHA-256 key derivation to a non-exportable AES-256-GCM key. The secure crypto lab uses this provider. Sensor and timing data remain uncredited; this is not an SP 800-90B entropy estimator or a claim of physical entropy harvesting. The defective v1 counter/sponge implementation is not enabled.
+
+### Model registry
+`scripts/model_registry.py` now fails closed for deployment verification, validates local-only paths and approved formats, requires SHA-256, rejects symlinks/path traversal, and supports registering an already-present local artifact. CI's `--allow-empty` mode is explicitly policy-only. The repository currently has no registered model weights; therefore model deployment is still unverified and `all_verified` remains false until a real artifact is supplied and registered.
+
+### Browser validation
+CI installs Chromium and runs `tests/browser/stochastica-smoke.mjs` against a local HTTP deployment. The smoke test waits for live telemetry from both engines, issues arm/disarm and waits for their acknowledgements, then exercises the secure CSPRNG lab. This is real headless-browser execution, not a substitute for microphone/camera/motion testing on the Redmi Note 12 5G. Physical device validation remains an external gate.
