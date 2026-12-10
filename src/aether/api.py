@@ -2,6 +2,7 @@ import hmac
 import json
 import mimetypes
 import os
+import ssl
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,urlsplit
@@ -15,7 +16,7 @@ from .jobs import JobStore
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
-from .security import require_bind
+from .security import is_loopback,require_bind
 from .vm import VMManager,VMError
 from .workers import JobRunner
 
@@ -75,12 +76,13 @@ class Handler(BaseHTTPRequestHandler):
         if not expected:
             self.store.audit("anonymous","operator_actions_disabled","POST",{
                 "path":urlparse(self.path).path,
+                "method":self.command,
                 "reason":"AETHER_OPERATOR_TOKEN is not configured"})
             self.send_json(503,{"error":"operator actions are disabled; configure AETHER_OPERATOR_TOKEN"})
             return False
         scheme,separator,supplied=self.headers.get("Authorization","").partition(" ")
         if scheme.lower()!="bearer" or not separator or not hmac.compare_digest(supplied,expected):
-            self.store.audit("anonymous","operator_auth_failed","POST",{"path":urlparse(self.path).path})
+            self.store.audit("anonymous","operator_auth_failed",self.command,{"path":urlparse(self.path).path})
             self.send_json(401,{"error":"valid operator bearer token required"})
             return False
         return True
@@ -96,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
+        if not is_loopback(API_HOST) and (path.startswith("/api/") or path=="/metrics"):
+            if not self._authorized_operator(): return
 
         if path=="/stochastica" or path.startswith("/stochastica/"):
             root=(Path(__file__).resolve().parents[2]/"stochastica").resolve()
@@ -243,7 +247,13 @@ def main():
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
-    print("AETHER control plane at http://{0}:{1}".format(API_HOST,API_PORT),flush=True)
+    if not is_loopback(API_HOST):
+        tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version=ssl.TLSVersion.TLSv1_2
+        tls.load_cert_chain(os.environ["AETHER_TLS_CERT"],os.environ["AETHER_TLS_KEY"])
+        server.socket=tls.wrap_socket(server.socket,server_side=True)
+    scheme="http" if is_loopback(API_HOST) else "https"
+    print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
     finally:
         server.server_close()
