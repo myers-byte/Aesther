@@ -769,7 +769,7 @@ ready.then(()=>{L('v6 online · key '+kid+' · ledger '+SG.ledger.length+' recor
 StochasticaRuntime.attach({app:'autonomous',
  read:()=>{
   const sources={};for(const k of Object.keys(SRC))sources[k]=String(health(k)||'UNKNOWN');
-  return {armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errSig)||0,rate:Number(rateEma)||0,pool:Number(pool.n)||0,samples:Number(stN)||0,ledger:Number(SG.ledger.length)||0,perm:Number(curPerm)||0,scene:String(curScene||''),sources};
+  return {armed:!!armed,div:Number(div)||0,grip:Number(gripConf)||0,err:Number(errZ)||0,rate:Number(rateEma)||0,pool:Number(pool.n*8)||0,samples:Number(stN)||0,ledger:Number(SG.ledger.length)||0,perm:Number(curPerm)||0,scene:String(curScene||''),sources};
  },
  command:action=>setArm(action==='arm')
 });

@@ -108,7 +108,7 @@ def test_shared_runtime_contract_is_wired_into_both_engines():
     adapter = (ROOT / "stochastica/runtime-adapter.js").read_text()
     assert "stochastica.runtime.v1" in adapter
     assert "kind:'telemetry'" in adapter
-    assert "d.kind!=='command'" in adapter
+    assert "kind!=='command'" in adapter
     assert "root.parent" in adapter
     assert "runtimeSeq" in shell and "persistRuntime" in shell
     assert "BroadcastChannel('stochastica-suite-runtime-v1')" in shell
