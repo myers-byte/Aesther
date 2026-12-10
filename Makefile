@@ -2,7 +2,7 @@ SHELL := /bin/bash
 PYTHON ?= python3
 .PHONY: help install test api vm-disk vm-run vm-multiarch vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-ai compose-workers compose-observability compose-config compose-down clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm compose-up compose-ai compose-workers compose-observability compose-down"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-ai compose-workers compose-observability compose-config compose-down"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -13,6 +13,8 @@ vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
 	bash scripts/run-vm.sh
+vm-multiarch:
+	bash scripts/run-multiarch-vm.sh
 vm-snapshot-list:
 	bash scripts/vm-snapshot.sh list
 vm-snapshot-create:
@@ -33,6 +35,8 @@ gaming:
 	bash scripts/gaming-mode.sh
 gaming-vm:
 	bash scripts/gaming-vm.sh
+rt-bench:
+	sudo bash scripts/rt-hardware-test.sh
 compose-config:
 	docker compose config --quiet
 compose-up:
