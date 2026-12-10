@@ -27,6 +27,11 @@ if [[ "$GPU_MODE" == passthrough ]]; then
     [[ -e "$path" && -L "$path/iommu_group" ]] || { echo "No IOMMU group for $id" >&2; exit 2; }
     group="$(basename "$(readlink -f "$path/iommu_group")")"
     [[ -c "/dev/vfio/$group" ]] || { echo "VFIO group $group is not available; bind devices manually after reviewing the entire group" >&2; exit 2; }
+    for member in "/sys/kernel/iommu_groups/$group/devices/"*; do
+      [[ -e "$member" ]] || { echo "Empty IOMMU group $group" >&2; exit 2; }
+      driver="$(basename "$(readlink -f "$member/driver" 2>/dev/null || true)")"
+      [[ "$driver" == vfio-pci ]] || { echo "IOMMU group $group is not wholly bound to vfio-pci; refusing unsafe assignment" >&2; exit 2; }
+    done
     args+=(-device "vfio-pci,host=$id")
   done
 else
