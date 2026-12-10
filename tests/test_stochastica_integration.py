@@ -112,3 +112,13 @@ def test_shared_runtime_contract_is_wired_into_both_engines():
     assert "root.parent" in adapter
     assert "runtimeSeq" in shell and "persistRuntime" in shell
     assert "BroadcastChannel('stochastica-suite-runtime-v1')" in shell
+
+
+def test_external_harvester_provider_parses_and_runtime_contract_ack_is_wired():
+    import subprocess
+    result=subprocess.run(["node","--check",str(ROOT/"stochastica"/"harvester-secure.js")],text=True,capture_output=True)
+    assert result.returncode==0,result.stderr
+    adapter=(ROOT/"stochastica"/"runtime-adapter.js").read_text()
+    shell=(ROOT/"stochastica"/"index.html").read_text()
+    assert "command-result" in adapter and "command-result" in shell
+    assert "seen.has(d.id)" in adapter and "validSnapshot" in adapter
