@@ -4,6 +4,7 @@ import threading
 from aether.vm import VMManager
 
 def serve_qmp(path):
+    path.unlink(missing_ok=True)
     server=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
     server.bind(str(path)); server.listen(1)
     def run():
