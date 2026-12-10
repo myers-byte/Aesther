@@ -12,7 +12,7 @@ api:
 vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
-	scripts/run-vm.sh
+	bash scripts/run-vm.sh
 vm-snapshot-list:
 	bash scripts/vm-snapshot.sh list
 vm-snapshot-create:
@@ -22,7 +22,7 @@ vm-snapshot-restore:
 	@test -n "$(NAME)" || (echo 'Usage: make vm-snapshot-restore NAME=before-upgrade' >&2; exit 2)
 	bash scripts/vm-snapshot.sh restore "$(NAME)" "RESTORE:$(NAME)"
 host-check:
-	scripts/verify-platform.sh
+	bash scripts/verify-platform.sh
 os:
 	./os/build-os.sh
 meta:
@@ -30,9 +30,9 @@ meta:
 meta-once:
 	$(PYTHON) scripts/meta-agent.py --once
 gaming:
-	scripts/gaming-mode.sh
+	bash scripts/gaming-mode.sh
 gaming-vm:
-	scripts/gaming-vm.sh
+	bash scripts/gaming-vm.sh
 compose-config:
 	docker compose config --quiet
 compose-up:
