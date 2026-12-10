@@ -1,0 +1,21 @@
+name: Aether KVM hardware smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kvm:
+    # Register a dedicated Linux runner with the "kvm" label and usable /dev/kvm.
+    runs-on: [self-hosted, linux, kvm]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify KVM device access
+        run: |
+          test -c /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+      - name: Exercise KVM and QMP lifecycle
+        env:
+          AETHER_ACCEL: kvm
+        run: python3 scripts/qemu-tcg-smoke.py
