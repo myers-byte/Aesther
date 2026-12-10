@@ -16,15 +16,15 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Install Buildroot host dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bc cpio file rsync wget unzip libncurses-dev
+      - name: Install Buildroot and Linux kernel host dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio file flex libelf-dev libncurses-dev libssl-dev rsync wget unzip
       - name: Build AetherOS
         run: ./os/build-os.sh
       - name: Verify and checksum generated images
         run: |
           cd build/buildroot/output/images
           mapfile -d '' images < <(find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z)
-          ((${#images[@]} > 0))
+          (("${#images[@]}" > 0))
           sha256sum "${images[@]}" > SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Upload image artifacts
