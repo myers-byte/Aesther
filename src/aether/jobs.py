@@ -2,10 +2,26 @@ import json
 import sqlite3
 import time
 import uuid
+import os
 from pathlib import Path
 
 ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate", "gaming_preflight", "meta_observe", "os_build_request"}
 OPERATOR_REQUIRED = {"os_build_request"}
+
+def _bounded_limit(name, default, minimum, maximum):
+    try:
+        value = int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(value, maximum))
+
+
+MAX_ACTIVE_JOBS = _bounded_limit("AETHER_MAX_ACTIVE_JOBS", 1000, 1, 10000)
+MAX_AUDIT_EVENTS = _bounded_limit("AETHER_MAX_AUDIT_EVENTS", 10000, 100, 100000)
+
+
+class JobQueueFull(RuntimeError):
+    """Raised when the bounded operator job queue has no capacity."""
 
 
 class JobStore:
@@ -34,6 +50,7 @@ class JobStore:
 
     def db(self):
         connection = sqlite3.connect(self.path, timeout=10)
+        connection.execute("PRAGMA busy_timeout=10000")
         connection.row_factory = sqlite3.Row
         return connection
 
@@ -43,6 +60,11 @@ class JobStore:
                 "INSERT INTO audit_events(created,actor,event,subject,details) VALUES(?,?,?,?,?)",
                 (time.time(), str(actor), str(event), str(subject),
                  json.dumps(details or {}, sort_keys=True)),
+            )
+            connection.execute(
+                "DELETE FROM audit_events WHERE id NOT IN "
+                "(SELECT id FROM audit_events ORDER BY id DESC LIMIT ?)",
+                (MAX_AUDIT_EVENTS,),
             )
 
     def list_audit(self, limit=100):
@@ -67,6 +89,12 @@ class JobStore:
         status = "awaiting_operator" if kind in OPERATOR_REQUIRED else "queued"
         row = (uuid.uuid4().hex, kind, status, time.time())
         with self.db() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            active = connection.execute(
+                "SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running','awaiting_operator')"
+            ).fetchone()[0]
+            if active >= MAX_ACTIVE_JOBS:
+                raise JobQueueFull("job queue is full; retry after active work completes")
             connection.execute(
                 "INSERT INTO jobs(id,kind,status,created) VALUES(?,?,?,?)", row
             )
