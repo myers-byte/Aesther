@@ -76,3 +76,16 @@ CI installs Chromium and runs `tests/browser/stochastica-smoke.mjs` against a lo
 
 ### Vault hardening applied to both legacy engines
 Both preserved v6 interfaces now refuse to derive released keys or OTPs from the sensor/timing pools. Key material and OTP values are generated directly from WebCrypto's OS-backed CSPRNG with rejection sampling for unbiased six-digit OTPs. The raw key is not displayed or copied to the clipboard; only a short fingerprint is logged. Sensor-derived statistics remain available for research telemetry and gating diagnostics, but are not treated as cryptographic key entropy.
+
+
+## HARVESTER safe diagnostics and active engine forks
+
+The original `stochastica-v6.html` and `stochastica-omega-v6.html` artifacts remain preserved unchanged. The operator shell now loads separate v7-safe forks. In those active forks, sensor-derived entropy credit is forced to zero and the legacy key/OTP controls are disabled; cryptographic operations are routed to the isolated WebCrypto lab. This avoids presenting heuristic health/statistical output as credited entropy.
+
+`stochastica/harvester.html` adds an operator-facing source diagnostics panel for clock/touch telemetry and permission-gated microphone/motion signals. It reports heuristic repetition/adaptive-proportion alarms, routes audit digests through 32 SHA-256 diagnostic lanes, serializes audit-chain writes, verifies previous-hash linkage, and exports evidence JSON. The 32 lanes are not Fortuna pools, and the panel does not generate cryptographic output from sensor data. It explicitly reports zero sensor entropy credit, no SHA-3/SHAKE implementation, and no six-estimator SP 800-90B assessment.
+
+## Expanded runtime capability matrix
+
+The original 15 runtime checks remain and 15 additional browser capabilities are now probed, for 30 total: SharedArrayBuffer/Atomics, OffscreenCanvas readback, gzip compression round-trip, TransformStream, MessageChannel, OPFS write/read/delete, storage quota, persisted-storage status, WebCodecs audio/video configuration, WebNN, WebTransport, scheduler.postTask, transferable worker buffers, WebRTC API presence, and File System Access API presence. These are live browser capability checks or small local smoke tests, not 15 newly deployed independent subsystems. Unsupported APIs are reported as unavailable rather than simulated.
+
+The Chromium smoke test now additionally exercises the fingerprint-only seed display, HARVESTER audit sealing and verification, and completion of the 30-entry capability probe run. The CI workflow syntax-checks the new active HTML modules. Browser E2E and CI results are recorded by the workflow run associated with the PR head; no target-device claim is inferred from headless Chromium.
