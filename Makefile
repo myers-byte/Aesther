@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: test api vm-disk vm-run preflight verify clean
+.PHONY: test api vm-disk vm-run preflight verify sbom clean
 test:
 	$(PYTHON) -m pytest -q
 api:
@@ -12,6 +12,8 @@ vm-run:
 	AETHER_ACCEL=$(if $(ACCEL),$(ACCEL),auto) scripts/run-vm.sh
 preflight:
 	bash scripts/aether-preflight.sh
+sbom:
+	bash scripts/supply-chain-audit.sh
 verify:
 	$(PYTHON) -m compileall -q src tests
 	bash -n scripts/*.sh os/build-os.sh

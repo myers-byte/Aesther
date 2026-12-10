@@ -44,7 +44,7 @@ label{display:grid;gap:5px;color:#b9c7dd;font-size:13px}.fields{display:flex;fle
 <section class="card"><h2>Background jobs</h2><div class="controls">
 <select id="kind"><option>host_snapshot</option><option>vm_preflight</option><option>capacity_estimate</option></select>
 <button onclick="queueJob()">Queue read-only job</button></div><pre id="jobs">—</pre></section>
-<section class="card"><h2>Implementation boundaries</h2><pre id="caps">—</pre><p class="muted">Loopback-only development API. Do not expose to untrusted networks.</p></section>
+<section class="card"><h2>Meta-control assessment</h2><div class="controls"><button class="secondary" onclick="fetch('/api/meta/assessment').then(r=>r.json()).then(d=>meta.textContent=JSON.stringify(d,null,2)).catch(e=>meta.textContent=e)">Run observe / analyse / simulate</button><button class="secondary" onclick="fetch('/api/audit').then(r=>r.json()).then(d=>audit.textContent=JSON.stringify(d.events,null,2)).catch(e=>audit.textContent=e)">View audit trail</button></div><pre id="meta">Not yet assessed</pre><pre id="audit">Audit log not loaded</pre></section><section class="card"><h2>Implementation boundaries</h2><pre id="caps">—</pre><p class="muted">Loopback-only development API. Do not expose to untrusted networks.</p></section>
 </main><script>
 const $=id=>document.getElementById(id),val=id=>$(id).value,num=id=>Number($(id).value);
 async function request(path,body){const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const d=await r.json();if(!r.ok)throw new Error(d.error||r.statusText);return d}
