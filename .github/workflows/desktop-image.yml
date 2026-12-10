@@ -20,8 +20,19 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Install live image tooling
-        run: sudo apt-get update && sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso
+      - name: Install live image and BIOS bootloader tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common cpio
+          # Ubuntu's live-build helper expects these legacy /root/isolinux paths;
+          # point them at the current packaged BIOS bootloader assets.
+          sudo mkdir -p /root/isolinux
+          sudo ln -sf /usr/lib/ISOLINUX/isolinux.bin /root/isolinux/isolinux.bin
+          for module in vesamenu.c32 ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+            sudo ln -sf "/usr/lib/syslinux/modules/bios/$module" "/root/isolinux/$module"
+          done
+          test -s /root/isolinux/isolinux.bin
+          test -s /root/isolinux/vesamenu.c32
       - name: Build desktop ISO
         run: sudo bash os/debian-live/build.sh
       - name: Verify image checksum
