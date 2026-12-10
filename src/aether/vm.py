@@ -14,6 +14,14 @@ class VMManager:
     def _write(self,state):
         path,_=self._paths("default"); tmp=path.with_suffix(".tmp")
         tmp.write_text(json.dumps(state,indent=2)+"\n"); os.replace(tmp,path)
+    def _proc_start_ticks(self,pid):
+        try:
+            raw=Path("/proc/{0}/stat".format(pid)).read_text()
+            fields=raw[raw.rfind(")")+2:].split()
+            return fields[19], fields[0]
+        except (OSError,IndexError):
+            return None,None
+
     def _read(self):
         path,_=self._paths("default")
         if not path.exists(): return {"id":"default","status":"stopped","pid":None,"disk":str(self.disk)}
@@ -21,9 +29,15 @@ class VMManager:
         except (OSError,json.JSONDecodeError): raise VMError("VM state file is unreadable")
         pid=state.get("pid")
         if pid:
-            try: os.kill(int(pid),0); state["status"]="paused" if state.get("paused") else "running"
-            except ProcessLookupError: state.update(status="stopped",pid=None,paused=False); self._write(state)
-            except PermissionError: state["status"]="unknown"
+            ticks,proc_state=self._proc_start_ticks(pid)
+            if ticks is None or (state.get("proc_start_ticks") and ticks!=state["proc_start_ticks"]) or proc_state=="Z":
+                try: os.waitpid(int(pid),os.WNOHANG)
+                except (ChildProcessError,ProcessLookupError): pass
+                state.update(status="stopped",pid=None,paused=False); self._write(state)
+            else:
+                try: os.kill(int(pid),0); state["status"]="paused" if state.get("paused") else "running"
+                except ProcessLookupError: state.update(status="stopped",pid=None,paused=False); self._write(state)
+                except PermissionError: state["status"]="unknown"
         return state
     def status(self): return self._read()
     def preflight(self):
@@ -59,12 +73,16 @@ class VMManager:
         finally: log.close()
         time.sleep(.25)
         if proc.poll() is not None: raise VMError("QEMU exited during startup; inspect VM log")
-        state={"id":"default","status":"running","pid":proc.pid,"paused":False,"accelerator":selected,
+        ticks,_=self._proc_start_ticks(proc.pid)
+        if ticks is None:
+            proc.terminate()
+            raise VMError("Cannot verify QEMU process identity through procfs")
+        state={"id":"default","status":"running","pid":proc.pid,"proc_start_ticks":ticks,"paused":False,"accelerator":selected,
         "memory_mib":memory_mib,"cpus":cpus,"disk":str(self.disk),"started_at":time.time()}
         self._write(state); return state
     def _signal(self,sig):
         state=self._read(); pid=state.get("pid")
-        if not pid or state.get("status")=="stopped": raise VMError("VM is not running")
+        if not pid or state.get("status") not in ("running","paused"): raise VMError("VM is not running or process identity cannot be verified")
         try: os.kill(int(pid),sig)
         except ProcessLookupError: raise VMError("VM process has exited")
         state["paused"]=sig==signal.SIGSTOP; state["status"]="paused" if state["paused"] else "running"
@@ -74,12 +92,17 @@ class VMManager:
     def stop(self):
         state=self._read(); pid=state.get("pid")
         if not pid or state.get("status")=="stopped": return {"id":"default","status":"stopped","pid":None}
+        if state.get("status") not in ("running","paused"): raise VMError("Refusing to signal an unverified VM process")
         try: os.kill(int(pid),signal.SIGTERM)
         except ProcessLookupError: pass
         deadline=time.time()+8
         while time.time()<deadline:
-            try: os.kill(int(pid),0)
-            except ProcessLookupError: break
+            try:
+                waited,_=os.waitpid(int(pid),os.WNOHANG)
+                if waited==int(pid): break
+            except (ChildProcessError,ProcessLookupError):
+                try: os.kill(int(pid),0)
+                except ProcessLookupError: break
             time.sleep(.1)
         else:
             try: os.kill(int(pid),signal.SIGKILL)

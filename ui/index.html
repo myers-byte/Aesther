@@ -27,14 +27,14 @@ label{display:grid;gap:5px;color:#b9c7dd;font-size:13px}.fields{display:flex;fle
 <label>Memory MiB<input id="memory" type="number" min="512" max="65536" value="2048"></label>
 <label>CPU cores<input id="cpus" type="number" min="1" max="64" value="2"></label>
 <label>Accelerator<select id="accelerator"><option value="auto">Auto (KVM if available)</option><option value="kvm">KVM</option><option value="tcg">TCG</option></select></label>
-<label>Disk size GiB<input id="size" type="number" min="4" max="512" value="16"></label>
+<label>Disk size GiB<input id="size" type="number" min="4" max="512" value="16"></label><label>Snapshot name<input id="snapname" maxlength="48" value="checkpoint"></label>
 </div>
 <div class="controls">
 <button onclick="action('/api/vm/disk',{size_gib:num('size')})">Create disk</button>
 <button onclick="action('/api/vm/start',{memory_mib:num('memory'),cpus:num('cpus'),accelerator:val('accelerator')})">Start VM</button>
 <button class="secondary" onclick="action('/api/vm/pause',{})">Pause</button>
 <button class="secondary" onclick="action('/api/vm/resume',{})">Resume</button>
-<button class="danger" onclick="action('/api/vm/stop',{})">Stop</button>
+<button class="secondary" onclick="action('/api/vm/snapshot',{name:val('snapname')})">Create offline snapshot</button><button class="danger" onclick="action('/api/vm/stop',{})">Stop</button>
 </div>
 <p class="muted">Creating a blank disk does not install an operating system. Start requires QEMU and a bootable disk to reach a usable guest.</p></section>
 <section class="grid">
