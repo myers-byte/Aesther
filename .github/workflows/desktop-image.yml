@@ -25,20 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common cpio
-          sudo mkdir -p /root/isolinux
-          ISO_BIN="$(dpkg -L isolinux | grep -E '/isolinux[.]bin$' | head -n 1)"
-          VESA_MENU="$(dpkg -L syslinux-common | grep -F '/modules/bios/vesamenu.c32' | head -n 1)"
-          printf 'ISOLINUX binary: %s\nVESAMENU module: %s\n' "$ISO_BIN" "$VESA_MENU"
-          test -n "$ISO_BIN" && test -s "$ISO_BIN"
-          test -n "$VESA_MENU" && test -s "$VESA_MENU"
-          sudo ln -sf "$ISO_BIN" /root/isolinux/isolinux.bin
-          sudo ln -sf "$VESA_MENU" /root/isolinux/vesamenu.c32
-          for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-            MODULE_PATH="$(dpkg -L syslinux-common | grep -F "/modules/bios/$module" | head -n 1)"
-            if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-              sudo ln -sf "$MODULE_PATH" "/root/isolinux/$module"
-            fi
-          done
+          sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common cpio
       - name: Build desktop ISO
         run: sudo bash os/debian-live/build.sh
       - name: Verify image checksum
