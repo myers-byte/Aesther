@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "allowed_tools": ["host_status", "memory_snapshot", "sha256_text"],
+  "privileged_tools": ["vm_start", "os_install", "host_tune", "vfio_bind", "kernel_update"],
+  "default": "deny",
+  "shell_execution": false,
+  "human_approval_required_for_privileged": true
+}
