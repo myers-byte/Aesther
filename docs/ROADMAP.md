@@ -1,10 +1,18 @@
 # Roadmap
 
-1. Authenticated API, authorization, audit trail and VM lifecycle state machine.
-2. Complete AetherOS Buildroot image, systemd, graphical desktop and boot tests.
-3. QMP/libvirt supervision, cloud-init, snapshots, virtio-fs, network isolation and per-VM cgroups.
-4. PREEMPT_RT integration with measured cyclictest acceptance; no hard-real-time claims without target measurements.
-5. VFIO/IOMMU and GPU worker support only where hardware supports it.
-6. Local inference runtimes, signed model registry, sandboxed agents and human approval gates.
-7. Prometheus/OpenTelemetry, backup/restore, signed updates, SBOM and reproducible provenance.
-8. ARM64 and RISC-V after architecture-specific build and boot validation.
+## Delivered in integration/aether-vm-omega3-platform
+- QEMU KVM/TCG selection, portable TCG CI smoke and QMP lifecycle controls.
+- Buildroot x86_64 systemd/PREEMPT_RT configuration work.
+- GPU/VFIO read-only preflight, gaming/AI/worker/agent launch checks.
+- Read-only meta observation, eBPF example, benchmark and SBOM workflows.
+- Architecture, security, acceptance and runbook documentation.
+
+## Remaining implementation gates
+1. Run and verify the complete Buildroot image build and boot it under QEMU.
+2. Implement authenticated API, authorization, audit trail and a durable VM lifecycle state machine.
+3. Complete desktop/UI session, browser/app launcher and remote console.
+4. Add virtio-fs, cloud-init, network isolation, cgroups and recovery/backup automation.
+5. Measure PREEMPT_RT latency on the target bare-metal hardware; do not claim hard real-time without evidence.
+6. Implement real local inference services, signed model registry, sandboxed agent execution and human approval gates.
+7. Complete Prometheus/OpenTelemetry, signed updates, TPM/Secure Boot/dm-verity/LUKS verification.
+8. Add validated ARM64 and RISC-V builds, digital-twin snapshot replay and GPU runtime-specific CI.
