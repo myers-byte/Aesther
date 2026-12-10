@@ -359,4 +359,3 @@ class VMManager:
             if dest.exists() and not sidecar.exists(): dest.unlink(missing_ok=True)
             raise
         return {"snapshot":name,"path":str(dest),"sha256":digest,"created":True}
-

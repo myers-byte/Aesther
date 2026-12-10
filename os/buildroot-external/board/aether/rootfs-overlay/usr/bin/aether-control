@@ -3,6 +3,7 @@ set -eu
 mkdir -p /var/lib/aether/build /var/lib/aether/vms
 export PYTHONPATH=/usr/lib/aether
 export AETHER_UI_FILE=/usr/share/aether/index.html
+export AETHER_STOCHASTICA_DIR=/usr/share/aether/stochastica
 export AETHER_DATA_DIR=/var/lib/aether
 export AETHER_BUILD_DIR=/var/lib/aether/build
 export AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2

@@ -1,11 +1,32 @@
 import json
+import os
 import sqlite3
 import time
 import uuid
 from pathlib import Path
 
-ALLOWED = {"host_snapshot", "vm_preflight", "capacity_estimate", "gaming_preflight", "meta_observe", "os_build_request"}
+ALLOWED = {
+    "host_snapshot", "vm_preflight", "capacity_estimate",
+    "gaming_preflight", "meta_observe", "os_build_request",
+}
 OPERATOR_REQUIRED = {"os_build_request"}
+
+
+def _bounded_limit(name, default, minimum, maximum):
+    try:
+        value = int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, min(value, maximum))
+
+
+MAX_ACTIVE_JOBS = _bounded_limit("AETHER_MAX_ACTIVE_JOBS", 1000, 1, 10000)
+MAX_AUDIT_EVENTS = _bounded_limit("AETHER_MAX_AUDIT_EVENTS", 10000, 100, 100000)
+MAX_TERMINAL_JOBS = _bounded_limit("AETHER_MAX_TERMINAL_JOBS", 5000, 100, 100000)
+
+
+class JobQueueFull(RuntimeError):
+    """Raised when the bounded operator job queue has no capacity."""
 
 
 class JobStore:
@@ -13,6 +34,8 @@ class JobStore:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = str(path)
         with self.db() as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=NORMAL")
             connection.execute("""CREATE TABLE IF NOT EXISTS jobs(
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
                 created REAL NOT NULL
@@ -34,6 +57,7 @@ class JobStore:
 
     def db(self):
         connection = sqlite3.connect(self.path, timeout=10)
+        connection.execute("PRAGMA busy_timeout=10000")
         connection.row_factory = sqlite3.Row
         return connection
 
@@ -44,11 +68,16 @@ class JobStore:
                 (time.time(), str(actor), str(event), str(subject),
                  json.dumps(details or {}, sort_keys=True)),
             )
+            connection.execute(
+                "DELETE FROM audit_events WHERE id NOT IN "
+                "(SELECT id FROM audit_events ORDER BY id DESC LIMIT ?)",
+                (MAX_AUDIT_EVENTS,),
+            )
 
     def list_audit(self, limit=100):
         with self.db() as connection:
             rows = connection.execute(
-                "SELECT * FROM audit_events ORDER BY created DESC LIMIT ?",
+                "SELECT * FROM audit_events ORDER BY id DESC LIMIT ?",
                 (max(1, min(int(limit), 500)),),
             ).fetchall()
         events = []
@@ -67,6 +96,12 @@ class JobStore:
         status = "awaiting_operator" if kind in OPERATOR_REQUIRED else "queued"
         row = (uuid.uuid4().hex, kind, status, time.time())
         with self.db() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            active = connection.execute(
+                "SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running','awaiting_operator')"
+            ).fetchone()[0]
+            if active >= MAX_ACTIVE_JOBS:
+                raise JobQueueFull("job queue is full; retry after active work completes")
             connection.execute(
                 "INSERT INTO jobs(id,kind,status,created) VALUES(?,?,?,?)", row
             )
@@ -79,7 +114,7 @@ class JobStore:
             row = connection.execute("""SELECT id,kind FROM jobs
                 WHERE status='queued' AND kind IN
                 ('host_snapshot','vm_preflight','capacity_estimate','gaming_preflight','meta_observe')
-                ORDER BY created LIMIT 1""").fetchone()
+                ORDER BY created,id LIMIT 1""").fetchone()
             if row is None:
                 return None
             now = time.time()
@@ -90,22 +125,32 @@ class JobStore:
                 return None
             return {"id": row["id"], "kind": row["kind"]}
 
+    def _prune_terminal_jobs(self, connection):
+        connection.execute(
+            "DELETE FROM jobs WHERE status IN ('completed','failed') AND id NOT IN "
+            "(SELECT id FROM jobs WHERE status IN ('completed','failed') "
+            "ORDER BY created DESC,id DESC LIMIT ?)",
+            (MAX_TERMINAL_JOBS,),
+        )
+
     def complete(self, job_id, result):
         with self.db() as connection:
             connection.execute("""UPDATE jobs SET status='completed',finished=?,
                 result=?,error=NULL WHERE id=? AND status='running'""",
                 (time.time(), json.dumps(result, sort_keys=True), job_id))
+            self._prune_terminal_jobs(connection)
 
     def fail(self, job_id, error):
         with self.db() as connection:
             connection.execute("""UPDATE jobs SET status='failed',finished=?,error=?
                 WHERE id=? AND status='running'""",
                 (time.time(), str(error)[:2000], job_id))
+            self._prune_terminal_jobs(connection)
 
     def list(self):
         with self.db() as connection:
             rows = connection.execute(
-                "SELECT * FROM jobs ORDER BY created DESC LIMIT 100"
+                "SELECT * FROM jobs ORDER BY created DESC,id DESC LIMIT 100"
             ).fetchall()
         items = []
         for row in rows:

@@ -10,9 +10,9 @@ from urllib.parse import urlparse,urlsplit
 from .ai import OllamaClient,AIError
 from .architecture import registry
 from .coverage import coverage
-from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,MAX_BODY_BYTES
+from .config import API_HOST,API_PORT,DB_PATH,DATA_DIR,UI_FILE,STOCHASTICA_DIR,MAX_BODY_BYTES
 from .host import snapshot
-from .jobs import JobStore
+from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
@@ -102,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized_operator(): return
 
         if path=="/stochastica" or path.startswith("/stochastica/"):
-            root=(Path(__file__).resolve().parents[2]/"stochastica").resolve()
+            root=STOCHASTICA_DIR.resolve()
             relative=path[len("/stochastica"):].lstrip("/") or "index.html"
             target=(root/relative).resolve()
             if target!=root and root not in target.parents:
@@ -223,6 +223,8 @@ class Handler(BaseHTTPRequestHandler):
             self.store.audit("authenticated_operator","vm_action" if path.startswith("/api/vm/") else "bus_task_published",path,{"result":result})
             status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 202 if path.startswith("/api/bus/") else 200
             return self.send_json(status,result)
+        except JobQueueFull as error:
+            return self.send_json(429,{"error":str(error)})
         except BusError as error:
             self.store.audit("authenticated_operator","bus_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status,{"error":str(error)})
@@ -247,12 +249,13 @@ def main():
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
-    if not is_loopback(API_HOST):
+    container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
+    if not is_loopback(API_HOST) and not container_loopback:
         tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version=ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(os.environ["AETHER_TLS_CERT"],os.environ["AETHER_TLS_KEY"])
         server.socket=tls.wrap_socket(server.socket,server_side=True)
-    scheme="http" if is_loopback(API_HOST) else "https"
+    scheme="http" if is_loopback(API_HOST) or container_loopback else "https"
     print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
     finally:

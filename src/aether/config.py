@@ -7,6 +7,7 @@ BUILD_DIR=Path(os.environ.get("AETHER_BUILD_DIR",ROOT/"build")).resolve()
 VM_DIR=DATA_DIR/"vms"
 DEFAULT_DISK=Path(os.environ.get("AETHER_DISK",BUILD_DIR/"aether-guest.qcow2")).resolve()
 UI_FILE=Path(os.environ.get("AETHER_UI_FILE",ROOT/"ui"/"index.html")).resolve()
+STOCHASTICA_DIR=Path(os.environ.get("AETHER_STOCHASTICA_DIR",ROOT/"stochastica")).resolve()
 API_HOST=os.environ.get("AETHER_API_HOST",os.environ.get("AETHER_HOST","127.0.0.1"))
 API_PORT=int(os.environ.get("AETHER_API_PORT",os.environ.get("AETHER_PORT","8787")))
 MAX_BODY_BYTES=16384

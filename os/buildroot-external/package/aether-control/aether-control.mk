@@ -6,6 +6,7 @@ define AETHER_CONTROL_INSTALL_TARGET_CMDS
 	$(INSTALL) -d $(TARGET_DIR)/usr/lib/aether
 	cp -a $(AETHER_CONTROL_SITE)/../../src/aether $(TARGET_DIR)/usr/lib/aether/
 	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/../../ui/index.html $(TARGET_DIR)/usr/share/aether/index.html
+	cp -a $(AETHER_CONTROL_SITE)/../../stochastica $(TARGET_DIR)/usr/share/aether/
 	$(INSTALL) -D -m 0755 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/usr/bin/aether-control $(TARGET_DIR)/usr/bin/aether-control
 	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service $(TARGET_DIR)/etc/systemd/system/aether-control.service
 	$(INSTALL) -d $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants
