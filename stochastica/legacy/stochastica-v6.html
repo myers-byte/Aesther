@@ -74,7 +74,7 @@ pre{background:var(--cv);border:1px solid var(--brd);border-radius:6px;padding:6
 <div class="card"><h2>Sentinel and classifiers</h2><p class="hint">Hold each pose for 3 s while it records. Baseline needs ~6 s of running data.</p>
 <div class="row"><button class="act q" id="bBase">Record baseline</button><button class="act q" id="bArm" aria-pressed="false">Arm sentinel</button><button class="act q" id="bGripOwn">Grip: in hand</button><button class="act q" id="bGripTab">Grip: on table</button><button class="act q" id="bScA">Scene A</button><button class="act q" id="bScB">Scene B</button></div></div>
 <div class="card"><h2>Vault</h2><p class="hint">Gated release checks the evidence policy. Only a SHA-256 fingerprint of released material is sealed to the ledger.</p>
-<select id="keyMode"><option value="hybrid">Hybrid: pool ⊕ OS CSPRNG via SHA-256</option><option value="pure">Pure: pool only (needs 256 credited bits)</option></select>
+<select id="keyMode" disabled><option value="os">OS CSPRNG only · sensor data never used as key entropy</option></select>
 <div class="row"><button class="act" id="bKeyG">Release gated key</button><button class="act q" id="bKey">Release key</button><button class="act q" id="bOtp">6-digit OTP</button></div><pre id="vaultOut">—</pre></div>
 <div class="card"><h2>System log</h2><pre id="sysLog"></pre></div>
 </section>
@@ -1083,12 +1083,12 @@ $('chReplay').onclick = () => { chaos.replay = now() + 4000; chaos.ctr = 0; SRC.
 function gateCheck() { const P = LED.policy; const g = [[`grip ${gripConf.toFixed(2)} ≥ ${P.grip}`, grip.trained && gripConf >= P.grip], [`divergence ${div.toFixed(2)} ≤ ${P.div}`, div <= P.div], [`credited ${credited} ≥ ${P.pool}`, credited >= P.pool], [`scene ${curScene || '—'} ∈ ${P.scene}`, P.scene === '*' || curScene === P.scene]]; return { ok: g.every(x => x[1]), g }; }
 async function releaseKey(gated) { await LED.ready; const gc = gateCheck(), rat = gc.g.map(x => (x[1] ? '✓ ' : '✗ ') + x[0]).join('  ');
   if (gated && !gc.ok) { logTo('vaultOut', 'REFUSED  ' + rat); seal('REFUSE', rat); buzz(60); return; }
-  let key; const mode = $('keyMode').value;
-  if (mode === 'pure') { if (now() - lastPhys > 30000) { logTo('vaultOut', 'refused: no physical source live (entropy guard)'); return; } key = drain(256); if (!key) { logTo('vaultOut', 'need 256 credited bits; have ' + credited); return; } }
-  else { const p = drain(256) || new Uint8Array(32), os = crypto.getRandomValues(new Uint8Array(32)); key = await C.sha256(C.cat(p, os)); if (p.every(v => v === 0)) logTo('vaultOut', 'pool short: hybrid key is OS-CSPRNG only'); }
-  const fp = C.hex(await C.sha256(key)).slice(0, 16); logTo('vaultOut', `${mode.toUpperCase()} key ${C.hex(key)}  (fingerprint ${fp})${gated ? '  ' + rat : ''}`); seal('KEY-' + mode.toUpperCase(), 'fp:' + fp); }
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  const fp = C.hex(await C.sha256(key)).slice(0, 16); key.fill(0);
+  logTo('vaultOut', `OS-CSPRNG key released · raw key not displayed · fingerprint ${fp}${gated ? '  ' + rat : ''}`);
+  seal('KEY-OS-CSPRNG', 'fp:' + fp); }
 $('bKeyG').onclick = () => releaseKey(true); $('bKey').onclick = () => releaseKey(false);
-$('bOtp').onclick = () => { for (let tries = 0; tries < 8; tries++) { const p = drain(24); if (!p) { logTo('vaultOut', 'OTP needs 24 credited bits'); return; } const v = p[0] << 16 | p[1] << 8 | p[2]; if (v < 16000000) { logTo('vaultOut', 'OTP ' + String(v % 1000000).padStart(6, '0')); seal('OTP', '**'); return; } } };
+$('bOtp').onclick = () => { const limit = Math.floor(4294967296 / 1000000) * 1000000; for (let tries = 0; tries < 8; tries++) { const p = crypto.getRandomValues(new Uint32Array(1))[0]; if (p < limit) { logTo('vaultOut', 'OS-CSPRNG OTP ' + String(p % 1000000).padStart(6, '0')); seal('OTP', 'issued'); return; } } logTo('vaultOut', 'OTP generation retry required'); };
 
 /* ================= EVIDENCE ================= */
 $('bPol').onclick = () => { try { const p = JSON.parse($('pol').value); if (typeof p.grip !== 'number' || typeof p.div !== 'number' || typeof p.pool !== 'number' || typeof p.scene !== 'string') throw 0; LED.policy = p; persist(); seal('POLICY', JSON.stringify(p)); LG('policy committed'); } catch (e) { LG('policy rejected: needs numeric grip, div, pool and a string scene'); } };
