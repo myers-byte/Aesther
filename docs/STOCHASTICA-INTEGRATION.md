@@ -74,8 +74,8 @@ The shared adapter validates the telemetry payload before publishing, enforces s
 CI installs Chromium and runs `tests/browser/stochastica-smoke.mjs` against a local HTTP deployment. The smoke test waits for live telemetry from both engines, issues arm/disarm and waits for their acknowledgements, then exercises the secure CSPRNG lab. This is real headless-browser execution, not a substitute for microphone/camera/motion testing on the Redmi Note 12 5G. Physical device validation remains an external gate.
 
 
-### Vault hardening applied to both legacy engines
-Both preserved v6 interfaces now refuse to derive released keys or OTPs from the sensor/timing pools. Key material and OTP values are generated directly from WebCrypto's OS-backed CSPRNG with rejection sampling for unbiased six-digit OTPs. The raw key is not displayed or copied to the clipboard; only a short fingerprint is logged. Sensor-derived statistics remain available for research telemetry and gating diagnostics, but are not treated as cryptographic key entropy.
+### Legacy vault disposition
+The original v6 sources contain legacy key/OTP paths that are not suitable for cryptographic use: sensor-derived pool credit is not established by a validated source assessment, and key-display behavior is not appropriate for a production secure vault. The original files are preserved for audit and comparison, not activated as the secure vault. The active v7-safe forks disable those legacy key/OTP controls. Use the isolated WebCrypto lab for OS-CSPRNG-backed operations; its seed display is fingerprint-only and its seed buffer is zeroized after HKDF derivation.
 
 
 ## HARVESTER safe diagnostics and active engine forks
