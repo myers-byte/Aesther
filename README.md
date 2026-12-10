@@ -25,6 +25,7 @@ cp .env.example .env
 make compose-up
 make compose-agents
 make compose-workers
+make compose-gpu-workers
 make compose-ai
 make compose-observability
 ```
@@ -79,8 +80,7 @@ implemented, partial, hardware-gated and not-implemented features.
 
 ## Remaining implementation boundaries
 
-Not yet complete: GPU inference/worker execution, CUDA/ROCm/Vulkan runtime
-selection, Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU, production LLM agent
+Not yet complete: vendor GPU runtime/device integration for CUDA/ROCm/Vulkan/OpenVINO providers, Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU, production LLM agent
 planning and WASM tool sandboxing, retry/dead-letter worker queues, transactional
 OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
 verification, production telemetry dashboards and log pipelines, native
