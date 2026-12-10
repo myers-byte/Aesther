@@ -52,3 +52,8 @@ The shared control plane can issue explicit arm/disarm commands to both engines;
 This is an integration boundary, not a destructive merge of the two distinct reservoir algorithms. It avoids duplicating either engine's core computation and keeps telemetry/control asynchronous. The one-second reporting interval adds bounded messaging and journal overhead; the IndexedDB journal retains at most 512 recent summaries. It is not a proof of zero latency. The engine-specific wiring delegates to one shared adapter implementation to avoid duplicated bridge logic. Sensor access, cryptographic keys, and full model-state synchronization are intentionally not shared. The runtime UI reports only engine summaries and does not claim hardware validation.
 
 The 15-item platform capability matrix remains capability-gated. In particular, WebGPU, Ed25519, AudioWorklet, Web Locks, and SIMD availability depends on the browser/runtime. A capability probe is not proof of acceleration, certification, or production readiness.
+
+
+## Runtime adapter verification
+
+The CI suite now executes the shared adapter in a Node VM harness in addition to syntax-checking it. The harness verifies the telemetry envelope and cadence, same-origin parent-only command acceptance, valid arm/disarm delivery, and rejection of cross-origin, non-parent, unknown-action, and malformed-ID messages. This is a protocol-level test; it does not replace end-to-end browser tests or target-device validation.
