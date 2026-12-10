@@ -10,6 +10,10 @@ try {
  browser=await chromium.launch({headless:true});const page=await browser.newPage();
  await page.goto('http://127.0.0.1:8765/stochastica/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#rt-convergence')?.textContent.includes('LIVE')&&document.querySelector('#rt-autonomous')?.textContent.includes('LIVE'),null,{timeout:30000});
+ const conv=page.frameLocator('iframe[title="STOCHASTICA Convergence v7-safe"]');
+ const auto=page.frameLocator('iframe[title="STOCHASTICA Autonomous v7-safe"]');
+ if(!(await conv.locator('#bKeyG').isDisabled())||!(await conv.locator('#bOtp').isDisabled()))throw new Error('Convergence legacy vault controls are not disabled');
+ if(!(await auto.locator('#bKeyG').isDisabled())||!(await auto.locator('#bOtp').isDisabled()))throw new Error('Autonomous legacy vault controls are not disabled');
  await page.locator('#rt-arm').click();
  await page.waitForFunction(()=>document.querySelector('#rt-control-status')?.textContent.includes('Command acknowledged'),null,{timeout:10000});
  await page.locator('#rt-disarm').click();
