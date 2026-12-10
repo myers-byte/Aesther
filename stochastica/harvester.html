@@ -21,7 +21,7 @@
 <tr><td>SHA-3 / SHAKE</td><td class="amber">Not provided by standard WebCrypto; no SHA-256 substitution</td></tr>
 <tr><td>Fortuna 32-pool generator / exponential reseed</td><td class="amber">Not implemented; diagnostic lanes are not Fortuna pools</td></tr>
 <tr><td>AES-256-CTR from physical pool</td><td class="amber">Disabled; no sensor-derived DRBG output</td></tr>
-<tr><td>OS CSPRNG</td><td id="osrng">Not tested</td></tr>
+<tr><td>OS CSPRNG</td><td id="osrng">Not tested</td></tr>\n<tr><td>OS CSPRNG reseed age</td><td>Not exposed by the browser WebCrypto API</td></tr>
 <tr><td>Worker SHA-256 audit</td><td id="worker">Not tested</td></tr>
 <tr><td>RFC 6962-style Merkle root (64-event batches)</td><td id="merkle">Awaiting first 64 audit events</td></tr>
 </tbody></table><div class="row"><button id="testrng">Test OS CSPRNG</button><button id="audit">Seal audit event</button><button id="verify">Verify audit chain</button><button id="merkle-test">Generate 64-event Merkle test batch</button><button id="export">Export evidence JSON</button></div><pre id="auditout">No audit events.</pre></div>
@@ -73,7 +73,7 @@ async function workerDigest(bytes){
 }
 function enqueueLane(lane,material){
  const copy=material.slice();
- laneQueues[lane]=laneQueues[lane].then(async()=>{const input=enc(lanes[lane].hash+'|'+hex(copy));lanes[lane].hash=await workerDigest(input);lanes[lane].count++;update()});
+ laneQueues[lane]=laneQueues[lane].catch(()=>{}).then(async()=>{const input=enc(lanes[lane].hash+'|'+hex(copy));lanes[lane].hash=await workerDigest(input);lanes[lane].count++;update()});
  return laneQueues[lane];
 }
 function start(){if(running)return;running=true;startWorker();lastTick=performance.now();timer=setInterval(()=>{const n=performance.now(),delta=Math.max(0,Math.round((n-lastTick)*1000));lastTick=n;sample('clock',delta&255);$('rate').textContent=String(state.clock.samples)+' samples';},50);addEventListener('pointermove',onPointer,{passive:true});$('status').textContent='Clock and touch diagnostics active; no entropy credit.';seal('start').catch(()=>{});}
