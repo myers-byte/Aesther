@@ -30,3 +30,21 @@ jobs:
           docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
           docker build --tag aether-control-ci .
           docker compose build agent-orchestrator cpu-worker gpu-worker
+      - name: Exercise loopback-published control API and bearer enforcement
+        env:
+          GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
+          AETHER_OPERATOR_TOKEN: ci-test-operator-token-not-for-deployment
+        run: |
+          docker compose up -d --build control-center
+          trap 'docker compose down -v' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/ >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8787/ >/dev/null
+          unauthorized="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/health)"
+          test "$unauthorized" = "401"
+          authorized="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/health)"
+          echo "$authorized" | grep -q '"ok": true'
+          host="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/host)"
+          echo "$host" | grep -q '"machine"'
