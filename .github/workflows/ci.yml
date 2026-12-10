@@ -30,3 +30,9 @@ jobs:
           docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
           docker build --tag aether-control-ci .
           docker compose build agent-orchestrator cpu-worker gpu-worker
+      - name: Install Chromium browser test runner
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Run live Chromium integration smoke test
+        run: node tests/browser/stochastica-smoke.mjs
