@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 fail() { echo "k8s-deploy: $*" >&2; exit 1; }
@@ -7,6 +8,7 @@ command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
 command -v docker >/dev/null 2>&1 || fail "docker is required for local image builds"
 command -v k3s >/dev/null 2>&1 || fail "K3s is required; target is a self-hosted K3s node"
 [[ -n "${AETHER_OPERATOR_TOKEN:-}" ]] || fail "set AETHER_OPERATOR_TOKEN to a unique high-entropy secret"
+(( ${#AETHER_OPERATOR_TOKEN} >= 32 )) || fail "AETHER_OPERATOR_TOKEN must contain at least 32 characters"
 [[ -f k8s/base/kustomization.yaml ]] || fail "run from the repository root"
 KUBECTL=(kubectl)
 if [[ -n "${KUBECONFIG:-}" ]]; then
@@ -23,8 +25,11 @@ for image in aether-control:local aether-cpu-worker:local aether-agent:local; do
   docker save "$image" | sudo k3s ctr images import -
 done
 "${KUBECTL[@]}" create namespace aether-system --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+secret_file="$(mktemp)"
+trap 'rm -f "$secret_file"' EXIT
+printf %s "$AETHER_OPERATOR_TOKEN" > "$secret_file"
 "${KUBECTL[@]}" -n aether-system create secret generic aether-operator \
-  --from-literal=token="$AETHER_OPERATOR_TOKEN" \
+  --from-file=token="$secret_file" \
   --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -k k8s/base
 "${KUBECTL[@]}" -n aether-system rollout status statefulset/nats --timeout=180s
