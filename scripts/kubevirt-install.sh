@@ -21,12 +21,12 @@ if not match or not 35 <= int(match.group(1)) <= 37:
     raise SystemExit("KubeVirt v1.10.0 supports Kubernetes 1.35–1.37; detected " + sys.argv[1])
 PY
 kubectl get nodes -o json | python3 -c 'import json,sys; d=json.load(sys.stdin); bad=[n["metadata"]["name"] for n in d["items"] if not any(c["type"]=="Ready" and c["status"]=="True" for c in n.get("status",{}).get("conditions",[]))]; arch=[n["metadata"]["name"] for n in d["items"] if n.get("status",{}).get("nodeInfo",{}).get("architecture")!="amd64"]; sys.exit("K3s nodes not Ready: "+",".join(bad) if bad else ("AetherOS KubeVirt profile requires amd64 nodes: "+",".join(arch) if arch else 0))'
-kubectl create namespace kubevirt --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f k8s/kubevirt/namespaces.yaml
 kubectl apply --server-side -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
 kubectl apply --server-side -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
 kubectl apply -f k8s/kubevirt/kubevirt-cr.yaml
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=900s
-kubectl create namespace cdi --dry-run=client -o yaml | kubectl apply -f -
+
 kubectl apply --server-side -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
 kubectl apply --server-side -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
 kubectl apply -f k8s/kubevirt/cdi-cr.yaml
