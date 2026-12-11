@@ -1,4 +1,5 @@
 # PREEMPT_RT-capable Linux 6.12 fragment; final .config must be inspected.
+CONFIG_EXPERT=y
 CONFIG_PREEMPT_RT=y
 CONFIG_HIGH_RES_TIMERS=y
 CONFIG_HZ_1000=y
