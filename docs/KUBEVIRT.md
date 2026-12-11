@@ -33,7 +33,7 @@ Install K3s first using the independent deployment profile in
 Kubernetes deployment (KUBERNETES.md). Then run the installer as a cluster
 administrator on the x86_64 K3s node:
 
-    bash scripts/kubevirt-install.sh
+    make kubevirt-install
 
 The installer fails closed if /dev/kvm or CPU virtualization extensions are
 unavailable, checks the Kubernetes version and node readiness/architecture,
@@ -58,8 +58,11 @@ script creates an ext4 filesystem labeled persistence with /persistence.conf
 set to / union, then uploads both the verified ISO and persistence image
 through CDI's upload proxy using a local-only kubectl port-forward.
 
-Install virtctl v1.10.0 from the official release instructions:
-https://kubevirt.io/user-guide/user_workloads/virtctl_client_tool/
+Install the checksum-verified virtctl v1.10.0 binary:
+
+    make virtctl-install
+    export PATH="$HOME/.local/bin:$PATH"
+
 Then provision and start the guest:
 
     bash scripts/kubevirt-guest.sh
