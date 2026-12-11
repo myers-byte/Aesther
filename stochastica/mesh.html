@@ -14,9 +14,9 @@
  <div class="card"><div class="muted">Decoded frames</div><div class="metric" id="decoded">0</div></div>
 </div>
 <div class="card"><h2>Acoustic link configuration</h2>
-<label>Band <select id="band"><option value="audible">AUDIBLE · 850–2250 Hz</option><option value="ultra">NEAR-ULTRASONIC · 20.5–21.76 kHz</option></select></label>
+<label>Band <select id="band"><option value="audible">AUDIBLE · 850–2250 Hz</option><option value="near">LEGACY NEAR-ULTRASONIC · 17–20.5 kHz</option><option value="ultra">ULTRASONIC EXTENSION · 20.5–21.76 kHz</option></select></label>
 <label>Callsign <input id="callsign" value="SENZYO" maxlength="12" autocomplete="off"></label>
-<div><button id="rx">Enable microphone RX</button><button id="stop-rx">Stop RX</button><button id="tx">Transmit acoustic frame</button><button id="loop">Physical loopback check</button></div>
+<div><button id="rx">Enable microphone RX</button><button id="stop-rx">Stop RX</button><button id="tx">Transmit acoustic frame</button><button id="auto-tx">Auto-TX 20 s</button><button id="loop">Physical loopback check</button></div>
 <pre id="mesh-log">Ready. Enable RX on the receiving device, then transmit from the sending device.</pre>
 </div>
 <div class="card"><h2>Live spectrum</h2><canvas id="spectrum" width="1000" height="180"></canvas><p class="muted">The receiver displays measured FFT energy from the microphone. It does not synthesize receive data or claim an RF link.</p></div>
@@ -26,8 +26,8 @@ Symbol duration: 120 ms. Output amplitude is capped at 0.06. RX attempts to deco
 <script>
 'use strict';
 const $=id=>document.getElementById(id);let ctx=null,osc=null,gain=null,stream=null,source=null,analyser=null,rxFrame=0,rxOn=false,rxState='idle',rxStart=0,rxNext=0,rxSymbols=[],rxBits=[],rxBytes=[],decoded=0,txBusy=false,seq=0;
-const AUD={base:850,step:200,preamble:650},ULT={base:20500,step:180,preamble:20200};
-const config=()=> $('band').value==='ultra'?ULT:AUD;
+const AUD={base:850,step:200,preamble:650},LEGACY_ULT={base:17000,step:500,preamble:16500},ULT={base:20500,step:180,preamble:20200};let autoTxTimer=0;
+const config=()=> $('band').value==='ultra'?ULT:$('band').value==='near'?LEGACY_ULT:AUD;
 function log(s){$('mesh-log').textContent=new Date().toLocaleTimeString()+' '+s+'\n'+$('mesh-log').textContent.split('\n').slice(0,24).join('\n')}
 function crc16(bytes){let c=0xffff;for(const b of bytes){c^=b<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xffff}return c}
 function bitsFor(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);while(bits.length%3)bits.push(0);const out=[];for(let i=0;i<bits.length;i+=3)out.push((bits[i]<<2)|(bits[i+1]<<1)|bits[i+2]);return out}
@@ -41,11 +41,11 @@ function decodeSymbols(symbols){
 }
 async function audioContext(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});$('sample-rate').textContent=ctx.sampleRate+' Hz';}if(ctx.state!=='running')await ctx.resume();return ctx}
 async function transmit(){
- if(txBusy)return;const c=await audioContext(),band=config();if($('band').value==='ultra'&&c.sampleRate<44100){log('ULTRASONIC TX BLOCKED: audio sample rate '+c.sampleRate+' Hz is below 44.1 kHz.');return}
+ if(txBusy)return;const c=await audioContext(),band=config();if($('band').value!=='audible'&&c.sampleRate<44100){log('ULTRASONIC TX BLOCKED: audio sample rate '+c.sampleRate+' Hz is below 44.1 kHz.');return}
  const payload=new TextEncoder().encode($('callsign').value.slice(0,12)+'|'+new Date().toISOString()+'|'+(++seq));
  const body=[0x53,payload.length,...payload],crc=crc16(body),frame=[...body,(crc>>8)&255,crc&255],symbols=bitsFor(frame);
  const o=c.createOscillator(),g=c.createGain();o.type='sine';g.gain.setValueAtTime(0,c.currentTime);o.connect(g);g.connect(c.destination);
- const start=c.currentTime+.05,amp=$('band').value==='ultra' ? 0.035 : 0.06,symbolSeconds=.12;
+ const start=c.currentTime+.05,amp=$('band').value!=='audible' ? 0.035 : 0.06,symbolSeconds=.12;
  o.frequency.setValueAtTime(band.preamble,start);g.gain.setValueAtTime(amp,start);g.gain.setValueAtTime(0,start+.5);
  g.gain.setValueAtTime(0,start+.5);g.gain.setValueAtTime(amp,start+.62);
  symbols.forEach((sym,i)=>o.frequency.setValueAtTime(band.base+sym*band.step,start+.62+i*symbolSeconds));
@@ -86,8 +86,8 @@ function scan(){
  if(rxState==='preamble'&&now-rxStart>=150)rxState='data';
  rxFrame=requestAnimationFrame(scan);
 }
-function drawSpectrum(){if(!analyser)return;const c=$('spectrum'),x=c.getContext('2d'),d=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(d);x.clearRect(0,0,c.width,c.height);x.strokeStyle='#42e5c3';x.beginPath();const b=config(),min=$('band').value==='ultra'?19000:500,max=$('band').value==='ultra'?23000:2600,step=ctx.sampleRate/analyser.fftSize;let started=false;for(let f=min;f<=max;f+=step*4){const i=Math.round(f/step),v=d[i]||-120,y=c.height-(Math.max(-100,Math.min(0,v))+100)/100*c.height;if(!started){x.moveTo((f-min)/(max-min)*c.width,y);started=true}else x.lineTo((f-min)/(max-min)*c.width,y)}x.stroke();}
-$('rx').onclick=enableRx;$('stop-rx').onclick=stopRx;$('tx').onclick=()=>transmit().catch(e=>log('TX failed: '+e.message));$('loop').onclick=()=>{if(!rxOn){log('Enable microphone RX first; physical loopback requires speaker-to-microphone acoustic path.');return}transmit().catch(e=>log('Loopback TX failed: '+e.message))};
+function drawSpectrum(){if(!analyser)return;const c=$('spectrum'),x=c.getContext('2d'),d=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(d);x.clearRect(0,0,c.width,c.height);x.strokeStyle='#42e5c3';x.beginPath();const min=$('band').value==='audible'?500:$('band').value==='near'?16000:19000,max=$('band').value==='audible'?2600:$('band').value==='near'?21500:23000,step=ctx.sampleRate/analyser.fftSize;let started=false;for(let f=min;f<=max;f+=step*4){const i=Math.round(f/step),v=d[i]||-120,y=c.height-(Math.max(-100,Math.min(0,v))+100)/100*c.height;if(!started){x.moveTo((f-min)/(max-min)*c.width,y);started=true}else x.lineTo((f-min)/(max-min)*c.width,y)}x.stroke();}
+function stopAutoTx(){if(autoTxTimer){clearInterval(autoTxTimer);autoTxTimer=0}$('auto-tx').textContent='Auto-TX 20 s'}\n$('auto-tx').onclick=()=>{if(autoTxTimer){stopAutoTx();log('Automatic beacon stopped')}else{autoTxTimer=setInterval(()=>transmit().catch(e=>log('Auto-TX failed: '+e.message)),20000);$('auto-tx').textContent='Stop Auto-TX';log('Automatic beacon armed · immediate frame then 20 s interval');transmit().catch(e=>log('Auto-TX failed: '+e.message))}};\n$('rx').onclick=enableRx;$('stop-rx').onclick=stopRx;$('tx').onclick=()=>transmit().catch(e=>log('TX failed: '+e.message));$('loop').onclick=()=>{if(!rxOn){log('Enable microphone RX first; physical loopback requires speaker-to-microphone acoustic path.');return}transmit().catch(e=>log('Loopback TX failed: '+e.message))};
 $('band').onchange=()=>{log('Band changed to '+$('band').value+'; receiver resynchronizes on the next preamble.');rxState=rxOn?'search':'idle';};
-addEventListener('pagehide',stopRx);
+addEventListener('pagehide',()=>{stopRx();stopAutoTx()});
 </script></body></html>
