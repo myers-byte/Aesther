@@ -115,8 +115,9 @@ implemented; use virtctl and a local VNC viewer.
     virtctl migrate aetheros-desktop -n aether-vms
 
 The VNC command opens the guest graphical desktop on the operator workstation. Migration uses the KubeVirt migration subresource and requires another eligible KVM node plus shared RWX storage, compatible CPU/machine configuration and node-to-node migration network access.
-The VM namespace NetworkPolicy permits ingress only from the KubeVirt control
-namespace; no public guest service or upload endpoint is exposed.
+The VM namespace NetworkPolicy permits ingress from the KubeVirt control
+namespace and same-namespace VMI peers for migration; no external namespace,
+public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
 Do not publish VNC, SSH or the CDI upload proxy to the public network. Use
 Kubernetes RBAC, an authenticated bastion/VPN, network policy and audited
