@@ -83,7 +83,24 @@ done
 test -s "$HOST_ISOLINUX/isolinux.bin"
 test -s "$HOST_ISOLINUX/vesamenu.c32"
 
-lb build
+# Split live-build into its documented stages so bootloader files are
+# installed into the actual chroot after bootstrap/chroot setup. The previous
+# host-only /root/isolinux staging was not visible inside live-build's chroot.
+lb bootstrap
+lb chroot
+CHROOT_ISOLINUX="$WORK/chroot/root/isolinux"
+mkdir -p "$CHROOT_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
+  fi
+done
+test -s "$CHROOT_ISOLINUX/isolinux.bin"
+test -s "$CHROOT_ISOLINUX/vesamenu.c32"
+lb binary
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
