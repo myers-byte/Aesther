@@ -73,7 +73,9 @@ def test_all_stochastica_inline_javascript_parses():
         ROOT / "stochastica" / "secure-rng.html",
         ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
         ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html",\n        ROOT / "stochastica" / "mesh.html",\n        ROOT / "stochastica" / "temporal.html",
+        ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html",
+        ROOT / "stochastica" / "mesh.html",
+        ROOT / "stochastica" / "temporal.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -165,7 +167,8 @@ def test_stochastica_background_runtime_and_dedicated_pages_are_integrated():
     assert "refreshBackgroundEngine" in shell
     assert "physical_entropy_credit_bits" in runtime
 
-\ndef test_harvester_exposes_real_feature_channels_without_entropy_credit():
+
+def test_harvester_exposes_real_feature_channels_without_entropy_credit():
     source = (ROOT / "stochastica" / "harvester.html").read_text()
     for feature in ("clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer"):
         assert feature in source
