@@ -12,6 +12,38 @@ mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/incl
 # executable. Debian's librsvg2-bin ships rsvg-convert; provide a compatibility
 # name inside the live-build chroot as well as on the build host.
 ln -sfn /usr/bin/rsvg-convert "$WORK/config/includes.chroot/usr/local/bin/rsvg"
+mkdir -p "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants"
+cat > "$WORK/config/includes.chroot/opt/aesther/scripts/desktop-acceptance-marker.sh" <<'MARKER'
+#!/bin/sh
+set -eu
+for _ in $(seq 1 180); do
+  if systemctl is-active --quiet lightdm &&
+     curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null 2>&1 &&
+     (pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1); then
+    printf 'AETHER_DESKTOP_UI_READY\\n' > /dev/ttyS0
+    exit 0
+  fi
+  sleep 1
+done
+echo "AETHER desktop UI did not become ready" >&2
+exit 1
+MARKER
+chmod 0755 "$WORK/config/includes.chroot/opt/aesther/scripts/desktop-acceptance-marker.sh"
+cat > "$WORK/config/includes.chroot/etc/systemd/system/aether-desktop-acceptance.service" <<'UNIT'
+[Unit]
+Description=AETHER desktop UI boot acceptance
+After=lightdm.service
+Wants=lightdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/aesther/scripts/desktop-acceptance-marker.sh
+TimeoutStartSec=190
+
+[Install]
+WantedBy=graphical.target
+UNIT
+ln -sfn /etc/systemd/system/aether-desktop-acceptance.service "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants/aether-desktop-acceptance.service"
 cat > "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot" <<'HOOK'
 #!/bin/sh
 set -eu
