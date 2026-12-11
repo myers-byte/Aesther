@@ -69,7 +69,9 @@ spec:
                   name: aether-nats
                   key: token
             - name: AETHER_NATS_URL
-              value: nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+            - name: AETHER_NATS_CA_FILE
+              value: /run/aether/nats-ca/ca.crt
             - name: AETHER_KUBEVIRT_NAMESPACE
               value: aether-vms
             - name: AETHER_KUBEVIRT_VM
@@ -87,6 +89,9 @@ spec:
               readOnly: true
             - name: tls
               mountPath: /run/aether/tls
+              readOnly: true
+            - name: nats-ca
+              mountPath: /run/aether/nats-ca
               readOnly: true
             - name: state
               mountPath: /var/lib/aether
@@ -146,6 +151,10 @@ spec:
           secret:
             secretName: aether-control-tls
             defaultMode: 0440
+        - name: nats-ca
+          secret:
+            secretName: aether-nats-ca
+            defaultMode: 0444
         - name: tmp
           emptyDir: {}
         - name: state
