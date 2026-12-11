@@ -54,5 +54,6 @@ kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=900s
 kubectl get nodes -o wide
 kubectl get pods -n kubevirt
 kubectl get pods -n cdi
+kubectl -n kubevirt wait --for=condition=Ready pods --all --timeout=300s
 echo "KubeVirt ${KUBEVIRT_VERSION} and CDI ${CDI_VERSION} are Available."
 echo "Hardware virtualization is required; KubeVirt software emulation remains disabled."
