@@ -48,6 +48,10 @@ openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/control.key"
 openssl req -new -key "$TMP/control.key" -out "$TMP/control.csr" -subj "/CN=control-center.aether-system.svc"
 printf '%s\n' 'subjectAltName=DNS:control-center,DNS:control-center.aether-system.svc,DNS:control-center.aether-system.svc.cluster.local,DNS:localhost,IP:127.0.0.1' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature,keyEncipherment' 'basicConstraints=critical,CA:FALSE' > "$TMP/control.ext"
 openssl x509 -req -in "$TMP/control.csr" -CA "$TMP/ca.crt" -CAkey "$TMP/ca.key" -CAcreateserial -out "$TMP/control.crt" -days 397 -sha256 -extfile "$TMP/control.ext"
+openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/nats.key"
+openssl req -new -key "$TMP/nats.key" -out "$TMP/nats.csr" -subj "/CN=nats.aether-system.svc"
+printf '%s\n' 'subjectAltName=DNS:nats,DNS:nats.aether-system.svc,DNS:nats.aether-system.svc.cluster.local' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature,keyEncipherment' 'basicConstraints=critical,CA:FALSE' > "$TMP/nats.ext"
+openssl x509 -req -in "$TMP/nats.csr" -CA "$TMP/ca.crt" -CAkey "$TMP/ca.key" -CAcreateserial -out "$TMP/nats.crt" -days 397 -sha256 -extfile "$TMP/nats.ext"
 NATS_AUTH_TOKEN="$(od -An -N32 -tx1 /dev/urandom | tr -d "[:space:]")"
 [[ "$NATS_AUTH_TOKEN" =~ ^[0-9a-f]{64}$ ]] || fail "failed to generate a NATS authentication token"
 printf %s "$AETHER_OPERATOR_TOKEN" > "$secret_file"
@@ -57,6 +61,8 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
   --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" -n aether-system create secret generic aether-nats --from-file=token="$nats_secret_file" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" -n aether-system create secret generic aether-control-tls --from-file=ca.crt="$TMP/ca.crt" --from-file=tls.crt="$TMP/control.crt" --from-file=tls.key="$TMP/control.key" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+"${KUBECTL[@]}" -n aether-system create secret generic aether-nats-tls --from-file=tls.crt="$TMP/nats.crt" --from-file=tls.key="$TMP/nats.key" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+"${KUBECTL[@]}" -n aether-system create secret generic aether-nats-ca --from-file=ca.crt="$TMP/ca.crt" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -k k8s/base
 "${KUBECTL[@]}" -n aether-system rollout restart statefulset/nats
 "${KUBECTL[@]}" -n aether-system rollout status statefulset/nats --timeout=180s
