@@ -4,7 +4,7 @@ This file reports repository evidence, not a declaration that every technology i
 
 ## Integrated in the repository
 
-- 20-plane architecture catalogue and separate 20-technology registry.
+- 21-plane architecture catalogue and separate 22-technology registry.
 - Host capability detection, CPU/memory telemetry and cgroup-v2 resource budgets (advisory only).
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
 - SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
