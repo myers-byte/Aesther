@@ -13,6 +13,7 @@ def test_supervisor_starts_and_reports_live_keep_alive():
         assert state["keep_alive"] is True
         assert runtime.keep_alive() is True
         assert state["ticks"] >= 2
+        assert state["temporal_model"]["updates"] >= 1
         assert state["uptime_seconds"] >= 0
         assert state["physical_entropy_credit_bits"] == 0
         assert state["clock_source"] == "host time.monotonic_ns + time.time_ns"
