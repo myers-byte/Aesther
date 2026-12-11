@@ -75,6 +75,7 @@ jobs:
         env:
           GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
           AETHER_OPERATOR_TOKEN: ci-test-operator-token-not-for-deployment
+          AETHER_HARVESTER_HMAC_KEY: ci-test-harvester-hmac-key-32-bytes-minimum
         run: |
           docker compose up -d --build control-center
           trap 'docker compose logs --no-color control-center || true; docker compose down' EXIT
