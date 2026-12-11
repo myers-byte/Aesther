@@ -6,6 +6,8 @@ fail() { echo "kubevirt-install: $*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
 command -v k3s >/dev/null 2>&1 || fail "this supported profile requires a self-hosted K3s cluster"
 command -v python3 >/dev/null 2>&1 || fail "python3 is required for Kubernetes version checks"
+command -v curl >/dev/null 2>&1 || fail "curl is required to fetch pinned upstream release assets"
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to verify upstream release assets"
 [[ "$(uname -m)" == "x86_64" ]] || fail "AetherOS guest profile currently requires an x86_64 KVM host"
 [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail "/dev/kvm is not accessible; refusing to enable emulation as a production substitute"
 grep -Eq '(^| )(vmx|svm)( |$)' /proc/cpuinfo || fail "CPU virtualization extension (vmx/svm) is not exposed to this host"
@@ -22,13 +24,24 @@ if not match or not 35 <= int(match.group(1)) <= 37:
 PY
 kubectl get nodes -o json | python3 -c 'import json,sys; d=json.load(sys.stdin); bad=[n["metadata"]["name"] for n in d["items"] if not any(c["type"]=="Ready" and c["status"]=="True" for c in n.get("status",{}).get("conditions",[]))]; arch=[n["metadata"]["name"] for n in d["items"] if n.get("status",{}).get("nodeInfo",{}).get("architecture")!="amd64"]; sys.exit("K3s nodes not Ready: "+",".join(bad) if bad else ("AetherOS KubeVirt profile requires amd64 nodes: "+",".join(arch) if arch else 0))'
 kubectl apply -f k8s/kubevirt/namespaces.yaml
-kubectl apply --server-side -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
-kubectl apply --server-side -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+fetch_verified() {
+  local url="$1" digest="$2" output="$3"
+  curl --fail --location --silent --show-error --retry 3 "$url" -o "$output"
+  printf '%s  %s\n' "$digest" "$output" | sha256sum --check --status || fail "SHA-256 verification failed for $output"
+}
+fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/\${KUBEVIRT_VERSION}/kubevirt-operator.yaml" "ad36ebf8aab206c538e1746e9ac295cb7ac473489dc27b99a6225a17915e9bf2" "$TMP/kubevirt-operator.yaml"
+fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/\${KUBEVIRT_VERSION}/kubevirt-cr.yaml" "43106136dbce3312bdbfdeae612aacafc6c12da518d233f90645b4685d84a2af" "$TMP/kubevirt-cr.yaml"
+kubectl apply --server-side -f "$TMP/kubevirt-operator.yaml"
+kubectl apply --server-side -f "$TMP/kubevirt-cr.yaml"
 kubectl apply -f k8s/kubevirt/kubevirt-cr.yaml
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=900s
 
-kubectl apply --server-side -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml"
-kubectl apply --server-side -f "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml"
+fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/\${CDI_VERSION}/cdi-operator.yaml" "9f21aa1a6fca9fa4f4aa57f41e5c762f039bd65645206fbc20f691ff23ae8703" "$TMP/cdi-operator.yaml"
+fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/\${CDI_VERSION}/cdi-cr.yaml" "a497f90de608c1df26f9ee4095289373f17132d74a2042ca03e00c17c964f8a7" "$TMP/cdi-cr.yaml"
+kubectl apply --server-side -f "$TMP/cdi-operator.yaml"
+kubectl apply --server-side -f "$TMP/cdi-cr.yaml"
 kubectl apply -f k8s/kubevirt/cdi-cr.yaml
 kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=900s
 kubectl get nodes -o wide
