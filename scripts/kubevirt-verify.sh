@@ -8,6 +8,9 @@ echo "== CDI operator =="
 kubectl -n cdi get cdi cdi -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
 echo "== KVM-capable schedulable nodes =="
 kubectl get nodes -l kubevirt.io/schedulable=true -o wide
+echo "== AETHER guest storage imports =="
+kubectl -n aether-vms wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=10s
+kubectl -n aether-vms wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=10s
 echo "== AETHER guest =="
 kubectl -n aether-vms get vm,vmi,dv,pvc -o wide
 echo "== Guest readiness =="
