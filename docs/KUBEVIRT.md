@@ -106,7 +106,7 @@ implemented; use virtctl and a local VNC viewer.
     virtctl start aetheros-desktop -n aether-vms
     virtctl migrate aetheros-desktop -n aether-vms
 
-The VNC command opens the guest graphical desktop on the operator workstation. Migration uses the KubeVirt migration subresource and requires another eligible KVM node plus shared RWX storage.
+The VNC command opens the guest graphical desktop on the operator workstation. Migration uses the KubeVirt migration subresource and requires another eligible KVM node plus shared RWX storage, compatible CPU/machine configuration and node-to-node migration network access.
 The VM namespace NetworkPolicy permits ingress only from the KubeVirt control
 namespace; no public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
@@ -126,7 +126,8 @@ sign-off, execute and archive evidence for:
 5. VM start/stop/restart, VMI readiness, VNC/serial console and desktop autostart.
 6. Persistence test: create a marker in the guest, stop/start VM and verify it.
 7. Network policy, API authorization, TLS, backup/restore and node-reboot recovery.
-8. Resource contention, guest I/O, thermal/power, and sustained uptime tests.
+8. On an HA profile, migrate the VM between eligible nodes and verify storage continuity, network reconnection and recovery after node loss.
+9. Resource contention, guest I/O, thermal/power, and sustained uptime tests.
 
 This repository currently has no credentials or connection to the user's K3s
 host. Therefore the code can be tested in CI, but a live KubeVirt guest boot,
