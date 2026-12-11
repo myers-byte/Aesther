@@ -15,6 +15,8 @@ def test_kubevirt_and_cdi_resources_are_pinned_and_fail_closed():
     assert "/dev/kvm" in install
     assert "useEmulation: false" in read("k8s/kubevirt/kubevirt-cr.yaml")
     assert "1.35–1.37" in install
+    assert "sha256sum --check --status" in install
+    assert "ad36ebf8aab206c538e1746e9ac295cb7ac473489dc27b99a6225a17915e9bf2" in install
 
 
 def test_guest_vm_uses_live_iso_and_persistent_overlay():
@@ -49,7 +51,7 @@ def test_kubevirt_verify_script_reports_real_cluster_state():
     script = read("scripts/kubevirt-verify.sh")
     assert "kubectl -n kubevirt get kv kubevirt" in script
     assert "kubectl -n cdi get cdi cdi" in script
-    assert "kubectl -n aether-system get vm,vmi,dv,pvc" in script
+    assert "kubectl -n aether-vms get vm,vmi,dv,pvc" in script
 
 
 def test_kubevirt_workloads_are_isolated_from_restricted_application_namespace():
@@ -62,3 +64,10 @@ def test_kubevirt_workloads_are_isolated_from_restricted_application_namespace()
     policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
     assert policy["metadata"]["namespace"] == "aether-vms"
     assert policy["spec"]["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "kubevirt"
+
+
+def test_virtctl_binary_install_is_version_and_digest_pinned():
+    script = read("scripts/install-virtctl.sh")
+    assert "VERSION=v1.10.0" in script
+    assert "a46a344917e7131c5bdebcc186804b16127b9b6606525e39beacfbb9e326e737" in script
+    assert "sha256sum --check --status" in script
