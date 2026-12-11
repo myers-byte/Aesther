@@ -41,7 +41,13 @@ spec:
         - name: nats
           image: nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
           imagePullPolicy: IfNotPresent
-          args: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+          args: ["--jetstream", "--store_dir=/data", "--http_port=8222", "--user=aether", "--pass=$(NATS_AUTH_TOKEN)"]
+          env:
+            - name: NATS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aether-nats
+                  key: token
           ports:
             - name: client
               containerPort: 4222
