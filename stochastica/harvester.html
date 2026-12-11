@@ -50,7 +50,7 @@ function seal(kind,source='system',sample=''){
  auditQueue=task.catch(()=>{});return task;
 }
 function sample(source,value){
- const s=state[source];if(!running&&source!=='microphone'&&source!=='motion')return;
+ const s=state[source];if(!running&&!['microphone','ultrasound','motion','camera','magnetometer'].includes(source))return;
  const b=value&255;s.samples++;totalSamples++;s.last=Date.now();if(featureBus){try{featureBus.postMessage({schema:'stochastica.harvest.feature.v1',source,at:performance.now(),wall_at:Date.now(),sequence:totalSamples,value:b,entropy_credit_bits:0})}catch(_){}}if(totalSamples%64===0)seal('harvest-batch',source,'sample-count='+totalSamples).catch(()=>{});
  if(s.ref===b)s.run++;else{s.ref=b;s.run=1;s.runAlarm=false}
  if(s.run>=32&&!s.runAlarm){s.rct++;s.runAlarm=true}
