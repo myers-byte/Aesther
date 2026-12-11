@@ -190,6 +190,7 @@ def test_mesh_and_temporal_pages_use_real_device_and_clock_apis():
 
 
 def test_mesh_audio_worklet_is_a_separate_valid_runtime_asset():
+    import subprocess
     worklet = ROOT / "stochastica" / "mesh-worklet.js"
     assert worklet.is_file()
     source = worklet.read_text()
