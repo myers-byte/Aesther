@@ -2,7 +2,7 @@ apiVersion: kubevirt.io/v1
 kind: VirtualMachine
 metadata:
   name: aetheros-desktop
-  namespace: aether-system
+  namespace: aether-vms
   labels:
     app.kubernetes.io/part-of: aether-vm
     app.kubernetes.io/name: aetheros-desktop
