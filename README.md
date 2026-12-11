@@ -40,6 +40,15 @@ make compose-observability
 Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
 dashboards publicly without a separate authenticated/TLS deployment design.
 
+## Kubernetes-native deployment
+
+A separate self-hosted Kubernetes plane is available for K3s. It deploys the
+existing Control Center, persistent NATS JetStream, CPU worker and agent
+orchestrator without a managed cloud control plane. It uses K3s/containerd at
+runtime; Docker is only used by the single-node helper to build local images.
+See [Kubernetes deployment](docs/KUBERNETES.md). It is intentionally internal-
+only by default and does not enable public Ingress or grant pods KVM/GPU access.
+
 ## VM, gaming and hardware
 
 - `make vm-run`: x86_64 QEMU with KVM when accessible and TCG fallback.
