@@ -64,7 +64,7 @@ compose-observability:
 compose-down:
 	docker compose down
 k3s-bootstrap:
-	sudo bash scripts/k3s-bootstrap.sh
+	bash scripts/k3s-bootstrap.sh
 k8s-deploy:
 	bash scripts/k8s-deploy.sh
 virtctl-install:
