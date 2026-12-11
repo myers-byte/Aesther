@@ -89,6 +89,8 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
         task = json.loads(msg.data)
         result = handler(task)
     except Exception as error:
+        if task is None:
+            task = {"raw": msg.data[:MAX_DEAD_LETTER_BYTES].decode("utf-8", "replace")}
         terminal = is_permanent_error(error) or deliveries >= MAX_DELIVERIES
         if not terminal:
             try:
