@@ -166,6 +166,11 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
         return await publish_dead_letter(
             msg, js, worker, task, error, deliveries, result_subject, dead_subject
         )
+    if len(result_payload) > MAX_MESSAGE_BYTES:
+        error = ValueError("worker result exceeds message size limit")
+        return await publish_dead_letter(
+            msg, js, worker, task, error, deliveries, result_subject, dead_subject
+        )
 
     try:
         await js.publish(result_subject, result_payload)
