@@ -151,6 +151,9 @@ def test_kubevirt_dashboard_status_and_start_stop_are_authenticated(tmp_path, mo
         def stop(self):
             return {"accepted": True, "operation": "stop"}
 
+        def migrate(self):
+            return {"accepted": True, "operation": "migrate"}
+
     Handler.kubevirt = FakeKubeVirt()
     server, thread = run_server(tmp_path)
     try:
@@ -162,13 +165,13 @@ def test_kubevirt_dashboard_status_and_start_stop_are_authenticated(tmp_path, mo
             status = json.loads(response.read())
             assert status["vm_phase"] == "Running"
             assert status["ready"] is True
-        for action in ("start", "stop"):
+        for action in ("start", "stop", "migrate"):
             with post_kubevirt(server, action) as response:
                 result = json.loads(response.read())
                 assert response.status == 202
                 assert result["accepted"] is True
                 assert result["action"] == action
-        assert sum(event["event"] == "kubevirt_action" for event in Handler.store.list_audit()) == 2
+        assert sum(event["event"] == "kubevirt_action" for event in Handler.store.list_audit()) == 3
         try:
             post_kubevirt(server, "start", token="wrong-secret")
             assert False, "KubeVirt lifecycle must reject invalid operator tokens"
