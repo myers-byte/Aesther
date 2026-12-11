@@ -101,6 +101,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
         if path=="/stochastica/runtime-status":
+            loopback_published=os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER")=="1"
+            explicitly_public=os.environ.get("AETHER_STOCHASTICA_STATUS_PUBLIC")=="1"
+            if not is_loopback(API_HOST) and not loopback_published and not explicitly_public:
+                return self.send_json(403,{"error":"remote runtime telemetry is disabled; use loopback or explicitly enable AETHER_STOCHASTICA_STATUS_PUBLIC behind a private TLS boundary"})
             return self.send_json(200,self.runtime.status())
         if not is_loopback(API_HOST) and (path.startswith("/api/") or path=="/metrics"):
             if not self._authorized_operator(): return
