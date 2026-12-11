@@ -98,6 +98,9 @@ jobs:
           fi
           curl -fsS http://127.0.0.1:8787/ >/dev/null
           curl -fsS http://127.0.0.1:8787/stochastica/ >/dev/null
+          runtime_status="$(curl -fsS http://127.0.0.1:8787/stochastica/runtime-status)"
+          echo "$runtime_status" | grep -q '"keep_alive": true'
+          echo "$runtime_status" | grep -q '"physical_entropy_credit_bits": 0'
           unauthorized="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/health)"
           test "$unauthorized" = "401"
           authorized="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/health)"
