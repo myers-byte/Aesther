@@ -3,10 +3,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-permissions:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
+permissions:
   contents: read
 jobs:
   cpu-round-trip:
