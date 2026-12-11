@@ -27,4 +27,6 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert 'command -v firefox-esr' in start
     assert "AETHER_DESKTOP_UI_READY" in build
     assert "desktop-acceptance-marker.sh" in build
+    assert "autologin-user=aether" in build
+    assert "user-session=xfce" in build
     assert "AETHER_DESKTOP_UI_READY" in boot
