@@ -4,9 +4,9 @@
 :root{color-scheme:dark;--bg:#050a11;--panel:#0b1420;--line:#1d3044;--fg:#e2edf7;--muted:#8aa0b8;--teal:#42e5c3;--green:#4bd48b;--amber:#f6c45b;--red:#ff647b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 ui-monospace,monospace}header{padding:16px;border-bottom:1px solid var(--line);background:#08111c;position:sticky;top:0;z-index:5}h1{font-size:17px;letter-spacing:.13em;color:var(--teal);margin:0}small,.muted{color:var(--muted)}main{padding:12px;max-width:1500px;margin:auto}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.tabs button,button{font:inherit;border:1px solid #2d5365;border-radius:8px;background:#0e2b29;color:var(--teal);padding:9px 12px;cursor:pointer}.tabs button[aria-selected=true]{background:var(--teal);color:#03100d}.tabs button.secondary{background:#111d2b;border-color:var(--line);color:var(--fg)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.frame{width:100%;height:min(78vh,950px);min-height:620px;border:1px solid var(--line);border-radius:8px;background:#04060a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.tech{padding:9px;border:1px solid var(--line);border-radius:8px;background:#09111c}.status{float:right;color:var(--muted)}.pass{color:var(--green)}.warn{color:var(--amber)}.fail{color:var(--red)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;color:#b8d8d1}.note{border-left:3px solid var(--amber);padding:9px 12px;background:#1a1710;color:#ecd8a4}.hidden{display:none!important}
 </style></head><body>
-<header><h1>STOCHASTICA-Ω // V7 CONVERGENCE SUITE</h1><div class="muted">Aesther subsystem · independent module isolation · runtime capability verification</div>
+<header><h1>STOCHASTICA-Ω // V7 SAFE + V8.1 UNIFIED SUITE</h1><div class="muted">Aesther subsystem · independent module isolation · runtime capability verification</div>
 <nav class="tabs" aria-label="Subsystem navigation">
-<button data-view="convergence" aria-selected="true">Convergence v7-safe</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v7-safe</button><button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">30 technology matrix</button>
+<button data-view="convergence" aria-selected="true">Convergence v7-safe</button><button data-view="unified" aria-selected="false" class="secondary">Unified Ω v8.1</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v7-safe</button><button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">30 technology matrix</button>
 </nav></header><main>
 <div class="note"><b>Security boundary:</b> the legacy sensor/timing harvesters are research telemetry, not certified entropy sources. Physical sensor samples receive zero cryptographic entropy credit. Use the separate OS-CSPRNG/WebCrypto lab for cryptographic operations. No SP 800-90B or FIPS certification is claimed.</div>
 
@@ -25,6 +25,7 @@
 </section>
 
 <section id="view-convergence" class="panel"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v7-safe" src="legacy/stochastica-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-unified" class="panel hidden"><p class="muted">Unified v8.1 application. The uploaded v7 subsystems are preserved; the qualification layer is additive and the legacy shell views remain available.</p><iframe id="frame-unified" class="frame" title="STOCHASTICA Unified Ω v8.1" data-src="legacy/stochastica-omega-v8.1-unified.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-autonomous" class="panel hidden"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v7-safe" src="legacy/stochastica-omega-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-harvester" class="panel hidden"><p class="muted">Live physical-signal diagnostics, source health alarms and tamper-evident telemetry audit. Sensor data is never credited as cryptographic entropy.</p><iframe class="frame" title="HARVESTER safe diagnostics" src="harvester.html"></iframe></section>
 <section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
@@ -35,7 +36,8 @@
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
-  ['convergence','autonomous','harvester','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  ['convergence','unified','autonomous','harvester','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  if(b.dataset.view==='unified'){const f=$('frame-unified');if(f&&!f.getAttribute('src'))f.setAttribute('src',f.dataset.src);}
 }));
 
 /* Shared runtime coordinator: telemetry-only bridge; model state remains engine-owned. */
