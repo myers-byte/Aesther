@@ -249,3 +249,22 @@ def test_dead_letter_payload_cap_is_enforced_in_utf8_bytes():
         "cpu", {"text": "é" * 20000}, ValueError("invalid"), 5
     )
     assert len(envelope["task"].encode("utf-8")) <= RUNTIME.MAX_DEAD_LETTER_BYTES
+
+
+def test_redelivery_after_worker_crashes_dead_letters_before_execution():
+    msg = FakeMessage(b'{"id":"crash-loop"}', deliveries=RUNTIME.MAX_DELIVERIES + 1)
+    js = FakeJetStream()
+    called = False
+
+    def handler(_task):
+        nonlocal called
+        called = True
+        return {"status": "completed"}
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert not called
+    assert msg.acked
+    assert "delivery budget exhausted" in js.published[0][1]["error"]
