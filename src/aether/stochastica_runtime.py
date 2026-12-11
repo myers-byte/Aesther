@@ -50,7 +50,10 @@ def read_host_sensors(sys_root: str | Path = "/sys") -> dict[str, Any]:
     }
     supplies = sorted((root / "class/power_supply").glob("*")) if (root / "class/power_supply").exists() else []
     for supply in supplies:
-        kind = (supply / "type").read_text(encoding="ascii").strip().lower() if (supply / "type").exists() else ""
+        try:
+            kind = (supply / "type").read_text(encoding="ascii").strip().lower() if (supply / "type").exists() else ""
+        except OSError:
+            continue
         if kind != "battery":
             continue
         voltage = _read_float(supply / "voltage_now")
@@ -240,6 +243,8 @@ class StochasticaRuntime:
             "calibration_id": str(payload.get("calibration_id", "unspecified"))[:120],
         }
         with self._lock:
+            if sequence <= self._energy_sequences.get(source_id, 0):
+                raise ValueError("replayed or out-of-order hardware sequence")
             self._energy_samples.append(record)
             self._energy_sequences[source_id] = sequence
             self._energy_totals["input_j"] += input_j
