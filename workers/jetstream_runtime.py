@@ -77,7 +77,7 @@ async def durable_pull_subscribe(js, subject, durable):
     return await js.pull_subscribe(subject, durable=durable, config=config)
 
 
-async def process_message(msg, js, handler, worker, result_subject, dead_subject):
+async def process_message(msg, js, handler, worker, result_subject, dead_subject, approval_subject=None):
     """Ack only after durable result publication; retry transient failures."""
     try:
         deliveries = int(msg.metadata.num_delivered)
@@ -116,6 +116,8 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
 
     try:
         await js.publish(result_subject, json.dumps(result, sort_keys=True).encode())
+        if approval_subject and isinstance(result, dict) and result.get("status") == "awaiting_human_approval":
+            await js.publish(approval_subject, json.dumps(result, sort_keys=True).encode())
         await msg.ack()
         return "completed"
     except Exception:
