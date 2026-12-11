@@ -30,13 +30,17 @@ pool, admission controls, audit, and a reviewed host security boundary.
 ## Install KubeVirt and CDI
 
 Install K3s first using the independent deployment profile in
-Kubernetes deployment (KUBERNETES.md). Then run the installer as a cluster
+Kubernetes deployment (KUBERNETES.md). Deploy the AETHER application plane so
+its Control Center service account exists, then install KubeVirt as a cluster
 administrator on the x86_64 K3s node:
 
+    export AETHER_OPERATOR_TOKEN="$(openssl rand -hex 32)"
+    make k8s-deploy
     make kubevirt-install
 
 The installer fails closed if /dev/kvm or CPU virtualization extensions are
-unavailable, checks the Kubernetes version and node readiness/architecture,
+unavailable, checks the Kubernetes version and node readiness/architecture, and
+waits for KubeVirt to mark at least one node kubevirt.io/schedulable=true.
 installs the pinned KubeVirt operator and CR, sets useEmulation to false, then
 installs CDI and waits for both operators to report Available. It does not
 enable software emulation, expose upload services publicly, or install a
@@ -88,10 +92,10 @@ requires the operator Bearer token. Browser-native VNC streaming is not
 implemented; use virtctl and a local VNC viewer.
 
     bash scripts/kubevirt-verify.sh
-    virtctl vnc aetheros-desktop -n aether-system
-    virtctl console aetheros-desktop -n aether-system
-    virtctl stop aetheros-desktop -n aether-system
-    virtctl start aetheros-desktop -n aether-system
+    virtctl vnc aetheros-desktop -n aether-vms
+    virtctl console aetheros-desktop -n aether-vms
+    virtctl stop aetheros-desktop -n aether-vms
+    virtctl start aetheros-desktop -n aether-vms
 
 The VNC command opens the guest graphical desktop on the operator workstation. The VM namespace NetworkPolicy permits ingress only from the KubeVirt control namespace; no public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
