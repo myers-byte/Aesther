@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k8s-deploy clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k8s-deploy kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k8s-deploy"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k8s-deploy kubevirt-install kubevirt-guest kubevirt-verify"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -65,6 +65,12 @@ compose-down:
 	docker compose down
 k8s-deploy:
 	bash scripts/k8s-deploy.sh
+kubevirt-install:
+	bash scripts/kubevirt-install.sh
+kubevirt-guest:
+	bash scripts/kubevirt-guest.sh
+kubevirt-verify:
+	bash scripts/kubevirt-verify.sh
 verify:
 	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
