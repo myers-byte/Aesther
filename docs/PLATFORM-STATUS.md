@@ -7,7 +7,7 @@ This file reports repository evidence, not a declaration that every technology i
 - 20-plane architecture catalogue and separate 20-technology registry.
 - Host capability detection, CPU/memory telemetry and cgroup-v2 resource budgets (advisory only).
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
-- SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
+- SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight, with expiring leases, crash recovery, bounded exponential retry and lease-token fencing.
 - QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
 - Direct Buildroot AetherOS boot with kernel/rootfs and writable qcow2 overlay.
 - KVM when /dev/kvm is accessible; TCG fallback otherwise.
