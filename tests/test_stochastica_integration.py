@@ -150,3 +150,42 @@ def test_unified_v81_preserves_features_and_has_unique_dom_ids():
     assert "Pure harvested mode is disabled" in source
     assert "Raw key bytes are not displayed or copied." in source
     assert "C.hex(key)" not in source
+
+
+def test_complete_v82_html_bundle_embeds_all_modules_and_valid_javascript():
+    import base64
+    import json
+    import re
+    import subprocess
+    import tempfile
+
+    bundle = (ROOT / "stochastica" / "releases" / "stochastica-omega-v8.2-complete.html").read_text()
+    match = re.search(r"const PAYLOADS=(\{.*?\});const loaded", bundle, re.S)
+    assert match, "embedded module payload registry missing"
+    payloads = json.loads(match.group(1))
+    assert set(payloads) == {"unified", "harvester", "mesh", "temporal"}
+    pages = {name: base64.b64decode(value).decode("utf-8") for name, value in payloads.items()}
+    assert "STOCHASTICA-Ω v8.1 // UNIFIED CONVERGENCE" in pages["unified"]
+    assert "async function estimateWindow" in pages["harvester"]
+    assert "entropy_credit_bits:0" in pages["harvester"]
+    assert "STOCHASTICA-Ω · Acoustic Mesh" in pages["mesh"]
+    assert "addModule(workletUrl)" in pages["mesh"]
+    assert "STOCHASTICA-Ω · Temporal Observatory" in pages["temporal"]
+    assert "/stochastica/runtime-status" in bundle
+
+    scripts = re.findall(r"<script>(.*?)</script>", bundle, re.S)
+    assert len(scripts) == 1
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+        handle.write(scripts[0])
+        handle.flush()
+        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+
+    worklet_literal = re.search(r"const WORKLET_SOURCE=(.*?);\nconst \$=", pages["mesh"], re.S)
+    assert worklet_literal, "embedded AudioWorklet source missing"
+    worklet_source = json.loads(worklet_literal.group(1))
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+        handle.write(worklet_source)
+        handle.flush()
+        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr

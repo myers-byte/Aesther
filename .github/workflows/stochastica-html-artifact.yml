@@ -1,0 +1,20 @@
+name: STOCHASTICA HTML release bundle
+on:
+  push:
+    paths:
+      - "stochastica/releases/stochastica-omega-v8.2-complete.html"
+      - ".github/workflows/stochastica-html-artifact.yml"
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify complete HTML release bundle exists
+        run: test -s stochastica/releases/stochastica-omega-v8.2-complete.html
+      - name: Publish downloadable HTML bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: stochastica-omega-v8.2-complete-html
+          path: stochastica/releases/stochastica-omega-v8.2-complete.html
+          if-no-files-found: error
+          retention-days: 30
