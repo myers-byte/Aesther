@@ -28,6 +28,13 @@ class StochasticaRuntime:
         self._last_battery_power_w = None
         self._battery_energy_wh = 0.0
         self._host_sensors = {}
+        self._rls_lambda = 0.995
+        self._rls_weights = [0.0, 1.0]
+        self._rls_covariance = [[1000.0, 0.0], [0.0, 1000.0]]
+        self._previous_interval_ms = None
+        self._prediction_ms = None
+        self._prediction_error_ms = None
+        self._model_updates = 0
 
     def start(self):
         with self._lock:
@@ -65,6 +72,20 @@ class StochasticaRuntime:
                     interval_ms = (now_mono - self._last_mono_ns) / 1_000_000
                     self._intervals_ms.append(interval_ms)
                     self._deadline_errors_ms.append((now_mono - deadline) / 1_000_000)
+                    if self._previous_interval_ms is not None:
+                        x = [1.0, self._previous_interval_ms]
+                        px = [sum(self._rls_covariance[i][j] * x[j] for j in range(2)) for i in range(2)]
+                        denominator = self._rls_lambda + sum(x[i] * px[i] for i in range(2))
+                        gain = [value / denominator for value in px]
+                        prediction = sum(self._rls_weights[i] * x[i] for i in range(2))
+                        error = interval_ms - prediction
+                        self._rls_weights = [self._rls_weights[i] + gain[i] * error for i in range(2)]
+                        xp = [sum(x[i] * self._rls_covariance[i][j] for i in range(2)) for j in range(2)]
+                        self._rls_covariance = [[(self._rls_covariance[i][j] - gain[i] * xp[j]) / self._rls_lambda for j in range(2)] for i in range(2)]
+                        self._prediction_ms = prediction
+                        self._prediction_error_ms = error
+                        self._model_updates += 1
+                    self._previous_interval_ms = interval_ms
                 self._wall_offsets_ms.append((now_wall - now_mono) / 1_000_000)
                 self._last_mono_ns = now_mono
                 self._last_wall_ns = now_wall
@@ -155,6 +176,7 @@ class StochasticaRuntime:
                 "wall_monotonic_offset_ms": offsets[-1] if offsets else None,
                 "clock_source": "host time.monotonic_ns + time.time_ns",
                 "physical_entropy_credit_bits": 0,
+                "temporal_model": {"algorithm": "online RLS AR(1) on measured monotonic scheduler intervals", "updates": self._model_updates, "predicted_interval_ms": self._prediction_ms, "prediction_error_ms": self._prediction_error_ms, "weights": list(self._rls_weights)},
                 "sensor_sources": "host sysfs telemetry is read-only when exposed; browser permissions remain user-controlled",
                 "host_sensors": {**self._host_sensors, "battery_energy_wh_signed": round(self._battery_energy_wh, 8)},
             }
