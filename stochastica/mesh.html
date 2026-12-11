@@ -45,7 +45,7 @@ async function transmit(){
  const payload=new TextEncoder().encode($('callsign').value.slice(0,12)+'|'+new Date().toISOString()+'|'+(++seq));
  const body=[0x53,payload.length,...payload],crc=crc16(body),frame=[...body,(crc>>8)&255,crc&255],symbols=bitsFor(frame);
  const o=c.createOscillator(),g=c.createGain();o.type='sine';g.gain.setValueAtTime(0,c.currentTime);o.connect(g);g.connect(c.destination);
- const start=c.currentTime+.05,amp=$('band').value==='ultra'?.035:.06,symbolSeconds=.12;
+ const start=c.currentTime+.05,amp=$('band').value==='ultra' ? 0.035 : 0.06,symbolSeconds=.12;
  o.frequency.setValueAtTime(band.preamble,start);g.gain.setValueAtTime(amp,start);g.gain.setValueAtTime(0,start+.5);
  g.gain.setValueAtTime(0,start+.5);g.gain.setValueAtTime(amp,start+.62);
  symbols.forEach((sym,i)=>o.frequency.setValueAtTime(band.base+sym*band.step,start+.62+i*symbolSeconds));
