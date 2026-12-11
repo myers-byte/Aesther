@@ -102,3 +102,49 @@ def test_success_publishes_result_before_ack():
     assert outcome == "completed"
     assert js.published == [("aether.cpu.results", {"id": "task-4", "status": "completed"})]
     assert msg.acked
+
+
+class FakeStreamInfo:
+    def __init__(self):
+        self.config = SimpleNamespace(
+            subjects=["aether.cpu.tasks"],
+            max_msgs=-1,
+            max_bytes=-1,
+            max_age=0,
+        )
+
+
+class FakeStreamManager:
+    def __init__(self, existing=False):
+        self.existing = existing
+        self.created = None
+        self.updated = None
+
+    async def stream_info(self, _name):
+        if not self.existing:
+            raise RuntimeError("stream missing")
+        return FakeStreamInfo()
+
+    async def add_stream(self, **kwargs):
+        self.created = kwargs
+
+    async def update_stream(self, **kwargs):
+        self.updated = kwargs
+
+
+def test_new_streams_have_bounded_retention():
+    js = FakeStreamManager()
+    asyncio.run(RUNTIME.ensure_stream(js, "AETHER_CPU_DLQ", ["aether.cpu.dead"],
+                                      max_msgs=10000, max_bytes=64 * 1024 * 1024))
+    assert js.created["max_msgs"] == 10000
+    assert js.created["max_bytes"] == 64 * 1024 * 1024
+    assert js.created["max_age"] == 7 * 24 * 3600
+
+
+def test_existing_streams_are_migrated_to_bounded_retention():
+    js = FakeStreamManager(existing=True)
+    asyncio.run(RUNTIME.ensure_stream(js, "AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"]))
+    assert js.updated["max_msgs"] == 50000
+    assert js.updated["max_bytes"] == 256 * 1024 * 1024
+    assert js.updated["max_age"] == 7 * 24 * 3600
+    assert set(js.updated["subjects"]) == {"aether.cpu.tasks", "aether.cpu.results"}
