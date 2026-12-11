@@ -6,6 +6,7 @@ entropy, a hardware TRNG, or guaranteed real-time scheduling.
 """
 from collections import deque
 import os
+from pathlib import Path
 import threading
 import time
 
@@ -70,6 +71,38 @@ class StochasticaRuntime:
         ordered = sorted(values)
         return ordered[min(len(ordered) - 1, max(0, int((len(ordered) - 1) * q)))]
 
+
+    @staticmethod
+    def _read_host_sensors():
+        """Read only host-exposed sysfs telemetry; unavailable sensors stay absent."""
+        root = Path("/sys")
+        result = {"thermal_c": [], "cpu_frequency_mhz": [], "battery_voltage_v": [],
+                  "battery_current_a": [], "battery_capacity_pct": []}
+        for path in (root / "class/thermal").glob("thermal_zone*/temp"):
+            try:
+                value = float(path.read_text().strip())
+                result["thermal_c"].append(round(value / 1000 if abs(value) > 1000 else value, 2))
+            except (OSError, ValueError):
+                continue
+        for path in (root / "devices/system/cpu").glob("cpu*/cpufreq/scaling_cur_freq"):
+            try:
+                result["cpu_frequency_mhz"].append(round(float(path.read_text().strip()) / 1000, 2))
+            except (OSError, ValueError):
+                continue
+        for supply in (root / "class/power_supply").glob("*"):
+            if not supply.is_dir():
+                continue
+            for filename, key, divisor in (("voltage_now", "battery_voltage_v", 1_000_000),
+                                           ("current_now", "battery_current_a", 1_000_000),
+                                           ("capacity", "battery_capacity_pct", 1)):
+                try:
+                    value = float((supply / filename).read_text().strip()) / divisor
+                    result[key].append(round(value, 4 if divisor == 1_000_000 else 2))
+                except (OSError, ValueError):
+                    continue
+        result["availability"] = {key: ("LIVE" if values else "UNAVAILABLE") for key, values in result.items() if isinstance(values, list)}
+        return result
+
     def snapshot(self):
         with self._lock:
             thread = self._thread
@@ -92,7 +125,8 @@ class StochasticaRuntime:
                 "wall_monotonic_offset_ms": offsets[-1] if offsets else None,
                 "clock_source": "host time.monotonic_ns + time.time_ns",
                 "physical_entropy_credit_bits": 0,
-                "sensor_sources": "not acquired by server supervisor; browser permissions remain user-controlled",
+                "sensor_sources": "host sysfs telemetry is read-only when exposed; browser permissions remain user-controlled",
+                "host_sensors": self._read_host_sensors(),
             }
 
     def stop(self, timeout=2.0):
