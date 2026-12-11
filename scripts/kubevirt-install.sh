@@ -31,15 +31,15 @@ fetch_verified() {
   curl --fail --location --silent --show-error --retry 3 "$url" -o "$output"
   printf '%s  %s\n' "$digest" "$output" | sha256sum --check --status || fail "SHA-256 verification failed for $output"
 }
-fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/\${KUBEVIRT_VERSION}/kubevirt-operator.yaml" "ad36ebf8aab206c538e1746e9ac295cb7ac473489dc27b99a6225a17915e9bf2" "$TMP/kubevirt-operator.yaml"
-fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/\${KUBEVIRT_VERSION}/kubevirt-cr.yaml" "43106136dbce3312bdbfdeae612aacafc6c12da518d233f90645b4685d84a2af" "$TMP/kubevirt-cr.yaml"
+fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml" "ad36ebf8aab206c538e1746e9ac295cb7ac473489dc27b99a6225a17915e9bf2" "$TMP/kubevirt-operator.yaml"
+fetch_verified "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml" "43106136dbce3312bdbfdeae612aacafc6c12da518d233f90645b4685d84a2af" "$TMP/kubevirt-cr.yaml"
 kubectl apply --server-side -f "$TMP/kubevirt-operator.yaml"
 kubectl apply --server-side -f "$TMP/kubevirt-cr.yaml"
 kubectl apply -f k8s/kubevirt/kubevirt-cr.yaml
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=900s
 
-fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/\${CDI_VERSION}/cdi-operator.yaml" "9f21aa1a6fca9fa4f4aa57f41e5c762f039bd65645206fbc20f691ff23ae8703" "$TMP/cdi-operator.yaml"
-fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/\${CDI_VERSION}/cdi-cr.yaml" "a497f90de608c1df26f9ee4095289373f17132d74a2042ca03e00c17c964f8a7" "$TMP/cdi-cr.yaml"
+fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml" "9f21aa1a6fca9fa4f4aa57f41e5c762f039bd65645206fbc20f691ff23ae8703" "$TMP/cdi-operator.yaml"
+fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml" "a497f90de608c1df26f9ee4095289373f17132d74a2042ca03e00c17c964f8a7" "$TMP/cdi-cr.yaml"
 kubectl apply --server-side -f "$TMP/cdi-operator.yaml"
 kubectl apply --server-side -f "$TMP/cdi-cr.yaml"
 kubectl apply -f k8s/kubevirt/cdi-cr.yaml
