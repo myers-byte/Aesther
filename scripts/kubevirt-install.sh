@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-KUBEVIRT_VERSION="${KUBEVIRT_VERSION:-v1.10.0}"
-CDI_VERSION="${CDI_VERSION:-v1.67.0}"
+KUBEVIRT_VERSION="v1.10.0"
+CDI_VERSION="v1.67.0"
 fail() { echo "kubevirt-install: $*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
 command -v k3s >/dev/null 2>&1 || fail "this supported profile requires a self-hosted K3s cluster"
