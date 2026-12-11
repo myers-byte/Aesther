@@ -150,3 +150,17 @@ def test_unified_v81_preserves_features_and_has_unique_dom_ids():
     assert "Pure harvested mode is disabled" in source
     assert "Raw key bytes are not displayed or copied." in source
     assert "C.hex(key)" not in source
+
+
+def test_stochastica_background_runtime_and_dedicated_pages_are_integrated():
+    api = (ROOT / "src" / "aether" / "api.py").read_text()
+    shell = (ROOT / "stochastica" / "index.html").read_text()
+    runtime = (ROOT / "src" / "aether" / "stochastica_runtime.py").read_text()
+    assert "StochasticaRuntime" in api and "Handler.runtime.start()" in api
+    assert "/stochastica/runtime-status" in api and "Handler.runtime.stop()" in api
+    assert "keep_alive" in runtime and "time.monotonic_ns" in runtime
+    assert (ROOT / "stochastica" / "mesh.html").is_file()
+    assert (ROOT / "stochastica" / "temporal.html").is_file()
+    assert 'data-view="mesh"' in shell and 'data-view="temporal"' in shell
+    assert "refreshBackgroundEngine" in shell
+    assert "physical_entropy_credit_bits" in runtime
