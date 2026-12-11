@@ -182,7 +182,7 @@ def test_harvester_exposes_real_feature_channels_without_entropy_credit():
 def test_mesh_and_temporal_pages_use_real_device_and_clock_apis():
     mesh = (ROOT / "stochastica" / "mesh.html").read_text()
     temporal = (ROOT / "stochastica" / "temporal.html").read_text()
-    for primitive in ("AudioContext", "getUserMedia", "createOscillator", "getFloatFrequencyData", "crc16", "20500", "17000", "auto-tx", "PHYSICAL LOOPBACK PASS", "PHYSICAL LOOPBACK FAIL"):
+    for primitive in ("AudioContext", "getUserMedia", "AudioWorkletNode", "audioWorklet.addModule", "stochastica-beacon", "createOscillator", "getFloatFrequencyData", "crc16", "20500", "17000", "auto-tx", "PHYSICAL LOOPBACK PASS", "PHYSICAL LOOPBACK FAIL"):
         assert primitive in mesh
     for primitive in ("performance.now()", "Date.now()", "allanDev", "rlsUpdate", "stochastica.harvest.feature.v1"):
         assert primitive in temporal
