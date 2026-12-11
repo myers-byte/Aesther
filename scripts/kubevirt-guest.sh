@@ -49,13 +49,13 @@ ISO_BYTES="$(stat -c %s "$ISO")"
 ISO_SIZE_GIB=$(( (ISO_BYTES + 1073741823) / 1073741824 + 1 ))
 ISO_SHA256="$(sha256sum "$ISO" | awk '{print $1}')"
 if kubectl -n "$NAMESPACE" get dv aetheros-live-iso >/dev/null 2>&1; then
-  existing_sha="$(kubectl -n "$NAMESPACE" get dv aetheros-live-iso -o jsonpath='{.metadata.annotations.aether\\.io/source-sha256}')"
+  existing_sha="$(kubectl -n "$NAMESPACE" get dv aetheros-live-iso -o jsonpath='{.metadata.annotations.aether\.io/source-sha256}')"
   [[ "$existing_sha" == "$ISO_SHA256" ]] || fail "existing ISO DataVolume differs from this ISO; stop the VM and deliberately replace only aetheros-live-iso after backup"
   kubectl -n "$NAMESPACE" wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   echo "Reusing verified AetherOS ISO DataVolume."
 else
-  virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \\
-    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \\
+  virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \
+    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
     --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$ISO"
   kubectl -n "$NAMESPACE" wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   kubectl -n "$NAMESPACE" annotate dv aetheros-live-iso "aether.io/source-sha256=$ISO_SHA256" --overwrite
@@ -64,8 +64,8 @@ if kubectl -n "$NAMESPACE" get dv aetheros-persistence >/dev/null 2>&1; then
   kubectl -n "$NAMESPACE" wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   echo "Reusing existing persistence DataVolume; guest data is preserved."
 else
-  virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \\
-    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \\
+  virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \
+    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
     --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$PERSISTENCE_IMAGE"
   kubectl -n "$NAMESPACE" wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
 fi
