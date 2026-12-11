@@ -16,7 +16,10 @@ from aether.nats_bus import JetStreamBus
 def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
     root = Path(__file__).resolve().parents[1]
     nats_url = os.environ["AETHER_NATS_URL"]
-    env = dict(os.environ, NATS_URL=nats_url)
+    worker_path = str(root / "workers")
+    inherited_pythonpath = os.environ.get("PYTHONPATH", "")
+    pythonpath = worker_path if not inherited_pythonpath else worker_path + os.pathsep + inherited_pythonpath
+    env = dict(os.environ, NATS_URL=nats_url, PYTHONPATH=pythonpath)
     worker = subprocess.Popen(
         [sys.executable, str(root / "workers/cpu/worker.py")],
         cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
