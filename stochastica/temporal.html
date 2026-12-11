@@ -34,7 +34,7 @@ function rlsUpdate(y){
  m.p=m.p.map((row,i)=>row.map((v,j)=>(v-k[i]*xp[j])/m.lambda));
  m.error=err;m.prediction=m.w[0]+m.w[1]*y+m.w[2]*y*y;m.previous=y;
 }
-function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
+function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}\nfunction percentile(a,q){if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor((b.length-1)*q))]}
 function allanDev(values,tauSamples){
  if(values.length<tauSamples*2)return null;
  const av=[];for(let i=0;i+tauSamples<=values.length;i+=tauSamples)av.push(mean(values.slice(i,i+tauSamples)));
@@ -48,11 +48,11 @@ function draw(id,arr){
  ctx.strokeStyle='#42e5c3';ctx.lineWidth=2;ctx.beginPath();arr.forEach((v,i)=>{const x=i*w/(arr.length-1),y=h-8-(v-lo)/(hi-lo)*(h-16);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
 }
 function tick(){
- const m=mono(),w=wall(),dt=m-last,phase=w-m-(lastWall-last),err=dt-50;last=m;lastWall=w;ticks++;
+ const m=mono(),w=wall(),dt=m-last,phase=w-m,phaseStep=(w-lastWall)-(m-last);last=m;lastWall=w;ticks++;
  intervals.push(dt);if(intervals.length>1200)intervals.shift();offsets.push(phase);if(offsets.length>1200)offsets.shift();
  samples.push({mono_ms:m,wall_ms:w,interval_ms:dt,phase_ms:phase});if(samples.length>1200)samples.shift();
  rlsUpdate(dt);
- $('interval').textContent=dt.toFixed(3)+' ms';$('jitter').textContent=(allanDev(intervals.slice(-200),1)||0).toFixed(4)+' ms';$('phase').textContent=phase.toFixed(3)+' ms';
+ $('interval').textContent=dt.toFixed(3)+' ms';$('jitter').textContent=(percentile(intervals.slice(-200).map(v=>Math.abs(v-50)),.99)||0).toFixed(3)+' ms';$('phase').textContent=phase.toFixed(3)+' ms';
  const a=allanDev(intervals,20);$('allan').textContent=a===null?'warming':a.toExponential(3);
  $('prediction').textContent=featureModel.prediction===null?'warming':featureModel.prediction.toFixed(4);
  if(ticks%4===0)draw('clock-chart',intervals.slice(-240));
@@ -60,7 +60,7 @@ function tick(){
  setTimeout(tick,50);
 }
 async function pollServer(){
- try{const r=await fetch('runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();
+ try{const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();
  $('server-state').textContent=s.state;$('server-detail').textContent='Keep-alive '+(s.keep_alive?'active':'inactive')+' · '+s.ticks+' ticks · '+s.period_ms+' ms period';
  $('uptime').textContent=s.uptime_seconds.toFixed(1)+' s';$('server-state').style.color=s.keep_alive?'#4bd48b':'#f6c45b';
  }catch(e){$('server-state').textContent='OFFLINE';$('server-detail').textContent=String(e.message)}
