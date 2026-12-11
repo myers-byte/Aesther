@@ -34,17 +34,19 @@ pool, admission controls, audit, and a reviewed host security boundary.
 
 ## Install KubeVirt and CDI
 
-Install K3s first using the independent deployment profile in
-Kubernetes deployment (KUBERNETES.md). Deploy the AETHER application plane so
-its Control Center service account exists, then install KubeVirt as a cluster
-administrator on the x86_64 K3s node:
+Bootstrap the pinned self-hosted K3s v1.37.3+k3s1 release on a fresh Linux
+host, then deploy the AETHER application plane. The bootstrap uses embedded
+etcd, secrets encryption and a root-only kubeconfig. It refuses to overwrite
+an existing K3s installation. Run the following on the x86_64 KVM host:
 
-    export AETHER_OPERATOR_TOKEN="$(openssl rand -hex 32)"
-    make k8s-deploy
-    make kubevirt-install
+    sudo make k3s-bootstrap
+    export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+    sudo -E bash scripts/k8s-deploy.sh
+    sudo -E bash scripts/kubevirt-install.sh
 
-The installer fails closed if /dev/kvm or CPU virtualization extensions are
-unavailable, checks the Kubernetes version and node readiness/architecture, and
+The installer loads the CPU-matched KVM kernel modules before checking /dev/kvm,
+and fails closed if hardware virtualization is unavailable. It checks the
+Kubernetes version and node readiness/architecture, and
 waits for KubeVirt to mark at least one node kubevirt.io/schedulable=true. It
 installs the pinned KubeVirt operator and CR, sets useEmulation to false, then
 installs CDI and waits for both operators to report Available. It does not
