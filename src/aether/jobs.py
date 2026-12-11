@@ -130,6 +130,7 @@ class JobStore:
                 WHERE status='running' AND lease_expires IS NOT NULL
                   AND lease_expires<=?""",
                 (MAX_JOB_ATTEMPTS, MAX_JOB_ATTEMPTS, now, now, now))
+            self._prune_terminal_jobs(connection)
             row = connection.execute("""SELECT id,kind FROM jobs
                 WHERE status='queued' AND (available_at IS NULL OR available_at<=?) AND kind IN
                 ('host_snapshot','vm_preflight','capacity_estimate','gaming_preflight','meta_observe')
@@ -167,12 +168,12 @@ class JobStore:
 
     def fail(self, job_id, lease_token, error):
         with self.db() as connection:
+            now = time.time()
             row = connection.execute(
-                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?", (job_id, lease_token, time.time())
+                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?", (job_id, lease_token, now)
             ).fetchone()
             if row is None:
                 return False
-            now = time.time()
             attempts = int(row["attempts"])
             retry = attempts < MAX_JOB_ATTEMPTS
             delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
@@ -183,6 +184,8 @@ class JobStore:
                  None if retry else now,
                  now + delay if retry else None,
                  str(error)[:2000], job_id, lease_token, now))
+            if connection.total_changes == 0:
+                return False
             self._prune_terminal_jobs(connection)
             return retry
 
