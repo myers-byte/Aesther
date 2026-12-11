@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest pyyaml
       - run: python -m compileall -q src tests scripts
       - name: Validate dashboard JavaScript syntax
         run: |
@@ -43,6 +43,7 @@ jobs:
               Path("stochastica/secure-rng.html"),
               Path("stochastica/legacy/stochastica-v7-safe.html"),
               Path("stochastica/legacy/stochastica-omega-v7-safe.html"),
+              Path("stochastica/legacy/stochastica-omega-v8.1-unified.html"),
           ]
           out = Path("/tmp/stochastica-js")
           out.mkdir(exist_ok=True)

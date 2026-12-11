@@ -40,6 +40,17 @@ make compose-observability
 Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
 dashboards publicly without a separate authenticated/TLS deployment design.
 
+## Kubernetes-native deployment
+
+A separate self-hosted Kubernetes plane is available for K3s. The repository
+includes a checksum-pinned K3s bootstrap for x86_64 and ARM64, plus manifests
+and deployment tooling for the existing Control Center, persistent NATS
+JetStream, CPU worker and agent orchestrator. It uses K3s/containerd at runtime;
+Buildah or Docker is only a local image builder, not the container runtime. NATS traffic and the Control Center use per-deployment CA-validated TLS.
+KubeVirt adds an optional x86_64 hardware-accelerated guest VM plane.
+See [Kubernetes deployment](docs/KUBERNETES.md). It is intentionally internal-
+only by default and does not enable public Ingress or grant pods KVM/GPU access.
+
 ## VM, gaming and hardware
 
 - `make vm-run`: x86_64 QEMU with KVM when accessible and TCG fallback.
@@ -117,3 +128,8 @@ Start the optional task planes with make compose-agents, make compose-workers or
 The default GPU worker image uses ONNX Runtime CPU fallback. On a Linux host with a compatible NVIDIA driver and NVIDIA Container Toolkit, use make compose-gpu-nvidia to build and run the CUDA/cuDNN ONNX Runtime image with explicit GPU device reservation. Pull or place approved ONNX models under ai/models. This path is hardware-gated; the repository does not claim a GPU execution pass until a real GPU runner reports CUDAExecutionProvider and completes an inference test.
 
 The dashboard VM controller uses QMP for pause, resume and graceful guest powerdown/quit, with verified process identity and a bounded signal fallback. It also exposes the serial log, verified snapshot inventory and confirmation-gated restore with a pre-restore disk backup.
+
+
+## KubeVirt guest virtualization
+
+A pinned KubeVirt v1.10.0 + CDI v1.67.0 deployment adds Kubernetes-native AetherOS VMs on self-hosted K3s hosts with hardware KVM. Install with `make kubevirt-install`, install the verified `virtctl` client with `make virtctl-install`, build the Debian Live desktop with `make desktop-image`, then provision with `make kubevirt-guest`. The Control Center includes authenticated KubeVirt guest status, start/stop and conditional live-migration controls. See [KubeVirt operations](docs/KUBEVIRT.md) for hardware gates, persistence, security boundaries, graphical console and production acceptance evidence.

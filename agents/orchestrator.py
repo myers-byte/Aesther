@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import platform
+import ssl
 from pathlib import Path
 
 MAX_MESSAGE = 16 * 1024
@@ -64,7 +65,9 @@ async def run():
     from nats.aio.client import Client as NATS
     policy = json.loads(Path(os.getenv("AETHER_AGENT_POLICY", "/app/policy.json")).read_text())
     nc = NATS()
-    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"))
+    ca_file = os.getenv("NATS_CA_FILE")
+    tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
+    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
     js = nc.jetstream()
     try:
         await js.stream_info("AETHER_AGENT")

@@ -19,4 +19,8 @@ python3-venv
 python3-pip
 git
 curl
+procps
 ca-certificates
+librsvg2-bin
+live-boot
+live-config

@@ -1,0 +1,97 @@
+from pathlib import Path
+
+from aether.kubevirt import KubeVirtClient, KubeVirtError
+
+
+def test_client_reports_unconfigured_without_projected_service_account(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(tmp_path / "missing-token"))
+    monkeypatch.setenv("AETHER_K8S_CA_FILE", str(tmp_path / "missing-ca"))
+    status = KubeVirtClient().status()
+    assert status["configured"] is False
+    assert status["available"] is False
+
+
+def test_status_reads_only_the_allowlisted_vm_and_data_volumes(tmp_path, monkeypatch):
+    token = tmp_path / "token"
+    ca = tmp_path / "ca.crt"
+    token.write_text("test-token", encoding="utf-8")
+    ca.write_text("test-ca", encoding="utf-8")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(token))
+    monkeypatch.setenv("AETHER_K8S_CA_FILE", str(ca))
+    client = KubeVirtClient()
+    calls = []
+
+    def fake_request(path, method="GET", payload=None):
+        calls.append((path, method, payload))
+        if "/virtualmachines/" in path:
+            return {"spec": {"runStrategy": "Manual"}, "status": {"printableStatus": "Running"}}
+        if "/virtualmachineinstances/" in path:
+            return {"status": {"phase": "Running", "nodeName": "kvm-node",
+                               "conditions": [{"type": "Ready", "status": "True"}],
+                               "interfaces": [{"ipAddress": "10.42.0.9"}]}}
+        return {"status": {"phase": "Succeeded"}}
+
+    monkeypatch.setattr(client, "_request", fake_request)
+    status = client.status()
+    assert status["available"] is True
+    assert status["vm_phase"] == "Running"
+    assert status["vmi_phase"] == "Running"
+    assert status["ready"] is True
+    assert status["node_name"] == "kvm-node"
+    assert status["ip_address"] == "10.42.0.9"
+    assert [v["phase"] for v in status["data_volumes"]] == ["Succeeded", "Succeeded"]
+    assert all(method == "GET" for _, method, _ in calls)
+    assert all("aetheros-desktop" in path or "aetheros-" in path for path, _, _ in calls)
+
+
+def test_start_and_stop_use_kubevirt_subresource_put(tmp_path, monkeypatch):
+    token = tmp_path / "token"
+    ca = tmp_path / "ca.crt"
+    token.write_text("test-token", encoding="utf-8")
+    ca.write_text("test-ca", encoding="utf-8")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(token))
+    monkeypatch.setenv("AETHER_K8S_CA_FILE", str(ca))
+    client = KubeVirtClient()
+    calls = []
+    monkeypatch.setattr(client, "_request", lambda path, method="GET", payload=None:
+                        calls.append((path, method, payload)) or {"ok": True})
+    assert client.start() == {"ok": True}
+    assert client.stop() == {"ok": True}
+    assert calls[0][1] == "PUT" and calls[0][0].endswith("/start")
+    assert calls[0][2]["kind"] == "StartOptions"
+    assert calls[1][1] == "PUT" and calls[1][0].endswith("/stop")
+    assert calls[1][2]["kind"] == "StopOptions"
+
+
+def test_rbac_is_limited_to_vm_status_and_start_stop():
+    root = Path(__file__).resolve().parents[1]
+    docs = [item for item in __import__("yaml").safe_load_all(
+        (root / "k8s/kubevirt/aether-control-rbac.yaml").read_text(encoding="utf-8")) if item]
+    role = next(item for item in docs if item["kind"] == "Role")
+    assert role["metadata"]["namespace"] == "aether-vms"
+    assert all(rule["verbs"] != ["*"] and rule["resources"] != ["*"] for rule in role["rules"])
+    assert role["rules"][0]["resourceNames"] == ["aetheros-desktop"]
+    assert role["rules"][1]["resourceNames"] == ["aetheros-live-iso", "aetheros-persistence"]
+    assert role["rules"][2]["resourceNames"] == ["aetheros-desktop"]
+    assert role["rules"][-1]["resources"] == ["virtualmachines/start", "virtualmachines/stop", "virtualmachines/migrate"]
+    binding = next(item for item in docs if item["kind"] == "RoleBinding")
+    assert binding["subjects"][0]["namespace"] == "aether-system"
+
+def test_migrate_uses_kubevirt_migrate_subresource(tmp_path, monkeypatch):
+    token = tmp_path / "token"
+    ca = tmp_path / "ca.crt"
+    token.write_text("test-token", encoding="utf-8")
+    ca.write_text("test-ca", encoding="utf-8")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(token))
+    monkeypatch.setenv("AETHER_K8S_CA_FILE", str(ca))
+    client = KubeVirtClient()
+    calls = []
+    monkeypatch.setattr(client, "_request", lambda path, method="GET", payload=None:
+                        calls.append((path, method, payload)) or {"ok": True})
+    assert client.migrate() == {"ok": True}
+    assert calls[0][1] == "PUT" and calls[0][0].endswith("/migrate")
+    assert calls[0][2]["kind"] == "MigrateOptions"

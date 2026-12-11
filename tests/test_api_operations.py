@@ -34,6 +34,19 @@ def post_action(server, action, token=TOKEN, origin=None):
     return urlopen(request)
 
 
+def post_kubevirt(server, action, token=TOKEN):
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["Authorization"] = "Bearer " + token
+    request = Request(
+        f"http://127.0.0.1:{server.server_port}/api/kubevirt/{action}",
+        data=b"{}",
+        headers=headers,
+        method="POST",
+    )
+    return urlopen(request)
+
+
 def stop_server(server, thread):
     server.shutdown()
     server.server_close()
@@ -122,5 +135,47 @@ def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
         except Exception as error:
             assert getattr(error, "code", None) == 401
         assert any(event["event"] == "operator_auth_failed" for event in Handler.store.list_audit())
+    finally:
+        stop_server(server, thread)
+
+def test_kubevirt_dashboard_status_and_start_stop_are_authenticated(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
+
+    class FakeKubeVirt:
+        def status(self):
+            return {"configured": True, "available": True, "vm_phase": "Running", "ready": True}
+
+        def start(self):
+            return {"accepted": True, "operation": "start"}
+
+        def stop(self):
+            return {"accepted": True, "operation": "stop"}
+
+        def migrate(self):
+            return {"accepted": True, "operation": "migrate"}
+
+    Handler.kubevirt = FakeKubeVirt()
+    server, thread = run_server(tmp_path)
+    try:
+        status_request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/kubevirt",
+            headers={"Authorization": "Bearer " + TOKEN},
+        )
+        with urlopen(status_request) as response:
+            status = json.loads(response.read())
+            assert status["vm_phase"] == "Running"
+            assert status["ready"] is True
+        for action in ("start", "stop", "migrate"):
+            with post_kubevirt(server, action) as response:
+                result = json.loads(response.read())
+                assert response.status == 202
+                assert result["accepted"] is True
+                assert result["action"] == action
+        assert sum(event["event"] == "kubevirt_action" for event in Handler.store.list_audit()) == 3
+        try:
+            post_kubevirt(server, "start", token="wrong-secret")
+            assert False, "KubeVirt lifecycle must reject invalid operator tokens"
+        except Exception as error:
+            assert getattr(error, "code", None) == 401
     finally:
         stop_server(server, thread)
