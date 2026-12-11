@@ -58,7 +58,7 @@ class _FakeJetStream:
         self.published.append((subject, data))
 
 
-def test_cpu_transient_failure_is_naked_for_retry(monkeypatch):
+def test_cpu_transient_failure_is_nak_scheduled_for_retry(monkeypatch):
     import asyncio
     monkeypatch.setattr(CPU, "handle", lambda task: (_ for _ in ()).throw(RuntimeError("temporary")))
     js = _FakeJetStream()
