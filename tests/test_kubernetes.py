@@ -107,3 +107,11 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert nats.count("name: aether-nats") == 1
     assert workers.count("name: aether-nats") == 2
     assert "nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
+
+
+def test_nats_secret_rotation_restarts_server_before_clients():
+    script = read("scripts/k8s-deploy.sh")
+    nats_restart = script.index("rollout restart statefulset/nats")
+    nats_ready = script.index("rollout status statefulset/nats")
+    client_restart = script.index("rollout restart deployment/control-center")
+    assert nats_restart < nats_ready < client_restart
