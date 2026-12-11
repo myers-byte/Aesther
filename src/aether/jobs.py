@@ -130,7 +130,6 @@ class JobStore:
                 WHERE status='running' AND lease_expires IS NOT NULL
                   AND lease_expires<=?""",
                 (MAX_JOB_ATTEMPTS, MAX_JOB_ATTEMPTS, now, now, now))
-            self._prune_terminal_jobs(connection)
             row = connection.execute("""SELECT id,kind FROM jobs
                 WHERE status='queued' AND (available_at IS NULL OR available_at<=?) AND kind IN
                 ('host_snapshot','vm_preflight','capacity_estimate','gaming_preflight','meta_observe')
@@ -160,32 +159,30 @@ class JobStore:
             now = time.time()
             changed = connection.execute("""UPDATE jobs SET status='completed',finished=?,
                 result=?,error=NULL,lease_expires=NULL,lease_token=NULL
-                WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?""",
-                (now, json.dumps(result, sort_keys=True), job_id, lease_token, now)).rowcount
+                WHERE id=? AND status='running' AND lease_token=?""",
+                (now, json.dumps(result, sort_keys=True), job_id, lease_token)).rowcount
             if changed:
                 self._prune_terminal_jobs(connection)
             return changed == 1
 
     def fail(self, job_id, lease_token, error):
         with self.db() as connection:
-            now = time.time()
             row = connection.execute(
-                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?", (job_id, lease_token, now)
+                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=?", (job_id, lease_token)
             ).fetchone()
             if row is None:
                 return False
+            now = time.time()
             attempts = int(row["attempts"])
             retry = attempts < MAX_JOB_ATTEMPTS
             delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
-            changed = connection.execute("""UPDATE jobs SET
+            connection.execute("""UPDATE jobs SET
                 status=?,finished=?,available_at=?,lease_expires=NULL,lease_token=NULL,error=?
-                WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?""",
+                WHERE id=? AND status='running' AND lease_token=?""",
                 ("queued" if retry else "failed",
                  None if retry else now,
                  now + delay if retry else None,
-                 str(error)[:2000], job_id, lease_token, now)).rowcount
-            if changed != 1:
-                return False
+                 str(error)[:2000], job_id, lease_token))
             self._prune_terminal_jobs(connection)
             return retry
 
