@@ -33,7 +33,7 @@ This file reports repository evidence, not a declaration that every technology i
 - PREEMPT_RT latency requires cyclictest/oslat evidence on target hardware; config presence is not a real-time guarantee.
 - TPM measured boot, Secure Boot, dm-verity, LUKS and transactional OS updates are not complete.
 - eBPF sample has no production loader or adaptive scheduler.
-- NATS JetStream task publishing and result retrieval are connected to the agent, CPU and GPU worker subjects; SQLite remains the local control-plane queue, while cross-backend retries/dead-letter orchestration remain incomplete.
+- NATS JetStream task publishing and result retrieval are connected to the agent, CPU and GPU worker subjects. SQLite operator jobs use expiring leases and bounded retries; CPU/GPU JetStream workers use delivery-count backoff, deduplicated result publishing and persistent dead-letter streams. Agent delivery retry remains separate.
 - Ollama CPU service has a token-protected local prompt/status API and dashboard panel; model pull and quality/performance benchmark validation remain operator tasks.
 - Cloud Hypervisor, Firecracker, confidential VMs, signed model registry and GPU compute backends remain unintegrated.
 - SBOM/provenance workflow does not yet prove reproducible builds or signed OS images.
