@@ -18,7 +18,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-build-${{ github.event.pull_request.head.ref || github.ref }}
+  group: aetheros-build-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   build:
