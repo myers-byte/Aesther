@@ -123,7 +123,7 @@ sourceRow();update();startWorker();
 
 async function pollHostSensors(){
  try{
-  const r=await fetch('runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
   const s=await r.json(),hs=s.host_sensors||{};$('hostOut').textContent=JSON.stringify(hs,null,2);
   const channels=[['thermal_c','host_thermal',v=>Math.round(v*10)],['cpu_frequency_mhz','host_cpu_freq',v=>Math.round(v)],['battery_voltage_v','host_battery_voltage',v=>Math.round(v*100)],['battery_current_a','host_battery_current',v=>Math.round(v*1000)],['battery_capacity_pct','host_battery_capacity',v=>Math.round(v)]];
   for(const [key,name,scale] of channels){const values=hs[key]||[];if(values.length)sample(name,scale(values[0])&255)}
