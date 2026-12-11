@@ -1,0 +1,101 @@
+# AETHER-VM KubeVirt guest virtualization
+
+This is the KubeVirt integration layer for the independent self-hosted K3s
+plane. KubeVirt adds Kubernetes-native VirtualMachine/VirtualMachineInstance
+resources; CDI imports guest images into persistent PVC-backed virtual disks.
+K3s/containerd remains the pod runtime. QEMU/KVM is provided by KubeVirt's
+privileged virtualization components on the Linux nodes.
+
+## Supported reference profile
+
+- x86_64 Linux host with CPU VT-x (vmx) or AMD-V (svm), working /dev/kvm and
+  KVM kernel modules. Hardware virtualization is mandatory for this profile.
+- K3s Kubernetes API 1.35–1.37, matching KubeVirt v1.10.0's supported range.
+- KubeVirt v1.10.0 and CDI v1.67.0 are pinned, not floating latest tags.
+- amd64 worker nodes for the current AetherOS guest image.
+- A working default or explicitly selected persistent StorageClass.
+- kubectl, virtctl v1.10.0, mkfs.ext4, truncate, sha256sum and a locally built
+  AetherOS desktop ISO.
+
+KubeVirt's operator and virt-handler require privileged host-level access.
+This is intentional and is distinct from the restricted AETHER application
+pods. Do not install on a shared/untrusted cluster without a dedicated node
+pool, admission controls, audit, and a reviewed host security boundary.
+
+## Install KubeVirt and CDI
+
+Install K3s first using the independent deployment profile in
+Kubernetes deployment (KUBERNETES.md). Then run the installer as a cluster
+administrator on the x86_64 K3s node:
+
+    bash scripts/kubevirt-install.sh
+
+The installer fails closed if /dev/kvm or CPU virtualization extensions are
+unavailable, checks the Kubernetes version and node readiness/architecture,
+installs the pinned KubeVirt operator and CR, sets useEmulation to false, then
+installs CDI and waits for both operators to report Available. It does not
+enable software emulation, expose upload services publicly, or install a
+floating release.
+
+The official KubeVirt installation procedure uses server-side apply for its
+operator and custom resource manifests. See the upstream installation guide:
+https://kubevirt.io/user-guide/cluster_admin/installation/
+
+## Build and provision the AetherOS desktop guest
+
+Build the existing Debian/XFCE desktop ISO:
+
+    sudo apt install live-build debootstrap squashfs-tools xorriso isolinux syslinux-common e2fsprogs
+    make desktop-image
+
+The live image is configured with Debian Live persistence. The provisioning
+script creates an ext4 filesystem labeled persistence with /persistence.conf
+set to / union, then uploads both the verified ISO and persistence image
+through CDI's upload proxy using a local-only kubectl port-forward.
+
+Install virtctl v1.10.0 from the official release instructions:
+https://kubevirt.io/user-guide/user_workloads/virtctl_client_tool/
+Then provision and start the guest:
+
+    bash scripts/kubevirt-guest.sh
+
+The VM has four virtual CPUs, 6 GiB memory, a read-only boot CD-ROM, a
+persistent virtio disk and a virtio NIC with masquerade networking. The live
+desktop and AETHER Control Center autostart from the ISO; the persistence
+volume stores the live root overlay across reboots. The guest is not silently
+converted into an installed Debian system; it is a persistent Debian Live
+system. For a conventional installed OS image, provide a separately built and
+tested qcow2 installation artifact.
+
+## Operate the VM and graphical UI
+
+    bash scripts/kubevirt-verify.sh
+    virtctl vnc aetheros-desktop -n aether-system
+    virtctl console aetheros-desktop -n aether-system
+    virtctl stop aetheros-desktop -n aether-system
+    virtctl start aetheros-desktop -n aether-system
+
+The VNC command opens the guest graphical desktop on the operator workstation.
+The dashboard autostart is inherited from the AetherOS Debian Live build.
+Do not publish VNC, SSH or the CDI upload proxy to the public network. Use
+Kubernetes RBAC, an authenticated bastion/VPN, network policy and audited
+operator access for remote administration.
+
+## Production acceptance gates
+
+A passing source test does not prove the host can run KVM. Before production
+sign-off, execute and archive evidence for:
+
+1. K3s server and worker version, architecture and Ready state.
+2. /dev/kvm permissions, VT-x/AMD-V exposure, KVM modules and virt-host-validate.
+3. KubeVirt and CDI Available conditions, all pods Ready and no CrashLoopBackOff.
+4. StorageClass provisioning, ISO and persistence DataVolume import completion.
+5. VM start/stop/restart, VMI readiness, VNC/serial console and desktop autostart.
+6. Persistence test: create a marker in the guest, stop/start VM and verify it.
+7. Network policy, API authorization, TLS, backup/restore and node-reboot recovery.
+8. Resource contention, guest I/O, thermal/power, and sustained uptime tests.
+
+This repository currently has no credentials or connection to the user's K3s
+host. Therefore the code can be tested in CI, but a live KubeVirt guest boot,
+GUI session, persistence reboot and hardware acceleration cannot honestly be
+reported as completed until those acceptance results are collected.
