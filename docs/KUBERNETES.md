@@ -57,6 +57,7 @@ single-node script does not claim to distribute images across a cluster.
     sudo cp /etc/rancher/k3s/k3s.yaml "$HOME/.kube/config"
     sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
     chmod 0600 "$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/config"
     export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
     sudo -E bash scripts/k8s-deploy.sh
 
