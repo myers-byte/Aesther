@@ -125,6 +125,15 @@ PY
 )"
           accepted="$(curl -fsS -X POST http://127.0.0.1:8787/stochastica/energy-sample -H 'Content-Type: application/json' -H "X-Harvester-Signature: sha256=$signature" --data "$payload")"
           echo "$accepted" | grep -q '"accepted": true'
+          feature_payload="$(python - <<'PY'
+import json,time
+print(json.dumps({"schema":"stochastica.harvest.feature.batch.v1","session_id":"ci-browser-session","events":[{"schema":"stochastica.harvest.feature.v1","source":"microphone","sequence":1,"wall_at":time.time()*1000,"value":127,"entropy_credit_bits":0}]},separators=(",",":")))
+PY
+)"
+          feature_result="$(curl -fsS -X POST http://127.0.0.1:8787/stochastica/features -H 'Content-Type: application/json' --data "$feature_payload")"
+          echo "$feature_result" | grep -q '"accepted": true'
+          runtime_after_feature="$(curl -fsS http://127.0.0.1:8787/stochastica/runtime-status)"
+          echo "$runtime_after_feature" | grep -q '"browser_feature_events": 1'
 
       - name: Install Chromium browser test runner
         run: |
