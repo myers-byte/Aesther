@@ -184,7 +184,7 @@ def test_mesh_and_temporal_pages_use_real_device_and_clock_apis():
     temporal = (ROOT / "stochastica" / "temporal.html").read_text()
     for primitive in ("AudioContext", "getUserMedia", "AudioWorkletNode", "audioWorklet.addModule", "stochastica-beacon", "createOscillator", "getFloatFrequencyData", "crc16", "20500", "17000", "auto-tx", "PHYSICAL LOOPBACK PASS", "PHYSICAL LOOPBACK FAIL"):
         assert primitive in mesh
-    for primitive in ("performance.now()", "Date.now()", "allanDev", "rlsUpdate", "stochastica.harvest.feature.v1"):
+    for primitive in ("performance.now()", "Date.now()", "allanDev", "fractional", "rlsUpdate", "stochastica.harvest.feature.v1"):
         assert primitive in temporal
     assert "physical_entropy_credit_bits:0" in temporal
 
