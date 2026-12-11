@@ -30,8 +30,8 @@
 <div class="card"><h2>32 diagnostic hash lanes</h2><p class="muted">Each lane is a SHA-256 hash-chain bucket for telemetry audit routing only. It is not an entropy pool and cannot seed a random generator.</p><pre id="lanes">No telemetry yet.</pre></div>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), names=['clock','touch','microphone','ultrasound','motion','camera','magnetometer','host_thermal','host_cpu_freq','host_battery_voltage','host_battery_current','host_battery_capacity'];
-const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6,'host_thermal':7,'host_cpu_freq':8,'host_battery_voltage':9,'host_battery_current':10,'host_battery_capacity':11}[n])}]));
+const $=id=>document.getElementById(id), names=['clock','touch','microphone','ultrasound','motion','camera','magnetometer','host_thermal','host_cpu_freq','host_battery_voltage','host_battery_current','host_battery_capacity','host_battery_power','host_battery_energy'];
+const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6,'host_thermal':7,'host_cpu_freq':8,'host_battery_voltage':9,'host_battery_current':10,'host_battery_capacity':11,'host_battery_power':12,'host_battery_energy':13}[n])}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
 let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,cameraStream=null,cameraVideo=null,cameraCanvas=null,cameraFrame=0,magSensor=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map(),totalSamples=0,merkleBatches=[],featureBus=null;\ntry{featureBus=new BroadcastChannel('stochastica.harvest.v1')}catch(_){}
 const laneQueues=Array.from({length:32},()=>Promise.resolve());
@@ -125,7 +125,7 @@ async function pollHostSensors(){
  try{
   const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
   const s=await r.json(),hs=s.host_sensors||{};$('hostOut').textContent=JSON.stringify(hs,null,2);
-  const channels=[['thermal_c','host_thermal',v=>Math.round(v*10)],['cpu_frequency_mhz','host_cpu_freq',v=>Math.round(v)],['battery_voltage_v','host_battery_voltage',v=>Math.round(v*100)],['battery_current_a','host_battery_current',v=>Math.round(v*1000)],['battery_capacity_pct','host_battery_capacity',v=>Math.round(v)]];
+  const channels=[['thermal_c','host_thermal',v=>Math.round(v*10)],['cpu_frequency_mhz','host_cpu_freq',v=>Math.round(v)],['battery_voltage_v','host_battery_voltage',v=>Math.round(v*100)],['battery_current_a','host_battery_current',v=>Math.round(v*1000)],['battery_capacity_pct','host_battery_capacity',v=>Math.round(v)],['battery_power_w','host_battery_power',v=>Math.round(v*1000)],['battery_energy_wh_signed','host_battery_energy',v=>Math.round(v*10000)]];
   for(const [key,name,scale] of channels){const values=hs[key]||[];if(values.length)sample(name,scale(values[0])&255)}
  }catch(e){$('hostOut').textContent='Host sensor telemetry unavailable: '+e.message}
 }
