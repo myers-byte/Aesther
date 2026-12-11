@@ -175,7 +175,7 @@ def test_harvester_exposes_real_feature_channels_without_entropy_credit():
     for feature in ("clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer", "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current", "host_battery_capacity", "host_battery_power", "host_battery_energy"):
         assert feature in source
     assert "stochastica.harvest.feature.v1" in source
-    assert "sensor-derived credited bits are hard-set to <b>0</b>" in source
+    assert "Sensor-derived credited bits are hard-set to <b>0</b>" in source
     assert "entropy_credit_bits:0" in source
 
 
