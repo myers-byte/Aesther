@@ -115,3 +115,6 @@ The Harvester now includes clock, touch, microphone RMS, near-ultrasonic microph
 Browser permissions are intentionally not requested during background startup. Microphone, camera, motion and magnetometer acquisition requires explicit user action and platform support. Browsers may throttle background tabs, and a browser worker cannot guarantee persistence after all clients close. The server supervisor is the pre-UI keep-alive process; it is not a replacement for hardware sensor acquisition or a real-time OS scheduler.
 
 Verification gates still required: physical acoustic and ultrasonic response testing on target devices, real sensor permission testing, sustained-load thermal/power testing, independent entropy-source assessment and external cryptographic review. No SP 800-90B or FIPS certification is claimed.
+
+
+The Harvester also calculates per-source 512-sample-window diagnostics from acquired data: most-common-value min-entropy, collision entropy, 2-tuple maximum-probability estimate, first-order Markov conditional min-entropy, longest repeat run and DEFLATE compression ratio when the browser supports CompressionStream. These are diagnostic statistics only; they are not represented as the NIST SP 800-90B validated estimator suite and never increase cryptographic entropy credit.
