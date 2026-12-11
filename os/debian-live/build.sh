@@ -5,7 +5,7 @@ WORK="$ROOT/build/aetheros-live"
 if [[ $EUID -ne 0 ]]; then echo "Run with sudo: sudo bash os/debian-live/build.sh" >&2; exit 2; fi
 command -v lb >/dev/null || { echo "Install live-build first (apt install live-build debootstrap squashfs-tools xorriso)" >&2; exit 127; }
 rm -rf "$WORK"
-mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart"
+mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/bootloaders/isolinux" "$WORK/config/includes.chroot/root/isolinux" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart"
 cp "$ROOT/os/debian-live/aetheros.list.chroot" "$WORK/config/package-lists/aetheros.list.chroot"
 # Ubuntu 24.04's packaged live-build still emits the obsolete bookworm/updates
 # security suite. Disable that generated entry and install Debian's current
@@ -35,10 +35,13 @@ CHROOT_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
 mkdir -p "$CHROOT_ISOLINUX"
 install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
 install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
+install -m 0644 "$ISOLINUX_BIN" "$WORK/config/bootloaders/isolinux/isolinux.bin"
+install -m 0644 "$VESAMENU" "$WORK/config/bootloaders/isolinux/vesamenu.c32"
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
     install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
+    install -m 0644 "$MODULE_PATH" "$WORK/config/bootloaders/isolinux/$module"
   fi
 done
 test -s "$CHROOT_ISOLINUX/isolinux.bin"
@@ -65,7 +68,7 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --bootloader syslinux --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
 # lb config may reset the live-build workspace and host bootloader staging.
 # Stage the host-side files only after configuration, immediately before build.
 # The Debian live-build binary syslinux stage also reads this host path.
@@ -82,6 +85,8 @@ for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c3
 done
 test -s "$HOST_ISOLINUX/isolinux.bin"
 test -s "$HOST_ISOLINUX/vesamenu.c32"
+test -s "$WORK/config/bootloaders/isolinux/isolinux.bin"
+test -s "$WORK/config/bootloaders/isolinux/vesamenu.c32"
 
 lb build
 mkdir -p "$ROOT/build/images"
