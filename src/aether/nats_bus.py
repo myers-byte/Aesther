@@ -9,9 +9,6 @@ STREAMS={
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
     "cpu-dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
-    "agent_dead":("AETHER_AGENT_DLQ",["aether.agent.dead"]),
-    "cpu_dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
-    "gpu_dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
     "gpu-dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
 }
 MAX_MESSAGE=16*1024
