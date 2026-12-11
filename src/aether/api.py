@@ -190,8 +190,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
-        if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
+        # External hardware has no browser Origin; its separate HMAC gate authenticates it.
+        if path!="/stochastica/energy-sample" and not self._same_origin():
+            return self.send_json(403,{"error":"cross-origin operation rejected"})
         allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
