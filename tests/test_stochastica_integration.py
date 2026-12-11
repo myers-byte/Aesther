@@ -187,3 +187,13 @@ def test_mesh_and_temporal_pages_use_real_device_and_clock_apis():
     for primitive in ("performance.now()", "Date.now()", "allanDev", "rlsUpdate", "stochastica.harvest.feature.v1"):
         assert primitive in temporal
     assert "physical_entropy_credit_bits:0" in temporal
+
+
+def test_mesh_audio_worklet_is_a_separate_valid_runtime_asset():
+    worklet = ROOT / "stochastica" / "mesh-worklet.js"
+    assert worklet.is_file()
+    source = worklet.read_text()
+    assert "registerProcessor('stochastica-beacon'" in source
+    assert "this.B = 512" in source
+    result = subprocess.run(["node", "--check", str(worklet)], text=True, capture_output=True, check=False)
+    assert result.returncode == 0, result.stderr
