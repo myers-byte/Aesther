@@ -18,8 +18,13 @@ privileged virtualization components on the Linux nodes.
   AetherOS desktop ISO.
 
 KubeVirt's operator and virt-handler require privileged host-level access.
-This is intentional and is distinct from the restricted AETHER application
-pods. Do not install on a shared/untrusted cluster without a dedicated node
+KubeVirt control components run in a dedicated privileged namespace; VM launcher
+pods run in the separate aether-vms namespace, also labeled privileged because
+KubeVirt v1.10 launcher pods do not satisfy Kubernetes restricted Pod Security
+Admission. Both namespaces emit restricted-policy warnings and audit events.
+AETHER application services remain in aether-system with restricted Pod Security.
+Protect these privileged namespaces with cluster-admin-only mutation, RBAC,
+admission controls and node isolation. Do not install on a shared/untrusted cluster without a dedicated node
 pool, admission controls, audit, and a reviewed host security boundary.
 
 ## Install KubeVirt and CDI
@@ -59,7 +64,8 @@ Then provision and start the guest:
 
     bash scripts/kubevirt-guest.sh
 
-The VM has four virtual CPUs, 6 GiB memory, a read-only boot CD-ROM, a
+The VM is isolated in aether-vms, separate from the restricted application
+namespace. It has four virtual CPUs, 6 GiB memory, a read-only boot CD-ROM, a
 persistent virtio disk and a virtio NIC with masquerade networking. The live
 desktop and AETHER Control Center autostart from the ISO; the persistence
 volume stores the live root overlay across reboots. The guest is not silently
@@ -75,7 +81,7 @@ tested qcow2 installation artifact.
     virtctl stop aetheros-desktop -n aether-system
     virtctl start aetheros-desktop -n aether-system
 
-The VNC command opens the guest graphical desktop on the operator workstation.
+The VNC command opens the guest graphical desktop on the operator workstation. The VM namespace NetworkPolicy permits ingress only from the KubeVirt control namespace; no public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
 Do not publish VNC, SSH or the CDI upload proxy to the public network. Use
 Kubernetes RBAC, an authenticated bastion/VPN, network policy and audited
