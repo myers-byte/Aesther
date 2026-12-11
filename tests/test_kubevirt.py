@@ -71,3 +71,24 @@ def test_virtctl_binary_install_is_version_and_digest_pinned():
     assert "VERSION=v1.10.0" in script
     assert "a46a344917e7131c5bdebcc186804b16127b9b6606525e39beacfbb9e326e737" in script
     assert "sha256sum --check --status" in script
+
+
+def test_control_center_has_only_projected_service_account_access():
+    docs = [item for item in yaml.safe_load_all(read("k8s/base/control-center.yaml")) if item]
+    deployment = next(item for item in docs if item["kind"] == "Deployment")
+    pod = deployment["spec"]["template"]["spec"]
+    assert pod["serviceAccountName"] == "aether-control"
+    assert pod["automountServiceAccountToken"] is False
+    projected = next(v for v in pod["volumes"] if v["name"] == "kube-api-access")["projected"]["sources"]
+    assert any("serviceAccountToken" in item for item in projected)
+    assert any("configMap" in item and item["configMap"]["name"] == "kube-root-ca.crt" for item in projected)
+
+
+def test_control_center_kubevirt_endpoints_are_token_gated_and_ui_connected():
+    api = read("src/aether/api.py")
+    ui = read("ui/index.html")
+    assert 'path=="/api/kubevirt"' in api
+    assert '"/api/kubevirt/start"' in api and '"/api/kubevirt/stop"' in api
+    assert "if not self._authorized_operator(): return" in api
+    assert "refreshKubeVirt()" in ui
+    assert "kubevirtAction('start')" in ui and "kubevirtAction('stop')" in ui
