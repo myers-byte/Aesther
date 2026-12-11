@@ -18,6 +18,7 @@ from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
 from .security import is_loopback,require_bind
 from .vm import VMManager,VMError
+from .kubevirt import KubeVirtClient,KubeVirtError
 from .workers import JobRunner
 
 ACTIONS={
@@ -40,6 +41,7 @@ class Handler(BaseHTTPRequestHandler):
     vm=None
     ai=None
     bus=None
+    kubevirt=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -131,6 +133,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path=="/api/kubevirt": return self.send_json(200,self.kubevirt.status())
         if path=="/api/health": return self.send_json(200,{"ok":True,"service":"aether-control","version":"0.5.0"})
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
@@ -184,12 +187,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
-            if path=="/api/jobs":
+            if path=="/api/kubevirt/start": result=self.kubevirt.start()
+            elif path=="/api/kubevirt/stop": result=self.kubevirt.stop()
+            elif path=="/api/jobs":
                 result=self.store.submit(str(data.get("kind","")))
                 self.store.audit("authenticated_operator","job_requested",result["kind"],{"job_id":result["id"]})
                 return self.send_json(202,result)
@@ -211,6 +216,9 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.ai.generate(data.get("prompt",""))
                 self.store.audit("authenticated_operator","ai_generate","ollama",{"model":result.get("model"),"prompt_chars":len(data.get("prompt",""))})
                 return self.send_json(200,result)
+            if path.startswith("/api/kubevirt/"):
+                self.store.audit("authenticated_operator","kubevirt_action",path,{"result":result})
+                return self.send_json(202,{"accepted":True,"action":path.rsplit("/",1)[-1],"result":result})
             if path=="/api/vm/disk": result=self.vm.create_disk(data.get("size_gib",16))
             elif path=="/api/vm/start": result=self.vm.start(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
             elif path=="/api/vm/start-aetheros": result=self.vm.start_aetheros(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
@@ -231,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
         except AIError as error:
             self.store.audit("authenticated_operator","ai_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status,{"error":str(error)})
+        except KubeVirtError as error:
+            self.store.audit("authenticated_operator","kubevirt_request_rejected",path,{"reason":str(error)})
+            return self.send_json(error.status or 503,{"error":str(error)})
         except (ValueError,json.JSONDecodeError,VMError) as error:
             self.store.audit("authenticated_operator","request_rejected",path,{"reason":str(error)})
             return self.send_json(400,{"error":str(error)})
@@ -246,6 +257,7 @@ def main():
     Handler.vm=VMManager()
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
+    Handler.kubevirt=KubeVirtClient()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
