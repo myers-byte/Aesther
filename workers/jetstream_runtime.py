@@ -1,8 +1,18 @@
 """Shared at-least-once JetStream worker delivery and dead-letter policy."""
 import asyncio
 import json
+import os
 
-MAX_DELIVERIES = 5
+
+def _max_deliveries():
+    try:
+        value = int(os.getenv("AETHER_MAX_DELIVERIES", "5"))
+    except (TypeError, ValueError):
+        value = 5
+    return max(1, min(value, 10))
+
+
+MAX_DELIVERIES = _max_deliveries()
 ACK_WAIT_SECONDS = 30
 MAX_RETRY_DELAY_SECONDS = 30
 MAX_DEAD_LETTER_BYTES = 16 * 1024
