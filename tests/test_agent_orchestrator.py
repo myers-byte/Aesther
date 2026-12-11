@@ -51,7 +51,7 @@ class _FakeAgentJetStream:
 
 def test_agent_orchestrator_retries_transient_failures(monkeypatch):
     import asyncio
-    import agents.orchestrator as orchestrator
+    orchestrator = AGENT
     monkeypatch.setattr(orchestrator, "dispatch", lambda task, policy: (_ for _ in ()).throw(RuntimeError("transient")))
     js = _FakeAgentJetStream()
     msg = _FakeAgentMessage(b'{"id":"agent-retry","tool":"host_status","args":{}}', deliveries=2)
@@ -64,7 +64,7 @@ def test_agent_orchestrator_retries_transient_failures(monkeypatch):
 
 def test_agent_orchestrator_dead_letters_exhausted_failures(monkeypatch):
     import asyncio
-    import agents.orchestrator as orchestrator
+    orchestrator = AGENT
     monkeypatch.setattr(orchestrator, "MAX_DELIVERIES", 2)
     monkeypatch.setattr(orchestrator, "dispatch", lambda task, policy: (_ for _ in ()).throw(RuntimeError("transient")))
     js = _FakeAgentJetStream()
