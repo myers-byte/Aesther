@@ -1,0 +1,84 @@
+# AETHER-VM Kubernetes-native deployment
+
+AETHER has an optional Kubernetes control plane independent of managed cloud
+services. The reference target is a self-hosted, single-node K3s installation.
+K3s supplies the Kubernetes API, embedded containerd, local storage provisioner
+and Flannel networking. No cloud account, hosted control plane, Docker Engine
+runtime, Helm repository or external database is required at runtime.
+
+This is an additional deployment target. It does not replace QEMU/KVM, the
+Buildroot/Debian OS images, the Python control plane or Docker Compose.
+
+## Components and controls
+
+- control-center: existing AETHER API and dashboard, ClusterIP only.
+- nats: one-replica JetStream StatefulSet with persistent storage.
+- cpu-worker and agent-orchestrator: existing services on internal JetStream.
+- aether-state: persistent claim for SQLite, VM disks and local state.
+- NetworkPolicy restricts ingress to pods inside the AETHER namespace.
+- Pods use non-root UIDs, RuntimeDefault seccomp, no service-account token,
+  dropped Linux capabilities, read-only root filesystems and resource limits.
+- The operator token is created as a Kubernetes Secret; no token is committed.
+
+## Prerequisites
+
+1. A Linux host with a self-hosted K3s cluster installed and running. For the
+   supplied single-node workflow, build/import images on that K3s node.
+2. kubectl, Docker CLI/daemon for image builds, and sudo permission for
+   k3s ctr image import.
+3. A default StorageClass; K3s local-path is suitable for one node.
+4. A unique token, generated with:
+   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+
+K3s/containerd runs the pods. Docker is only the convenient local image builder.
+For multi-node clusters, publish images to an operator-owned registry or import
+them on each eligible node; the single-node script does not claim to distribute
+images across a cluster.
+
+## Deploy
+
+    export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+    sudo -v
+    bash scripts/k8s-deploy.sh
+
+The script builds the repository Dockerfiles, imports images into K3s
+containerd, creates the namespaced Secret, applies Kustomize and waits for
+NATS, Control Center, CPU worker and agent rollouts. It does not install K3s,
+alter firewall rules, create public Ingress, expose a LoadBalancer, mount
+/dev/kvm or grant privileged access.
+
+## Verify and operate
+
+    kubectl -n aether-system get pods,services,pvc
+    kubectl -n aether-system get networkpolicy
+    kubectl -n aether-system logs deployment/control-center
+    kubectl -n aether-system port-forward service/control-center 8787:8787
+
+The API requires a Bearer token for /api/* and /metrics when bound to a
+non-loopback interface. Port-forwarding is local to the operator machine.
+Do not create public Ingress without TLS, authentication, host allowlisting and
+a reviewed NetworkPolicy.
+
+## Independence and limits
+
+This plane is self-hosted and can run without a managed cloud provider.
+Single-node storage is node-local and is not high availability. HA requires at
+least three suitable server nodes, a supported K3s embedded-etcd topology and
+tested backups/restores. This base deliberately uses one NATS replica and one
+control-plane replica; it is not an HA claim.
+
+The control plane uses QEMU TCG unless KVM is explicitly available. The pod
+does not receive /dev/kvm, VFIO devices, host networking or privileged
+capabilities. Guest execution from this pod is therefore software-emulated
+by default. A separately reviewed hardware overlay is required before granting
+KVM or GPU devices.
+
+GPU workers are not enabled in this base profile: device plugins, drivers,
+runtime classes and node labels are hardware-specific. Existing Compose GPU
+execution remains unchanged. The agent retains its current read-only and
+approval-only policy; Kubernetes does not grant it API permissions.
+
+Manifests are versioned source, not proof of a running cluster. Host kernel,
+storage durability, TLS termination, image provenance, backup/restore,
+multi-node failover and hardware paths need environment-specific acceptance
+tests before production use.
