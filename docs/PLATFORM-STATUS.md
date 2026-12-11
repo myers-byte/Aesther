@@ -12,7 +12,7 @@ This file reports repository evidence, not a declaration that every technology i
 - Optional K3s/containerd deployment plane for Control Center, NATS JetStream, CPU worker and agent orchestrator.
 - Pinned KubeVirt v1.10.0 + CDI v1.67.0 install and checksum verification, with KVM hardware preflight and node schedulability gate.
 - Kubernetes VirtualMachine definition for AetherOS Debian Live desktop with uploaded ISO and persistent ext4 overlay disk.
-- Authenticated AETHER Control Center KubeVirt status/start/stop integration using projected short-lived service-account token and namespace-scoped Role.
+- Authenticated AETHER Control Center KubeVirt status/start/stop/migrate integration using projected short-lived service-account token and namespace-scoped Role.
 - Direct Buildroot AetherOS boot with kernel/rootfs and writable qcow2 overlay.
 - KVM when /dev/kvm is accessible; TCG fallback otherwise.
 - Offline QCOW2 backup script with disk-open checks, integrity hashes and pre-restore backup.
