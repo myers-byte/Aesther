@@ -16,3 +16,10 @@ def test_dashboard_describes_worker_retries_and_read_only_cgroup_view():
     assert "persisted dead-letter streams" in source
     assert "Docker Compose applies fixed per-service CPU, memory and PID ceilings" in source
     assert "does not mutate host cgroups" in source
+
+
+def test_shared_docker_context_keeps_control_center_build_inputs():
+    root = Path(__file__).resolve().parents[1]
+    ignored = (root / ".dockerignore").read_text(encoding="utf-8")
+    for required in ("src/", "ui/", "stochastica/"):
+        assert required not in ignored.splitlines()
