@@ -166,12 +166,12 @@ def test_stochastica_background_runtime_and_dedicated_pages_are_integrated():
     assert 'data-view="mesh"' in shell and 'data-view="temporal"' in shell
     assert "refreshBackgroundEngine" in shell
     assert "physical_entropy_credit_bits" in runtime
-    assert "_read_host_sensors" in runtime
+    assert "_read_host_sensors" in runtime\n    assert "battery_energy_wh_signed" in runtime and "battery_power_w" in runtime
 
 
 def test_harvester_exposes_real_feature_channels_without_entropy_credit():
     source = (ROOT / "stochastica" / "harvester.html").read_text()
-    for feature in ("clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer", "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current", "host_battery_capacity"):
+    for feature in ("clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer", "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current", "host_battery_capacity", "host_battery_power", "host_battery_energy"):
         assert feature in source
     assert "stochastica.harvest.feature.v1" in source
     assert "sensor-derived credited bits are hard-set to <b>0</b>" in source
