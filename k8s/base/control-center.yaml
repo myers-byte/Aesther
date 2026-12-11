@@ -42,9 +42,8 @@ spec:
           image: aether-control:local
           imagePullPolicy: Never
           ports:
-            - name: http
+            - name: https
               containerPort: 8787
-              name: https
           env:
             - name: AETHER_HOST
               value: "0.0.0.0"
@@ -95,6 +94,7 @@ spec:
               mountPath: /tmp
           readinessProbe:
             httpGet:
+              scheme: HTTPS
               path: /
               port: https
               httpHeaders:
@@ -104,8 +104,9 @@ spec:
             timeoutSeconds: 3
           livenessProbe:
             httpGet:
+              scheme: HTTPS
               path: /
-              port: http
+              port: https
               httpHeaders:
                 - name: Host
                   value: control-center
