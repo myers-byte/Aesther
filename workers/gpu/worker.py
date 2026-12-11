@@ -1,8 +1,10 @@
-"""ONNX Runtime worker with explicit provider detection and CPU fallback."""
+"""ONNX Runtime worker with provider discovery, bounded input and CPU fallback."""
 import asyncio
-import json
 import os
 from pathlib import Path
+
+from runtime import ensure_stream, handle_delivery
+from nats.js.api import AckPolicy, ConsumerConfig
 
 MODEL_ROOT = Path(os.getenv("AETHER_MODEL_ROOT", "/models")).resolve()
 PREFERENCE = {
@@ -65,9 +67,14 @@ def infer(task):
     values = task.get("input")
     if not isinstance(values, list) or len(values) > 100000:
         raise ValueError("input must be a bounded numeric list")
+    if len(inputs) != 1:
+        raise ValueError("only single-input ONNX models are supported by this task contract")
     array = np.asarray(values, dtype=np.float32)
     if array.size > 100000:
         raise ValueError("input tensor exceeds 100000 elements")
+    expected = inputs[0].shape
+    if len(expected) != 1 or (isinstance(expected[0], int) and expected[0] != array.size):
+        raise ValueError("input shape does not match the supported one-dimensional model input")
     result = session.run(None, {inputs[0].name: array})
     return {"provider": session.get_providers()[0],
             "outputs": [item.tolist() for item in result]}
@@ -99,24 +106,25 @@ async def run():
     except Exception:
         await js.add_stream(name="AETHER_GPU",
                             subjects=["aether.gpu.tasks", "aether.gpu.results"])
-    sub = await js.pull_subscribe("aether.gpu.tasks", durable="aether-gpu-v1")
-    print("AETHER GPU/ONNX worker ready", flush=True)
+    await ensure_stream(js, "AETHER_GPU_DLQ", "aether.gpu.dead")
+    config = ConsumerConfig(
+        durable_name="aether-gpu-v2",
+        ack_policy=AckPolicy.EXPLICIT,
+        ack_wait=600,
+        max_ack_pending=2,
+    )
+    sub = await js.pull_subscribe("aether.gpu.tasks", durable="aether-gpu-v2", config=config)
+    print("AETHER GPU/ONNX worker ready (5-delivery retry budget, DLQ enabled)", flush=True)
     try:
         while True:
             try:
                 messages = await sub.fetch(1, timeout=5)
             except Exception:
                 continue
-            for msg in messages:
-                try:
-                    if len(msg.data) > 131072:
-                        raise ValueError("message too large")
-                    result = handle(json.loads(msg.data))
-                except Exception as error:
-                    result = {"status": "failed", "error": str(error)[:256]}
-                await js.publish("aether.gpu.results",
-                                 json.dumps(result, sort_keys=True).encode())
-                await msg.ack()
+            for message in messages:
+                await handle_delivery(
+                    js, message, handle, "aether.gpu.results", "aether.gpu.dead", "gpu"
+                )
     finally:
         await nc.drain()
 
