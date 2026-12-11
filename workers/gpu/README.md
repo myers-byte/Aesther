@@ -12,7 +12,11 @@ operator. The worker accepts bounded ONNX inference inputs and a capability
 probe; it does not download models. Docker Compose profile:
 `docker compose --profile workers-gpu up -d --build`.
 
-This is a basic inference worker, not a high-performance multi-tenant scheduler.
-GPU device access, CUDA/ROCm driver compatibility, isolation and throughput
-must be validated on the target host. Vulkan provider availability is not
-assumed.
+The v2 durable consumer uses explicit acknowledgements, a configurable
+`AETHER_MAX_DELIVERIES` ceiling (1–10, default 5), exponential NAK backoff
+capped at 60 seconds, and a separate `AETHER_GPU_DLQ` stream at
+`aether.gpu.deadletter`. Validation and missing-model failures are terminal;
+transient runtime/provider exceptions are retried and then dead-lettered.
+Results are published before acknowledgement. This is not a high-performance
+multi-tenant scheduler: GPU access, drivers, isolation and throughput remain
+hardware-gated.
