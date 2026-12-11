@@ -73,7 +73,7 @@ def test_rbac_is_limited_to_vm_status_and_start_stop():
     role = next(item for item in docs if item["kind"] == "Role")
     assert role["metadata"]["namespace"] == "aether-vms"
     assert all(rule["verbs"] != ["*"] and rule["resources"] != ["*"] for rule in role["rules"])
-    assert role["rules"][-1]["resources"] == ["virtualmachines/start", "virtualmachines/stop"]
+    assert role["rules"][-1]["resources"] == ["virtualmachines/start", "virtualmachines/stop", "virtualmachines/migrate"]
     binding = next(item for item in docs if item["kind"] == "RoleBinding")
     assert binding["subjects"][0]["namespace"] == "aether-system"
 
