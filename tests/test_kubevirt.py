@@ -111,3 +111,9 @@ def test_kubevirt_migration_is_wired_through_api_and_ui():
     assert "/api/kubevirt/migrate" in api
     assert "migrate" in ui
     assert "virtualmachines/migrate" in rbac
+
+
+def test_vm_network_policy_allows_only_kubevirt_control_and_same_namespace_migration_traffic():
+    policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
+    allowed = {rule["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] for rule in policy["spec"]["ingress"]}
+    assert allowed == {"kubevirt", "aether-vms"}
