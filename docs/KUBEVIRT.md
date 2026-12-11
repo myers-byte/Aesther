@@ -62,10 +62,11 @@ Install the checksum-verified virtctl v1.10.0 binary:
 
     make virtctl-install
     export PATH="$HOME/.local/bin:$PATH"
+    sudo apt install virt-viewer
 
 Then provision and start the guest:
 
-    bash scripts/kubevirt-guest.sh
+    make kubevirt-guest
 
 The VM is isolated in aether-vms, separate from the restricted application
 namespace. It has four virtual CPUs, 6 GiB memory, a read-only boot CD-ROM, a
