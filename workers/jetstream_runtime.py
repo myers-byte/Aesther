@@ -5,6 +5,7 @@ MAX_DELIVERIES = 5
 ACK_WAIT_SECONDS = 30
 MAX_RETRY_DELAY_SECONDS = 30
 MAX_DEAD_LETTER_BYTES = 16 * 1024
+MAX_MESSAGE_BYTES = 128 * 1024
 
 
 def retry_delay(deliveries):
@@ -34,14 +35,15 @@ def dead_letter_envelope(worker, task, error, deliveries):
 
 
 async def ensure_stream(js, name, subjects, max_msgs=50000,
-                       max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600):
+                       max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600,
+                       max_msg_size=MAX_MESSAGE_BYTES):
     try:
         info = await js.stream_info(name)
     except Exception:
         try:
             await js.add_stream(
                 name=name, subjects=subjects, max_msgs=max_msgs,
-                max_bytes=max_bytes, max_age=max_age,
+                max_bytes=max_bytes, max_age=max_age, max_msg_size=max_msg_size,
             )
         except Exception:
             await js.stream_info(name)
@@ -58,6 +60,8 @@ async def ensure_stream(js, name, subjects, max_msgs=50000,
         updates["max_bytes"] = max_bytes
     if config.max_age <= 0 or config.max_age > max_age:
         updates["max_age"] = max_age
+    if config.max_msg_size <= 0 or config.max_msg_size > max_msg_size:
+        updates["max_msg_size"] = max_msg_size
     if updates:
         for key, value in updates.items():
             setattr(config, key, value)
@@ -86,6 +90,8 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
 
     task = None
     try:
+        if len(msg.data) > MAX_MESSAGE_BYTES:
+            raise ValueError("task message exceeds worker size limit")
         task = json.loads(msg.data)
         result = handler(task)
     except Exception as error:
