@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { stat } from 'node:fs/promises';
 
 const base = process.env.STOCHASTICA_BASE_URL || 'http://127.0.0.1:8787';
 const browser = await chromium.launch({
@@ -39,8 +40,20 @@ try {
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#bKey').click();
   const download = await downloadPromise;
-  await download.cancel();
-  await page.locator('#vaultOut').filter({ hasText: 'OS CSPRNG only; Fortuna not seeded' }).waitFor({ timeout: 10000 });
+  const downloadedPath = await download.path();
+  if (!downloadedPath) throw new Error('OS-CSPRNG key download did not produce a file');
+  const downloaded = await stat(downloadedPath);
+  if (downloaded.size !== 32) throw new Error(`expected a 32-byte OS-CSPRNG key, downloaded ${downloaded.size} bytes`);
+  await page.locator('#vaultOut').waitFor({ state: 'visible', timeout: 10000 });
+  const vaultText = await page.locator('#vaultOut').innerText();
+  if (!vaultText.includes('HYBRID key generated and downloaded') ||
+      !vaultText.includes('SHA3 fingerprint') ||
+      !vaultText.includes('secret not displayed.')) {
+    throw new Error(`key release did not report safe completion: ${vaultText}`);
+  }
+  if (!vaultText.includes('OS CSPRNG only; Fortuna not seeded')) {
+    throw new Error(`key release did not prove the OS-CSPRNG-only fallback: ${vaultText}`);
+  }
   await page.locator('#bOtp').click();
   await page.locator('#vaultOut').filter({ hasText: 'OS-CSPRNG OTP' }).waitFor({ timeout: 10000 });
 
