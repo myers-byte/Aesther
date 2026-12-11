@@ -7,11 +7,20 @@ command -v lb >/dev/null || { echo "Install live-build first (apt install live-b
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 ln -sfn "$(command -v rsvg-convert)" /usr/local/bin/rsvg
 rm -rf "$WORK"
-mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin"
+mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal"
 # Ubuntu 24.04's ImageMagick/live-build path still invokes the legacy rsvg
 # executable. Debian's librsvg2-bin ships rsvg-convert; provide a compatibility
 # name inside the live-build chroot as well as on the build host.
 ln -sfn /usr/bin/rsvg-convert "$WORK/config/includes.chroot/usr/local/bin/rsvg"
+cat > "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot" <<'HOOK'
+#!/bin/sh
+set -eu
+test -f /opt/aesther/pyproject.toml
+python3 -m venv /opt/aesther/.venv
+/opt/aesther/.venv/bin/python -m pip install --disable-pip-version-check --no-cache-dir /opt/aesther
+/opt/aesther/.venv/bin/python -c 'import aether.api, nats; print("AETHER_DESKTOP_RUNTIME_READY")'
+HOOK
+chmod 0755 "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot"
 cp "$ROOT/os/debian-live/aetheros.list.chroot" "$WORK/config/package-lists/aetheros.list.chroot"
 # Ubuntu 24.04's packaged live-build still emits the obsolete bookworm/updates
 # security suite. Disable that generated entry and install Debian's current
