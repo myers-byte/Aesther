@@ -6,6 +6,8 @@ cd "$ROOT"
 fail() { echo "k8s-deploy: $*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
 command -v openssl >/dev/null 2>&1 || fail "openssl is required to generate internal TLS credentials"
+command -v base64 >/dev/null 2>&1 || fail "base64 is required to read the internal CA Secret"
+[[ "${AETHER_ROTATE_INTERNAL_CA:-0}" == "0" || "${AETHER_ROTATE_INTERNAL_CA:-0}" == "1" ]] || fail "AETHER_ROTATE_INTERNAL_CA must be 0 or 1"
 command -v buildah >/dev/null 2>&1 || command -v docker >/dev/null 2>&1 || fail "Buildah or Docker is required for local image builds"
 command -v k3s >/dev/null 2>&1 || fail "K3s is required; target is a self-hosted K3s node"
 [[ -n "${AETHER_OPERATOR_TOKEN:-}" ]] || fail "set AETHER_OPERATOR_TOKEN to a unique high-entropy secret"
@@ -42,8 +44,18 @@ build_and_import aether-agent:local ./agents
 "${KUBECTL[@]}" create namespace aether-system --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 secret_file="$TMP/operator-token"
 nats_secret_file="$TMP/nats-token"
-openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/ca.key"
-openssl req -x509 -new -key "$TMP/ca.key" -sha256 -days 3650 -out "$TMP/ca.crt" -subj "/CN=AETHER K3s internal CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+if [[ "${AETHER_ROTATE_INTERNAL_CA:-0}" == "1" ]] || ! "${KUBECTL[@]}" -n aether-system get secret aether-internal-ca >/dev/null 2>&1; then
+  openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/ca.key"
+  openssl req -x509 -new -key "$TMP/ca.key" -sha256 -days 3650 -out "$TMP/ca.crt" -subj "/CN=AETHER K3s internal CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+  "${KUBECTL[@]}" -n aether-system create secret generic aether-internal-ca --from-file=ca.crt="$TMP/ca.crt" --from-file=ca.key="$TMP/ca.key" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+else
+  "${KUBECTL[@]}" -n aether-system get secret aether-internal-ca -o go-template='{{index .data "ca.crt"}}' | base64 -d > "$TMP/ca.crt"
+  "${KUBECTL[@]}" -n aether-system get secret aether-internal-ca -o go-template='{{index .data "ca.key"}}' | base64 -d > "$TMP/ca.key"
+  openssl x509 -checkend 86400 -noout -in "$TMP/ca.crt" || fail "stored internal CA expires within 24 hours; deliberately rotate it"
+  cert_pub="$(openssl x509 -in "$TMP/ca.crt" -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum | awk '{print $1}')"
+  key_pub="$(openssl pkey -in "$TMP/ca.key" -pubout -outform DER | sha256sum | awk '{print $1}')"
+  [[ "$cert_pub" == "$key_pub" ]] || fail "stored internal CA certificate and private key do not match"
+fi
 openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/control.key"
 openssl req -new -key "$TMP/control.key" -out "$TMP/control.csr" -subj "/CN=control-center.aether-system.svc"
 printf '%s\n' 'subjectAltName=DNS:control-center,DNS:control-center.aether-system.svc,DNS:control-center.aether-system.svc.cluster.local,DNS:localhost,IP:127.0.0.1' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature,keyEncipherment' 'basicConstraints=critical,CA:FALSE' > "$TMP/control.ext"
