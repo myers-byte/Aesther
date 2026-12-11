@@ -5,9 +5,6 @@ on:
   pull_request:
     paths: ["scripts/run-multiarch-vm.sh", ".github/workflows/multiarch-qemu.yml"]
   workflow_dispatch:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
