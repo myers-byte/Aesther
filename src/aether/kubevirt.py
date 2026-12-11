@@ -114,3 +114,9 @@ class KubeVirtClient:
             self.namespace, self.vm_name)
         return self._request(path, method="PUT",
                              payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StopOptions"})
+
+    def migrate(self):
+        path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/migrate".format(
+            self.namespace, self.vm_name)
+        return self._request(path, method="PUT",
+                             payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "MigrateOptions"})
