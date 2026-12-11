@@ -14,6 +14,7 @@
  <div class="card"><div class="muted">audit events</div><div class="metric" id="events">0</div></div>
 </div>
 <div class="card"><h2>Source controls</h2><div class="row"><button id="start">Start clock + touch diagnostics</button><button id="mic">Grant microphone</button><button id="motion">Grant motion</button><button id="camera">Grant camera optics</button><button id="magnetometer">Enable magnetometer</button><button id="stop">Stop all sources</button></div><p class="muted" id="status">Idle. Permissions are requested only after a button press.</p></div>
+<div class="card"><h2>Host hardware telemetry</h2><p class="muted">Read-only Linux sysfs measurements when the host exposes them: thermal zones, CPU frequency and battery electrical telemetry. Missing sources remain unavailable; no values are synthesized.</p><pre id="hostOut">Waiting for server supervisor…</pre></div>
 <div class="card"><h2>Sources · raw signal → health alarms → diagnostic hash lane</h2><table><thead><tr><th>Source</th><th>Status</th><th>Samples</th><th>RCT / APT alarms</th><th>Lane</th></tr></thead><tbody id="sources"></tbody></table></div>
 <div class="card"><h2>Estimator / algorithm status</h2><table><tbody>
 <tr><td>SP 800-90B estimator ensemble (six estimators)</td><td class="amber">NOT IMPLEMENTED / 0 CREDIT</td></tr>
@@ -29,8 +30,8 @@
 <div class="card"><h2>32 diagnostic hash lanes</h2><p class="muted">Each lane is a SHA-256 hash-chain bucket for telemetry audit routing only. It is not an entropy pool and cannot seed a random generator.</p><pre id="lanes">No telemetry yet.</pre></div>
 <script>
 'use strict';
-const $=id=>document.getElementById(id), names=['clock','touch','microphone','ultrasound','motion','camera','magnetometer'];
-const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6}[n])}]));
+const $=id=>document.getElementById(id), names=['clock','touch','microphone','ultrasound','motion','camera','magnetometer','host_thermal','host_cpu_freq','host_battery_voltage','host_battery_current','host_battery_capacity'];
+const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6,'host_thermal':7,'host_cpu_freq':8,'host_battery_voltage':9,'host_battery_current':10,'host_battery_capacity':11}[n])}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
 let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,cameraStream=null,cameraVideo=null,cameraCanvas=null,cameraFrame=0,magSensor=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map(),totalSamples=0,merkleBatches=[],featureBus=null;\ntry{featureBus=new BroadcastChannel('stochastica.harvest.v1')}catch(_){}
 const laneQueues=Array.from({length:32},()=>Promise.resolve());
@@ -50,7 +51,7 @@ function seal(kind,source='system',sample=''){
  auditQueue=task.catch(()=>{});return task;
 }
 function sample(source,value){
- const s=state[source];if(!running&&!['microphone','ultrasound','motion','camera','magnetometer'].includes(source))return;
+ const s=state[source];if(!running&&!names.includes(source))return;
  const b=value&255;s.samples++;totalSamples++;s.last=Date.now();if(featureBus){try{featureBus.postMessage({schema:'stochastica.harvest.feature.v1',source,at:performance.now(),wall_at:Date.now(),sequence:totalSamples,value:b,entropy_credit_bits:0})}catch(_){}}if(totalSamples%64===0)seal('harvest-batch',source,'sample-count='+totalSamples).catch(()=>{});
  if(s.ref===b)s.run++;else{s.ref=b;s.run=1;s.runAlarm=false}
  if(s.run>=32&&!s.runAlarm){s.rct++;s.runAlarm=true}
@@ -119,4 +120,15 @@ $('verify').onclick=async()=>{await auditQueue;let prev='0'.repeat(64),ok=true;f
 $('merkle-test').onclick=async()=>{const remaining=64-(events.length%64);for(let i=0;i<remaining;i++)await seal('merkle-self-test','self-test',String(i));$('auditout').textContent='Generated 64-event batch · '+merkleBatches[merkleBatches.length-1].root};
 $('export').onclick=()=>{const data={schema:'stochastica.harvester.audit.v1',entropy_credit_bits:0,security_note:'Sensor telemetry is not credited as cryptographic entropy.',events,merkleBatches,lanes};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='stochastica-harvester-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 sourceRow();update();startWorker();
+
+async function pollHostSensors(){
+ try{
+  const r=await fetch('runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const s=await r.json(),hs=s.host_sensors||{};$('hostOut').textContent=JSON.stringify(hs,null,2);
+  const channels=[['thermal_c','host_thermal',v=>Math.round(v*10)],['cpu_frequency_mhz','host_cpu_freq',v=>Math.round(v)],['battery_voltage_v','host_battery_voltage',v=>Math.round(v*100)],['battery_current_a','host_battery_current',v=>Math.round(v*1000)],['battery_capacity_pct','host_battery_capacity',v=>Math.round(v)]];
+  for(const [key,name,scale] of channels){const values=hs[key]||[];if(values.length)sample(name,scale(values[0])&255)}
+ }catch(e){$('hostOut').textContent='Host sensor telemetry unavailable: '+e.message}
+}
+setInterval(pollHostSensors,1000);pollHostSensors();
+
 </script></body></html>
