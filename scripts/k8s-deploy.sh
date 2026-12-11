@@ -50,6 +50,7 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
   --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" -n aether-system create secret generic aether-nats --from-file=token="$nats_secret_file" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -k k8s/base
+"${KUBECTL[@]}" -n aether-system rollout restart statefulset/nats
 "${KUBECTL[@]}" -n aether-system rollout status statefulset/nats --timeout=180s
 "${KUBECTL[@]}" -n aether-system rollout restart deployment/control-center deployment/cpu-worker deployment/agent-orchestrator
 "${KUBECTL[@]}" -n aether-system rollout status deployment/control-center --timeout=180s
