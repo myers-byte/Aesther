@@ -73,6 +73,7 @@ def test_all_stochastica_inline_javascript_parses():
         ROOT / "stochastica" / "secure-rng.html",
         ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
         ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
+        ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -131,3 +132,20 @@ def test_secure_lab_never_displays_raw_csprng_seed_and_zeroizes_after_derivation
     assert "Raw seed bytes are never displayed or copied." in source
     assert "finally{material.fill(0)}" in source
     assert "const material=seed;seed=null" in source
+
+def test_unified_v81_preserves_features_and_has_unique_dom_ids():
+    import re
+    source = (ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html").read_text()
+    ids = re.findall(r'id="([^"]+)"', source)
+    assert len(ids) == len(set(ids)), "duplicate DOM identifiers found"
+    tabs = re.findall(r'<button[^>]*role="tab"[^>]*data-t="([^"]+)"', source)
+    sections = re.findall(r'<section\b[^>]*\bid="([^"]+)"', source)
+    assert len(tabs) == 12 and len(sections) == 12
+    assert set("t-" + tab for tab in tabs) == set(sections)
+    for feature in ("Reservoir", "Bank", "Link", "Autonomy", "Memory", "Harvest", "Crypto", "Qualification"):
+        assert feature in source
+    assert "StochasticaSHA3_256" in source
+    assert "qVerifyBundle" in source and "qManifest" in source
+    assert "Legacy sensor-pool key release disabled" in source
+    assert "Raw key bytes are not displayed or copied." in source
+    assert "C.hex(key)" not in source
