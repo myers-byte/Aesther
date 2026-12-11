@@ -110,5 +110,13 @@ lb binary
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
-sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
+ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
+  if [[ -z "$ISO_ENTRY" ]]; then
+    echo "Bootable desktop ISO is missing required BIOS boot asset: $asset" >&2
+    exit 6
+  fi
+done
+sha256sum "$ISO_PATH" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
