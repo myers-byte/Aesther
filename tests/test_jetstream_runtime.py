@@ -148,3 +148,20 @@ def test_existing_streams_are_migrated_to_bounded_retention():
     assert js.updated.max_bytes == 256 * 1024 * 1024
     assert js.updated.max_age == 7 * 24 * 3600
     assert set(js.updated.subjects) == {"aether.cpu.tasks", "aether.cpu.results"}
+
+
+def test_approval_result_is_published_before_ack():
+    msg = FakeMessage(b'{"id":"task-approval"}')
+    js = FakeJetStream()
+    result = {"id": "task-approval", "status": "awaiting_human_approval",
+              "approval_required": True, "execution": "not_executed"}
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, lambda _task: result, "agent",
+        "aether.agent.results", "aether.agent.dead",
+        approval_subject="aether.agent.approvals",
+    ))
+    assert outcome == "completed"
+    assert [subject for subject, _ in js.published] == [
+        "aether.agent.results", "aether.agent.approvals"
+    ]
+    assert msg.acked
