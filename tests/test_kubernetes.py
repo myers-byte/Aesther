@@ -22,7 +22,7 @@ def test_control_center_is_internal_and_secret_backed():
     assert "name: aether-operator" in content
     assert "name: aether-nats" in content
     assert "NATS_AUTH_TOKEN" in content
-    assert "nats://aether:$(NATS_AUTH_TOKEN)@" in content
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in content
     assert "readOnlyRootFilesystem: true" in content
     assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
     assert "scheme: HTTPS" in content
@@ -33,7 +33,7 @@ def test_control_center_is_internal_and_secret_backed():
 
 def test_nats_jetstream_has_persistent_state():
     content = read("k8s/base/nats.yaml")
-    assert '"--jetstream"' in content
+    assert "jetstream {" in content
     assert "nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a" in content
     assert "volumeClaimTemplates:" in content
     assert "storage: 8Gi" in content
@@ -120,6 +120,8 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert "tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
     assert "AETHER_NATS_CA_FILE" in control
     assert "NATS_CA_FILE" in workers
+    assert "ssl.create_default_context(cafile=ca_file)" in read("agents/orchestrator.py")
+    assert "ssl.create_default_context(cafile=ca_file)" in read("workers/cpu/worker.py")
     assert "tls {" in nats
     assert "aether-nats-tls" in nats
     assert "tls://aether:$(NATS_AUTH_TOKEN)@" in workers
