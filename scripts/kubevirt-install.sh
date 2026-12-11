@@ -9,12 +9,15 @@ command -v python3 >/dev/null 2>&1 || fail "python3 is required for Kubernetes v
 command -v curl >/dev/null 2>&1 || fail "curl is required to fetch pinned upstream release assets"
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to verify upstream release assets"
 [[ "$(uname -m)" == "x86_64" ]] || fail "AetherOS guest profile currently requires an x86_64 KVM host"
-[[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail "/dev/kvm is not accessible; refusing to enable emulation as a production substitute"
 grep -Eq '(^| )(vmx|svm)( |$)' /proc/cpuinfo || fail "CPU virtualization extension (vmx/svm) is not exposed to this host"
-if command -v modprobe >/dev/null 2>&1; then
-  modprobe kvm || fail "cannot load KVM"
-  modprobe kvm_intel 2>/dev/null || modprobe kvm_amd 2>/dev/null || true
+command -v modprobe >/dev/null 2>&1 || fail "modprobe is required to verify/load the host KVM modules"
+modprobe kvm || fail "cannot load the KVM kernel module"
+if grep -Eq '(^| )vmx( |$)' /proc/cpuinfo; then
+  modprobe kvm_intel || fail "CPU exposes VT-x but the kvm_intel module could not be loaded"
+else
+  modprobe kvm_amd || fail "CPU exposes AMD-V but the kvm_amd module could not be loaded"
 fi
+[[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]] || fail "/dev/kvm is not accessible after loading the host KVM modules; refusing to enable emulation as a production substitute"
 K8S_VERSION="$(kubectl version -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)["serverVersion"]["gitVersion"])')"
 python3 - "$K8S_VERSION" <<'PY'
 import re, sys
