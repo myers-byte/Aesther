@@ -76,7 +76,9 @@ async def durable_pull_subscribe(js, subject, durable):
         durable_name=durable,
         ack_policy=AckPolicy.EXPLICIT,
         ack_wait=ACK_WAIT_SECONDS,
-        max_deliver=MAX_DELIVERIES,
+        # Keep server redelivery unlimited so a worker crash on the final
+        # application attempt still reaches the worker's dead-letter path.
+        max_deliver=-1,
         filter_subject=subject,
         max_ack_pending=1,
     )
