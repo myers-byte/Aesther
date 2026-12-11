@@ -126,7 +126,7 @@ async function pollHostSensors(){
   const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
   const s=await r.json(),hs=s.host_sensors||{};$('hostOut').textContent=JSON.stringify(hs,null,2);
   const channels=[['thermal_c','host_thermal',v=>Math.round(v*10)],['cpu_frequency_mhz','host_cpu_freq',v=>Math.round(v)],['battery_voltage_v','host_battery_voltage',v=>Math.round(v*100)],['battery_current_a','host_battery_current',v=>Math.round(v*1000)],['battery_capacity_pct','host_battery_capacity',v=>Math.round(v)],['battery_power_w','host_battery_power',v=>Math.round(v*1000)],['battery_energy_wh_signed','host_battery_energy',v=>Math.round(v*10000)]];
-  for(const [key,name,scale] of channels){const values=hs[key]||[];if(values.length)sample(name,scale(values[0])&255)}
+  for(const [key,name,scale] of channels){const values=hs[key];if(Array.isArray(values)&&values.length)sample(name,scale(values[0])&255);else if(Number.isFinite(values))sample(name,scale(values)&255)}
  }catch(e){$('hostOut').textContent='Host sensor telemetry unavailable: '+e.message}
 }
 setInterval(pollHostSensors,1000);pollHostSensors();
