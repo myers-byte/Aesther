@@ -87,3 +87,85 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
         except subprocess.TimeoutExpired:
             worker.kill()
             worker.wait(timeout=5)
+
+
+@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
+def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
+    root = Path(__file__).resolve().parents[1]
+    nats_url = os.environ["AETHER_NATS_URL"]
+    worker_path = str(root / "workers")
+    inherited_pythonpath = os.environ.get("PYTHONPATH", "")
+    pythonpath = worker_path if not inherited_pythonpath else worker_path + os.pathsep + inherited_pythonpath
+    env = dict(
+        os.environ,
+        NATS_URL=nats_url,
+        AETHER_AGENT_POLICY=str(root / "agents" / "policy.json"),
+        PYTHONPATH=pythonpath,
+    )
+    worker = subprocess.Popen(
+        [sys.executable, str(root / "agents" / "orchestrator.py")],
+        cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+    )
+    bus = JetStreamBus(nats_url)
+
+    async def publish_task(task):
+        from nats.aio.client import Client as NATS
+        nc = NATS()
+        await nc.connect(servers=[nats_url])
+        try:
+            await nc.jetstream().publish("aether.agent.tasks", json.dumps(task).encode())
+        finally:
+            await nc.drain()
+
+    try:
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            try:
+                streams = bus.status().get("streams", {})
+                if streams.get("agent", {}).get("exists") and streams.get("agent_dead", {}).get("exists"):
+                    break
+            except Exception:
+                pass
+            time.sleep(.25)
+        else:
+            pytest.fail("agent JetStream streams did not become ready")
+
+        approval_task = {"id": "approval-proof", "tool": "host_tune", "args": {}}
+        asyncio.run(publish_task(approval_task))
+        approved_event = False
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            for item in bus.results(50)["results"]:
+                data = item.get("data", {})
+                if item.get("kind") == "agent" and data.get("task_id") == "approval-proof":
+                    assert data["status"] == "awaiting_human_approval"
+                    assert data["approval_required"] is True
+                    assert data["execution"] == "not_executed"
+                    approved_event = True
+            if approved_event:
+                break
+            time.sleep(.25)
+        assert approved_event, "privileged agent task did not emit an approval-only result"
+
+        await_denied = {"id": "denied-proof", "tool": "shell", "args": {"cmd": "id"}}
+        asyncio.run(publish_task(await_denied))
+        dead_lettered = False
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            for item in bus.results(50)["results"]:
+                data = item.get("data", {})
+                if item.get("kind") == "agent-dead" and data.get("status") == "dead_lettered":
+                    assert data["worker"] == "agent"
+                    assert "not allowlisted" in data["error"]
+                    dead_lettered = True
+            if dead_lettered:
+                break
+            time.sleep(.25)
+        assert dead_lettered, "denied agent tool was not persisted to the dead-letter stream"
+    finally:
+        worker.terminate()
+        try:
+            worker.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            worker.kill()
+            worker.wait(timeout=5)
