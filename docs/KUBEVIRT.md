@@ -137,7 +137,7 @@ operator access for remote administration.
 A passing source test does not prove the host can run KVM. Before production
 sign-off, execute and archive evidence for:
 
-1. K3s server and worker version, architecture and Ready state. The verification script checks schedulable KVM nodes, operator/CSI pod readiness, PVC/DataVolume phases, VMI readiness and the live Control Center Kubernetes API adapter from inside its pod.
+1. K3s server and worker version, architecture and Ready state. The verification script checks schedulable KVM nodes, operator/CSI pod readiness, Control Center HTTPS with Bearer authentication, NATS TLS/authentication from inside the Control Center pod, PVC/DataVolume phases, VMI readiness and the live Control Center Kubernetes API adapter.
 2. /dev/kvm permissions, VT-x/AMD-V exposure, KVM modules and virt-host-validate.
 3. KubeVirt and CDI Available conditions, all pods Ready and no CrashLoopBackOff.
 4. StorageClass provisioning, ISO and persistence DataVolume import completion.
