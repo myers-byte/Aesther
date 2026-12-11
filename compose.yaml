@@ -44,6 +44,10 @@ services:
 
   agent-orchestrator:
     build: ./agents
+    init: true
+    cpus: ${AETHER_AGENT_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_AGENT_MEMORY_LIMIT:-512m}
+    pids_limit: 64
     environment:
       NATS_URL: nats://nats:4222
     depends_on: [nats]
@@ -56,8 +60,13 @@ services:
 
   cpu-worker:
     build: ./workers/cpu
+    init: true
+    cpus: ${AETHER_CPU_WORKER_CPUS:-2}
+    mem_limit: ${AETHER_CPU_WORKER_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     environment:
       NATS_URL: nats://nats:4222
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on: [nats]
     read_only: true
     tmpfs: [/tmp]
@@ -68,9 +77,14 @@ services:
 
   gpu-worker:
     build: ./workers/gpu
+    init: true
+    cpus: ${AETHER_GPU_WORKER_CPUS:-4}
+    mem_limit: ${AETHER_GPU_WORKER_MEMORY_LIMIT:-4g}
+    pids_limit: 128
     environment:
       NATS_URL: nats://nats:4222
       AETHER_GPU_MODE: ${AETHER_GPU_MODE:-auto}
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     volumes:
       - ./ai/models:/models:ro
     depends_on: [nats]
