@@ -17,6 +17,7 @@ from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
 from .security import is_loopback,require_bind
+from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
 from .workers import JobRunner
 
@@ -40,6 +41,7 @@ class Handler(BaseHTTPRequestHandler):
     vm=None
     ai=None
     bus=None
+    runtime=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -98,6 +100,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
+        if path=="/stochastica/runtime-status":
+            loopback_published=os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER")=="1"
+            explicitly_public=os.environ.get("AETHER_STOCHASTICA_STATUS_PUBLIC")=="1"
+            if not is_loopback(API_HOST) and not loopback_published and not explicitly_public:
+                return self.send_json(403,{"error":"remote runtime telemetry is disabled; use loopback or explicitly enable AETHER_STOCHASTICA_STATUS_PUBLIC behind a private TLS boundary"})
+            return self.send_json(200,self.runtime.status())
         if not is_loopback(API_HOST) and (path.startswith("/api/") or path=="/metrics"):
             if not self._authorized_operator(): return
 
@@ -182,10 +190,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
-        if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu"} or path.startswith("/api/vm/")
+        # External hardware has no browser Origin; its separate HMAC gate authenticates it.
+        if path!="/stochastica/energy-sample" and not self._same_origin():
+            return self.send_json(403,{"error":"cross-origin operation rejected"})
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
+        if path=="/stochastica/features":
+            if not self.headers.get("Origin"):
+                return self.send_json(403,{"error":"browser feature ingestion requires a same-origin browser request"})
+            try:
+                data=self._read_json()
+                result=self.runtime.ingest_features(data)
+                return self.send_json(202,result)
+            except (ValueError,json.JSONDecodeError) as error:
+                return self.send_json(400,{"error":str(error)})
+        if path=="/stochastica/energy-sample":
+            try:
+                data=self._read_json()
+            except (ValueError,json.JSONDecodeError) as error:
+                return self.send_json(400,{"error":str(error)})
+            secret=os.environ.get("AETHER_HARVESTER_HMAC_KEY","")
+            signature=self.headers.get("X-Harvester-Signature","")
+            if not secret:
+                return self.send_json(503,{"error":"external harvester ingestion is disabled; configure AETHER_HARVESTER_HMAC_KEY (32+ bytes)"})
+            if not verify_harvester_signature(data,signature,secret):
+                return self.send_json(401,{"error":"invalid external harvester signature"})
+            try:
+                record=self.runtime.ingest_energy_sample(data)
+                self.store.audit("authenticated_harvester","energy_sample",str(data.get("source_id","unknown")),{"input_j":record["source_input_energy_j"],"load_j":record["load_output_energy_j"],"calibration_id":record["calibration_id"]})
+                return self.send_json(202,{"accepted":True,"record":record})
+            except ValueError as error:
+                return self.send_json(400,{"error":str(error)})
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
@@ -246,6 +282,8 @@ def main():
     Handler.vm=VMManager()
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
+    Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")))
+    Handler.runtime.start()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
@@ -261,4 +299,5 @@ def main():
     finally:
         server.server_close()
         runner.stop()
+        Handler.runtime.stop()
 if __name__=="__main__": main()
