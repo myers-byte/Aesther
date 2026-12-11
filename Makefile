@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down clean cloud-init-seed
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch cloud-init-seed boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -13,6 +13,9 @@ vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
 	bash scripts/run-vm.sh
+cloud-init-seed:
+	@test -n "$(DIR)" || (echo 'Usage: make cloud-init-seed DIR=./cloud-init [OUTPUT=build/cloud-init/seed.iso]' >&2; exit 2)
+	@if [[ -n "$(OUTPUT)" ]]; then bash scripts/cloud-init-seed.sh "$(DIR)" "$(OUTPUT)"; else bash scripts/cloud-init-seed.sh "$(DIR)"; fi
 vm-multiarch:
 	bash scripts/run-multiarch-vm.sh
 vm-snapshot-list:
@@ -48,7 +51,6 @@ compose-config:
 	docker compose config --quiet
 compose-up:
 	docker compose up -d --build control-center
-
 compose-agents:
 	docker compose --profile agents up -d --build
 compose-ai:
@@ -69,7 +71,6 @@ verify:
 	$(PYTHON) -m pytest -q
 clean:
 	rm -rf .pytest_cache build/__pycache__ src/aether/__pycache__ tests/__pycache__
-
 platform-runtime:
 	@test -n "$(MODE)" || (echo 'Usage: make platform-runtime MODE=secure-boot-check' >&2; exit 2)
 	bash scripts/platform-runtime.sh "$(MODE)" $(ARGS)

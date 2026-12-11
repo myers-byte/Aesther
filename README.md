@@ -16,7 +16,7 @@ make api
 ```
 
 Open http://127.0.0.1:8787. In another terminal run `make host-check`,
-`make vm-disk`, then `make vm-run`. The VM disk must contain a bootable OS.
+`make vm-disk`, then `make vm-run`. The VM disk must contain a bootable OS. Optional cloud-init provisioning is documented in [Cloud-init guest provisioning](docs/CLOUD-INIT.md).
 
 ## Container services
 

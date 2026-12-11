@@ -13,6 +13,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Action request | Queue allowlisted host/VM/gaming/meta request | Audit + queue record | POST `/api/actions` | SQLite, operator token | Authenticated; no privileged executor |
 | VM preflight | Check QEMU/disk/KVM | Readiness JSON | `make host-check`; job `vm_preflight` | QEMU tools | Read-only |
 | VM launch | Start x86_64 QCOW2 | QEMU process | `make vm-run` | QEMU, bootable disk; KVM or TCG | Host operator |
+| Cloud-init provisioning | Build bounded NoCloud seed from user-data and optional metadata/network config; attach read-only | Seed ISO and configured guest | `make cloud-init-seed DIR=./cloud-init`; `AETHER_CLOUD_INIT_DIR=./cloud-init make vm-run` | cloud-image-utils, cloud-init-enabled guest | Operator-supplied guest configuration |
 | Multi-arch VM | Select x86_64/aarch64/riscv64 QEMU | QEMU process | `make vm-multiarch` | Architecture-specific QEMU | Host operator |
 | Snapshot/restore | Create, verify and restore QCOW2 snapshots | Backup manifest/disk | `make vm-snapshot-create NAME=x`; `make vm-snapshot-restore NAME=x` | qemu-img, stopped VM | Destructive restore gated |
 | OS build | Build x86_64 Buildroot image | Kernel/rootfs artifacts | `make os` | Buildroot, compiler toolchain | Build only |

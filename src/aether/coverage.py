@@ -8,6 +8,7 @@ FEATURES = [
     ("QEMU TCG fallback", "implemented", "QEMU launcher selects TCG when /dev/kvm is unavailable; host QEMU package required."),
     ("QEMU/KVM acceleration", "partial", "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet."),
     ("QEMU VM lifecycle API", "partial", "Bearer-token-gated API starts, stops, pauses and resumes a configured QEMU guest; QMP pause/resume/powerdown/quit are wired with verified process identity and signal fallback; production restart/recovery remains outstanding."),
+    ("Cloud-init NoCloud guest provisioning", "partial", "Bounded NoCloud seed builder supports user-data, optional metadata and network-config; CLI and API VM launch paths attach the seed read-only. Guest NoCloud support and cloud-localds are required; this does not install an operating system."),
     ("AetherOS direct boot", "partial", "Buildroot bzImage and rootfs.ext4 can be booted with a writable qcow2 overlay through the dashboard; image boot acceptance runs in the OS workflow."),
     ("Buildroot control-plane service", "partial", "External package installs the Python API, dashboard and systemd unit; final image boot acceptance remains a gate."),
     ("VFIO GPU passthrough", "hardware_gated", "Gaming VM launcher accepts explicit PCI IDs and verifies every member of each IOMMU group is bound to vfio-pci; no hardware assignment/guest driver validation has been recorded."),
