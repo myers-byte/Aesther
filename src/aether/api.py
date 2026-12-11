@@ -191,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
         allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
+            if not self.headers.get("Origin"):
+                return self.send_json(403,{"error":"browser feature ingestion requires a same-origin browser request"})
             try:
                 data=self._read_json()
                 result=self.runtime.ingest_features(data)
