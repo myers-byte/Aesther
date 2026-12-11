@@ -126,3 +126,8 @@ Start the optional task planes with make compose-agents, make compose-workers or
 The default GPU worker image uses ONNX Runtime CPU fallback. On a Linux host with a compatible NVIDIA driver and NVIDIA Container Toolkit, use make compose-gpu-nvidia to build and run the CUDA/cuDNN ONNX Runtime image with explicit GPU device reservation. Pull or place approved ONNX models under ai/models. This path is hardware-gated; the repository does not claim a GPU execution pass until a real GPU runner reports CUDAExecutionProvider and completes an inference test.
 
 The dashboard VM controller uses QMP for pause, resume and graceful guest powerdown/quit, with verified process identity and a bounded signal fallback. It also exposes the serial log, verified snapshot inventory and confirmation-gated restore with a pre-restore disk backup.
+
+
+## KubeVirt guest virtualization
+
+A pinned KubeVirt v1.10.0 + CDI v1.67.0 deployment adds Kubernetes-native AetherOS VMs on self-hosted K3s hosts with hardware KVM. Install with `make kubevirt-install`, install the verified `virtctl` client with `make virtctl-install`, build the Debian Live desktop with `make desktop-image`, then provision with `make kubevirt-guest`. See [KubeVirt operations](docs/KUBEVIRT.md) for hardware gates, persistence, security boundaries, graphical console and production acceptance evidence.
