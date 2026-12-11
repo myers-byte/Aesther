@@ -117,3 +117,11 @@ def test_vm_network_policy_allows_only_kubevirt_control_and_same_namespace_migra
     policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
     allowed = {rule["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] for rule in policy["spec"]["ingress"]}
     assert allowed == {"kubevirt", "aether-vms"}
+
+
+def test_kubevirt_installer_loads_matching_kvm_modules_before_device_check():
+    script = read("scripts/kubevirt-install.sh")
+    assert script.index("grep -Eq '(^| )(vmx|svm)") < script.index("modprobe kvm ||")
+    assert script.index("modprobe kvm_intel") < script.index('[[ -c /dev/kvm')
+    assert script.index("modprobe kvm_amd") < script.index('[[ -c /dev/kvm')
+    assert "refusing to enable emulation as a production substitute" in script
