@@ -66,6 +66,7 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "aether-internal-ca" in content
     assert "AETHER_ROTATE_INTERNAL_CA" in content
     assert "stored internal CA certificate and private key do not match" in content
+    assert "stored internal CA is not a CA certificate" in content
     assert "NATS_AUTH_TOKEN" in content
     assert "^a[0-9a-f]{64}$" in content
     assert 'apply -k k8s/base' in content
