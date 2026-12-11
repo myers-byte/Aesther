@@ -50,6 +50,7 @@ services:
     pids_limit: 64
     environment:
       NATS_URL: nats://nats:4222
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on: [nats]
     read_only: true
     tmpfs: [/tmp]
