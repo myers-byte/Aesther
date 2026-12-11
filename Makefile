@@ -63,6 +63,8 @@ compose-observability:
 	docker compose --profile observability up -d
 compose-down:
 	docker compose down
+k8s-deploy:
+	bash scripts/k8s-deploy.sh
 verify:
 	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
