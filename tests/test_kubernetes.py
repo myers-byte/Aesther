@@ -22,7 +22,6 @@ def test_control_center_is_internal_and_secret_backed():
     assert "name: aether-operator" in content
     assert "name: aether-nats" in content
     assert "NATS_AUTH_TOKEN" in content
-    assert "^a[0-9a-f]{64}$" in content
     assert "tls://aether:$(NATS_AUTH_TOKEN)@" in content
     assert "readOnlyRootFilesystem: true" in content
     assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
@@ -65,6 +64,7 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "nats.ext" in content
     assert "aether-control-tls" in content
     assert "NATS_AUTH_TOKEN" in content
+    assert "^a[0-9a-f]{64}$" in content
     assert 'apply -k k8s/base' in content
     assert "kubectl" in content
     assert "apply -k k8s/base" in content
