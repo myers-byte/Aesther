@@ -24,7 +24,7 @@ kubectl -n cdi wait --for=condition=Ready pods --all --timeout=30s
 echo "== Control Center HTTPS and operator authentication =="
 kubectl -n aether-system get secret aether-control-tls -o go-template='{{index .data "ca.crt"}}' | base64 -d > "$TMP/control-ca.crt"
 kubectl -n aether-system get secret aether-operator -o go-template='{{index .data "token"}}' | base64 -d > "$TMP/operator-token"
-printf 'header = "Authorization: Bearer %s"\\n' "$(cat "$TMP/operator-token")" > "$TMP/curl.conf"
+printf 'header = "Authorization: Bearer %s"\n' "$(cat "$TMP/operator-token")" > "$TMP/curl.conf"
 kubectl -n aether-system port-forward service/control-center "${PORT}:8787" >"$TMP/control-port-forward.log" 2>&1 &
 PF_PID=$!
 ready=0
