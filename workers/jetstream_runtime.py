@@ -55,13 +55,13 @@ async def ensure_stream(js, name, subjects, max_msgs=50000,
     current_subjects = set(config.subjects or [])
     if not set(subjects).issubset(current_subjects):
         updates["subjects"] = sorted(current_subjects.union(subjects))
-    if config.max_msgs <= 0 or config.max_msgs > max_msgs:
+    if config.max_msgs is None or config.max_msgs <= 0 or config.max_msgs > max_msgs:
         updates["max_msgs"] = max_msgs
-    if config.max_bytes <= 0 or config.max_bytes > max_bytes:
+    if config.max_bytes is None or config.max_bytes <= 0 or config.max_bytes > max_bytes:
         updates["max_bytes"] = max_bytes
-    if config.max_age <= 0 or config.max_age > max_age:
+    if config.max_age is None or config.max_age <= 0 or config.max_age > max_age:
         updates["max_age"] = max_age
-    if config.max_msg_size <= 0 or config.max_msg_size > max_msg_size:
+    if config.max_msg_size is None or config.max_msg_size <= 0 or config.max_msg_size > max_msg_size:
         updates["max_msg_size"] = max_msg_size
     if updates:
         for key, value in updates.items():
