@@ -27,6 +27,7 @@ spec:
       labels:
         app.kubernetes.io/name: aether-control-center
     spec:
+      serviceAccountName: aether-control
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -60,6 +61,10 @@ spec:
               value: /var/lib/aether/build/aether-guest.qcow2
             - name: AETHER_NATS_URL
               value: nats://nats.aether-system.svc.cluster.local:4222
+            - name: AETHER_KUBEVIRT_NAMESPACE
+              value: aether-vms
+            - name: AETHER_KUBEVIRT_VM
+              value: aetheros-desktop
             - name: AETHER_ALLOWED_HOSTS
               value: control-center,control-center.aether-system.svc,control-center.aether-system.svc.cluster.local,localhost,127.0.0.1
             - name: AETHER_OPERATOR_TOKEN
@@ -68,6 +73,9 @@ spec:
                   name: aether-operator
                   key: token
           volumeMounts:
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
             - name: state
               mountPath: /var/lib/aether
             - name: tmp
@@ -103,6 +111,23 @@ spec:
             capabilities:
               drop: ["ALL"]
       volumes:
+        - name: kube-api-access
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        apiVersion: v1
+                        fieldPath: metadata.namespace
         - name: tmp
           emptyDir: {}
         - name: state
