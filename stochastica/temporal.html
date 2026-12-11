@@ -23,10 +23,10 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), mono=()=>performance.now(), wall=()=>Date.now();
-const samples=[],features=[],intervals=[],offsets=[];let last=mono(),lastWall=wall(),ticks=0,featureCount=0,featureModel={w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null},bc=null;
+const samples=[],features=[],intervals=[],offsets=[];let last=mono(),lastWall=wall(),ticks=0,featureCount=0,bc=null;\nconst makeModel=()=>({w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null});\nconst clockModel=makeModel(),featureModels=new Map();let lastFeatureModel=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function rlsUpdate(y){
- const m=featureModel;if(!Number.isFinite(y))return;
+function rlsUpdate(y,m){
+ if(!Number.isFinite(y))return;
  if(m.previous===null){m.previous=y;return}
  const x=[1,m.previous,m.previous*m.previous],px=m.p.map(row=>row.reduce((s,v,i)=>s+v*x[i],0)),den=m.lambda+x.reduce((s,v,i)=>s+v*px[i],0),k=px.map(v=>v/den),pred=x.reduce((s,v,i)=>s+v*m.w[i],0),err=y-pred;
  m.w=m.w.map((v,i)=>v+k[i]*err);
@@ -51,29 +51,28 @@ function tick(){
  const m=mono(),w=wall(),dt=m-last,phase=w-m,phaseStep=(w-lastWall)-(m-last);last=m;lastWall=w;ticks++;
  intervals.push(dt);if(intervals.length>1200)intervals.shift();offsets.push(phase);if(offsets.length>1200)offsets.shift();
  samples.push({mono_ms:m,wall_ms:w,interval_ms:dt,phase_ms:phase});if(samples.length>1200)samples.shift();
- rlsUpdate(dt);
+ rlsUpdate(dt,clockModel);
  $('interval').textContent=dt.toFixed(3)+' ms';$('jitter').textContent=(percentile(intervals.slice(-200).map(v=>Math.abs(v-50)),.99)||0).toFixed(3)+' ms';$('phase').textContent=phase.toFixed(3)+' ms';
  const a=allanDev(intervals,20);$('allan').textContent=a===null?'warming':a.toExponential(3);
- $('prediction').textContent=featureModel.prediction===null?'warming':featureModel.prediction.toFixed(4);
+ $('prediction').textContent=clockModel.prediction===null?'warming':clockModel.prediction.toFixed(4);
  if(ticks%4===0)draw('clock-chart',intervals.slice(-240));
  $('temporal-status').textContent='Browser ticks: '+ticks+'\nMonotonic source: performance.now()\nWall source: Date.now()\nLast interval: '+dt.toFixed(4)+' ms\nPhase offset sample: '+phase.toFixed(4)+' ms\nRLS interval predictor error: '+(featureModel.error===null?'warming':featureModel.error.toFixed(5))+'\nSamples are measurements, not entropy credit.';
  setTimeout(tick,50);
 }
 async function pollServer(){
- try{const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();
+ try{const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();window.lastServer=s;
  $('server-state').textContent=s.state;$('server-detail').textContent='Keep-alive '+(s.keep_alive?'active':'inactive')+' · '+s.ticks+' ticks · '+s.period_ms+' ms period';
  $('uptime').textContent=s.uptime_seconds.toFixed(1)+' s';$('server-state').style.color=s.keep_alive?'#4bd48b':'#f6c45b';
  }catch(e){$('server-state').textContent='OFFLINE';$('server-detail').textContent=String(e.message)}
 }
 function onFeature(d){
  if(!d||d.schema!=='stochastica.harvest.feature.v1'||typeof d.value!=='number'||!Number.isFinite(d.value))return;
- featureCount++;features.push({source:String(d.source||'unknown'),at:Number(d.at)||mono(),value:d.value});if(features.length>1000)features.shift();
- rlsUpdate(d.value);$('harvest-count').textContent=String(featureCount);$('feature-status').textContent='Last source: '+d.source+'\nFeature value: '+d.value+'\nFeature events: '+featureCount+'\nRLS prediction: '+(featureModel.prediction===null?'warming':featureModel.prediction.toFixed(5))+'\nEntropy credit: 0 bits';
+ featureCount++;const source=String(d.source||'unknown');features.push({source,at:Number(d.at)||mono(),value:d.value});if(features.length>1000)features.shift();\n let model=featureModels.get(source);if(!model){model=makeModel();featureModels.set(source,model)}rlsUpdate(d.value,model);lastFeatureModel=model;$('harvest-count').textContent=String(featureCount);$('feature-status').textContent='Last source: '+source+'\nFeature value: '+d.value+'\nFeature events: '+featureCount+'\nPer-source RLS prediction: '+(model.prediction===null?'warming':model.prediction.toFixed(5))+'\nEntropy credit: 0 bits';
  if(featureCount%4===0)draw('feature-chart',features.slice(-200).map(x=>x.value));
 }
 try{bc=new BroadcastChannel('stochastica.harvest.v1');bc.onmessage=e=>onFeature(e.data)}catch(e){$('feature-status').textContent='BroadcastChannel unavailable: '+e.message}
 document.addEventListener('visibilitychange',()=>{$('visibility').textContent=document.hidden?' · background timers may be throttled':' · foreground'});
-$('export').onclick=()=>{const data={schema:'stochastica.temporal.evidence.v1',created_at:new Date().toISOString(),server_status:window.lastServer||null,clock_samples:samples,interval_allan_deviation:allanDev(intervals,20),features,physical_entropy_credit_bits:0,model:{weights:featureModel.w,error:featureModel.error,prediction:featureModel.prediction}};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='stochastica-temporal-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('export').onclick=()=>{const data={schema:'stochastica.temporal.evidence.v1',created_at:new Date().toISOString(),server_status:window.lastServer||null,clock_samples:samples,interval_allan_deviation:allanDev(intervals,20),features,physical_entropy_credit_bits:0,models:{clock:{weights:clockModel.w,error:clockModel.error,prediction:clockModel.prediction},features:Object.fromEntries(Array.from(featureModels.entries()).map(([k,v])=>[k,{weights:v.w,error:v.error,prediction:v.prediction}]))}}};const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='stochastica-temporal-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('clear').onclick=()=>{samples.length=0;intervals.length=0;offsets.length=0;features.length=0;featureCount=0;ticks=0;$('harvest-count').textContent='0';$('feature-status').textContent='Window cleared; waiting for new physical feature events.'};
 setInterval(pollServer,1000);pollServer();tick();
 </script></body></html>
