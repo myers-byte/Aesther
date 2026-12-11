@@ -9,6 +9,12 @@ STORAGE_CLASS="${AETHER_K8S_STORAGE_CLASS:-local-path}"
 ACCESS_MODE="${AETHER_K8S_ACCESS_MODE:-ReadWriteOnce}"
 PERSISTENCE_GIB="${AETHER_PERSISTENCE_SIZE_GIB:-8}"
 UPLOAD_PORT="${AETHER_CDI_UPLOAD_PORT:-18443}"
+INSECURE_ARGS=()
+case "${AETHER_CDI_INSECURE:-0}" in
+  0) ;;
+  1) INSECURE_ARGS=(--insecure) ;;
+  *) fail "AETHER_CDI_INSECURE must be 0 or 1" ;;
+esac
 NAMESPACE=aether-vms
 VM_NAME=aetheros-desktop
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
@@ -58,7 +64,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-live-iso >/dev/null 2>&1; then
 else
   virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \
     --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
-    --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$ISO"
+    --uploadproxy-url="https://localhost:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$ISO"
   kubectl -n "$NAMESPACE" wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   kubectl -n "$NAMESPACE" annotate dv aetheros-live-iso "aether.io/source-sha256=$ISO_SHA256" --overwrite
 fi
@@ -68,7 +74,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-persistence >/dev/null 2>&1; then
 else
   virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \
     --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
-    --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$PERSISTENCE_IMAGE"
+    --uploadproxy-url="https://localhost:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$PERSISTENCE_IMAGE"
   kubectl -n "$NAMESPACE" wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
 fi
 kubectl apply -f k8s/kubevirt/aetheros-vm.yaml
