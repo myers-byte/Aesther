@@ -146,6 +146,7 @@ def test_unified_v81_preserves_features_and_has_unique_dom_ids():
         assert feature in source
     assert "StochasticaSHA3_256" in source
     assert "qVerifyBundle" in source and "qManifest" in source
-    assert "Legacy sensor-pool key release disabled" in source
+    assert "safeReleaseQ" in source
+    assert "Pure harvested mode is disabled" in source
     assert "Raw key bytes are not displayed or copied." in source
     assert "C.hex(key)" not in source
