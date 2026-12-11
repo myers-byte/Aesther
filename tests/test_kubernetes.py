@@ -104,6 +104,7 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     workers = read("k8s/base/workers.yaml")
     control = read("k8s/base/control-center.yaml")
     assert "authorization {" in nats and "password: $NATS_AUTH_TOKEN" in nats
+    assert 'command: ["nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
     assert nats.count("name: aether-nats") == 1
