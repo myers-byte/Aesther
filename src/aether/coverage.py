@@ -30,7 +30,7 @@ FEATURES = [
     ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
     ("CPU worker queue", "partial", "Bounded NATS JetStream worker executes SHA-256 and integer-sum tasks in a non-root read-only container with explicit acknowledgements, bounded exponential retries and a persisted dead-letter stream; cgroup pinning remains outstanding."),
     ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference, CPU fallback, explicit acknowledgements, bounded exponential retries and a persisted dead-letter stream; optional NVIDIA CUDA/cuDNN image and Docker device reservation are included, but real CUDA execution remains hardware-gated."),
-    ("NATS JetStream", "partial", "Authenticated API publishes bounded agent/CPU/GPU tasks and reads recent persisted results; CPU/GPU workers use bounded retry and dead-letter handling. Authenticated multi-tenant policy remains outstanding."),
+    ("NATS JetStream", "partial", "Authenticated API publishes bounded agent/CPU/GPU tasks and exposes recent results plus persisted dead letters; all three worker classes use explicit acknowledgements, bounded retries and dead-letter handling. Authenticated multi-tenant policy remains outstanding."),
     ("Gaming mode", "partial", "Host preflight plus QEMU gaming-VM launcher with explicit VFIO/IOMMU checks; guest OS, Proton session and hardware passthrough still require deployment validation."),
     ("Microsoft 365 launchers", "partial", "Dashboard links to web applications; no installed PWAs or account integration."),
     ("Browser integration", "partial", "Firefox package in desktop profile; no browser profile manager or isolation service."),
