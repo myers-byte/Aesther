@@ -1286,7 +1286,7 @@ const $f = id => document.getElementById(id);
 const enc8 = s => new TextEncoder().encode(s);
 // Six complementary screening diagnostics. These are deliberately NOT represented as
 // a NIST SP 800-90B validated estimator implementation; only the existing MCV path
-// contributes provisional credit, with its existing haircut.
+// is diagnostic only; sensor-derived entropy credit is fixed at zero.
 function sixEstimatorScreen(input){
  const a=input instanceof Uint8Array?input:new Uint8Array(input),n=a.length;
  if(n<512)return {n,values:null,minimum:0,label:'need ≥512 samples'};
@@ -1378,7 +1378,7 @@ const FORTUNA = {
   this.render();return {count:next,selected,bits};
  },
  async generate(n){
-  if(!this.key)throw new Error('Output locked: no successful Fortuna reseed yet.');
+  if(!this.key)throw new Error('Fortuna output disabled: no validated entropy source is connected.');
   if(this.generatedBytes+n>1048576)throw new Error('Mandatory reseed required: 1 MiB output limit reached.');
   if(!Number.isInteger(n)||n<1||n>1048576)throw new Error('Output size must be 1 byte to 1 MiB.');
   const blocks=Math.ceil(n/16),ctr=this.counter.slice();
@@ -1441,8 +1441,8 @@ const tech=[
 ];
 $f('fTech').innerHTML=tech.map(x=>`<div style="padding:3px 0;border-bottom:1px solid var(--brd)"><span class="ok">●</span> ${x}</div>`).join('');
 $f('fStart').onclick=async()=>{try{let micOK=false,motionNote='motion permission not requested';if(typeof initAudio==='function')micOK=await initAudio();if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){try{const r=await DeviceMotionEvent.requestPermission();motionNote=r==='granted'?'motion permission granted':'motion permission denied';}catch(e){motionNote='motion permission: '+e.message;}}else motionNote='motion events supported only where browser exposes DeviceMotionEvent';$f('fStatus').textContent='Harvest armed · microphone '+(micOK?'active':'unavailable / not granted')+' · '+motionNote+'. Touch and clock jitter are passive sources; camera and magnetometer are optional.';FORTUNA.render();}catch(e){$f('fStatus').textContent='Start error: '+e.message;}};
-$f('fMic').onclick=async()=>{try{const ok=await initAudio();$f('fStatus').textContent=ok?'Microphone active; samples are collected only while capture remains active.':'Microphone could not be started; check permission, secure context and device availability.';}catch(e){$f('fStatus').textContent='Microphone unavailable: '+e.message;}};
-$f('fMotion').onclick=async()=>{try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error('permission denied');} $f('fStatus').textContent='Motion permission requested. Move the device to generate samples.';}catch(e){$f('fStatus').textContent='Motion unavailable: '+e.message;}};
+$f('fMic').onclick=async()=>{try{const ok=await initAudio();$f('fStatus').textContent=(ok?'Microphone active; samples are collected only while capture remains active.':'Microphone could not be started; check permission, secure context and device availability.')+' Cryptographic entropy credit remains 0 bits.';}catch(e){$f('fStatus').textContent='Microphone unavailable: '+e.message+' Entropy credit remains 0 bits.';}};
+$f('fMotion').onclick=async()=>{try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error('permission denied');} $f('fStatus').textContent='Motion permission requested. Move the device to generate samples. Entropy credit remains 0 bits.';}catch(e){$f('fStatus').textContent='Motion unavailable: '+e.message+' Entropy credit remains 0 bits.';}};
 $f('fCam').onclick=()=>{const b=document.getElementById('bCam');if(b)b.click();$f('fStatus').textContent='Camera permission requested through the existing camera probe.';};
 $f('fStop').onclick=()=>{try{if(typeof stopAudio==='function')stopAudio();else if(typeof AUD!=='undefined'&&AUD.stream)AUD.stream.getTracks().forEach(t=>t.stop());}catch(e){}$f('fStatus').textContent='Audio stopped where supported. Motion events are passive browser events and stop when the page is inactive.';};
 $f('fReseedNow').onclick=async()=>{try{const r=await FORTUNA.reseed(true);$f('fStatus').textContent=`Reseed #${r.count} complete · pools ${r.selected.join(', ')} · ${r.bits} provisional bits.`;if(typeof seal==='function')seal('FORTUNA-RESEED',JSON.stringify(r));}catch(e){$f('fStatus').textContent=e.message;}};
@@ -1585,7 +1585,7 @@ FORTUNA.canReseed = () => false;
 FORTUNA.reseed = async () => { throw new Error('Fortuna reseed disabled: sensor-derived entropy credit is fixed at 0 bits; independent entropy-source validation is required.'); };
 FORTUNA.generate = async () => { throw new Error('Fortuna output disabled: no validated entropy source is connected. Use the OS CSPRNG-backed hybrid release path.'); };
 const renderFortunaSafe = FORTUNA.render.bind(FORTUNA);
-FORTUNA.render = function() { renderFortunaSafe(); $f('fCred').textContent = '0 bits'; $f('fRate').textContent = '0 b/s · disabled'; $f('fStatus').textContent = 'SENSOR SEEDING DISABLED · 0 entropy bits credited · Fortuna reseed/output locked. Sensor features remain available for reservoir/RLS computation. OS CSPRNG remains authoritative.';
+FORTUNA.render = function() { renderFortunaSafe(); $f('fCred').textContent = '0 bits'; $f('fRate').textContent = '0 b/s · disabled'; const status=$f('fStatus').textContent; if(!status.startsWith('PASS ')&&!status.startsWith('FAIL ')) $f('fStatus').textContent = 'SENSOR SEEDING DISABLED · 0 entropy bits credited · Fortuna reseed/output locked. Sensor features remain available for reservoir/RLS computation. OS CSPRNG remains authoritative.';
 $f('fReseedNow').disabled = true; for (const id of ['fOut32','fOut256','fOut1k']) $f(id).disabled = true; $f('fStart').textContent = 'Start sensor telemetry (0 entropy credit)'; };
 const safeTech = [
  '01 SHA3-256 implementation · known-answer self-test only',
