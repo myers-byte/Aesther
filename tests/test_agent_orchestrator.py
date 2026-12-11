@@ -42,3 +42,12 @@ def test_agent_worker_preserves_human_approval_state():
     result = AGENT.handle_agent_task({"id": "t5", "tool": "host_tune", "args": {}}, policy)
     assert result["status"] == "awaiting_human_approval"
     assert result["execution"] == "not_executed"
+
+
+def test_agent_worker_rejects_non_object_task():
+    try:
+        AGENT.handle_agent_task(None, {"allowed_tools": [], "privileged_tools": []})
+    except ValueError as error:
+        assert "task must be an object" in str(error)
+    else:
+        raise AssertionError("non-object agent task was accepted")
