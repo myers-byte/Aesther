@@ -16,6 +16,7 @@ from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
+from .stochastica_runtime import StochasticaRuntime
 from .security import is_loopback,require_bind
 from .vm import VMManager,VMError
 from .workers import JobRunner
@@ -40,6 +41,7 @@ class Handler(BaseHTTPRequestHandler):
     vm=None
     ai=None
     bus=None
+    runtime=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -101,6 +103,8 @@ class Handler(BaseHTTPRequestHandler):
         if not is_loopback(API_HOST) and (path.startswith("/api/") or path=="/metrics"):
             if not self._authorized_operator(): return
 
+        if path=="/stochastica/runtime-status":
+            return self.send_json(200,self.runtime.snapshot())
         if path=="/stochastica" or path.startswith("/stochastica/"):
             root=STOCHASTICA_DIR.resolve()
             relative=path[len("/stochastica"):].lstrip("/") or "index.html"
@@ -248,6 +252,8 @@ def main():
     Handler.bus=JetStreamBus()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
+    Handler.runtime=StochasticaRuntime(period_seconds=float(os.environ.get("STOCHASTICA_TICK_SECONDS","0.1")))
+    Handler.runtime.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
     container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
     if not is_loopback(API_HOST) and not container_loopback:
@@ -260,5 +266,6 @@ def main():
     try: server.serve_forever()
     finally:
         server.server_close()
+        Handler.runtime.stop()
         runner.stop()
 if __name__=="__main__": main()
