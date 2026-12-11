@@ -52,7 +52,9 @@ enable software emulation, expose upload services publicly, or install a
 floating release.
 
 The official KubeVirt installation procedure uses server-side apply for its
-operator and custom resource manifests. See the upstream installation guide:
+operator and custom resource manifests. CDI documentation explicitly warns
+that port-forward upload is a convenience path and recommends trusted TLS for
+production; this script binds the upload tunnel to localhost only. See the upstream installation guide:
 https://kubevirt.io/user-guide/cluster_admin/installation/
 
 ## Build and provision the AetherOS desktop guest
@@ -65,7 +67,13 @@ Build the existing Debian/XFCE desktop ISO:
 The live image is configured with Debian Live persistence. The provisioning
 script creates an ext4 filesystem labeled persistence with /persistence.conf
 set to / union, then uploads both the verified ISO and persistence image
-through CDI's upload proxy using a local-only kubectl port-forward.
+through CDI's upload proxy using a local-only kubectl port-forward. The
+script verifies TLS by default against the host trust store and uses the
+localhost DNS name so a trusted localhost-SAN certificate can be installed.
+For an isolated one-user bootstrap only, AETHER_CDI_INSECURE=1 opts into
+virtctl's certificate bypass; do not use that mode for enterprise production.
+For production, install an operator-managed certificate in the cdi-uploadproxy
+TLS Secret with localhost SAN and trust its issuing CA on the provisioning host.
 
 Install the checksum-verified virtctl v1.10.0 binary:
 
