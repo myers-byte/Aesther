@@ -107,7 +107,7 @@ DataVolumes plus update access to the VM start/stop/migrate subresources. The UI
 requires the operator Bearer token. Browser-native VNC streaming is not
 implemented; use virtctl and a local VNC viewer.
 
-    bash scripts/kubevirt-verify.sh
+    make kubevirt-verify
     virtctl vnc aetheros-desktop -n aether-vms
     virtctl console aetheros-desktop -n aether-vms
     virtctl stop aetheros-desktop -n aether-vms
@@ -127,7 +127,7 @@ operator access for remote administration.
 A passing source test does not prove the host can run KVM. Before production
 sign-off, execute and archive evidence for:
 
-1. K3s server and worker version, architecture and Ready state.
+1. K3s server and worker version, architecture and Ready state. The verification script checks schedulable KVM nodes, operator/CSI pod readiness, PVC/DataVolume phases, VMI readiness and the live Control Center Kubernetes API adapter from inside its pod.
 2. /dev/kvm permissions, VT-x/AMD-V exposure, KVM modules and virt-host-validate.
 3. KubeVirt and CDI Available conditions, all pods Ready and no CrashLoopBackOff.
 4. StorageClass provisioning, ISO and persistence DataVolume import completion.
