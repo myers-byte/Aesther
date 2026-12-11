@@ -68,3 +68,10 @@ def test_kubernetes_manifests_parse_and_reference_existing_resources():
         documents = [item for item in yaml.safe_load_all(path.read_text(encoding="utf-8")) if item]
         assert documents
         assert all("apiVersion" in item and "kind" in item for item in documents)
+
+
+def test_deploy_uses_selected_kubeconfig_for_every_cluster_operation():
+    content = read("scripts/k8s-deploy.sh")
+    assert 'KUBECTL+=(--kubeconfig "$KUBECONFIG")' in content
+    assert '"${KUBECTL[@]}" -n aether-system rollout status' in content
+    assert "kubectl -n aether-system rollout status" not in content
