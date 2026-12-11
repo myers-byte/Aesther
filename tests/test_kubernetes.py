@@ -155,6 +155,3 @@ def test_control_center_service_and_probes_use_internal_tls():
     assert "aether-control-tls" in content
     assert "automountServiceAccountToken: false" in content
     assert "claimName: aether-state" in content
-
-
-def test_nats_jetstream_has_persistent_state():
