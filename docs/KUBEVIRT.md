@@ -13,7 +13,10 @@ privileged virtualization components on the Linux nodes.
 - K3s Kubernetes API 1.35–1.37, matching KubeVirt v1.10.0's supported range.
 - KubeVirt v1.10.0 and CDI v1.67.0 are pinned, not floating latest tags.
 - amd64 worker nodes for the current AetherOS guest image.
-- A working default or explicitly selected persistent StorageClass.
+- A working default or explicitly selected persistent StorageClass. The default
+local-path/RWO configuration is single-node; use a CSI StorageClass that
+supports ReadWriteMany and set AETHER_K8S_ACCESS_MODE=ReadWriteMany when the
+cluster is intended to support shared-disk VM migration.
 - kubectl, virtctl v1.10.0, mkfs.ext4, truncate, sha256sum and a locally built
   AetherOS desktop ISO.
 
@@ -75,7 +78,9 @@ Then provision and start the guest:
 
 The VM is isolated in aether-vms, separate from the restricted application
 namespace. It has four virtual CPUs, 6 GiB memory, a read-only boot CD-ROM, a
-persistent virtio disk and a virtio NIC with masquerade networking. The live
+persistent virtio disk and a virtio NIC with masquerade networking. The
+single-node default uses ReadWriteOnce; a multi-node migration profile requires
+shared CSI storage and ReadWriteMany, which must be explicitly configured. The live
 desktop and AETHER Control Center autostart from the ISO; the persistence
 volume stores the live root overlay across reboots. The guest is not silently
 converted into an installed Debian system; it is a persistent Debian Live
