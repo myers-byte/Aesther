@@ -6,8 +6,10 @@ K3s supplies the Kubernetes API, embedded containerd, local storage provisioner
 and Flannel networking. No cloud account, hosted control plane, Docker Engine
 runtime, Helm repository or external database is required at runtime.
 
-This is an additional deployment target. It does not replace QEMU/KVM, the
-Buildroot/Debian OS images, the Python control plane or Docker Compose.
+This is an additional deployment target. It does not replace the existing
+QEMU/TCG local workflow, Buildroot/Debian OS images, Python control plane or
+Docker Compose. KubeVirt integration for actual Kubernetes-managed guest VMs
+is documented separately in KUBEVIRT.md.
 
 ## Components and controls
 
@@ -77,6 +79,10 @@ GPU workers are not enabled in this base profile: device plugins, drivers,
 runtime classes and node labels are hardware-specific. Existing Compose GPU
 execution remains unchanged. The agent retains its current read-only and
 approval-only policy; Kubernetes does not grant it API permissions.
+
+KubeVirt is an optional, separately privileged virtualization extension;
+install it only on a dedicated x86_64 KVM-capable host. See KUBEVIRT.md for
+its pinned operator, CDI, guest image upload and graphical-console workflow.
 
 Manifests are versioned source, not proof of a running cluster. Host kernel,
 storage durability, TLS termination, image provenance, backup/restore,
