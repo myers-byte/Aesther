@@ -12,7 +12,13 @@ mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/incl
 # executable. Debian's librsvg2-bin ships rsvg-convert; provide a compatibility
 # name inside the live-build chroot as well as on the build host.
 ln -sfn /usr/bin/rsvg-convert "$WORK/config/includes.chroot/usr/local/bin/rsvg"
-mkdir -p "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants"
+mkdir -p "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
+cat > "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d/10-aether-autologin.conf" <<'LIGHTDM'
+[Seat:*]
+autologin-user=aether
+autologin-user-timeout=0
+user-session=xfce
+LIGHTDM
 cat > "$WORK/config/includes.chroot/opt/aesther/scripts/desktop-acceptance-marker.sh" <<'MARKER'
 #!/bin/sh
 set -eu
