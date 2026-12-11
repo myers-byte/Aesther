@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     paths: ["ai/**", "src/aether/**"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
