@@ -34,19 +34,40 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=2).read()"]
+      interval: 20s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data"]
+    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    cpus: ${AETHER_NATS_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     ports: ["127.0.0.1:4222:4222"]
     volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
     profiles: [agents, workers, workers-gpu]
 
   agent-orchestrator:
     build: ./agents
     environment:
       NATS_URL: nats://nats:4222
-    depends_on: [nats]
+    depends_on:
+      nats:
+        condition: service_healthy
+    cpus: ${AETHER_AGENT_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_AGENT_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -58,7 +79,12 @@ services:
     build: ./workers/cpu
     environment:
       NATS_URL: nats://nats:4222
-    depends_on: [nats]
+    depends_on:
+      nats:
+        condition: service_healthy
+    cpus: ${AETHER_CPU_WORKER_LIMIT:-2}
+    mem_limit: ${AETHER_CPU_WORKER_MEMORY_LIMIT:-2g}
+    pids_limit: 128
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -73,7 +99,12 @@ services:
       AETHER_GPU_MODE: ${AETHER_GPU_MODE:-auto}
     volumes:
       - ./ai/models:/models:ro
-    depends_on: [nats]
+    depends_on:
+      nats:
+        condition: service_healthy
+    cpus: ${AETHER_GPU_WORKER_CPU_LIMIT:-4}
+    mem_limit: ${AETHER_GPU_WORKER_MEMORY_LIMIT:-8g}
+    pids_limit: 128
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
