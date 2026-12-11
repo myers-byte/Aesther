@@ -10,7 +10,8 @@ All browser/host sensor features receive **zero cryptographic entropy credit**. 
 
 ## Runtime endpoints
 
-- `GET /stochastica/runtime-status` returns supervisor liveness, monotonic interval model, reservoir state, actual Linux sysfs readings, and external-harvester ledger state.
+- `GET /stochastica/runtime-status` returns supervisor liveness, monotonic interval model, reservoir state, actual Linux sysfs readings, browser-feature counts and external-harvester ledger state.
+- `POST /stochastica/features` accepts same-origin, bounded browser sensor-feature batches. The Harvester sends measured feature bytes to the 32-state server reservoir as computational inputs; this route never assigns entropy credit.
 - `POST /stochastica/energy-sample` accepts a signed measurement frame from an external physical harvesting circuit. It is disabled until `AETHER_HARVESTER_HMAC_KEY` is configured with at least 32 random bytes.
 - The endpoint is authenticated separately from operator actions with HMAC-SHA256. The signature header is `X-Harvester-Signature: sha256=<hex>`.
 
@@ -35,7 +36,7 @@ The signed body is canonical UTF-8 JSON: sort object keys, use compact separator
 }
 ```
 
-Required measurements are source-side voltage/current, load-side voltage/current, sampling interval, source identifier, sequence and timestamp. `stored_energy_delta_j` must be measured independently by the storage monitor; it is not inferred from the source voltage. `cpu_rail_power_w` is optional and must be measured at the actual CPU rail if supplied. The example values are illustrative only and are not a claim of measured performance.
+Required measurements are source-side voltage/current, load-side voltage/current, sampling interval, source identifier, sequence and timestamp. `stored_energy_delta_j` must be measured independently by the storage monitor; it is not inferred from the source voltage. `cpu_rail_power_w` is optional and must be measured at the actual CPU rail if supplied. Replace the example timestamp with the current Unix epoch time in seconds before signing. The example values are illustrative only and are not a claim of measured performance.
 
 For each frame the ledger computes:
 
