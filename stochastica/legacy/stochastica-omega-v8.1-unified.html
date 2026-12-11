@@ -83,7 +83,7 @@ canvas.aci{height:110px}
 <div class="g"><div class="t">frame jitter ms</div><div class="v" id="gJit">—</div></div>
 </div>
 <div class="card"><h2>Live spectrum and drive</h2><p class="hint">Goertzel bins 250 Hz–21.5 kHz (log), then the 20 Hz drive signal.</p><canvas id="cSpec"></canvas><canvas id="cLive"></canvas></div>
-<div class="card"><h2>Sensors and entropy sources</h2><p class="hint">Each source runs SP 800-90B repetition-count and adaptive-proportion tests continuously. Min-entropy is the 90B most-common-value estimate.</p>
+<div class="card"><h2>Sensors and entropy sources</h2><p class="hint">Experimental browser telemetry only. RCT/APT and MCV are screening diagnostics; no validated SP 800-90B assessment or physical entropy claim is made.</p>
 <div class="row"><button class="act" id="bSens">Enable mic + motion</button><button class="act q" id="bCam">Enable camera</button></div>
 <pre id="srcOut">sources idle</pre></div>
 <div class="card"><h2>Sentinel and classifiers</h2><p class="hint">Hold each pose for 3 s while it records. Baseline needs ~6 s of running data.</p>
@@ -183,10 +183,10 @@ IF scene==B THEN disarm</textarea>
 <div class="cols">
 <div class="card"><h2>Fortuna pools</h2><p class="hint">32 pools, filled round-robin by every source. Pool i joins a reseed when 2<sup>i</sup> divides the reseed count; violet marks the pools used last time. Bar length is credit against that pool's expected share.</p><canvas id="xRing" class="ring" aria-label="Fortuna pool fill levels"></canvas></div>
 <div class="card"><h2>Output</h2><p class="hint">Fortuna rekeys after every request. ChaCha20 is reseeded from Fortuna each second. The extractor turns the best raw source into near-uniform bits with a 2⁻⁶⁴ security margin.</p>
-<div class="row"><button class="act" id="xF32">Fortuna 32 B</button><button class="act" id="xF256">Fortuna 256 B</button><button class="act q" id="xF1k">Fortuna 1 KB</button><button class="act q" id="xC256">ChaCha20 256 B</button><button class="act q" id="xTop">Toeplitz-extract</button><button class="act q" id="xBat">Test 4 KB output</button></div><pre id="xOutHex">—</pre></div>
+<div class="row"><button class="act" id="xF32">Fortuna 32 B</button><button class="act" id="xF256">Fortuna 256 B</button><button class="act q" id="xF1k">Fortuna 1 KB</button><button class="act q" id="xC256">ChaCha20 256 B</button><button class="act q" id="xTop">Toeplitz diagnostic</button><button class="act q" id="xBat">Test 4 KB output</button></div><pre id="xOutHex">—</pre></div>
 </div>
-<div class="card"><h2>Sources</h2><p class="hint">Every sensor from Cockpit plus four harvest sources. Each 2 KB block is scored by the SP 800-90B suite and capped by a deflate bound. Drift (Page–Hinkley) or anomalies (isolation forest) quarantine a source: it is still mixed, but credited 0.</p><pre id="xSrc">—</pre></div>
-<div class="card"><h2>Estimator detail</h2><p class="hint">Bits per byte. Collision and Markov run on the bit string and are scaled ×8. Short blocks widen the confidence bounds, so these numbers sit below a source's true rate.</p><pre id="xEst">—</pre></div>
+<div class="card"><h2>Sources</h2><p class="hint">Every sensor from Cockpit plus four harvest sources. Each 2 KB block is scored by a SP 800-90B-inspired diagnostic ensemble and a deflate bound; this is not a validated NIST assessment. Drift/anomaly quarantine suppresses provisional credit; mixing does not establish entropy.</p><pre id="xSrc">—</pre></div>
+<div class="card"><h2>Estimator detail</h2><p class="hint">Diagnostic bits/byte only. Collision and Markov run on the bit string and are scaled ×8. These estimates do not establish a validated source min-entropy bound.</p><pre id="xEst">—</pre></div>
 <div class="card"><h2>Entropy forecast</h2><p class="hint">RLS predicts each source's next score; adaptive conformal inference wraps it in a band that holds ~90% coverage even when the source changes.</p><select id="xAciSrc" aria-label="Source to forecast"><option>clk</option><option>mem</option><option>evt</option><option>wrk</option><option>tch</option><option>mic</option><option>imu</option><option>cam</option></select><canvas id="xAci" class="aci"></canvas><pre id="xAciTxt">—</pre></div>
 </section>
 <section id="t-cryp">
@@ -1805,7 +1805,7 @@ function render() {
   out('xCred', F.totalCredit); out('xRate', S.credEma.toFixed(0)); out('xR', F.r); out('xOut', F.bytesOut); out('xRole', S.role); out('xEms', S.lastEstMs.toFixed(0));
   setLed('sLead', S.role === 'leader' ? 'on' : S.role === 'follower' ? 'w' : '');
   if (!F.K) setLed('sFort', F.totalCredit ? 'w' : '');
-  const rows = ['src  state     Hmin  limit     defl  PH    iF    cred    note'];
+  const rows = ['src  state     Hdiag limit     defl  PH    iF    prov    note'];
   for (const k of Object.keys(XS)) { const x = XS[k], e = x.est, q = now() < x.q;
     rows.push(`${k.padEnd(4)} ${(x.status || srcStatus(k) || '').padEnd(9)} ${fmt(e && e.min).padStart(5)} ${(e ? e.limiting : '—').padEnd(9)} ${fmt(x.defl).padStart(4)}  ${fmt(x.ph.stat, 1).padStart(4)}  ${fmt(x.isoScore).padStart(4)}  ${String(x.credited).padStart(6)}  ${q ? 'QUAR:' + x.qWhy : x.incons ? 'est>bound' : SRC[k] && !SRC[k].credit ? 'mix-only' : ''}`); }
   out('xSrc', rows.join('\n'));
@@ -1862,7 +1862,7 @@ function wire() {
     let bits, path; const t0 = now();
     try { const g = await X.gpuToeplitz(sb, xb, m); bits = g.out; path = 'WebGPU (' + g.adapter + ')'; } catch (e) { bits = X.toeplitzBits(sb, xb, m); path = 'CPU (' + e.message + ')'; }
     const o = X.fromBits(bits);
-    out('xOutHex', `Toeplitz extractor · source ${k} · H=${H.toFixed(2)} b/B · in ${n} bits → out ${m} bits (ε = 2⁻⁶⁴) · ${path} · ${(now() - t0).toFixed(0)} ms\n` + X.hex(o).match(/.{1,64}/g).join('\n')); }); };
+    out('xOutHex', `Toeplitz extractor · source ${k} · H=${H.toFixed(2)} b/B · in ${n} bits → out ${m} bits (claimed ε bound only if the input entropy bound is valid; not certified) · ${path} · ${(now() - t0).toFixed(0)} ms\n` + X.hex(o).match(/.{1,64}/g).join('\n')); }); };
   $('xBat').onclick = function () { run(this, async () => { const b = await F.random(4096), s = C.statSuite(b), pass = C.judge(s), defl = await X.deflateBound(b), e = X.ensemble90B(b);
     out('xOutHex', `4096 B of Fortuna output\nbattery ${pass ? 'PASS' : 'FAIL'}: mono ${s.mono.toFixed(3)} · runs ${s.runs.toFixed(3)} · ApEn ${s.apen.toFixed(3)} · χ² p ${s.chiP.toFixed(3)}\n90B min ${e.min.toFixed(2)} b/B (${e.limiting}) · deflate bound ${fmt(defl)} b/B`); }); };
   $('xAciSrc').onchange = drawAci;
