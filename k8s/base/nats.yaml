@@ -1,4 +1,20 @@
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nats-config
+data:
+  nats.conf: |
+    port: 4222
+    http: 8222
+    jetstream {
+      store_dir: /data
+    }
+    authorization {
+      user: aether
+      password: $NATS_AUTH_TOKEN
+    }
+---
+apiVersion: v1
 kind: Service
 metadata:
   name: nats
@@ -41,7 +57,7 @@ spec:
         - name: nats
           image: nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
           imagePullPolicy: IfNotPresent
-          args: ["--jetstream", "--store_dir=/data", "--http_port=8222", "--user=aether", "--pass=$(NATS_AUTH_TOKEN)"]
+          args: ["--config", "/etc/nats/nats.conf"]
           env:
             - name: NATS_AUTH_TOKEN
               valueFrom:
@@ -54,6 +70,9 @@ spec:
             - name: monitoring
               containerPort: 8222
           volumeMounts:
+            - name: config
+              mountPath: /etc/nats
+              readOnly: true
             - name: data
               mountPath: /data
             - name: tmp
@@ -84,6 +103,10 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+      volumes:
+        - name: config
+          configMap:
+            name: nats-config
   volumeClaimTemplates:
     - metadata:
         name: data
