@@ -18,7 +18,7 @@ This file reports repository evidence, not a declaration that every technology i
 - Offline QCOW2 backup script with disk-open checks, integrity hashes and pre-restore backup.
 - Buildroot external tree with Python control service, systemd unit, QEMU system and Linux-user emulator selections, and PREEMPT_RT kernel fragment.
 - Buildroot TCG boot/service acceptance workflow.
-- Debian live-build workstation image pipeline with XFCE profile and headless boot-test utility.
+- Debian live-build workstation image pipeline with XFCE profile, build-time Python virtual environment, health-gated Firefox autostart, and QEMU TCG acceptance marker that waits for the Control Center API and desktop browser process.
 - QEMU TCG/QMP smoke test and multi-architecture QEMU launcher.
 - Gaming preflight and guarded VFIO/IOMMU launcher; no automatic driver unbinding.
 - eBPF exec tracepoint example and conservative meta-agent observe/analyse/simulate gate.
@@ -30,6 +30,7 @@ This file reports repository evidence, not a declaration that every technology i
 - VM lifecycle now uses QMP for pause/resume/powerdown/quit with verified process identity and signal fallback; guest recovery/restart supervision remains incomplete.
 - A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
 - KubeVirt guest image is a persistent Debian Live desktop, not a conventional installed Debian system; VNC uses operator-side virtctl/virt-viewer, not browser-native streaming.
+- KubeVirt manifests, authenticated HTTPS/NATS TLS, guest provisioning and live verification scripts are implemented, but no connected K3s/KVM host is available in this repository session. VMI boot, GUI session, persistence reboot, live migration, hardware acceleration and sustained uptime remain live-host acceptance gates.
 - KubeVirt privileged namespaces and host-level virt-handler access require dedicated-node isolation, restricted RBAC and security review. VM launchers require a privileged Pod Security namespace; application services remain separately restricted.
 - Control Center RBAC and API routes are source-tested but require a live KubeVirt cluster to validate token rotation, role bindings, VM start/stop and dashboard state refresh.
 - Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
