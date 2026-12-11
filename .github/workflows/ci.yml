@@ -108,28 +108,28 @@ jobs:
           echo "$runtime" | grep -q '"state": "LIVE"'
           echo "$runtime" | grep -q '"32-state deterministic tanh reservoir"'
           payload="$(python - <<'PY'
-import json,time
-print(json.dumps({
- "source_id":"ci-harvester","sequence":1,"observed_at_epoch_s":time.time(),
- "source_voltage_v":1.2,"source_current_a":0.01,
- "load_voltage_v":1.0,"load_current_a":0.008,"sample_period_s":1.0,
- "stored_energy_delta_j":0.001,"cpu_rail_power_w":0.004,
- "measurement_point":"CI signed fixture","calibration_id":"CI-NOT-HARDWARE"
-},sort_keys=True,separators=(",",":")))
-PY
-)"
+          import json,time
+          print(json.dumps({
+           "source_id":"ci-harvester","sequence":1,"observed_at_epoch_s":time.time(),
+           "source_voltage_v":1.2,"source_current_a":0.01,
+           "load_voltage_v":1.0,"load_current_a":0.008,"sample_period_s":1.0,
+           "stored_energy_delta_j":0.001,"cpu_rail_power_w":0.004,
+           "measurement_point":"CI signed fixture","calibration_id":"CI-NOT-HARDWARE"
+          },sort_keys=True,separators=(",",":")))
+          PY
+          )"
           signature="$(python - "$payload" <<'PY'
-import hashlib,hmac,os,sys
-print(hmac.new(os.environ["AETHER_HARVESTER_HMAC_KEY"].encode(),sys.argv[1].encode(),hashlib.sha256).hexdigest())
-PY
-)"
+          import hashlib,hmac,os,sys
+          print(hmac.new(os.environ["AETHER_HARVESTER_HMAC_KEY"].encode(),sys.argv[1].encode(),hashlib.sha256).hexdigest())
+          PY
+          )"
           accepted="$(curl -fsS -X POST http://127.0.0.1:8787/stochastica/energy-sample -H 'Content-Type: application/json' -H "X-Harvester-Signature: sha256=$signature" --data "$payload")"
           echo "$accepted" | grep -q '"accepted": true'
           feature_payload="$(python - <<'PY'
-import json,time
-print(json.dumps({"schema":"stochastica.harvest.feature.batch.v1","session_id":"ci-browser-session","events":[{"schema":"stochastica.harvest.feature.v1","source":"microphone","sequence":1,"wall_at":time.time()*1000,"value":127,"entropy_credit_bits":0}]},separators=(",",":")))
-PY
-)"
+          import json,time
+          print(json.dumps({"schema":"stochastica.harvest.feature.batch.v1","session_id":"ci-browser-session","events":[{"schema":"stochastica.harvest.feature.v1","source":"microphone","sequence":1,"wall_at":time.time()*1000,"value":127,"entropy_credit_bits":0}]},separators=(",",":")))
+          PY
+          )"
           feature_result="$(curl -fsS -X POST http://127.0.0.1:8787/stochastica/features -H 'Origin: http://127.0.0.1:8787' -H 'Content-Type: application/json' --data "$feature_payload")"
           echo "$feature_result" | grep -q '"accepted": true'
           runtime_after_feature="$(curl -fsS http://127.0.0.1:8787/stochastica/runtime-status)"
