@@ -79,6 +79,14 @@ tested qcow2 installation artifact.
 
 ## Operate the VM and graphical UI
 
+The AETHER Control Center includes a KubeVirt guest panel. After the
+namespace RoleBinding is installed, its authenticated API reads the VM/VMI and
+CDI volume phases and exposes start/stop actions. The API uses a projected,
+rotating service-account token with only get access to the selected VM/VMI and
+DataVolumes plus update access to the VM start/stop subresources. The UI still
+requires the operator Bearer token. Browser-native VNC streaming is not
+implemented; use virtctl and a local VNC viewer.
+
     bash scripts/kubevirt-verify.sh
     virtctl vnc aetheros-desktop -n aether-system
     virtctl console aetheros-desktop -n aether-system
