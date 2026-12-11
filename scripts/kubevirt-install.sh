@@ -24,6 +24,8 @@ if not match or not 35 <= int(match.group(1)) <= 37:
 PY
 kubectl get nodes -o json | python3 -c 'import json,sys; d=json.load(sys.stdin); bad=[n["metadata"]["name"] for n in d["items"] if not any(c["type"]=="Ready" and c["status"]=="True" for c in n.get("status",{}).get("conditions",[]))]; arch=[n["metadata"]["name"] for n in d["items"] if n.get("status",{}).get("nodeInfo",{}).get("architecture")!="amd64"]; sys.exit("K3s nodes not Ready: "+",".join(bad) if bad else ("AetherOS KubeVirt profile requires amd64 nodes: "+",".join(arch) if arch else 0))'
 kubectl apply -f k8s/kubevirt/namespaces.yaml
+kubectl -n aether-system get serviceaccount aether-control >/dev/null || fail "deploy the AETHER Kubernetes base first (make k8s-deploy)"
+kubectl apply -f k8s/kubevirt/aether-control-rbac.yaml
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fetch_verified() {
