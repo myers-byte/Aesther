@@ -23,7 +23,8 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), mono=()=>performance.now(), wall=()=>Date.now();
-const samples=[],features=[],intervals=[],offsets=[];let last=mono(),lastWall=wall(),ticks=0,featureCount=0,bc=null;\nconst makeModel=()=>({w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null});\nconst clockModel=makeModel(),featureModels=new Map();let lastFeatureModel=null;
+const samples=[],features=[],intervals=[],offsets=[];let last=mono(),lastWall=wall(),ticks=0,featureCount=0,bc=null;
+const makeModel=()=>({w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null});\nconst clockModel=makeModel(),featureModels=new Map();let lastFeatureModel=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function rlsUpdate(y,m){
  if(!Number.isFinite(y))return;
@@ -67,7 +68,8 @@ async function pollServer(){
 }
 function onFeature(d){
  if(!d||d.schema!=='stochastica.harvest.feature.v1'||typeof d.value!=='number'||!Number.isFinite(d.value))return;
- featureCount++;const source=String(d.source||'unknown');features.push({source,at:Number(d.at)||mono(),value:d.value});if(features.length>1000)features.shift();\n let model=featureModels.get(source);if(!model){model=makeModel();featureModels.set(source,model)}rlsUpdate(d.value,model);lastFeatureModel=model;$('harvest-count').textContent=String(featureCount);$('feature-status').textContent='Last source: '+source+'\nFeature value: '+d.value+'\nFeature events: '+featureCount+'\nPer-source RLS prediction: '+(model.prediction===null?'warming':model.prediction.toFixed(5))+'\nEntropy credit: 0 bits';
+ featureCount++;const source=String(d.source||'unknown');features.push({source,at:Number(d.at)||mono(),value:d.value});if(features.length>1000)features.shift();
+ let model=featureModels.get(source);if(!model){model=makeModel();featureModels.set(source,model)}rlsUpdate(d.value,model);lastFeatureModel=model;$('harvest-count').textContent=String(featureCount);$('feature-status').textContent='Last source: '+source+'\nFeature value: '+d.value+'\nFeature events: '+featureCount+'\nPer-source RLS prediction: '+(model.prediction===null?'warming':model.prediction.toFixed(5))+'\nEntropy credit: 0 bits';
  if(featureCount%4===0)draw('feature-chart',features.slice(-200).map(x=>x.value));
 }
 try{bc=new BroadcastChannel('stochastica.harvest.v1');bc.onmessage=e=>onFeature(e.data)}catch(e){$('feature-status').textContent='BroadcastChannel unavailable: '+e.message}
