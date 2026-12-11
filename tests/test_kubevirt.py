@@ -59,6 +59,9 @@ def test_kubevirt_verify_script_reports_real_cluster_state():
     assert "kubectl -n kubevirt get kv kubevirt" in script
     assert "kubectl -n cdi get cdi cdi" in script
     assert "kubectl -n aether-vms get vm,vmi,dv,pvc" in script
+    assert "KubeVirt API adapter acceptance" in script
+    assert "KubeVirtClient().status()" in script
+    assert "No KVM-schedulable nodes" in script
 
 
 def test_kubevirt_workloads_are_isolated_from_restricted_application_namespace():
