@@ -13,7 +13,7 @@
  <div class="card"><div class="muted">Browser tick interval</div><div class="metric" id="interval">—</div></div>
  <div class="card"><div class="muted">Browser scheduler p99</div><div class="metric" id="jitter">—</div></div>
  <div class="card"><div class="muted">Wall/monotonic phase offset</div><div class="metric" id="phase">—</div></div>
- <div class="card"><div class="muted">Allan deviation τ=1s</div><div class="metric" id="allan">—</div></div>
+ <div class="card"><div class="muted">Fractional-frequency Allan deviation τ=1s</div><div class="metric" id="allan">—</div></div>
  <div class="card"><div class="muted">Temporal model prediction</div><div class="metric" id="prediction">—</div></div>
  <div class="card"><div class="muted">Harvest feature events</div><div class="metric" id="harvest-count">0</div></div>
 </div>
@@ -40,7 +40,7 @@ function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
 function percentile(a,q){if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor((b.length-1)*q))]}
 function allanDev(values,tauSamples){
  if(values.length<tauSamples*2)return null;
- const av=[];for(let i=0;i+tauSamples<=values.length;i+=tauSamples)av.push(mean(values.slice(i,i+tauSamples)));
+ const fractional=values.map(v=>(v-50)/50),av=[];for(let i=0;i+tauSamples<=fractional.length;i+=tauSamples)av.push(mean(fractional.slice(i,i+tauSamples)));
  if(av.length<2)return null;let sum=0;for(let i=1;i<av.length;i++)sum+=(av[i]-av[i-1])**2;
  return Math.sqrt(sum/(2*(av.length-1)));
 }
