@@ -194,6 +194,8 @@ class JobStore:
         items = []
         for row in rows:
             item = dict(row)
+            # Fencing credentials are internal worker state, never API/UI data.
+            item.pop("lease_token", None)
             if item.get("result"):
                 try:
                     item["result"] = json.loads(item["result"])
