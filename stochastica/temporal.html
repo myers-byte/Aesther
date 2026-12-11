@@ -24,7 +24,8 @@
 'use strict';
 const $=id=>document.getElementById(id), mono=()=>performance.now(), wall=()=>Date.now();
 const samples=[],features=[],intervals=[],offsets=[];let last=mono(),lastWall=wall(),ticks=0,featureCount=0,bc=null;
-const makeModel=()=>({w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null});\nconst clockModel=makeModel(),featureModels=new Map();let lastFeatureModel=null;
+const makeModel=()=>({w:[0,0,0],p:[[1000,0,0],[0,1000,0],[0,0,1000]],lambda:.995,previous:null,error:null,prediction:null});
+const clockModel=makeModel(),featureModels=new Map();let lastFeatureModel=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function rlsUpdate(y,m){
  if(!Number.isFinite(y))return;
