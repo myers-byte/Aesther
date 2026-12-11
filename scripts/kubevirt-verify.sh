@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required" >&2; exit 1; }
+command -v virtctl >/dev/null 2>&1 || { echo "virtctl is required" >&2; exit 1; }
+echo "== KubeVirt operator =="
+kubectl -n kubevirt get kv kubevirt -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
+echo "== CDI operator =="
+kubectl -n cdi get cdi cdi -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
+echo "== AETHER guest =="
+kubectl -n aether-system get vm,vmi,dv,pvc -o wide
+echo "== Guest readiness =="
+kubectl -n aether-system wait vmi/aetheros-desktop --for=condition=Ready --timeout=10s
+echo "== VM graphical console command =="
+echo "virtctl vnc aetheros-desktop -n aether-system"
