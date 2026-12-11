@@ -76,3 +76,19 @@ def test_rbac_is_limited_to_vm_status_and_start_stop():
     assert role["rules"][-1]["resources"] == ["virtualmachines/start", "virtualmachines/stop"]
     binding = next(item for item in docs if item["kind"] == "RoleBinding")
     assert binding["subjects"][0]["namespace"] == "aether-system"
+
+def test_migrate_uses_kubevirt_migrate_subresource(tmp_path, monkeypatch):
+    token = tmp_path / "token"
+    ca = tmp_path / "ca.crt"
+    token.write_text("test-token", encoding="utf-8")
+    ca.write_text("test-ca", encoding="utf-8")
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(token))
+    monkeypatch.setenv("AETHER_K8S_CA_FILE", str(ca))
+    client = KubeVirtClient()
+    calls = []
+    monkeypatch.setattr(client, "_request", lambda path, method="GET", payload=None:
+                        calls.append((path, method, payload)) or {"ok": True})
+    assert client.migrate() == {"ok": True}
+    assert calls[0][1] == "PUT" and calls[0][0].endswith("/migrate")
+    assert calls[0][2]["kind"] == "MigrateOptions"
