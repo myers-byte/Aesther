@@ -17,8 +17,9 @@
 <div class="card"><h2>Host hardware telemetry</h2><p class="muted">Read-only Linux sysfs measurements when the host exposes them: thermal zones, CPU frequency and battery electrical telemetry. Missing sources remain unavailable; no values are synthesized.</p><pre id="hostOut">Waiting for server supervisor…</pre></div>
 <div class="card"><h2>Sources · raw signal → health alarms → diagnostic hash lane</h2><table><thead><tr><th>Source</th><th>Status</th><th>Samples</th><th>RCT / APT alarms</th><th>Lane</th></tr></thead><tbody id="sources"></tbody></table></div>
 <div class="card"><h2>Estimator / algorithm status</h2><table><tbody>
-<tr><td>SP 800-90B estimator ensemble (six estimators)</td><td class="amber">NOT IMPLEMENTED / 0 CREDIT</td></tr>
-<tr><td>Repetition Count / Adaptive Proportion</td><td>Heuristic alarms only; not validated 90B tests</td></tr>
+<tr><td>SP 800-90B validated estimator suite</td><td class="amber">NOT IMPLEMENTED / 0 CREDIT</td></tr>
+<tr><td>Live sample-window diagnostics</td><td>MCV · collision · 2-tuple · Markov · run-length · DEFLATE; diagnostic only / 0 credit</td></tr>
+<tr><td>Repetition Count / Adaptive Proportion</td><td>Live per-source heuristic alarms; not validated 90B tests</td></tr>
 <tr><td>SHA-3 / SHAKE</td><td class="amber">Not provided by standard WebCrypto; no SHA-256 substitution</td></tr>
 <tr><td>Fortuna 32-pool generator / exponential reseed</td><td class="amber">Not implemented; diagnostic lanes are not Fortuna pools</td></tr>
 <tr><td>AES-256-CTR from physical pool</td><td class="amber">Disabled; no sensor-derived DRBG output</td></tr>
@@ -26,12 +27,12 @@
 <tr><td>OS CSPRNG reseed age</td><td>Not exposed by the browser WebCrypto API</td></tr>
 <tr><td>Worker SHA-256 audit</td><td id="worker">Not tested</td></tr>
 <tr><td>RFC 6962-style Merkle root (64-event batches)</td><td id="merkle">Awaiting first 64 audit events</td></tr>
-</tbody></table><div class="row"><button id="testrng">Test OS CSPRNG</button><button id="audit">Seal audit event</button><button id="verify">Verify audit chain</button><button id="merkle-test">Generate 64-event Merkle test batch</button><button id="export">Export evidence JSON</button></div><pre id="auditout">No audit events.</pre></div>
+</tbody></table><pre id="estimatorOut">Waiting for 512 measured samples per source.</pre><div class="row"><button id="testrng">Test OS CSPRNG</button><button id="audit">Seal audit event</button><button id="verify">Verify audit chain</button><button id="merkle-test">Generate 64-event Merkle test batch</button><button id="export">Export evidence JSON</button></div><pre id="auditout">No audit events.</pre></div>
 <div class="card"><h2>32 diagnostic hash lanes</h2><p class="muted">Each lane is a SHA-256 hash-chain bucket for telemetry audit routing only. It is not an entropy pool and cannot seed a random generator.</p><pre id="lanes">No telemetry yet.</pre></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), names=['clock','touch','microphone','ultrasound','motion','camera','magnetometer','host_thermal','host_cpu_freq','host_battery_voltage','host_battery_current','host_battery_capacity','host_battery_power','host_battery_energy'];
-const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6,'host_thermal':7,'host_cpu_freq':8,'host_battery_voltage':9,'host_battery_current':10,'host_battery_capacity':11,'host_battery_power':12,'host_battery_energy':13}[n])}]));
+const state=Object.fromEntries(names.map(n=>[n,{status:'OFF',samples:0,last:null,run:0,rct:0,runAlarm:false,apt:0,ref:null,window:0,freq:new Uint16Array(256),windowMax:0,samplesWindow:new Uint8Array(512),windowPos:0,estimates:null,lane:({'clock':0,'touch':1,'microphone':2,'ultrasound':3,'motion':4,'camera':5,'magnetometer':6,'host_thermal':7,'host_cpu_freq':8,'host_battery_voltage':9,'host_battery_current':10,'host_battery_capacity':11,'host_battery_power':12,'host_battery_energy':13}[n])}]));
 const lanes=Array.from({length:32},(_,i)=>({id:i,hash:'0'.repeat(64),count:0}));
 let running=false,timer=null,lastTick=0,stream=null,audio=null,motionHandler=null,cameraStream=null,cameraVideo=null,cameraCanvas=null,cameraFrame=0,magSensor=null,events=[],chain='0'.repeat(64),worker=null,workerUrl=null,auditQueue=Promise.resolve(),workerSeq=0,workerPending=new Map(),totalSamples=0,merkleBatches=[],featureBus=null;
 try{featureBus=new BroadcastChannel('stochastica.harvest.v1')}catch(_){}
@@ -40,7 +41,7 @@ const enc=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>
 async function sha(b){return hex(await crypto.subtle.digest('SHA-256',b))}
 async function merkle64(hashes){if(hashes.length!==64)throw new Error('Merkle batch must contain exactly 64 event hashes');let level=await Promise.all(hashes.map(h=>sha(new Uint8Array([0,...unhex(h)]))));while(level.length>1){const next=[];for(let i=0;i<level.length;i+=2)next.push(await sha(new Uint8Array([1,...unhex(level[i]),...unhex(level[i+1])])));level=next}return level[0]}
 function sourceRow(){ $('sources').innerHTML=names.map(n=>{const s=state[n];return '<tr><td>'+n+'</td><td>'+s.status+'</td><td>'+s.samples+'</td><td>'+s.rct+' / '+s.apt+'</td><td>'+s.lane+'</td></tr>'}).join('');}
-function update(){sourceRow();$('credited').textContent='0 bits';$('events').textContent=events.length;$('lanes').textContent=lanes.filter(x=>x.count).map(x=>'lane '+String(x.id).padStart(2,'0')+' · events '+x.count+' · '+x.hash).join('\n')||'No telemetry yet.';}
+function update(){sourceRow();$('credited').textContent='0 bits';$('events').textContent=events.length;$('lanes').textContent=lanes.filter(x=>x.count).map(x=>'lane '+String(x.id).padStart(2,'0')+' · events '+x.count+' · '+x.hash).join('\\n')||'No telemetry yet.';$('estimatorOut').textContent=names.map(n=>{const v=state[n].estimates;return n+': '+(v?'MCV '+v.mcv_hmin_bits.toFixed(3)+'b · H2 '+v.collision_h2_bits.toFixed(3)+'b · tuple2 '+v.tuple2_hmin_bits_per_symbol.toFixed(3)+'b · Markov '+v.markov_conditional_hmin_bits.toFixed(3)+'b · run '+v.longest_repeat_run+' · DEFLATE '+(v.deflate_ratio===null?'n/a':v.deflate_ratio.toFixed(3))+' · '+v.classification:'warming · 0 credited bits')}).join('\\n');}
 function seal(kind,source='system',sample=''){
  const task=auditQueue.then(async()=>{
   const record={seq:events.length+1,at:new Date().toISOString(),kind,source,sample:String(sample).slice(0,80)};
@@ -51,13 +52,29 @@ function seal(kind,source='system',sample=''){
  });
  auditQueue=task.catch(()=>{});return task;
 }
+async function estimateWindow(bytes){
+ const n=bytes.length,hist=new Uint16Array(256);let max=0,run=1,longestRun=1,duplicates=0;
+ for(let i=0;i<n;i++){const c=++hist[bytes[i]];if(c>max)max=c;if(i&&bytes[i]===bytes[i-1]){run++;if(run>longestRun)longestRun=run}else run=1;if(c>1)duplicates++}
+ let sumSquares=0;for(const c of hist)if(c)sumSquares+=(c/n)*(c/n);
+ const pairCounts=new Map(),transitions=new Map();let maxPair=0;
+ for(let i=1;i<n;i++){const key=(bytes[i-1]<<8)|bytes[i],v=(pairCounts.get(key)||0)+1;pairCounts.set(key,v);if(v>maxPair)maxPair=v;let row=transitions.get(bytes[i-1]);if(!row){row=new Uint16Array(256);transitions.set(bytes[i-1],row)}row[bytes[i]]++}
+ let worstConditional=0;for(const row of transitions.values()){let total=0,peak=0;for(const c of row){total+=c;if(c>peak)peak=c}if(total&&peak/total>worstConditional)worstConditional=peak/total}
+ let compressedRatio=null;
+ try{if('CompressionStream'in window){const cs=new CompressionStream('deflate'),writer=cs.writable.getWriter();await writer.write(bytes);await writer.close();const packed=new Uint8Array(await new Response(cs.readable).arrayBuffer());compressedRatio=packed.length/n}}catch(_){}
+ return {samples:n,unique_symbols:hist.reduce((a,c)=>a+(c>0?1:0),0),mcv_hmin_bits:-Math.log2(max/n),collision_h2_bits:-Math.log2(sumSquares),tuple2_hmin_bits_per_symbol:-Math.log2(maxPair/(n-1))/2,markov_conditional_hmin_bits:-Math.log2(worstConditional||1),longest_repeat_run:longestRun,duplicate_observations:duplicates,deflate_ratio:compressedRatio,entropy_credit_bits:0,classification:'heuristic diagnostics only; not SP 800-90B validated'};
+}
 function sample(source,value){
  const s=state[source];if(!running&&!names.includes(source))return;
  const b=value&255;s.samples++;totalSamples++;s.last=Date.now();if(featureBus){try{featureBus.postMessage({schema:'stochastica.harvest.feature.v1',source,at:performance.now(),wall_at:Date.now(),sequence:totalSamples,value:b,entropy_credit_bits:0})}catch(_){}}if(totalSamples%64===0)seal('harvest-batch',source,'sample-count='+totalSamples).catch(()=>{});
  if(s.ref===b)s.run++;else{s.ref=b;s.run=1;s.runAlarm=false}
  if(s.run>=32&&!s.runAlarm){s.rct++;s.runAlarm=true}
+ s.samplesWindow[s.windowPos++]=b;
  const count=++s.freq[b];if(count>s.windowMax)s.windowMax=count;
- s.window++;if(s.window===512){if(s.windowMax>=64)s.apt++;s.window=0;s.windowMax=0;s.freq.fill(0)}
+ s.window++;if(s.window===512){
+  if(s.windowMax>=64)s.apt++;
+  const window=s.samplesWindow.slice();s.window=0;s.windowPos=0;s.windowMax=0;s.freq.fill(0);
+  estimateWindow(window).then(result=>{s.estimates=result;update()}).catch(()=>{s.estimates={error:'estimator unavailable'};update()});
+ }
  s.status='LIVE';const lane=(s.lane+(b&31))&31;
  const payload=new Uint8Array([source.length,...enc(source),b,Date.now()&255]);
  enqueueLane(lane,payload).catch(()=>{});
