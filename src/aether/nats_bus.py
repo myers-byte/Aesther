@@ -8,6 +8,8 @@ STREAMS={
     "agent":("AETHER_AGENT",["aether.agent.tasks","aether.agent.results","aether.agent.approvals"]),
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
+    "cpu_dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
+    "gpu_dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
 }
 MAX_MESSAGE=16*1024
 
@@ -128,6 +130,8 @@ class JetStreamBus:
                 "agent":("AETHER_AGENT",["aether.agent.results","aether.agent.approvals"]),
                 "cpu":("AETHER_CPU",["aether.cpu.results"]),
                 "gpu":("AETHER_GPU",["aether.gpu.results"]),
+                "cpu_dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
+                "gpu_dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
             }
             for kind,(stream,filters) in subjects.items():
                 for subject in filters:
