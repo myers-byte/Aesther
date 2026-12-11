@@ -128,8 +128,8 @@ class FakeStreamManager:
     async def add_stream(self, **kwargs):
         self.created = kwargs
 
-    async def update_stream(self, **kwargs):
-        self.updated = kwargs
+    async def update_stream(self, config=None, **kwargs):
+        self.updated = config if config is not None else kwargs
 
 
 def test_new_streams_have_bounded_retention():
@@ -144,7 +144,7 @@ def test_new_streams_have_bounded_retention():
 def test_existing_streams_are_migrated_to_bounded_retention():
     js = FakeStreamManager(existing=True)
     asyncio.run(RUNTIME.ensure_stream(js, "AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"]))
-    assert js.updated["max_msgs"] == 50000
-    assert js.updated["max_bytes"] == 256 * 1024 * 1024
-    assert js.updated["max_age"] == 7 * 24 * 3600
-    assert set(js.updated["subjects"]) == {"aether.cpu.tasks", "aether.cpu.results"}
+    assert js.updated.max_msgs == 50000
+    assert js.updated.max_bytes == 256 * 1024 * 1024
+    assert js.updated.max_age == 7 * 24 * 3600
+    assert set(js.updated.subjects) == {"aether.cpu.tasks", "aether.cpu.results"}
