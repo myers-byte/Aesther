@@ -22,7 +22,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-desktop-${{ github.event.pull_request.head.ref || github.ref }}
+  group: aetheros-desktop-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   desktop-iso:
