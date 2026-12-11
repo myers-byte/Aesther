@@ -24,6 +24,9 @@ def test_control_center_is_internal_and_secret_backed():
     assert "NATS_AUTH_TOKEN" in content
     assert "nats://aether:$(NATS_AUTH_TOKEN)@" in content
     assert "readOnlyRootFilesystem: true" in content
+    assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
+    assert "scheme: HTTPS" in content
+    assert "aether-control-tls" in content
     assert "automountServiceAccountToken: false" in content
     assert "claimName: aether-state" in content
 
@@ -118,3 +121,16 @@ def test_nats_secret_rotation_restarts_server_before_clients():
     nats_ready = script.index("rollout status statefulset/nats")
     client_restart = script.index("rollout restart deployment/control-center")
     assert nats_restart < nats_ready < client_restart
+
+
+def test_control_center_service_and_probes_use_internal_tls():
+    docs = [item for item in yaml.safe_load_all(read("k8s/base/control-center.yaml")) if item]
+    service = next(item for item in docs if item["kind"] == "Service")
+    deployment = next(item for item in docs if item["kind"] == "Deployment")
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    assert service["spec"]["ports"][0]["name"] == "https"
+    assert container["ports"][0]["name"] == "https"
+    assert container["readinessProbe"]["httpGet"]["scheme"] == "HTTPS"
+    assert container["livenessProbe"]["httpGet"]["scheme"] == "HTTPS"
+    assert any(v["name"] == "tls" and v["secret"]["secretName"] == "aether-control-tls"
+               for v in deployment["spec"]["template"]["spec"]["volumes"])
