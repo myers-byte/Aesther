@@ -18,7 +18,8 @@ python3
 python3-venv
 python3-pip
 git
-curl\nprocps
+curl
+procps
 ca-certificates
 librsvg2-bin
 live-boot
