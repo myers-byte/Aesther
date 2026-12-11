@@ -177,14 +177,14 @@ class JobStore:
             attempts = int(row["attempts"])
             retry = attempts < MAX_JOB_ATTEMPTS
             delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
-            connection.execute("""UPDATE jobs SET
+            changed = connection.execute("""UPDATE jobs SET
                 status=?,finished=?,available_at=?,lease_expires=NULL,lease_token=NULL,error=?
                 WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?""",
                 ("queued" if retry else "failed",
                  None if retry else now,
                  now + delay if retry else None,
-                 str(error)[:2000], job_id, lease_token, now))
-            if connection.total_changes == 0:
+                 str(error)[:2000], job_id, lease_token, now)).rowcount
+            if changed != 1:
                 return False
             self._prune_terminal_jobs(connection)
             return retry
