@@ -8,7 +8,7 @@ ISO="${AETHEROS_ISO:-$ROOT/build/images/aetheros-desktop-amd64.iso}"
 STORAGE_CLASS="${AETHER_K8S_STORAGE_CLASS:-local-path}"
 PERSISTENCE_GIB="${AETHER_PERSISTENCE_SIZE_GIB:-8}"
 UPLOAD_PORT="${AETHER_CDI_UPLOAD_PORT:-18443}"
-NAMESPACE=aether-system
+NAMESPACE=aether-vms
 VM_NAME=aetheros-desktop
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
 command -v virtctl >/dev/null 2>&1 || fail "install the matching KubeVirt virtctl client"
@@ -21,7 +21,8 @@ command -v truncate >/dev/null 2>&1 || fail "truncate is required"
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=60s >/dev/null || fail "KubeVirt is not Available"
 kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=60s >/dev/null || fail "CDI is not Available"
 kubectl get storageclass "$STORAGE_CLASS" >/dev/null || fail "StorageClass $STORAGE_CLASS does not exist"
-kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f k8s/kubevirt/namespaces.yaml
+kubectl apply -f k8s/kubevirt/vm-network-policy.yaml
 TMP="$(mktemp -d)"
 PF_PID=""
 cleanup() {
