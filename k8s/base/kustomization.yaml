@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: aether-system
 resources:
   - namespace.yaml
+  - service-account.yaml
   - control-center.yaml
   - nats.yaml
   - workers.yaml
