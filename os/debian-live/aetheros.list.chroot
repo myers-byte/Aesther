@@ -20,5 +20,6 @@ python3-pip
 git
 curl
 ca-certificates
+librsvg2-bin
 live-boot
 live-config
