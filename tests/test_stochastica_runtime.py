@@ -124,6 +124,8 @@ def test_api_exposes_runtime_status_and_separate_hardware_hmac_gate():
     assert "verify_harvester_signature" in api
     assert "Handler.runtime.start()" in api
     assert "Handler.runtime.stop()" in api
+    assert "AETHER_STOCHASTICA_STATUS_PUBLIC" in api
+    assert "remote runtime telemetry is disabled" in api
 
 def test_browser_noise_features_drive_reservoir_with_zero_entropy_credit():
     runtime = StochasticaRuntime()
