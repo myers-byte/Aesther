@@ -146,20 +146,34 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
         if len(msg.data) > MAX_MESSAGE_BYTES:
             raise ValueError("task message exceeds worker size limit")
         task = json.loads(msg.data)
-        result = await run_with_heartbeat(msg, handler, task)
     except Exception as error:
         if task is None:
             task = {"raw": msg.data[:MAX_DEAD_LETTER_BYTES].decode("utf-8", "replace")}
-        terminal = is_permanent_error(error) or deliveries >= MAX_DELIVERIES
-        if not terminal:
-            try:
-                await msg.nak(delay=retry_delay(deliveries))
-            except Exception:
-                pass
-            return "retry"
         return await publish_dead_letter(
             msg, js, worker, task, error, deliveries, result_subject, dead_subject
         )
+
+    # A worker crash can consume a delivery without reaching the handler.
+    # On the first delivery beyond the application budget, dead-letter it
+    # before executing again so crashes cannot create an infinite poison loop.
+    if deliveries > MAX_DELIVERIES:
+        error = RuntimeError("worker delivery budget exhausted after repeated crashes")
+        return await publish_dead_letter(
+            msg, js, worker, task, error, deliveries, result_subject, dead_subject
+        )
+
+    try:
+        result = await run_with_heartbeat(msg, handler, task)
+    except Exception as error:
+        if is_permanent_error(error) or deliveries >= MAX_DELIVERIES:
+            return await publish_dead_letter(
+                msg, js, worker, task, error, deliveries, result_subject, dead_subject
+            )
+        try:
+            await msg.nak(delay=retry_delay(deliveries))
+        except Exception:
+            pass
+        return "retry"
 
     try:
         result_payload = json.dumps(result, sort_keys=True).encode()
