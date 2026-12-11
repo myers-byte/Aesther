@@ -1,0 +1,104 @@
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+MODULE = Path(__file__).resolve().parents[1] / "workers" / "jetstream_runtime.py"
+SPEC = importlib.util.spec_from_file_location("aether_jetstream_runtime", MODULE)
+RUNTIME = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(RUNTIME)
+
+
+class FakeMessage:
+    def __init__(self, data, deliveries=1):
+        self.data = data
+        self.metadata = SimpleNamespace(num_delivered=deliveries)
+        self.acked = False
+        self.nak_delay = None
+
+    async def ack(self):
+        self.acked = True
+
+    async def nak(self, delay=0):
+        self.nak_delay = delay
+
+
+class FakeJetStream:
+    def __init__(self):
+        self.published = []
+
+    async def publish(self, subject, payload):
+        self.published.append((subject, json.loads(payload)))
+
+
+def test_retry_delay_is_exponential_and_bounded():
+    assert [RUNTIME.retry_delay(i) for i in (1, 2, 3, 4, 5, 10)] == [1, 2, 4, 8, 16, 30]
+
+
+def test_permanent_payload_error_is_not_retried():
+    assert RUNTIME.is_permanent_error(ValueError("bad payload"))
+    assert RUNTIME.is_permanent_error(TypeError("wrong type"))
+    assert not RUNTIME.is_permanent_error(RuntimeError("temporary backend error"))
+
+
+def test_transient_worker_error_is_nak_with_backoff():
+    msg = FakeMessage(b'{"id":"task-1"}', deliveries=3)
+    js = FakeJetStream()
+
+    def handler(_task):
+        raise RuntimeError("temporary failure")
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "retry"
+    assert msg.nak_delay == 4
+    assert not msg.acked
+    assert not js.published
+
+
+def test_permanent_payload_error_is_dead_lettered_before_ack():
+    msg = FakeMessage(b'{"id":"task-2"}')
+    js = FakeJetStream()
+
+    def handler(_task):
+        raise ValueError("invalid input")
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert msg.acked
+    assert [subject for subject, _ in js.published] == [
+        "aether.cpu.dead", "aether.cpu.results"
+    ]
+    assert js.published[0][1]["status"] == "dead_lettered"
+    assert js.published[1][1]["status"] == "failed"
+
+
+def test_exhausted_transient_error_moves_to_dead_letter():
+    msg = FakeMessage(b'{"id":"task-3"}', deliveries=RUNTIME.MAX_DELIVERIES)
+    js = FakeJetStream()
+
+    def handler(_task):
+        raise RuntimeError("exhausted")
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert msg.acked
+    assert js.published[0][1]["deliveries"] == RUNTIME.MAX_DELIVERIES
+
+
+def test_success_publishes_result_before_ack():
+    msg = FakeMessage(b'{"id":"task-4"}')
+    js = FakeJetStream()
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, lambda task: {"id": task["id"], "status": "completed"},
+        "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "completed"
+    assert js.published == [("aether.cpu.results", {"id": "task-4", "status": "completed"})]
+    assert msg.acked
