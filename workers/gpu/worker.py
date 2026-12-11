@@ -109,6 +109,44 @@ def is_permanent_error(error):
     return isinstance(error, (ValueError, TypeError, UnicodeDecodeError, FileNotFoundError))
 
 
+async def process_message(js, msg):
+    """Process one delivery; ack only after durable result/dead-letter publish."""
+    payload = None
+    try:
+        if len(msg.data) > 131072:
+            raise ValueError("message too large")
+        payload = json.loads(msg.data)
+        result = handle(payload)
+    except Exception as error:
+        task_id = str(payload.get("id", ""))[:128] if isinstance(payload, dict) else ""
+        failure = {"id": task_id, "status": "failed", "error": str(error)[:256]}
+        if is_permanent_error(error):
+            await js.publish("aether.gpu.results", json.dumps(failure, sort_keys=True).encode())
+            await msg.ack()
+            return "failed"
+        try:
+            deliveries = int(msg.metadata.num_delivered)
+        except Exception:
+            deliveries = 1
+        if deliveries < MAX_DELIVERIES:
+            await msg.nak(delay=retry_delay(deliveries))
+            return "retry"
+        dead_letter = {
+            "id": task_id,
+            "status": "dead_lettered",
+            "delivery_count": deliveries,
+            "error": str(error)[:256],
+            "payload": payload if isinstance(payload, dict) else None,
+        }
+        await js.publish("aether.gpu.deadletter", json.dumps(dead_letter, sort_keys=True).encode())
+        await js.publish("aether.gpu.results", json.dumps(failure, sort_keys=True).encode())
+        await msg.ack()
+        return "dead_lettered"
+    await js.publish("aether.gpu.results", json.dumps(result, sort_keys=True).encode())
+    await msg.ack()
+    return "completed"
+
+
 async def run():
     from nats.aio.client import Client as NATS
     from nats.js.api import AckPolicy, ConsumerConfig
@@ -143,39 +181,7 @@ async def run():
             except Exception:
                 continue
             for msg in messages:
-                payload = None
-                try:
-                    if len(msg.data) > 131072:
-                        raise ValueError("message too large")
-                    payload = json.loads(msg.data)
-                    result = handle(payload)
-                except Exception as error:
-                    task_id = str(payload.get("id", ""))[:128] if isinstance(payload, dict) else ""
-                    failure = {"id": task_id, "status": "failed", "error": str(error)[:256]}
-                    if is_permanent_error(error):
-                        await js.publish("aether.gpu.results", json.dumps(failure, sort_keys=True).encode())
-                        await msg.ack()
-                        continue
-                    try:
-                        deliveries = int(msg.metadata.num_delivered)
-                    except Exception:
-                        deliveries = 1
-                    if deliveries < MAX_DELIVERIES:
-                        await msg.nak(delay=retry_delay(deliveries))
-                        continue
-                    dead_letter = {
-                        "id": task_id,
-                        "status": "dead_lettered",
-                        "delivery_count": deliveries,
-                        "error": str(error)[:256],
-                        "payload": payload if isinstance(payload, dict) else None,
-                    }
-                    await js.publish("aether.gpu.deadletter", json.dumps(dead_letter, sort_keys=True).encode())
-                    await js.publish("aether.gpu.results", json.dumps(failure, sort_keys=True).encode())
-                    await msg.ack()
-                    continue
-                await js.publish("aether.gpu.results", json.dumps(result, sort_keys=True).encode())
-                await msg.ack()
+                await process_message(js, msg)
     finally:
         await nc.drain()
 
