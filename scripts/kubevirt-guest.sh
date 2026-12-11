@@ -67,7 +67,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-persistence >/dev/null 2>&1; then
   echo "Reusing existing persistence DataVolume; guest data is preserved."
 else
   virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \
-    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
+    --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
     --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$PERSISTENCE_IMAGE"
   kubectl -n "$NAMESPACE" wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
 fi
