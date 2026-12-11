@@ -166,7 +166,8 @@ def test_stochastica_background_runtime_and_dedicated_pages_are_integrated():
     assert 'data-view="mesh"' in shell and 'data-view="temporal"' in shell
     assert "refreshBackgroundEngine" in shell
     assert "physical_entropy_credit_bits" in runtime
-    assert "_read_host_sensors" in runtime\n    assert "battery_energy_wh_signed" in runtime and "battery_power_w" in runtime
+    assert "_read_host_sensors" in runtime
+    assert "battery_energy_wh_signed" in runtime and "battery_power_w" in runtime
 
 
 def test_harvester_exposes_real_feature_channels_without_entropy_credit():
