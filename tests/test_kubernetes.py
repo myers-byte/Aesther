@@ -58,6 +58,8 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "docker build" in content
     assert "k3s ctr images import" in content
     assert "aether-nats" in content
+    assert "openssl x509 -req" in content
+    assert "aether-control-tls" in content
     assert "NATS_AUTH_TOKEN" in content
     assert 'apply -k k8s/base' in content
     assert "kubectl" in content
