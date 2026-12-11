@@ -141,7 +141,7 @@ def test_complete_v82_html_bundle_embeds_all_modules_and_valid_javascript():
     import tempfile
 
     bundle = (ROOT / "stochastica" / "releases" / "stochastica-omega-v8.2-complete.html").read_text()
-    match = re.search(r"const PAYLOADS=(\\{.*?\\});const loaded", bundle, re.S)
+    match = re.search(r"const PAYLOADS=(\{.*?\});const loaded", bundle, re.S)
     assert match, "embedded module payload registry missing"
     payloads = json.loads(match.group(1))
     assert set(payloads) == {"unified", "harvester", "mesh", "temporal"}
@@ -162,7 +162,7 @@ def test_complete_v82_html_bundle_embeds_all_modules_and_valid_javascript():
         result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
-    worklet_literal = re.search(r"const WORKLET_SOURCE=(.*?);\\nconst \\$=", pages["mesh"], re.S)
+    worklet_literal = re.search(r"const WORKLET_SOURCE=(.*?);\nconst \$=", pages["mesh"], re.S)
     assert worklet_literal, "embedded AudioWorklet source missing"
     worklet_source = json.loads(worklet_literal.group(1))
     with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
