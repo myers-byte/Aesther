@@ -50,6 +50,7 @@ class JetStreamBus:
                 await js.add_stream(
                     name=stream, subjects=subjects, max_msgs=50000,
                     max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600,
+                    max_msg_size=128 * 1024,
                 )
             except Exception:
                 try:
@@ -68,6 +69,8 @@ class JetStreamBus:
             updates["max_bytes"] = 256 * 1024 * 1024
         if config.max_age <= 0 or config.max_age > 7 * 24 * 3600:
             updates["max_age"] = 7 * 24 * 3600
+        if config.max_msg_size <= 0 or config.max_msg_size > 128 * 1024:
+            updates["max_msg_size"] = 128 * 1024
         if updates:
             try:
                 for key, value in updates.items():
