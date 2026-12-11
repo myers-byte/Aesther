@@ -103,6 +103,27 @@ jobs:
           echo "$authorized" | grep -q '"ok": true'
           host="$(curl -fsS -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" http://127.0.0.1:8787/api/host)"
           echo "$host" | grep -q '"machine"'
+          runtime="$(curl -fsS http://127.0.0.1:8787/stochastica/runtime-status)"
+          echo "$runtime" | grep -q '"state": "LIVE"'
+          echo "$runtime" | grep -q '"32-state deterministic tanh reservoir"'
+          payload="$(python - <<'PY'
+import json,time
+print(json.dumps({
+ "source_id":"ci-harvester","sequence":1,"observed_at_epoch_s":time.time(),
+ "source_voltage_v":1.2,"source_current_a":0.01,
+ "load_voltage_v":1.0,"load_current_a":0.008,"sample_period_s":1.0,
+ "stored_energy_delta_j":0.001,"cpu_rail_power_w":0.004,
+ "measurement_point":"CI signed fixture","calibration_id":"CI-NOT-HARDWARE"
+},separators=(",",":")))
+PY
+)"
+          signature="$(python - "$payload" <<'PY'
+import hashlib,hmac,os,sys
+print(hmac.new(os.environ["AETHER_HARVESTER_HMAC_KEY"].encode(),sys.argv[1].encode(),hashlib.sha256).hexdigest())
+PY
+)"
+          accepted="$(curl -fsS -X POST http://127.0.0.1:8787/stochastica/energy-sample -H 'Content-Type: application/json' -H "X-Harvester-Signature: sha256=$signature" --data "$payload")"
+          echo "$accepted" | grep -q '"accepted": true'
 
       - name: Install Chromium browser test runner
         run: |
