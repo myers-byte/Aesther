@@ -6,6 +6,7 @@ import uuid
 
 STREAMS={
     "agent":("AETHER_AGENT",["aether.agent.tasks","aether.agent.results","aether.agent.approvals"]),
+    "agent_deadletter":("AETHER_AGENT_DLQ",["aether.agent.deadletter"]),
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
     "cpu_deadletter":("AETHER_CPU_DLQ",["aether.cpu.deadletter"]),
@@ -128,6 +129,7 @@ class JetStreamBus:
             js=nc.jetstream(); results=[]
             subjects={
                 "agent":("AETHER_AGENT",["aether.agent.results","aether.agent.approvals"]),
+                "agent_deadletter":("AETHER_AGENT_DLQ",["aether.agent.deadletter"]),
                 "cpu":("AETHER_CPU",["aether.cpu.results"]),
                 "gpu":("AETHER_GPU",["aether.gpu.results"]),
                 "cpu_deadletter":("AETHER_CPU_DLQ",["aether.cpu.deadletter"]),
