@@ -7,7 +7,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Host health | Host snapshot | JSON capabilities/telemetry | GET `/api/host` | Python API, procfs | Read-only |
 | Capability discovery | Detect KVM, VFIO, GPU, BPF, TPM | Capability JSON | GET `/api/capabilities` | Host devices/tools | Read-only |
 | Resource inspection | cgroup v2 CPU/memory/cpuset | JSON resource snapshot | GET `/api/resources` | cgroup v2 | Read-only |
-| Architecture registry | 20 plane catalogue | JSON registry | GET `/api/architecture` | Python | Read-only |
+| Architecture registry | 21 plane catalogue | JSON registry | GET `/api/architecture` | Python | Read-only |
 | Coverage audit | Evidence-based implementation status | JSON matrix/counts | GET `/api/coverage` | Python | Read-only |
 | Job queue | Submit bounded read-only job kinds | Job ID/status | POST `/api/jobs` | SQLite, operator token | Authenticated |
 | Action request | Queue allowlisted host/VM/gaming/meta request | Audit + queue record | POST `/api/actions` | SQLite, operator token | Authenticated; no privileged executor |
