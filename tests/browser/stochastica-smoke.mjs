@@ -54,6 +54,8 @@ try {
  const mesh=page.frameLocator('iframe[title="STOCHASTICA Acoustic Mesh"]');
  await mesh.locator('#mesh-status').waitFor({timeout:10000});
  if(!(await mesh.locator('#tx').isEnabled()))throw new Error('mesh transmitter control unavailable');
+ await mesh.locator('#auto-tx').waitFor({timeout:10000});
+ await mesh.locator('#loop').waitFor({timeout:10000});
  await page.locator('[data-view="temporal"]').click();
  const temporal=page.frameLocator('iframe[title="STOCHASTICA Temporal Observatory"]');
  await temporal.locator('#temporal-status').waitFor({timeout:10000});
