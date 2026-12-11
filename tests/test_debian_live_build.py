@@ -24,5 +24,6 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
     assert 'curl --fail --silent "$API_URL/api/health"' in start
     assert 'command -v firefox-esr' in start
-    assert "AETHER_DESKTOP_UI_READY" in start or "AETHER_DESKTOP_UI_READY" in build\n    assert "AETHER_DESKTOP_UI_READY" in build\n    assert "desktop-acceptance-marker.sh" in build
+    assert "AETHER_DESKTOP_UI_READY" in build
+    assert "desktop-acceptance-marker.sh" in build
     assert "AETHER_DESKTOP_UI_READY" in boot
