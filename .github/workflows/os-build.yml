@@ -8,6 +8,13 @@ on:
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
       - ".github/workflows/os-build.yml"
+  pull_request:
+    paths:
+      - "os/**"
+      - "src/aether/**"
+      - "ui/**"
+      - "scripts/boot-test-buildroot.py"
+      - ".github/workflows/os-build.yml"
 permissions:
   contents: read
 concurrency:
