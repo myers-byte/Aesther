@@ -147,11 +147,3 @@ def test_control_center_service_and_probes_use_internal_tls():
     assert container["livenessProbe"]["httpGet"]["scheme"] == "HTTPS"
     assert any(v["name"] == "tls" and v["secret"]["secretName"] == "aether-control-tls"
                for v in deployment["spec"]["template"]["spec"]["volumes"])
- in content
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in content
-    assert "readOnlyRootFilesystem: true" in content
-    assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
-    assert "scheme: HTTPS" in content
-    assert "aether-control-tls" in content
-    assert "automountServiceAccountToken: false" in content
-    assert "claimName: aether-state" in content
