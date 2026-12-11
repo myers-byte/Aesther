@@ -61,7 +61,7 @@ spec:
             - name: AETHER_NATS_URL
               value: nats://nats.aether-system.svc.cluster.local:4222
             - name: AETHER_ALLOWED_HOSTS
-              value: control-center,control-center.aether-system.svc,control-center.aether-system.svc.cluster.local
+              value: control-center,control-center.aether-system.svc,control-center.aether-system.svc.cluster.local,localhost,127.0.0.1
             - name: AETHER_OPERATOR_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -70,9 +70,11 @@ spec:
           volumeMounts:
             - name: state
               mountPath: /var/lib/aether
+            - name: tmp
+              mountPath: /tmp
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /
               port: http
               httpHeaders:
                 - name: Host
@@ -101,6 +103,8 @@ spec:
             capabilities:
               drop: ["ALL"]
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: state
           persistentVolumeClaim:
             claimName: aether-state
