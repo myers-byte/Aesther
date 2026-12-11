@@ -1131,9 +1131,7 @@ $('chReplay').onclick = () => { chaos.replay = now() + 4000; chaos.ctr = 0; SRC.
 
 /* ================= VAULT ================= */
 function gateCheck() { const P = LED.policy; const g = [[`grip ${gripConf.toFixed(2)} ≥ ${P.grip}`, grip.trained && gripConf >= P.grip], [`divergence ${div.toFixed(2)} ≤ ${P.div}`, div <= P.div], [`credited ${credited} ≥ ${P.pool}`, credited >= P.pool], [`scene ${curScene || '—'} ∈ ${P.scene}`, P.scene === '*' || curScene === P.scene]]; return { ok: g.every(x => x[1]), g }; }
-async function releaseKey(gated) { logTo('vaultOut', 'Legacy sensor-pool key release disabled. Use the OS-CSPRNG hybrid release handler.'); }
-$('bKeyG').onclick = () => releaseKey(true); $('bKey').onclick = () => releaseKey(false);
-$('bOtp').onclick = () => { logTo('vaultOut', 'Legacy sensor-pool OTP disabled. Use OS-CSPRNG OTP handler.'); };
+// Key and OTP handlers are installed once by the v8.1 OS-CSPRNG vault layer below.
 
 /* ================= EVIDENCE ================= */
 $('bPol').onclick = () => { try { const p = JSON.parse($('pol').value); if (typeof p.grip !== 'number' || typeof p.div !== 'number' || typeof p.pool !== 'number' || typeof p.scene !== 'string') throw 0; LED.policy = p; persist(); seal('POLICY', JSON.stringify(p)); LG('policy committed'); } catch (e) { LG('policy rejected: needs numeric grip, div, pool and a string scene'); } };
