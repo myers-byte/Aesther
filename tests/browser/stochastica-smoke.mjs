@@ -27,7 +27,7 @@ try {
  if(!seedOutput.includes('SHA-256 fingerprint:')||!seedOutput.includes('Raw seed bytes are never displayed or copied.'))throw new Error('secure seed display regression');
  await page.locator('[data-view="harvester"]').click();
  const harvester=page.frameLocator('iframe[title="HARVESTER safe diagnostics"]');
- await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});
+ await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});\n const sourceRows=await harvester.locator('#sources tr').count();\n if(sourceRows!==7)throw new Error('expected seven live harvester channels, found '+sourceRows);\n await harvester.locator('#camera').waitFor({timeout:10000});\n await harvester.locator('#magnetometer').waitFor({timeout:10000});
  await harvester.locator('#audit').click();
  await harvester.locator('#auditout').filter({hasText:'Sealed 1 events'}).waitFor({timeout:10000});
  await harvester.locator('#merkle-test').click();
