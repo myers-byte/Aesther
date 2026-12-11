@@ -113,6 +113,9 @@ class StochasticaRuntime:
         self._energy_samples: deque[dict[str, Any]] = deque(maxlen=4096)
         self._energy_totals = {"input_j": 0.0, "load_j": 0.0, "stored_delta_j": 0.0, "residual_j": 0.0}
         self._energy_sequences: dict[str, int] = {}
+        self._feature_sequences: dict[tuple[str, str], int] = {}
+        self._browser_feature_events = 0
+        self._browser_feature_counts: dict[str, int] = {}
 
     @staticmethod
     def _rls_step(y: float, model: dict[str, Any]) -> None:
@@ -191,6 +194,57 @@ class StochasticaRuntime:
         thread = self._thread
         if thread and thread.is_alive():
             thread.join(timeout=2.0)
+
+    def ingest_features(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict) or payload.get("schema") != "stochastica.harvest.feature.batch.v1":
+            raise ValueError("invalid browser feature batch schema")
+        session_id = payload.get("session_id")
+        events = payload.get("events")
+        if not isinstance(session_id, str) or not 8 <= len(session_id) <= 80:
+            raise ValueError("session_id must be an 8..80 character string")
+        if not isinstance(events, list) or not 1 <= len(events) <= 64:
+            raise ValueError("events must contain 1..64 feature records")
+        allowed_sources = {
+            "clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer",
+            "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current",
+            "host_battery_capacity", "host_battery_power", "host_battery_energy",
+            "external_harvest_power", "external_harvest_energy",
+        }
+        checked = []
+        for event in events:
+            if not isinstance(event, dict) or event.get("schema") != "stochastica.harvest.feature.v1":
+                raise ValueError("invalid feature event schema")
+            source = event.get("source")
+            sequence = event.get("sequence")
+            value = event.get("value")
+            wall_at = event.get("wall_at")
+            if source not in allowed_sources:
+                raise ValueError("unrecognized feature source")
+            if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+                raise ValueError("feature sequence must be a positive integer")
+            if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 255:
+                raise ValueError("feature value must be an integer byte")
+            if isinstance(wall_at, bool) or not isinstance(wall_at, (int, float)) or not math.isfinite(wall_at):
+                raise ValueError("feature wall_at must be a finite epoch-millisecond timestamp")
+            if abs(time.time() - wall_at / 1000.0) > 300:
+                raise ValueError("browser feature timestamp is stale or too far in the future")
+            if event.get("entropy_credit_bits") != 0:
+                raise ValueError("browser sensor features cannot receive entropy credit")
+            checked.append((source, sequence, value, wall_at))
+        with self._lock:
+            proposed = dict(self._feature_sequences)
+            for source, sequence, _value, _wall_at in checked:
+                key = (session_id, source)
+                if sequence <= proposed.get(key, 0):
+                    raise ValueError("replayed or out-of-order browser feature")
+                proposed[key] = sequence
+            for source, sequence, value, wall_at in checked:
+                self._feature_sequences[(session_id, source)] = sequence
+                self._step_reservoir([value / 255.0])
+                self._browser_feature_events += 1
+                self._browser_feature_counts[source] = self._browser_feature_counts.get(source, 0) + 1
+                self._features.append({"at_epoch_s": wall_at / 1000.0, "source": source, "value": value, "session_id": session_id})
+        return {"accepted": True, "events": len(checked), "reservoir_steps": self._reservoir_steps, "entropy_credit_bits": 0}
 
     def ingest_energy_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
         required = ("source_id", "sequence", "observed_at_epoch_s", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
@@ -274,6 +328,8 @@ class StochasticaRuntime:
                 },
                 "reservoir": {
                     "algorithm": "32-state deterministic tanh reservoir", "steps": self._reservoir_steps,
+                    "browser_feature_events": self._browser_feature_events,
+                    "browser_feature_counts": dict(self._browser_feature_counts),
                     "state_norm": math.sqrt(sum(v * v for v in self._reservoir)),
                     "state": list(self._reservoir), "entropy_credit_bits": 0,
                 },
