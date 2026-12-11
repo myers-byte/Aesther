@@ -16,12 +16,16 @@ class FakeMessage:
         self.metadata = SimpleNamespace(num_delivered=deliveries)
         self.acked = False
         self.nak_delay = None
+        self.progress_count = 0
 
     async def ack(self):
         self.acked = True
 
     async def nak(self, delay=0):
         self.nak_delay = delay
+
+    async def in_progress(self):
+        self.progress_count += 1
 
 
 class FakeJetStream:
@@ -186,3 +190,21 @@ def test_oversized_task_is_dead_lettered_without_handler_execution():
     assert not called
     assert msg.acked
     assert "size limit" in js.published[0][1]["error"]
+
+
+def test_long_running_handler_sends_ack_heartbeats(monkeypatch):
+    import time
+    monkeypatch.setattr(RUNTIME, "ACK_WAIT_SECONDS", 0.03)
+    msg = FakeMessage(b'{"id":"slow-task"}')
+    js = FakeJetStream()
+
+    def handler(task):
+        time.sleep(0.09)
+        return {"id": task["id"], "status": "completed"}
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "completed"
+    assert msg.progress_count >= 1
+    assert msg.acked
