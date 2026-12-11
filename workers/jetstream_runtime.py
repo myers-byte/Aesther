@@ -59,7 +59,9 @@ async def ensure_stream(js, name, subjects, max_msgs=50000,
     if config.max_age <= 0 or config.max_age > max_age:
         updates["max_age"] = max_age
     if updates:
-        await js.update_stream(name=name, **updates)
+        for key, value in updates.items():
+            setattr(config, key, value)
+        await js.update_stream(config=config)
 
 
 async def durable_pull_subscribe(js, subject, durable):
