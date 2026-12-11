@@ -7,9 +7,9 @@ spec:
   selector:
     app.kubernetes.io/name: aether-control-center
   ports:
-    - name: http
+    - name: https
       port: 8787
-      targetPort: http
+      targetPort: https
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -44,6 +44,7 @@ spec:
           ports:
             - name: http
               containerPort: 8787
+              name: https
           env:
             - name: AETHER_HOST
               value: "0.0.0.0"
@@ -51,6 +52,10 @@ spec:
               value: "1"
             - name: AETHER_PORT
               value: "8787"
+            - name: AETHER_TLS_CERT
+              value: /run/aether/tls/tls.crt
+            - name: AETHER_TLS_KEY
+              value: /run/aether/tls/tls.key
             - name: AETHER_DB
               value: /var/lib/aether/jobs.sqlite3
             - name: AETHER_DATA_DIR
@@ -81,6 +86,9 @@ spec:
             - name: kube-api-access
               mountPath: /var/run/secrets/kubernetes.io/serviceaccount
               readOnly: true
+            - name: tls
+              mountPath: /run/aether/tls
+              readOnly: true
             - name: state
               mountPath: /var/lib/aether
             - name: tmp
@@ -88,7 +96,7 @@ spec:
           readinessProbe:
             httpGet:
               path: /
-              port: http
+              port: https
               httpHeaders:
                 - name: Host
                   value: control-center
@@ -133,6 +141,10 @@ spec:
                       fieldRef:
                         apiVersion: v1
                         fieldPath: metadata.namespace
+        - name: tls
+          secret:
+            secretName: aether-control-tls
+            defaultMode: 0440
         - name: tmp
           emptyDir: {}
         - name: state
