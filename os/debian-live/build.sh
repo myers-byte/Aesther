@@ -71,7 +71,20 @@ lb config --ignore-system-defaults --mode debian --distribution bookworm --archi
 # present, then copies that tree into chroot/root/isolinux before assembling
 # the binary image. Stage real files here (not only includes.chroot).
 BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"
+SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"
+SYSTEM_SYSLINUX_THEME="/usr/share/live/build/bootloaders/syslinux"
 mkdir -p "$BOOTLOADER_SOURCE"
+if [[ -d "$SYSTEM_ISOLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_ISOLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+elif [[ -d "$SYSTEM_SYSLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_SYSLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+  if [[ -s "$BOOTLOADER_SOURCE/syslinux.cfg" && ! -s "$BOOTLOADER_SOURCE/isolinux.cfg" ]]; then
+    cp "$BOOTLOADER_SOURCE/syslinux.cfg" "$BOOTLOADER_SOURCE/isolinux.cfg"
+  fi
+else
+  echo "No live-build ISOLINUX/SYSLINUX theme templates were installed" >&2
+  exit 4
+fi
 install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
 install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
@@ -85,6 +98,10 @@ done
 printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/bootlogo"
 test -s "$BOOTLOADER_SOURCE/isolinux.bin"
 test -s "$BOOTLOADER_SOURCE/vesamenu.c32"
+test -s "$BOOTLOADER_SOURCE/isolinux.cfg"
+test -s "$BOOTLOADER_SOURCE/live.cfg.in"
+test -s "$BOOTLOADER_SOURCE/stdmenu.cfg"
+test -s "$BOOTLOADER_SOURCE/menu.cfg"
 test -s "$BOOTLOADER_SOURCE/bootlogo"
 
 lb bootstrap
