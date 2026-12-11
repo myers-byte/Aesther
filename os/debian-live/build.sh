@@ -58,6 +58,24 @@ LB_LINUX_IMAGE_HELPER="$(command -v lb_chroot_linux-image || true)"
 if [[ -z "$LB_LINUX_IMAGE_HELPER" ]]; then
   LB_LINUX_IMAGE_HELPER="/usr/lib/live/build/lb_chroot_linux-image"
 fi
+# Ubuntu's live-build syslinux helper in this runner resolves the BIOS boot
+# files from /root/isolinux, a path not populated by the package's own
+# bootloader templates. Redirect only that exact source prefix to the
+# packaged, version-matched live-build template directory.
+LB_SYSLINUX_HELPER="/usr/lib/live/build/lb_binary_syslinux"
+LB_ISOLINUX_TEMPLATES="/usr/share/live/build/bootloaders/isolinux"
+if [[ -f "$LB_SYSLINUX_HELPER" ]] && grep -Fq '/root/isolinux/' "$LB_SYSLINUX_HELPER"; then
+  for asset in isolinux.bin vesamenu.c32; do
+    if [[ ! -s "$LB_ISOLINUX_TEMPLATES/$asset" ]]; then
+      echo "Required live-build bootloader template is missing: $LB_ISOLINUX_TEMPLATES/$asset" >&2
+      exit 4
+    fi
+  done
+  sed -i 's#/root/isolinux/#/usr/share/live/build/bootloaders/isolinux/#g' "$LB_SYSLINUX_HELPER"
+elif [[ ! -f "$LB_SYSLINUX_HELPER" ]] || ! grep -Fq "$LB_ISOLINUX_TEMPLATES/" "$LB_SYSLINUX_HELPER"; then
+  echo "Unsupported live-build syslinux helper: cannot safely resolve BIOS boot assets" >&2
+  exit 3
+fi
 if [[ -f "$LB_LINUX_IMAGE_HELPER" ]] && grep -Fq '${LB_PARENT_DISTRIBUTION}/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
   sed -i 's#${LB_PARENT_DISTRIBUTION}/Contents-#${LB_PARENT_DISTRIBUTION}/main/Contents-#' "$LB_LINUX_IMAGE_HELPER"
 elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION}/main/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
