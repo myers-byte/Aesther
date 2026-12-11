@@ -20,3 +20,5 @@ python3-pip
 git
 curl
 ca-certificates
+live-boot
+live-config
