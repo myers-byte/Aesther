@@ -61,6 +61,12 @@ def dispatch(task, policy):
 
 
 def handle_agent_task(task, policy):
+    try:
+        encoded = json.dumps(task, separators=(",", ":"), sort_keys=True).encode()
+    except (TypeError, ValueError) as error:
+        raise ValueError("agent task must be JSON serializable") from error
+    if len(encoded) > MAX_MESSAGE:
+        raise ValueError("agent task exceeds 16 KiB")
     result = dispatch(task, policy)
     if not result.get("ok", False) and result.get("status") != "awaiting_human_approval":
         raise ValueError(result.get("error", "agent task rejected"))
