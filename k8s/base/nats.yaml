@@ -50,6 +50,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: tmp
+              mountPath: /tmp
           startupProbe:
             tcpSocket:
               port: client
