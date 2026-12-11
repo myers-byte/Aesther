@@ -5,7 +5,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 fail() { echo "k8s-deploy: $*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
-command -v docker >/dev/null 2>&1 || fail "docker is required for local image builds"
+command -v buildah >/dev/null 2>&1 || command -v docker >/dev/null 2>&1 || fail "Buildah or Docker is required for local image builds"
 command -v k3s >/dev/null 2>&1 || fail "K3s is required; target is a self-hosted K3s node"
 [[ -n "${AETHER_OPERATOR_TOKEN:-}" ]] || fail "set AETHER_OPERATOR_TOKEN to a unique high-entropy secret"
 (( ${#AETHER_OPERATOR_TOKEN} >= 32 )) || fail "AETHER_OPERATOR_TOKEN must contain at least 32 characters"
@@ -18,15 +18,28 @@ elif [[ -r /etc/rancher/k3s/k3s.yaml ]]; then
 fi
 "${KUBECTL[@]}" cluster-info >/dev/null || fail "Kubernetes API is not reachable"
 "${KUBECTL[@]}" get nodes -o wide
-docker build -t aether-control:local .
-docker build -t aether-cpu-worker:local ./workers/cpu
-docker build -t aether-agent:local ./agents
-for image in aether-control:local aether-cpu-worker:local aether-agent:local; do
-  docker save "$image" | sudo k3s ctr images import -
-done
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+build_and_import() {
+  local image="$1" context="$2" archive="$TMP/${image//[:\/]/_}.tar"
+  if command -v buildah >/dev/null 2>&1; then
+    buildah bud -t "$image" "$context"
+    buildah push "$image" "docker-archive:$archive"
+  else
+    docker build -t "$image" "$context"
+    docker save -o "$archive" "$image"
+  fi
+  if [[ "${EUID}" -eq 0 ]]; then
+    k3s ctr images import "$archive"
+  else
+    sudo k3s ctr images import "$archive"
+  fi
+}
+build_and_import aether-control:local .
+build_and_import aether-cpu-worker:local ./workers/cpu
+build_and_import aether-agent:local ./agents
 "${KUBECTL[@]}" create namespace aether-system --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
-secret_file="$(mktemp)"
-trap 'rm -f "$secret_file"' EXIT
+secret_file="$TMP/operator-token"
 printf %s "$AETHER_OPERATOR_TOKEN" > "$secret_file"
 "${KUBECTL[@]}" -n aether-system create secret generic aether-operator \
   --from-file=token="$secret_file" \
