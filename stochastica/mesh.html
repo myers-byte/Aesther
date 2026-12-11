@@ -55,7 +55,7 @@ async function transmit(){
 }
 async function enableRx(){
  if(rxOn)return;try{const c=await audioContext();if(!navigator.mediaDevices?.getUserMedia)throw Error('getUserMedia unavailable; use HTTPS or localhost');
- stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=c.createMediaStreamSource(stream);analyser=c.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=0;source.connect(analyser);rxOn=true;rxState='search';rxSymbols=[];rxBits=[];rxBytes=[];$('mesh-status').textContent='RECEIVING';$('audio-detail').textContent='Microphone permission granted · live FFT receiver';log('RX active · '+c.sampleRate+' Hz · waiting for acoustic preamble');scan();
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=c.createMediaStreamSource(stream);analyser=c.createAnalyser();analyser.fftSize=4096;analyser.smoothingTimeConstant=0;source.connect(analyser);rxOn=true;rxState='search';rxSymbols=[];rxBits=[];rxBytes=[];$('mesh-status').textContent='RECEIVING';$('audio-detail').textContent='Microphone permission granted · live FFT receiver';log('RX active · '+c.sampleRate+' Hz · waiting for acoustic preamble');scan();
  }catch(e){$('mesh-status').textContent='RX UNAVAILABLE';$('audio-detail').textContent=e.name||e.message;log('RX failed: '+e.message)}
 }
 function stopRx(){rxOn=false;if(rxFrame)cancelAnimationFrame(rxFrame);rxFrame=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}source=null;analyser=null;rxState='idle';$('mesh-status').textContent=txBusy?'TRANSMITTING':'READY';$('audio-detail').textContent='Microphone stopped';log('RX stopped');}
