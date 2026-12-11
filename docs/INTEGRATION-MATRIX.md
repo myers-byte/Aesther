@@ -20,9 +20,9 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 
 - `make compose-up`: local control center, loopback port 8787.
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
-- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools.
-- `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; retry/dead-letter remain outstanding.
-- `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection and CPU fallback; the base image includes CPU inference only.
+- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools and default CPU, memory and PID cgroup limits.
+- `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; container cgroups enforce configurable CPU, memory and PID ceilings, while explicit acknowledgements, bounded exponential retries and a dedicated dead-letter stream handle task failures.
+- `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection, CPU fallback and configurable CPU, memory and PID cgroup limits; the base image includes CPU inference only.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
 - `make meta-once`: one evidence-first meta-agent cycle; `make meta` runs the observer continuously.
 - `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
@@ -43,3 +43,8 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 ## Current engineering boundary
 
 The architecture and optional technology registries are planning metadata. A package name, plane, UI card or workflow definition is not proof that a daemon is installed, configured, started or healthy. Use the evidence returned by `/api/coverage` and the corresponding CI artifacts to determine status.
+
+
+### Worker resource limits
+
+The agent, CPU worker and GPU worker receive portable Docker Compose cgroup limits. Defaults are 1 CPU/512 MiB/64 PIDs for the agent, 2 CPUs/1 GiB/128 PIDs for CPU work, and 4 CPUs/4 GiB/128 PIDs for GPU/ONNX work. Override with `AETHER_AGENT_CPU_LIMIT`, `AETHER_AGENT_MEMORY_LIMIT`, `AETHER_CPU_WORKER_CPUS`, `AETHER_CPU_WORKER_MEMORY_LIMIT`, `AETHER_GPU_WORKER_CPUS` and `AETHER_GPU_WORKER_MEMORY_LIMIT`. These are quota and memory ceilings, not CPU-core pinning or NUMA placement.
