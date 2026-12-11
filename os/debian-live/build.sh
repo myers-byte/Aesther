@@ -55,7 +55,7 @@ cat > "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot" <<'HOOK'
 set -eu
 test -f /opt/aesther/pyproject.toml
 python3 -m venv /opt/aesther/.venv
-/opt/aesther/.venv/bin/python -m pip install --disable-pip-version-check --no-cache-dir /opt/aesther
+/opt/aesther/.venv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --editable /opt/aesther
 /opt/aesther/.venv/bin/python -c 'import aether.api, nats; print("AETHER_DESKTOP_RUNTIME_READY")'
 HOOK
 chmod 0755 "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot"
