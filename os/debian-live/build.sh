@@ -58,10 +58,9 @@ LB_LINUX_IMAGE_HELPER="$(command -v lb_chroot_linux-image || true)"
 if [[ -z "$LB_LINUX_IMAGE_HELPER" ]]; then
   LB_LINUX_IMAGE_HELPER="/usr/lib/live/build/lb_chroot_linux-image"
 fi
-# Ubuntu's packaged live-build has a helper that resolves BIOS boot assets
-# through a runner-specific /root/isolinux path. Locate the exact reference
-# across the installed live-build scripts, then redirect it to the package's
-# version-matched isolinux templates. Fail closed if no known helper matches.
+# Ubuntu's packaged live-build helper resolves BIOS boot assets through a
+# root/home-relative isolinux path. Find the exact helper that names the
+# boot binary and redirect known root/home path forms to packaged templates.
 LB_ISOLINUX_TEMPLATES="/usr/share/live/build/bootloaders/isolinux"
 for asset in isolinux.bin vesamenu.c32; do
   if [[ ! -s "$LB_ISOLINUX_TEMPLATES/$asset" ]]; then
@@ -69,13 +68,17 @@ for asset in isolinux.bin vesamenu.c32; do
     exit 4
   fi
 done
-mapfile -t LB_SYSLINUX_HELPERS < <(grep -rlF '/root/isolinux/' /usr/lib/live/build /usr/lib/live/build.sh /usr/bin/lb 2>/dev/null || true)
-if ((${#LB_SYSLINUX_HELPERS[@]} == 0)); then
-  echo "Unsupported live-build syslinux helper: no /root/isolinux asset reference found" >&2
+mapfile -t LB_SYSLINUX_HELPERS < <(grep -rlF 'isolinux/isolinux.bin' /usr/lib/live/build /usr/lib/live/build.sh /usr/bin/lb 2>/dev/null || true)
+if (("${#LB_SYSLINUX_HELPERS[@]}" == 0)); then
+  echo "Unsupported live-build syslinux helper: no isolinux binary source reference found" >&2
   exit 3
 fi
 for helper in "${LB_SYSLINUX_HELPERS[@]}"; do
-  sed -i 's#/root/isolinux/#/usr/share/live/build/bootloaders/isolinux/#g' "$helper"
+  sed -i \
+    -e 's#/root/isolinux/#/usr/share/live/build/bootloaders/isolinux/#g' \
+    -e 's#\$HOME/isolinux/#/usr/share/live/build/bootloaders/isolinux/#g' \
+    -e 's#\${HOME}/isolinux/#/usr/share/live/build/bootloaders/isolinux/#g' \
+    "$helper"
 done
 if [[ -f "$LB_LINUX_IMAGE_HELPER" ]] && grep -Fq '${LB_PARENT_DISTRIBUTION}/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
   sed -i 's#${LB_PARENT_DISTRIBUTION}/Contents-#${LB_PARENT_DISTRIBUTION}/main/Contents-#' "$LB_LINUX_IMAGE_HELPER"
