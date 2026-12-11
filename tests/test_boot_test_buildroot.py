@@ -42,3 +42,11 @@ def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypa
     assert BOOT_TEST.verify_rootfs_assets(tmp_path, required=False) is False
     with pytest.raises(SystemExit, match="debugfs is required"):
         BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
+
+
+def test_buildroot_kernel_config_enables_expert_for_preempt_rt():
+    root = Path(__file__).resolve().parents[1]
+    config = (root / "os/buildroot-external/board/aether/linux.config").read_text(encoding="utf-8")
+    fragment = (root / "os/buildroot-external/kernel/aether-rt.fragment").read_text(encoding="utf-8")
+    assert "CONFIG_EXPERT=y" in config.splitlines()
+    assert "CONFIG_PREEMPT_RT=y" in fragment.splitlines()
