@@ -6,6 +6,7 @@ cd "$ROOT"
 fail() { echo "kubevirt-guest: $*" >&2; exit 1; }
 ISO="${AETHEROS_ISO:-$ROOT/build/images/aetheros-desktop-amd64.iso}"
 STORAGE_CLASS="${AETHER_K8S_STORAGE_CLASS:-local-path}"
+ACCESS_MODE="${AETHER_K8S_ACCESS_MODE:-ReadWriteOnce}"
 PERSISTENCE_GIB="${AETHER_PERSISTENCE_SIZE_GIB:-8}"
 UPLOAD_PORT="${AETHER_CDI_UPLOAD_PORT:-18443}"
 NAMESPACE=aether-vms
@@ -19,6 +20,7 @@ command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required"
 [[ -s "$ISO.sha256" ]] || fail "ISO checksum file is missing: $ISO.sha256"
 (cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$ISO").sha256") || fail "AetherOS ISO checksum failed"
 [[ "$PERSISTENCE_GIB" =~ ^[1-9][0-9]?$ ]] || fail "AETHER_PERSISTENCE_SIZE_GIB must be 1..99"
+[[ "$ACCESS_MODE" == "ReadWriteOnce" || "$ACCESS_MODE" == "ReadWriteMany" ]] || fail "AETHER_K8S_ACCESS_MODE must be ReadWriteOnce or ReadWriteMany"
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=60s >/dev/null || fail "KubeVirt is not Available"
 kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=60s >/dev/null || fail "CDI is not Available"
 kubectl get storageclass "$STORAGE_CLASS" >/dev/null || fail "StorageClass $STORAGE_CLASS does not exist"
@@ -55,7 +57,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-live-iso >/dev/null 2>&1; then
   echo "Reusing verified AetherOS ISO DataVolume."
 else
   virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \
-    --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
+    --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
     --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$ISO"
   kubectl -n "$NAMESPACE" wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   kubectl -n "$NAMESPACE" annotate dv aetheros-live-iso "aether.io/source-sha256=$ISO_SHA256" --overwrite
