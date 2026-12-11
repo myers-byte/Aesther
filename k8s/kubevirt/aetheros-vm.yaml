@@ -1,0 +1,60 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: aetheros-desktop
+  namespace: aether-system
+  labels:
+    app.kubernetes.io/part-of: aether-vm
+    app.kubernetes.io/name: aetheros-desktop
+spec:
+  runStrategy: Manual
+  template:
+    metadata:
+      labels:
+        kubevirt.io/domain: aetheros-desktop
+        app.kubernetes.io/part-of: aether-vm
+    spec:
+      terminationGracePeriodSeconds: 120
+      domain:
+        machine:
+          type: q35
+        cpu:
+          cores: 4
+        resources:
+          requests:
+            memory: 6Gi
+        features:
+          acpi:
+            enabled: true
+          apic:
+            enabled: true
+        devices:
+          autoattachSerialConsole: true
+          autoattachGraphicsDevice: true
+          disks:
+            - name: aetheros-live-iso
+              bootOrder: 1
+              cdrom:
+                bus: sata
+                readonly: true
+            - name: aetheros-persistence
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              model: virtio
+              masquerade: {}
+          rng: {}
+          video:
+            - name: vga
+              model: vga
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: aetheros-live-iso
+          dataVolume:
+            name: aetheros-live-iso
+        - name: aetheros-persistence
+          dataVolume:
+            name: aetheros-persistence
