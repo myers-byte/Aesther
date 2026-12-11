@@ -5,6 +5,9 @@ on:
   pull_request:
     paths: ["scripts/meta-agent.py", "meta/**", "tests/test_meta_agent.py", ".github/workflows/meta-agent.yml"]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
