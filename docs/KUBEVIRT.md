@@ -16,7 +16,8 @@ privileged virtualization components on the Linux nodes.
 - A working default or explicitly selected persistent StorageClass. The default
 local-path/RWO configuration is single-node; use a CSI StorageClass that
 supports ReadWriteMany and set AETHER_K8S_ACCESS_MODE=ReadWriteMany when the
-cluster is intended to support shared-disk VM migration.
+cluster is intended to support shared-disk VM migration. The Control Center
+exposes migration, but it will fail on a single-node or RWO-backed cluster.
 - kubectl, virtctl v1.10.0, mkfs.ext4, truncate, sha256sum and a locally built
   AetherOS desktop ISO.
 
@@ -102,8 +103,9 @@ implemented; use virtctl and a local VNC viewer.
     virtctl console aetheros-desktop -n aether-vms
     virtctl stop aetheros-desktop -n aether-vms
     virtctl start aetheros-desktop -n aether-vms
+    virtctl migrate aetheros-desktop -n aether-vms
 
-The VNC command opens the guest graphical desktop on the operator workstation.
+The VNC command opens the guest graphical desktop on the operator workstation. Migration uses the KubeVirt migration subresource and requires another eligible KVM node plus shared RWX storage.
 The VM namespace NetworkPolicy permits ingress only from the KubeVirt control
 namespace; no public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
