@@ -124,3 +124,28 @@ def test_api_exposes_runtime_status_and_separate_hardware_hmac_gate():
     assert "verify_harvester_signature" in api
     assert "Handler.runtime.start()" in api
     assert "Handler.runtime.stop()" in api
+
+def test_browser_noise_features_drive_reservoir_with_zero_entropy_credit():
+    runtime = StochasticaRuntime()
+    payload = {
+        "schema": "stochastica.harvest.feature.batch.v1",
+        "session_id": "browser-session-0001",
+        "events": [
+            {"schema": "stochastica.harvest.feature.v1", "source": "microphone", "sequence": 1, "wall_at": time.time() * 1000, "value": 37, "entropy_credit_bits": 0},
+            {"schema": "stochastica.harvest.feature.v1", "source": "motion", "sequence": 2, "wall_at": time.time() * 1000, "value": 201, "entropy_credit_bits": 0},
+        ],
+    }
+    result = runtime.ingest_features(payload)
+    assert result["accepted"] is True
+    assert result["events"] == 2
+    assert result["entropy_credit_bits"] == 0
+    status = runtime.status()
+    assert status["reservoir"]["browser_feature_events"] == 2
+    assert status["reservoir"]["browser_feature_counts"] == {"microphone": 1, "motion": 1}
+    assert status["reservoir"]["steps"] == 2
+    try:
+        runtime.ingest_features(payload)
+    except ValueError as error:
+        assert "replayed" in str(error)
+    else:
+        raise AssertionError("replayed browser features were accepted")
