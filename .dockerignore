@@ -1,0 +1,41 @@
+# Never send repository credentials or local environment files to Docker builders.
+.git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+secrets/
+
+# Local build outputs, caches and databases.
+build/
+dist/
+out/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+*.db
+*.sqlite
+*.sqlite3
+
+# Model weights are mounted read-only at runtime; they are not image inputs.
+ai/models/
+*.onnx
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.bin
+
+# Test and documentation content is not needed by worker images.
+tests/
+docs/
+benchmarks/
