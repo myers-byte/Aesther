@@ -56,6 +56,7 @@ else
   key_pub="$(openssl pkey -in "$TMP/ca.key" -pubout -outform DER | sha256sum | awk '{print $1}')"
   [[ "$cert_pub" == "$key_pub" ]] || fail "stored internal CA certificate and private key do not match"
 fi
+openssl x509 -in "$TMP/ca.crt" -noout -text | grep -q "CA:TRUE" || fail "stored internal CA is not a CA certificate"
 openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/control.key"
 openssl req -new -key "$TMP/control.key" -out "$TMP/control.csr" -subj "/CN=control-center.aether-system.svc"
 printf '%s\n' 'subjectAltName=DNS:control-center,DNS:control-center.aether-system.svc,DNS:control-center.aether-system.svc.cluster.local,DNS:localhost,IP:127.0.0.1' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature,keyEncipherment' 'basicConstraints=critical,CA:FALSE' > "$TMP/control.ext"
