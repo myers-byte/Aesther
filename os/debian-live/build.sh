@@ -20,7 +20,7 @@ for _ in $(seq 1 180); do
   if systemctl is-active --quiet lightdm &&
      curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null 2>&1 &&
      (pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1); then
-    printf 'AETHER_DESKTOP_UI_READY\\n' > /dev/ttyS0
+    printf 'AETHER_DESKTOP_UI_READY\n' > /dev/ttyS0
     exit 0
   fi
   sleep 1
