@@ -22,6 +22,8 @@ command -v virtctl >/dev/null 2>&1 || fail "install the matching KubeVirt virtct
 command -v mkfs.ext4 >/dev/null 2>&1 || fail "e2fsprogs/mkfs.ext4 is required"
 command -v truncate >/dev/null 2>&1 || fail "truncate is required"
 command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required"
+command -v base64 >/dev/null 2>&1 || fail "base64 is required"
+command -v getent >/dev/null 2>&1 || fail "getent is required for the CDI certificate hostname"
 [[ -s "$ISO" ]] || fail "AetherOS desktop ISO not found; run make desktop-image first"
 [[ -s "$ISO.sha256" ]] || fail "ISO checksum file is missing: $ISO.sha256"
 (cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$ISO").sha256") || fail "AetherOS ISO checksum failed"
@@ -34,11 +36,44 @@ kubectl apply -f k8s/kubevirt/namespaces.yaml
 kubectl apply -f k8s/kubevirt/vm-network-policy.yaml
 TMP="$(mktemp -d)"
 PF_PID=""
+HOSTS_ADDED=0
 cleanup() {
   if [[ -n "$PF_PID" ]]; then kill "$PF_PID" 2>/dev/null || true; wait "$PF_PID" 2>/dev/null || true; fi
+  if [[ "$HOSTS_ADDED" == "1" ]]; then
+    if [[ "${EUID}" -eq 0 ]]; then
+      sed -i '/# AETHER-CDI-UPLOADPROXY$/d' /etc/hosts
+    else
+      sudo sed -i '/# AETHER-CDI-UPLOADPROXY$/d' /etc/hosts
+    fi
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
+HOSTS_IP="$(awk '$1 !~ /^#/ { for (i=2; i<=NF; i++) if ($i=="cdi-uploadproxy") {print $1; exit} }' /etc/hosts)"
+if [[ -n "$HOSTS_IP" ]]; then
+  [[ "$HOSTS_IP" == "127.0.0.1" ]] || fail "cdi-uploadproxy already maps to $HOSTS_IP in /etc/hosts; resolve this name conflict before upload"
+else
+  DNS_IP="$(getent ahostsv4 cdi-uploadproxy | awk 'NR==1 {print $1}' || true)"
+  [[ -z "$DNS_IP" || "$DNS_IP" == "127.0.0.1" ]] || fail "cdi-uploadproxy resolves to $DNS_IP outside loopback; resolve this name conflict before upload"
+  if [[ "${EUID}" -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 || fail "sudo is required to add a temporary loopback host alias"
+    sudo -v
+    printf '127.0.0.1 cdi-uploadproxy # AETHER-CDI-UPLOADPROXY\n' | sudo tee -a /etc/hosts >/dev/null
+  else
+    printf '127.0.0.1 cdi-uploadproxy # AETHER-CDI-UPLOADPROXY\n' >> /etc/hosts
+  fi
+  HOSTS_ADDED=1
+fi
+kubectl -n cdi get secret cdi-uploadproxy-server-cert -o go-template='{{index .data "tls.crt"}}' | base64 -d > "$TMP/cdi-uploadproxy.crt" || fail "CDI upload proxy certificate secret is unavailable"
+SYSTEM_CA_BUNDLE="${AETHER_SYSTEM_CA_BUNDLE:-}"
+if [[ -z "$SYSTEM_CA_BUNDLE" ]]; then
+  for candidate in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+    if [[ -s "$candidate" ]]; then SYSTEM_CA_BUNDLE="$candidate"; break; fi
+  done
+fi
+[[ -s "$SYSTEM_CA_BUNDLE" ]] || fail "system CA bundle not found; set AETHER_SYSTEM_CA_BUNDLE"
+cat "$SYSTEM_CA_BUNDLE" "$TMP/cdi-uploadproxy.crt" > "$TMP/virtctl-ca-bundle.pem"
+export SSL_CERT_FILE="$TMP/virtctl-ca-bundle.pem"
 PERSISTENCE_IMAGE="$TMP/aetheros-persistence.raw"
 mkdir -p "$TMP/persistence-root"
 printf '/ union\n' > "$TMP/persistence-root/persistence.conf"
@@ -64,7 +99,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-live-iso >/dev/null 2>&1; then
 else
   virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \
     --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
-    --uploadproxy-url="https://localhost:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$ISO"
+    --uploadproxy-url="https://cdi-uploadproxy:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$ISO"
   kubectl -n "$NAMESPACE" wait dv/aetheros-live-iso --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
   kubectl -n "$NAMESPACE" annotate dv aetheros-live-iso "aether.io/source-sha256=$ISO_SHA256" --overwrite
 fi
