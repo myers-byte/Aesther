@@ -25,7 +25,7 @@
 </section>
 
 <section id="view-convergence" class="panel"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v7-safe" src="legacy/stochastica-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
-<section id="view-unified" class="panel hidden"><p class="muted">Unified v8.1 application. The uploaded v7 subsystems are preserved; the qualification layer is additive and the legacy shell views remain available.</p><iframe id="frame-unified" class="frame" title="STOCHASTICA Unified Ω v8.1" src="legacy/stochastica-omega-v8.1-unified.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-unified" class="panel hidden"><p class="muted">Unified v8.1 application. The uploaded v7 subsystems are preserved; the qualification layer is additive and the legacy shell views remain available.</p><iframe id="frame-unified" class="frame" title="STOCHASTICA Unified Ω v8.1" data-src="legacy/stochastica-omega-v8.1-unified.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-autonomous" class="panel hidden"><p class="muted">Active v7-safe fork; original v6 source remains preserved unchanged for audit.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v7-safe" src="legacy/stochastica-omega-v7-safe.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-harvester" class="panel hidden"><p class="muted">Live physical-signal diagnostics, source health alarms and tamper-evident telemetry audit. Sensor data is never credited as cryptographic entropy.</p><iframe class="frame" title="HARVESTER safe diagnostics" src="harvester.html"></iframe></section>
 <section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
@@ -37,6 +37,7 @@ const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
   ['convergence','unified','autonomous','harvester','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  if(b.dataset.view==='unified'){const f=$('frame-unified');if(f&&!f.getAttribute('src'))f.setAttribute('src',f.dataset.src);}
 }));
 
 /* Shared runtime coordinator: telemetry-only bridge; model state remains engine-owned. */
