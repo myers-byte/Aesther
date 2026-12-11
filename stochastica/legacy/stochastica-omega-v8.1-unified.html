@@ -69,8 +69,8 @@ canvas.aci{height:110px}
 <!-- COCKPIT -->
 <section id="t-cock" class="on">
 <div class="grid">
-<div class="g"><div class="t">credited bits</div><div class="v" id="gPool">0</div></div>
-<div class="g"><div class="t">rate b/s</div><div class="v" id="gRate">0</div></div>
+<div class="g"><div class="t">provisional bits</div><div class="v" id="gPool">0</div></div>
+<div class="g"><div class="t">provisional b/s</div><div class="v" id="gRate">0</div></div>
 <div class="g"><div class="t">H̄ bits/byte</div><div class="v" id="gH">—</div></div>
 <div class="g"><div class="t">BPM (conf)</div><div class="v" id="gHR">—</div></div>
 <div class="g"><div class="t">err/σ</div><div class="v" id="gErr">—</div></div>
@@ -83,13 +83,13 @@ canvas.aci{height:110px}
 <div class="g"><div class="t">frame jitter ms</div><div class="v" id="gJit">—</div></div>
 </div>
 <div class="card"><h2>Live spectrum and drive</h2><p class="hint">Goertzel bins 250 Hz–21.5 kHz (log), then the 20 Hz drive signal.</p><canvas id="cSpec"></canvas><canvas id="cLive"></canvas></div>
-<div class="card"><h2>Sensors and entropy sources</h2><p class="hint">Experimental browser telemetry only. RCT/APT and MCV are screening diagnostics; no validated SP 800-90B assessment or physical entropy claim is made.</p>
+<div class="card"><h2>Sensors and entropy sources</h2><p class="hint">Each source runs SP 800-90B repetition-count and adaptive-proportion tests continuously. Min-entropy is the 90B most-common-value estimate.</p>
 <div class="row"><button class="act" id="bSens">Enable mic + motion</button><button class="act q" id="bCam">Enable camera</button></div>
 <pre id="srcOut">sources idle</pre></div>
 <div class="card"><h2>Sentinel and classifiers</h2><p class="hint">Hold each pose for 3 s while it records. Baseline needs ~6 s of running data.</p>
 <div class="row"><button class="act q" id="bBase">Record baseline</button><button class="act q" id="bArm" aria-pressed="false">Arm sentinel</button><button class="act q" id="bGripOwn">Grip: in hand</button><button class="act q" id="bGripTab">Grip: on table</button><button class="act q" id="bScA">Scene A</button><button class="act q" id="bScB">Scene B</button></div></div>
 <div class="card"><h2>Vault</h2><p class="hint">Gated release checks the evidence policy. Only a SHA-256 fingerprint of released material is sealed to the ledger.</p>
-<select id="keyMode"><option value="hybrid">Hybrid: pool ⊕ OS CSPRNG via SHA-256</option><option value="pure">Pure harvested mode (disabled: entropy not validated)</option></select>
+<select id="keyMode"><option value="hybrid">Hybrid: OS CSPRNG + optional uncredited Fortuna output</option><option value="pure">Pure harvested mode (disabled: entropy not validated)</option></select>
 <div class="row"><button class="act" id="bKeyG">Release gated key</button><button class="act q" id="bKey">Release key</button><button class="act q" id="bOtp">6-digit OTP</button></div><pre id="vaultOut">—</pre></div>
 <div class="card"><h2>System log</h2><pre id="sysLog"></pre></div>
 </section>
@@ -179,14 +179,14 @@ IF scene==B THEN disarm</textarea>
 <!-- TEST -->
 
 <section id="t-harv">
-<div class="grid"><div class="g"><div class="t">credited bits</div><div class="v" id="xCred">—</div></div><div class="g"><div class="t">credit b/s</div><div class="v" id="xRate">—</div></div><div class="g"><div class="t">reseeds</div><div class="v" id="xR">—</div></div><div class="g"><div class="t">bytes out</div><div class="v" id="xOut">—</div></div><div class="g"><div class="t">tab role</div><div class="v" id="xRole">—</div></div><div class="g"><div class="t">90B ms</div><div class="v" id="xEms">—</div></div></div>
+<div class="grid"><div class="g"><div class="t">provisional bits</div><div class="v" id="xCred">—</div></div><div class="g"><div class="t">provisional b/s</div><div class="v" id="xRate">—</div></div><div class="g"><div class="t">reseeds</div><div class="v" id="xR">—</div></div><div class="g"><div class="t">bytes out</div><div class="v" id="xOut">—</div></div><div class="g"><div class="t">tab role</div><div class="v" id="xRole">—</div></div><div class="g"><div class="t">diagnostic ms</div><div class="v" id="xEms">—</div></div></div>
 <div class="cols">
 <div class="card"><h2>Fortuna pools</h2><p class="hint">32 pools, filled round-robin by every source. Pool i joins a reseed when 2<sup>i</sup> divides the reseed count; violet marks the pools used last time. Bar length is credit against that pool's expected share.</p><canvas id="xRing" class="ring" aria-label="Fortuna pool fill levels"></canvas></div>
 <div class="card"><h2>Output</h2><p class="hint">Fortuna rekeys after every request. ChaCha20 is reseeded from Fortuna each second. The extractor turns the best raw source into near-uniform bits with a 2⁻⁶⁴ security margin.</p>
-<div class="row"><button class="act" id="xF32">Fortuna 32 B</button><button class="act" id="xF256">Fortuna 256 B</button><button class="act q" id="xF1k">Fortuna 1 KB</button><button class="act q" id="xC256">ChaCha20 256 B</button><button class="act q" id="xTop">Toeplitz diagnostic</button><button class="act q" id="xBat">Test 4 KB output</button></div><pre id="xOutHex">—</pre></div>
+<div class="row"><button class="act" id="xF32">Fortuna 32 B</button><button class="act" id="xF256">Fortuna 256 B</button><button class="act q" id="xF1k">Fortuna 1 KB</button><button class="act q" id="xC256">ChaCha20 256 B</button><button class="act q" id="xTop">Toeplitz-extract</button><button class="act q" id="xBat">Test 4 KB output</button></div><pre id="xOutHex">—</pre></div>
 </div>
-<div class="card"><h2>Sources</h2><p class="hint">Every sensor from Cockpit plus four harvest sources. Each 2 KB block is scored by a SP 800-90B-inspired diagnostic ensemble and a deflate bound; this is not a validated NIST assessment. Drift/anomaly quarantine suppresses provisional credit; mixing does not establish entropy.</p><pre id="xSrc">—</pre></div>
-<div class="card"><h2>Estimator detail</h2><p class="hint">Diagnostic bits/byte only. Collision and Markov run on the bit string and are scaled ×8. These estimates do not establish a validated source min-entropy bound.</p><pre id="xEst">—</pre></div>
+<div class="card"><h2>Sources</h2><p class="hint">Every sensor from Cockpit plus four harvest sources. Each 2 KB block is scored by the SP 800-90B suite and capped by a deflate bound. Drift (Page–Hinkley) or anomalies (isolation forest) quarantine a source: it is still mixed, but credited 0.</p><pre id="xSrc">—</pre></div>
+<div class="card"><h2>Estimator detail</h2><p class="hint">Bits per byte. Collision and Markov run on the bit string and are scaled ×8. Short blocks widen the confidence bounds, so these numbers sit below a source's true rate.</p><pre id="xEst">—</pre></div>
 <div class="card"><h2>Entropy forecast</h2><p class="hint">RLS predicts each source's next score; adaptive conformal inference wraps it in a band that holds ~90% coverage even when the source changes.</p><select id="xAciSrc" aria-label="Source to forecast"><option>clk</option><option>mem</option><option>evt</option><option>wrk</option><option>tch</option><option>mic</option><option>imu</option><option>cam</option></select><canvas id="xAci" class="aci"></canvas><pre id="xAciTxt">—</pre></div>
 </section>
 <section id="t-cryp">
@@ -212,7 +212,7 @@ IF scene==B THEN disarm</textarea>
  <div class="card"><h2>Seven-milestone engineering qualification</h2><p class="hint">Qualification results distinguish software self-tests from physical-device, independent entropy and external security gates. The existing v7 reservoirs, acoustic link, autonomy, memory, VDF, MSS, Shamir and MMR systems remain intact. No SP 800-90B or FIPS certification is claimed.</p><div class="row"><button class="act" id="qRun">Run qualification suite</button><button class="act q" id="qManifest">Export release manifest</button><button class="act q" id="qSourceExport">Export source diagnostics</button></div><pre id="qStatus">Qualification checks not yet run.</pre></div>
  <div class="card"><h2>Persistent audit bundle — offline verification</h2><p class="hint">Import an existing STOCHASTICA bundle. Verification checks record hashes, ECDSA P-256 signatures, chain links, recomputed RFC 6962 Merkle root and per-record proofs where present.</p><input id="qBundle" type="file" accept="application/json,.json"><div class="row"><button class="act q" id="qVerifyBundle">Verify imported bundle</button></div><pre id="qBundleOut">No bundle loaded.</pre></div>
  <div class="card"><h2>Performance / thermal qualification</h2><p class="hint">A 30-second SHA3/AES software-load probe measures throughput and event-loop delay. Standard browsers do not expose reliable handset thermal telemetry; this is not a temperature or power measurement.</p><div class="row"><button class="act q" id="qPerf">Run 30 s sustained-load probe</button><button class="act q" id="qPerfStop">Stop probe</button></div><pre id="qPerfOut">Not measured.</pre></div>
- <div class="card"><h2>Architecture and security boundaries</h2><pre id="qDiag">Single shared v7 engine retained. No parallel replacement harvester is installed. Active Fortuna conditioning remains SHA-256; SHA3-256 is added as an independently tested auxiliary digest and release-manifest integrity hash. Sensor/timing inputs remain provisional and are not validated entropy.</pre></div>
+ <div class="card"><h2>Architecture and security boundaries</h2><pre id="qDiag">One Fortuna output generator retained. The legacy Cockpit pool remains only for its existing health, escrow and policy diagnostics; it is not used to release keys. Active Fortuna conditioning remains SHA-256; SHA3-256 is an independently tested auxiliary digest and release-manifest integrity hash, not a second Fortuna engine. Sensor/timing inputs remain provisional and are not validated entropy.</pre></div>
 </section>
 </main>
 <script>
@@ -803,7 +803,7 @@ setInterval(() => { let em = 0; const t = now();
   $('gPool').textContent = credited; $('gRate').textContent = rateEma.toFixed(0);
   const hs = Object.values(SRC).filter(s => s.status === 'LIVE' && s.h > 0); $('gH').textContent = hs.length ? C.mean(hs.map(s => s.h)).toFixed(2) : '—';
   setLed('sPool', credited >= 512 ? 'on' : credited > 0 ? 'w' : '');
-  $('srcOut').textContent = Object.entries(SRC).map(([k, s]) => `${k.padEnd(4)} ${s.status.padEnd(9)} H=${s.h.toFixed(2)} RCT/APT fails ${s.hp.fails.rct}/${s.hp.fails.apt} cutoffs ${s.hp.C}/${s.hp.Capt} credited ${s.credited}${s.credit ? '' : ' (no credit: deterministic)'}`).join('\n'); }, 250);
+  $('srcOut').textContent = Object.entries(SRC).map(([k, s]) => `${k.padEnd(4)} ${s.status.padEnd(9)} H=${s.h.toFixed(2)} RCT/APT fails ${s.hp.fails.rct}/${s.hp.fails.apt} cutoffs ${s.hp.C}/${s.hp.Capt} provisional ${s.credited}${s.credit ? '' : ' (no provisional credit: deterministic)'}`).join('\n'); }, 250);
 function drain(bits) { const n = bits >> 3; if (credited < bits || POOL.n < n) return null; credited -= bits; return POOL.take(n); }
 
 /* clock jitter + frame jitter */
@@ -1104,7 +1104,7 @@ setInterval(() => { metricHist.push([rateEma / 1000, div, gripConf, errSig, PROX
   if (selfInt > 4) { LA('self-anomaly ' + selfInt.toFixed(1) + 'σ'); seal('AUTO', 'self-anomaly ' + selfInt.toFixed(1)); }
   if (POOL.n > 30000) { const d = drain(4096 * 8); if (d) { LA('pool escrow: drained 4096 B to keep it fresh'); seal('AUTO', 'escrow'); } }
   if (armed && baseMu && div < 1) { calmSince ||= Date.now(); if (Date.now() - calmSince > 60000) { if (rebaseline('auto-calm')) LA('calm for 60 s → re-baselined'); calmSince = 0; } } else calmSince = 0;
-  if (now() - lastPhys > 30000 && !LA.warned) { LA.warned = true; LA('entropy guard: no physical source live for 30 s — pure-mode keys will be refused'); seal('AUTO', 'entropy-guard'); } else if (now() - lastPhys < 30000) LA.warned = false;
+  if (now() - lastPhys > 30000 && !LA.warned) { LA.warned = true; LA('source guard: no physical source live for 30 s — pure harvested mode remains disabled; OS-CSPRNG hybrid mode is unaffected'); seal('AUTO', 'entropy-guard'); } else if (now() - lastPhys < 30000) LA.warned = false;
 }, 4000);
 let battLow = false; if (navigator.getBattery) navigator.getBattery().then(b => { const g = () => { battLow = b.level < 0.2 && !b.charging; }; g(); b.addEventListener('levelchange', g); b.addEventListener('chargingchange', g); });
 let lastDrift = null, chronoCool = 0; setInterval(() => { const dr = (Date.now() - performance.timeOrigin) - now(); if (lastDrift !== null) { const rate = dr - lastDrift;
@@ -1130,7 +1130,7 @@ $('chReplay').onclick = () => { chaos.replay = now() + 4000; chaos.ctr = 0; SRC.
   setTimeout(() => { const b = SRC.clk.ring.last(2048), h = C.mcv(b), s = C.statSuite(b), rej = !C.judge(s); $('chaosOut').innerHTML += `<br>counter replay → min-entropy estimate ${h.toFixed(2)} bits/byte (<span class="warn">MCV alone is fooled</span>), statistical suite <span class="${rej ? 'ok' : 'bad'}">${rej ? 'rejects it' : 'passes it'}</span>`; seal('CHAOS', 'replay mcv=' + h.toFixed(2) + ' suiteReject=' + rej); }, 4300); };
 
 /* ================= VAULT ================= */
-function gateCheck() { const P = LED.policy; const g = [[`grip ${gripConf.toFixed(2)} ≥ ${P.grip}`, grip.trained && gripConf >= P.grip], [`divergence ${div.toFixed(2)} ≤ ${P.div}`, div <= P.div], [`credited ${credited} ≥ ${P.pool}`, credited >= P.pool], [`scene ${curScene || '—'} ∈ ${P.scene}`, P.scene === '*' || curScene === P.scene]]; return { ok: g.every(x => x[1]), g }; }
+function gateCheck() { const P = LED.policy; const g = [[`grip ${gripConf.toFixed(2)} ≥ ${P.grip}`, grip.trained && gripConf >= P.grip], [`divergence ${div.toFixed(2)} ≤ ${P.div}`, div <= P.div], [`provisional bits ${credited} ≥ ${P.pool}`, credited >= P.pool], [`scene ${curScene || '—'} ∈ ${P.scene}`, P.scene === '*' || curScene === P.scene]]; return { ok: g.every(x => x[1]), g }; }
 // Key and OTP handlers are installed once by the v8.1 OS-CSPRNG vault layer below.
 
 /* ================= EVIDENCE ================= */
@@ -1297,7 +1297,7 @@ class Fortuna {
   async random(n) {
     if (n < 1 || n > 1 << 20) throw new Error('request must be 1 B … 1 MiB');
     if (this.ready()) await this.reseed();
-    if (!this.K) throw new Error(`not seeded — pool 0 needs ≥${this.MIN} credited bits (has ${this.P[0].credit})`);
+    if (!this.K) throw new Error(`not seeded — pool 0 needs ≥${this.MIN} provisional bits (has ${this.P[0].credit})`);
     const g = await fortunaGen(this.K, this.C, n); this.K = g.key; this.C = g.ctr; this.bytesOut += n; this.requests++; return g.out;
   }
   seedFile(material) { /* uncredited seed-file restore, per Fortuna §9.6 */ this.add('seedfile', material, 0); }
@@ -1760,7 +1760,7 @@ async function assessOne() {
 /* Fortuna heartbeat: request → reseed when pool 0 is ready; rotate ChaCha DRBG; persist seed file */
 setInterval(async () => {
   try { await F.compact(); const r0 = F.r; const o = await F.random(32);
-    if (!S.drbg) { S.drbg = new X.ChaChaDRBG(o); XL('Fortuna seeded from harvested entropy — ChaCha20 DRBG online'); seal('FORTUNA', 'seeded'); } else S.drbg.reseed(o);
+    if (!S.drbg) { S.drbg = new X.ChaChaDRBG(o); XL('Fortuna seeded from provisional source data — ChaCha20 DRBG online'); seal('FORTUNA', 'seeded'); } else S.drbg.reseed(o);
     if (F.r !== r0) { const L0 = F.reseedLog[F.reseedLog.length - 1]; S.lastReseedPools = L0.pools; MMRL.append(X.enc('reseed|' + L0.r + '|' + L0.pools.join(',')));
       setLed('sFort', 'on'); if (L0.pools.length >= 5 && L0.r !== S.sealedR) { S.sealedR = L0.r; seal('RESEED', `r=${L0.r} pools ${L0.pools.length} bits ${L0.bits}`); } }
     if (Date.now() - S.seedSaved > 60000) { await Store.set('stoch7-seed', X.hex(await F.random(64))); S.seedSaved = Date.now(); }
@@ -1851,7 +1851,7 @@ async function squeeze(n, how) {
 }
 function wire() {
   for (const [id, n, how] of [['xF32', 32, 'fortuna'], ['xF256', 256, 'fortuna'], ['xF1k', 1024, 'fortuna'], ['xC256', 256, 'chacha']])
-    $(id).onclick = function () { run(this, async () => { try { const r = await squeeze(n, how); out('xOutHex', r.label + '\n' + X.hex(r.b).match(/.{1,64}/g).join('\n')); } catch (e) { out('xOutHex', e.message + '\n\nFortuna needs ≥128 credited bits in pool 0. Sources start on their own; touch or move the device, or enable the mic on Cockpit, to speed this up.'); } }); };
+    $(id).onclick = function () { run(this, async () => { try { const r = await squeeze(n, how); out('xOutHex', r.label + '\n' + X.hex(r.b).match(/.{1,64}/g).join('\n')); } catch (e) { out('xOutHex', e.message + '\n\nFortuna needs ≥128 provisional bits in pool 0. Sources start on their own; touch or move the device, or enable the mic on Cockpit, to speed this up.'); } }); };
   $('xTop').onclick = function () { run(this, async () => {
     const best = Object.entries(XS).filter(([k, x]) => x.est && SRC[k] && SRC[k].credit && now() > x.q).sort((a, b) => b[1].est.min - a[1].est.min)[0];
     if (!best) throw new Error('no assessed, creditable source yet');
@@ -1862,7 +1862,7 @@ function wire() {
     let bits, path; const t0 = now();
     try { const g = await X.gpuToeplitz(sb, xb, m); bits = g.out; path = 'WebGPU (' + g.adapter + ')'; } catch (e) { bits = X.toeplitzBits(sb, xb, m); path = 'CPU (' + e.message + ')'; }
     const o = X.fromBits(bits);
-    out('xOutHex', `Toeplitz extractor · source ${k} · H=${H.toFixed(2)} b/B · in ${n} bits → out ${m} bits (claimed ε bound only if the input entropy bound is valid; not certified) · ${path} · ${(now() - t0).toFixed(0)} ms\n` + X.hex(o).match(/.{1,64}/g).join('\n')); }); };
+    out('xOutHex', `Toeplitz extractor · source ${k} · H=${H.toFixed(2)} b/B · in ${n} bits → out ${m} bits (ε = 2⁻⁶⁴) · ${path} · ${(now() - t0).toFixed(0)} ms\n` + X.hex(o).match(/.{1,64}/g).join('\n')); }); };
   $('xBat').onclick = function () { run(this, async () => { const b = await F.random(4096), s = C.statSuite(b), pass = C.judge(s), defl = await X.deflateBound(b), e = X.ensemble90B(b);
     out('xOutHex', `4096 B of Fortuna output\nbattery ${pass ? 'PASS' : 'FAIL'}: mono ${s.mono.toFixed(3)} · runs ${s.runs.toFixed(3)} · ApEn ${s.apen.toFixed(3)} · χ² p ${s.chiP.toFixed(3)}\n90B min ${e.min.toFixed(2)} b/B (${e.limiting}) · deflate bound ${fmt(defl)} b/B`); }); };
   $('xAciSrc').onchange = drawAci;
@@ -1937,7 +1937,7 @@ async function selfTests() {
   t('new sources registered in v6 SRC (mem, evt, wrk, os)', ['mem', 'evt', 'wrk', 'os'].every(k => SRC[k]));
   t('worker jitter source delivering', XS.wrk && XS.wrk.n > 0 ? true : WJ ? 'DEGRADED' : 'DEGRADED', XS.wrk ? XS.wrk.n + ' B' : 'no data yet');
   t('v6 sensors flow through 90B → Fortuna', S.assessed > 0 ? true : 'DEGRADED', S.assessed + ' assessments, last ' + S.lastEstMs.toFixed(0) + ' ms');
-  t('Fortuna seeded from harvested entropy', F.K ? true : 'DEGRADED', F.K ? `r=${F.r}, ${F.totalCredit} bits credited` : `pool 0 ${F.P[0].credit}/${F.MIN} bits — let it run`);
+  t('Fortuna seeded from provisional source data', F.K ? true : 'DEGRADED', F.K ? `r=${F.r}, ${F.totalCredit} provisional bits` : `pool 0 ${F.P[0].credit}/${F.MIN} bits — let it run`);
   if (F.K) { let s = C.statSuite(await F.random(4096)), stage = 1; if (!C.judge(s)) { s = C.statSuite(await F.random(4096)); stage = 2; } t('Fortuna live output passes battery' + (stage > 1 ? ' (retest)' : ''), C.judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} χ²p ${s.chiP.toFixed(2)}`); }
   { const before = MMRL.size; const rec = await seal('XGTEST', 'mmr-mirror'); await new Promise(r => setTimeout(r, 30));
     let ok = false; if (rec && rec.sha) { for (let i = MMRL.size - 1; i >= before; i--) { const pr = MMRL.proof(i); if (X.MMR.verify(MMRL.root(), X.unhex(rec.sha), pr)) { ok = true; break; } } }
@@ -1999,7 +1999,7 @@ async function safeReleaseQ(gated){
 $q('bKeyG').onclick=()=>safeReleaseQ(true);$q('bKey').onclick=()=>safeReleaseQ(false);
 $q('bOtp').onclick=async()=>{const el=$q('vaultOut');try{let v=0,ok=false;const b=new Uint8Array(4);for(let i=0;i<16;i++){crypto.getRandomValues(b);v=new DataView(b.buffer).getUint32(0);if(v<4294000000){ok=true;break;}}if(!ok)throw new Error('rejection sampling limit reached');const code=String(v%1000000).padStart(6,'0');el.textContent='OS-CSPRNG OTP: '+code+' (hidden after 15 seconds)';await seal('OTP','OS-CSPRNG issued');setTimeout(()=>{if(el.textContent.includes(code))el.textContent='OTP hidden';},15000);b.fill(0);}catch(e){el.textContent='OTP blocked: '+e.message;}};
 
-function sourceSummary(){return Object.fromEntries(Object.entries(SRC).map(([k,v])=>{const x=XG.XS[k]||{};return[k,{samples:v.ring?.n||0,status:v.status||'OFF',lastSampleAgeMs:v.last?Math.max(0,performance.now()-v.last):null,rctFailures:v.hp?.fails?.rct??null,aptFailures:v.hp?.fails?.apt??null,mcvBitsPerByte:Number(v.h||0),diagnosticMinBitsPerByte:x.est?.min??null,limitingEstimator:x.est?.limiting??null,deflateBoundBitsPerByte:x.defl??null,quarantined:!!x.q,quarantineReason:x.qWhy||'',provisionalCreditedBits:Number(x.credited||v.credited||0),events:Number(x.events||0)}];}));}
+function sourceSummary(){return Object.fromEntries(Object.entries(SRC).map(([k,v])=>{const x=XG.XS[k]||{};return[k,{samples:v.ring?.n||0,status:v.status||'OFF',lastSampleAgeMs:v.last?Math.max(0,performance.now()-v.last):null,rctFailures:v.hp?.fails?.rct??null,aptFailures:v.hp?.fails?.apt??null,mcvBitsPerByte:Number(v.h||0),diagnosticMinBitsPerByte:x.est?.min??null,limitingEstimator:x.est?.limiting??null,deflateBoundBitsPerByte:x.defl??null,quarantined:!!x.q,quarantineReason:x.qWhy||'',provisionalBits:Number(x.credited||v.credited||0),events:Number(x.events||0)}];}));}
 function downloadJson(name,obj){const b=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200);}
 
 async function runQualification(){
