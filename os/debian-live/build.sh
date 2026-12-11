@@ -31,18 +31,6 @@ if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
   echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
   exit 4
 fi
-CHROOT_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
-mkdir -p "$CHROOT_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
-for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
-  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
-  fi
-done
-test -s "$CHROOT_ISOLINUX/isolinux.bin"
-test -s "$CHROOT_ISOLINUX/vesamenu.c32"
 cat > "$WORK/config/includes.chroot/etc/skel/.config/autostart/aether-control.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -66,22 +54,25 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
-# lb config may reset the live-build workspace and host bootloader staging.
-# Stage the host-side files only after configuration, immediately before build.
-# The Debian live-build binary syslinux stage also reads this host path.
-# Copy real files (not symlinks) here as well as into includes.chroot below.
-HOST_ISOLINUX="/root/isolinux"
-mkdir -p "$HOST_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
+# The live-build syslinux stage prefers config/bootloaders/isolinux.
+# Stage actual host package files there after lb config so its source-selection
+# logic copies this directory into the build chroot's /root/isolinux.
+CONFIG_ISOLINUX="$WORK/config/bootloaders/isolinux"
+mkdir -p "$CONFIG_ISOLINUX"
+SYSTEM_ISOLINUX="/usr/share/live/build/bootloaders/isolinux"
+if [[ -d "$SYSTEM_ISOLINUX" ]]; then
+  cp -a "$SYSTEM_ISOLINUX/." "$CONFIG_ISOLINUX/"
+fi
+install -m 0644 "$ISOLINUX_BIN" "$CONFIG_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$CONFIG_ISOLINUX/vesamenu.c32"
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
+    install -m 0644 "$MODULE_PATH" "$CONFIG_ISOLINUX/$module"
   fi
 done
-test -s "$HOST_ISOLINUX/isolinux.bin"
-test -s "$HOST_ISOLINUX/vesamenu.c32"
+test -s "$CONFIG_ISOLINUX/isolinux.bin"
+test -s "$CONFIG_ISOLINUX/vesamenu.c32"
 
 lb build
 mkdir -p "$ROOT/build/images"
