@@ -110,6 +110,7 @@ def test_k3s_bootstrap_is_pinned_and_refuses_existing_cluster_overwrite():
     assert "refusing to alter an existing cluster" in script
     assert "systemctl enable --now k3s" in script
     assert "ln -s /usr/local/bin/k3s /usr/local/bin/kubectl" in script
+    assert "[[ ! -e /usr/local/bin/kubectl" in script
 
 
 def test_nats_jetstream_requires_generated_authentication_secret():
