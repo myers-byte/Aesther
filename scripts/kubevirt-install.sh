@@ -39,6 +39,11 @@ kubectl apply --server-side -f "$TMP/kubevirt-operator.yaml"
 kubectl apply --server-side -f "$TMP/kubevirt-cr.yaml"
 kubectl apply -f k8s/kubevirt/kubevirt-cr.yaml
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=900s
+for attempt in $(seq 1 60); do
+  if kubectl get nodes -l kubevirt.io/schedulable=true --no-headers 2>/dev/null | grep -q .; then break; fi
+  sleep 5
+done
+kubectl get nodes -l kubevirt.io/schedulable=true --no-headers | grep -q . || fail "KubeVirt reports no schedulable KVM nodes; check virt-handler, /dev/kvm and node virtualization support"
 
 fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-operator.yaml" "9f21aa1a6fca9fa4f4aa57f41e5c762f039bd65645206fbc20f691ff23ae8703" "$TMP/cdi-operator.yaml"
 fetch_verified "https://github.com/kubevirt/containerized-data-importer/releases/download/${CDI_VERSION}/cdi-cr.yaml" "a497f90de608c1df26f9ee4095289373f17132d74a2042ca03e00c17c964f8a7" "$TMP/cdi-cr.yaml"
