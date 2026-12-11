@@ -42,6 +42,8 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "Reusing existing persistence DataVolume" in script
     assert "VMI_PHASE" in script
     assert "AETHER_K8S_ACCESS_MODE" in script
+    assert "AETHER_CDI_INSECURE" in script
+    assert "--insecure" not in script.split("virtctl image-upload")[1].split("kubectl apply")[0]
     assert "--access-mode=ReadWriteOnce" not in script
 
 
