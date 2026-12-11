@@ -38,6 +38,9 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "virtctl start" in script
     assert "mkfs.ext4 -F -L persistence" in script
     assert "NAMESPACE=aether-vms" in script
+    assert "existing ISO DataVolume differs" in script
+    assert "Reusing existing persistence DataVolume" in script
+    assert "VMI_PHASE" in script
 
 
 def test_kubevirt_manifests_parse():
