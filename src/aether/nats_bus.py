@@ -129,7 +129,9 @@ class JetStreamBus:
             subjects={
                 "agent":("AETHER_AGENT",["aether.agent.results","aether.agent.approvals"]),
                 "cpu":("AETHER_CPU",["aether.cpu.results"]),
+                "cpu-dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
                 "gpu":("AETHER_GPU",["aether.gpu.results"]),
+                "gpu-dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
             }
             for kind,(stream,filters) in subjects.items():
                 for subject in filters:
