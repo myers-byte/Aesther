@@ -59,9 +59,12 @@ services:
     profiles: [agents, workers, workers-gpu]
 
   agent-orchestrator:
-    build: ./agents
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
         condition: service_healthy
@@ -76,7 +79,9 @@ services:
     profiles: [agents]
 
   cpu-worker:
-    build: ./workers/cpu
+    build:
+      context: .
+      dockerfile: workers/cpu/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
     depends_on:
@@ -93,7 +98,9 @@ services:
     profiles: [workers]
 
   gpu-worker:
-    build: ./workers/gpu
+    build:
+      context: .
+      dockerfile: workers/gpu/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
       AETHER_GPU_MODE: ${AETHER_GPU_MODE:-auto}
