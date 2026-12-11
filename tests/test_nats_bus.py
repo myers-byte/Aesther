@@ -59,5 +59,5 @@ def test_results_include_dead_letter_streams(monkeypatch):
     monkeypatch.setattr(bus, "_connect", fake_connect)
     result = asyncio.run(bus._results(20))
     assert {item["kind"] for item in result["results"]} == {
-        "cpu_deadletter", "gpu_deadletter"
+        "agent_deadletter", "cpu_deadletter", "gpu_deadletter"
     }
