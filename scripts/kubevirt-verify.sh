@@ -6,6 +6,8 @@ echo "== KubeVirt operator =="
 kubectl -n kubevirt get kv kubevirt -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
 echo "== CDI operator =="
 kubectl -n cdi get cdi cdi -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
+echo "== KVM-capable schedulable nodes =="
+kubectl get nodes -l kubevirt.io/schedulable=true -o wide
 echo "== AETHER guest =="
 kubectl -n aether-vms get vm,vmi,dv,pvc -o wide
 echo "== Guest readiness =="
