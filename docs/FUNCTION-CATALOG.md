@@ -12,7 +12,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Job queue | Submit bounded read-only job kinds | Job ID/status | POST `/api/jobs` | SQLite, operator token | Authenticated |
 | Action request | Queue allowlisted host/VM/gaming/meta request | Audit + queue record | POST `/api/actions` | SQLite, operator token | Authenticated; no privileged executor |
 | KubeVirt guest status | Read one allowlisted VM, VMI and CDI DataVolumes | JSON status | GET /api/kubevirt | KubeVirt, CDI, projected service-account token | Bearer-authenticated; namespace Role read-only |
-| KubeVirt guest start/stop | Start or stop AetherOS VirtualMachine | Accepted lifecycle action | POST /api/kubevirt/start, /api/kubevirt/stop | KubeVirt subresource API | Bearer-authenticated; narrow Role update on start/stop subresources |
+| KubeVirt guest lifecycle | Start, stop or migrate AetherOS VirtualMachine | Accepted lifecycle action | POST /api/kubevirt/start, /api/kubevirt/stop, /api/kubevirt/migrate | KubeVirt subresource API | Bearer-authenticated; narrow Role update on lifecycle subresources |
 | KubeVirt installation | Install pinned KubeVirt/CDI and verify KVM schedulable nodes | Operator Ready + schedulable node | make kubevirt-install | K3s 1.35–1.37, x86_64 KVM, curl, SHA-256 | Cluster-admin; privileged namespaces isolated |
 | AetherOS KubeVirt guest | Upload verified Debian Live ISO and persistence disk, start VM | Persistent Debian Live VMI | make virtctl-install; make desktop-image; make kubevirt-guest | KubeVirt, CDI, StorageClass, virtctl | Local port-forward; no public upload endpoint |
 | VM preflight | Check QEMU/disk/KVM | Readiness JSON | `make host-check`; job `vm_preflight` | QEMU tools | Read-only |
