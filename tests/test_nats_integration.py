@@ -1,44 +1,86 @@
-"""End-to-end JetStream publisher -> CPU worker -> persisted result acceptance."""
+"""End-to-end JetStream publisher -> CPU worker -> result and DLQ acceptance."""
+import asyncio
 import hashlib
+import json
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+
 import pytest
 from aether.nats_bus import JetStreamBus
 
-@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"),reason="requires the NATS integration service")
-def test_cpu_worker_round_trip_through_jetstream():
-    root=Path(__file__).resolve().parents[1]
-    env=dict(os.environ,NATS_URL=os.environ["AETHER_NATS_URL"])
-    worker=subprocess.Popen([sys.executable,str(root/"workers/cpu/worker.py")],
-                            cwd=str(root),env=env,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
-    bus=JetStreamBus(os.environ["AETHER_NATS_URL"])
+
+@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
+def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
+    root = Path(__file__).resolve().parents[1]
+    nats_url = os.environ["AETHER_NATS_URL"]
+    env = dict(os.environ, NATS_URL=nats_url)
+    worker = subprocess.Popen(
+        [sys.executable, str(root / "workers/cpu/worker.py")],
+        cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+    )
+    bus = JetStreamBus(nats_url)
     try:
-        deadline=time.monotonic()+25
-        while time.monotonic()<deadline:
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
             try:
-                status=bus.status()
-                if status["available"]: break
+                if bus.status()["available"]:
+                    break
             except Exception:
                 time.sleep(.25)
         else:
             pytest.fail("NATS JetStream did not become available")
-        text="AETHER JetStream integration proof"
-        published=bus.publish_cpu("sha256",{"text":text})
-        deadline=time.monotonic()+25
-        while time.monotonic()<deadline:
+
+        text = "AETHER JetStream integration proof"
+        published = bus.publish_cpu("sha256", {"text": text})
+        completed = False
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
             for item in bus.results(50)["results"]:
-                data=item.get("data",{})
-                if data.get("id")==published["task_id"]:
-                    assert data["status"]=="completed"
-                    assert data["result"]["sha256"]==hashlib.sha256(text.encode()).hexdigest()
-                    return
+                data = item.get("data", {})
+                if data.get("id") == published["task_id"]:
+                    assert data["status"] == "completed"
+                    assert data["result"]["sha256"] == hashlib.sha256(text.encode()).hexdigest()
+                    completed = True
+                    break
+            if completed:
+                break
             time.sleep(.25)
-        pytest.fail("CPU worker did not publish the matching JetStream result")
+        assert completed, "CPU worker did not publish the matching JetStream result"
+
+        async def publish_invalid_task():
+            from nats.aio.client import Client as NATS
+            nc = NATS()
+            await nc.connect(servers=[nats_url])
+            try:
+                await nc.jetstream().publish(
+                    "aether.cpu.tasks",
+                    json.dumps({"id": "invalid-task", "kind": "not-allowlisted"}).encode(),
+                )
+            finally:
+                await nc.drain()
+
+        asyncio.run(publish_invalid_task())
+        dead_lettered = False
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            for item in bus.results(50)["results"]:
+                data = item.get("data", {})
+                if item.get("kind") == "cpu-dead" and data.get("status") == "dead_lettered":
+                    assert data["worker"] == "cpu"
+                    assert "unsupported CPU task" in data["error"]
+                    dead_lettered = True
+                    break
+            if dead_lettered:
+                break
+            time.sleep(.25)
+        assert dead_lettered, "invalid CPU task was not persisted to the JetStream dead-letter stream"
     finally:
         worker.terminate()
-        try: worker.wait(timeout=5)
+        try:
+            worker.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            worker.kill(); worker.wait(timeout=5)
+            worker.kill()
+            worker.wait(timeout=5)
