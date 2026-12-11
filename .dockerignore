@@ -54,7 +54,4 @@ observability/
 os/
 scripts/
 security/
-src/
-stochastica/
-ui/
 vmm/
