@@ -57,7 +57,7 @@ function tick(){
  const a=allanDev(intervals,20);$('allan').textContent=a===null?'warming':a.toExponential(3);
  $('prediction').textContent=clockModel.prediction===null?'warming':clockModel.prediction.toFixed(4);
  if(ticks%4===0)draw('clock-chart',intervals.slice(-240));
- $('temporal-status').textContent='Browser ticks: '+ticks+'\nMonotonic source: performance.now()\nWall source: Date.now()\nLast interval: '+dt.toFixed(4)+' ms\nPhase offset sample: '+phase.toFixed(4)+' ms\nRLS interval predictor error: '+(featureModel.error===null?'warming':featureModel.error.toFixed(5))+'\nSamples are measurements, not entropy credit.';
+ $('temporal-status').textContent='Browser ticks: '+ticks+'\nMonotonic source: performance.now()\nWall source: Date.now()\nLast interval: '+dt.toFixed(4)+' ms\nWall/monotonic phase offset: '+phase.toFixed(4)+' ms\nRLS interval predictor error: '+(clockModel.error===null?'warming':clockModel.error.toFixed(5))+'\nSamples are measurements, not entropy credit.';
  setTimeout(tick,50);
 }
 async function pollServer(){
