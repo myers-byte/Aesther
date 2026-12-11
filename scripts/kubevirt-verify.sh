@@ -7,8 +7,8 @@ kubectl -n kubevirt get kv kubevirt -o jsonpath='{.status.phase} {.status.condit
 echo "== CDI operator =="
 kubectl -n cdi get cdi cdi -o jsonpath='{.status.phase} {.status.conditions[?(@.type=="Available")].status}{"\n"}'
 echo "== AETHER guest =="
-kubectl -n aether-system get vm,vmi,dv,pvc -o wide
+kubectl -n aether-vms get vm,vmi,dv,pvc -o wide
 echo "== Guest readiness =="
-kubectl -n aether-system wait vmi/aetheros-desktop --for=condition=Ready --timeout=10s
+kubectl -n aether-vms wait vmi/aetheros-desktop --for=condition=Ready --timeout=10s
 echo "== VM graphical console command =="
-echo "virtctl vnc aetheros-desktop -n aether-system"
+echo "virtctl vnc aetheros-desktop -n aether-vms"
