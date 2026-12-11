@@ -46,5 +46,15 @@ try {
  if(!qualification.includes('7 Production release qualification')||!qualification.includes('BLOCKED'))throw new Error('v8.1 qualification did not preserve explicit external release gates');
  const tabCount=await unified.locator('nav button[role="tab"]').count();
  if(tabCount!==12)throw new Error('unified v8.1 expected 12 tabs, found '+tabCount);
- console.log('Chromium E2E passed: both original engines, shared runtime, CSPRNG lab, HARVESTER audit, 30-capability matrix, unified v8.1 12-tab qualification');
+ await page.locator('[data-view="mesh"]').click();
+ const mesh=page.frameLocator('iframe[title="STOCHASTICA Acoustic Mesh"]');
+ await mesh.locator('#mesh-status').waitFor({timeout:10000});
+ if(!(await mesh.locator('#tx').isEnabled()))throw new Error('mesh transmitter control unavailable');
+ await page.locator('[data-view="temporal"]').click();
+ const temporal=page.frameLocator('iframe[title="STOCHASTICA Temporal Observatory"]');
+ await temporal.locator('#temporal-status').waitFor({timeout:10000});
+ await temporal.locator('#server-state').waitFor({timeout:10000});
+ const engine=await page.locator('#engine-uptime').textContent();
+ if(!engine.includes('Background engine LIVE'))throw new Error('background engine was not live before page interaction: '+engine);
+ console.log('Chromium E2E passed: legacy engines, CSPRNG lab, HARVESTER audit, capability matrix, unified v8.1, dedicated mesh and temporal pages, pre-started server runtime');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
