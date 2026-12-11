@@ -73,7 +73,7 @@ def test_all_stochastica_inline_javascript_parses():
         ROOT / "stochastica" / "secure-rng.html",
         ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
         ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html",
+        ROOT / "stochastica" / "legacy" / "stochastica-omega-v8.1-unified.html",\n        ROOT / "stochastica" / "mesh.html",\n        ROOT / "stochastica" / "temporal.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -164,3 +164,21 @@ def test_stochastica_background_runtime_and_dedicated_pages_are_integrated():
     assert 'data-view="mesh"' in shell and 'data-view="temporal"' in shell
     assert "refreshBackgroundEngine" in shell
     assert "physical_entropy_credit_bits" in runtime
+
+\ndef test_harvester_exposes_real_feature_channels_without_entropy_credit():
+    source = (ROOT / "stochastica" / "harvester.html").read_text()
+    for feature in ("clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer"):
+        assert feature in source
+    assert "stochastica.harvest.feature.v1" in source
+    assert "sensor-derived credited bits are hard-set to <b>0</b>" in source
+    assert "entropy_credit_bits:0" in source
+
+
+def test_mesh_and_temporal_pages_use_real_device_and_clock_apis():
+    mesh = (ROOT / "stochastica" / "mesh.html").read_text()
+    temporal = (ROOT / "stochastica" / "temporal.html").read_text()
+    for primitive in ("AudioContext", "getUserMedia", "createOscillator", "getFloatFrequencyData", "crc16", "20500"):
+        assert primitive in mesh
+    for primitive in ("performance.now()", "Date.now()", "allanDev", "rlsUpdate", "stochastica.harvest.feature.v1"):
+        assert primitive in temporal
+    assert "physical_entropy_credit_bits:0" in temporal
