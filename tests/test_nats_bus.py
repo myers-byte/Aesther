@@ -29,3 +29,12 @@ def test_results_limit_is_bounded():
     bus=JetStreamBus()
     with pytest.raises(BusError):
         bus.results(1000)
+
+
+def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_CA_FILE", "/run/aether/nats-ca/ca.crt")
+    monkeypatch.setattr("aether.nats_bus.ssl.create_default_context",
+                        lambda cafile: ("verified-ca", cafile))
+    assert JetStreamBus()._tls_options() == {
+        "tls": ("verified-ca", "/run/aether/nats-ca/ca.crt")
+    }
