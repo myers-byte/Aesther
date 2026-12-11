@@ -10,10 +10,19 @@ on:
       - "ui/**"
       - ".github/workflows/desktop-image.yml"
       - "README.md"
+  pull_request:
+    paths:
+      - "os/debian-live/**"
+      - "scripts/start-desktop.sh"
+      - "scripts/boot-test-iso.py"
+      - "src/**"
+      - "ui/**"
+      - ".github/workflows/desktop-image.yml"
+      - "README.md"
 permissions:
   contents: read
 concurrency:
-  group: aetheros-desktop-${{ github.ref }}
+  group: aetheros-desktop-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 jobs:
   desktop-iso:
