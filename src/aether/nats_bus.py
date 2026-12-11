@@ -41,15 +41,35 @@ class JetStreamBus:
 
     async def _ensure_stream(self,js,stream,subjects):
         try:
-            await js.stream_info(stream)
+            info = await js.stream_info(stream)
+        except Exception:
+            try:
+                await js.add_stream(
+                    name=stream, subjects=subjects, max_msgs=50000,
+                    max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600,
+                )
+            except Exception:
+                try:
+                    await js.stream_info(stream)
+                except Exception as error:
+                    raise BusError("JetStream stream {0} unavailable: {1}".format(stream, error))
             return
-        except Exception:
-            pass
-        try:
-            await js.add_stream(name=stream,subjects=subjects)
-        except Exception:
-            try: await js.stream_info(stream)
-            except Exception as error: raise BusError("JetStream stream {0} unavailable: {1}".format(stream,error))
+        config = info.config
+        updates = {}
+        current_subjects = set(config.subjects or [])
+        if not set(subjects).issubset(current_subjects):
+            updates["subjects"] = sorted(current_subjects.union(subjects))
+        if config.max_msgs <= 0 or config.max_msgs > 50000:
+            updates["max_msgs"] = 50000
+        if config.max_bytes <= 0 or config.max_bytes > 256 * 1024 * 1024:
+            updates["max_bytes"] = 256 * 1024 * 1024
+        if config.max_age <= 0 or config.max_age > 7 * 24 * 3600:
+            updates["max_age"] = 7 * 24 * 3600
+        if updates:
+            try:
+                await js.update_stream(name=stream, **updates)
+            except Exception as error:
+                raise BusError("JetStream stream {0} limits unavailable: {1}".format(stream, error))
 
     async def _publish(self,kind,subject,message):
         stream,subjects=STREAMS[kind]
