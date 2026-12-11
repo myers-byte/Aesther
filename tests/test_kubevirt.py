@@ -97,3 +97,12 @@ def test_control_center_kubevirt_endpoints_are_token_gated_and_ui_connected():
     assert "if not self._authorized_operator(): return" in api
     assert "refreshKubeVirt()" in ui
     assert "kubevirtAction('start')" in ui and "kubevirtAction('stop')" in ui
+
+
+def test_kubevirt_migration_is_wired_through_api_and_ui():
+    api = read("src/aether/api.py")
+    ui = read("ui/index.html")
+    rbac = read("k8s/kubevirt/aether-control-rbac.yaml")
+    assert "/api/kubevirt/migrate" in api
+    assert "migrate" in ui
+    assert "virtualmachines/migrate" in rbac
