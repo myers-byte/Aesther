@@ -115,7 +115,7 @@ print(json.dumps({
  "load_voltage_v":1.0,"load_current_a":0.008,"sample_period_s":1.0,
  "stored_energy_delta_j":0.001,"cpu_rail_power_w":0.004,
  "measurement_point":"CI signed fixture","calibration_id":"CI-NOT-HARDWARE"
-},separators=(",",":")))
+},sort_keys=True,separators=(",",":")))
 PY
 )"
           signature="$(python - "$payload" <<'PY'
