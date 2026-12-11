@@ -51,7 +51,7 @@ FEATURES = [
     ("OSTree/RAUC updates", "partial", "Explicit status, OSTree stage and RAUC inspect/install commands exist; bootloader integration, slot rollback and target acceptance remain required."),
     ("GitHub CI tests", "implemented", "Repository test suite, shell validation, Compose validation and container builds are enforced by GitHub Actions; each release candidate must pass on its exact commit."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
-    ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
+    ("Worker resource isolation enforcement", "partial", "Docker Compose applies CPU quota, memory and PID cgroup limits to the agent, CPU worker and GPU worker; host-side cgroup_run profiles remain opt-in and CPU affinity/NUMA placement are not implemented."),
 ]
 
 
