@@ -163,6 +163,7 @@ jobs:
           done
           test "$ready" = "1"
           node tests/browser/stochastica-runtime-smoke.mjs
+          node tests/browser/stochastica-engineering-smoke.mjs
 
       - name: Run authenticated Control Center browser acceptance
         env:
