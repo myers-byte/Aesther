@@ -72,6 +72,11 @@ class StochasticaRuntime:
         return ordered[min(len(ordered) - 1, max(0, int((len(ordered) - 1) * q)))]
 
 
+    def keep_alive(self):
+        """Return whether the supervisor heartbeat thread is currently alive."""
+        thread = self._thread
+        return bool(thread and thread.is_alive() and not self._stop.is_set())
+
     @staticmethod
     def _read_host_sensors():
         """Read only host-exposed sysfs telemetry; unavailable sensors stay absent."""
@@ -114,7 +119,7 @@ class StochasticaRuntime:
             return {
                 "service": "stochastica-runtime",
                 "state": "LIVE" if thread and thread.is_alive() and not self._stop.is_set() else "STOPPED",
-                "keep_alive": bool(thread and thread.is_alive() and not self._stop.is_set()),
+                "keep_alive": self.keep_alive(),
                 "uptime_seconds": max(0.0, (now - started) / 1_000_000_000) if started else 0.0,
                 "heartbeat_age_ms": max(0.0, (now - self._last_mono_ns) / 1_000_000) if self._last_mono_ns else None,
                 "ticks": self._ticks,
