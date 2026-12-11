@@ -58,7 +58,7 @@ The web browser's microphone/camera/motion APIs measure signals; they are not en
 ## Deployment
 
 1. Configure `AETHER_HARVESTER_HMAC_KEY` with a randomly generated secret of at least 32 bytes; never commit it.
-2. Keep the API loopback-bound unless a remote hardware gateway is required. For remote hardware, configure TLS, an explicit `AETHER_ALLOWED_HOSTS` allowlist and network firewall rules; do not expose the unauthenticated status service to the public internet.
+2. Keep the API loopback-bound unless a remote hardware gateway is required. For remote hardware, configure TLS, an explicit `AETHER_ALLOWED_HOSTS` allowlist and network firewall rules. Remote runtime telemetry is denied by default; set `AETHER_STOCHASTICA_STATUS_PUBLIC=1` only behind a private TLS/firewall boundary. Do not expose it to the public internet.
 3. Serve the browser UI from the AETHER same-origin `/stochastica/` route or another secure context. Microphone/camera and sensor APIs require HTTPS or localhost and explicit browser permission.
 4. Connect calibrated hardware and begin sending signed frames. The status remains `NOT_CONNECTED` until the first valid report and becomes `STALE` when the last report is older than five seconds.
 5. Export the ledger and independently compare the energy balance against instrument logs before making any energy-harvesting or computation-energy claim.
