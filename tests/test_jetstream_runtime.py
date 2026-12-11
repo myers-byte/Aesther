@@ -230,3 +230,15 @@ def test_unserializable_worker_result_is_dead_lettered():
     assert msg.acked
     assert js.published[0][0] == "aether.cpu.dead"
     assert "not JSON serializable" in js.published[0][1]["error"]
+
+
+def test_oversized_worker_result_is_dead_lettered():
+    msg = FakeMessage(b'{"id":"large-result"}')
+    js = FakeJetStream()
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, lambda _task: {"data": "x" * RUNTIME.MAX_MESSAGE_BYTES},
+        "gpu", "aether.gpu.results", "aether.gpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert msg.acked
+    assert "result exceeds message size limit" in js.published[0][1]["error"]
