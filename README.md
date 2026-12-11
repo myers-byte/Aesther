@@ -42,10 +42,12 @@ dashboards publicly without a separate authenticated/TLS deployment design.
 
 ## Kubernetes-native deployment
 
-A separate self-hosted Kubernetes plane is available for K3s. It deploys the
-existing Control Center, persistent NATS JetStream, CPU worker and agent
-orchestrator without a managed cloud control plane. It uses K3s/containerd at
-runtime; Docker is only used by the single-node helper to build local images.
+A separate self-hosted Kubernetes plane is available for K3s. The repository
+includes a checksum-pinned K3s bootstrap for x86_64 and ARM64, plus manifests
+and deployment tooling for the existing Control Center, persistent NATS
+JetStream, CPU worker and agent orchestrator. It uses K3s/containerd at runtime;
+Buildah or Docker is only a local image builder, not the container runtime.
+KubeVirt adds an optional x86_64 hardware-accelerated guest VM plane.
 See [Kubernetes deployment](docs/KUBERNETES.md). It is intentionally internal-
 only by default and does not enable public Ingress or grant pods KVM/GPU access.
 
