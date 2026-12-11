@@ -5,6 +5,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 fail() { echo "k8s-deploy: $*" >&2; exit 1; }
 command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
+command -v openssl >/dev/null 2>&1 || fail "openssl is required to generate internal TLS credentials"
 command -v buildah >/dev/null 2>&1 || command -v docker >/dev/null 2>&1 || fail "Buildah or Docker is required for local image builds"
 command -v k3s >/dev/null 2>&1 || fail "K3s is required; target is a self-hosted K3s node"
 [[ -n "${AETHER_OPERATOR_TOKEN:-}" ]] || fail "set AETHER_OPERATOR_TOKEN to a unique high-entropy secret"
@@ -41,6 +42,12 @@ build_and_import aether-agent:local ./agents
 "${KUBECTL[@]}" create namespace aether-system --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 secret_file="$TMP/operator-token"
 nats_secret_file="$TMP/nats-token"
+openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/ca.key"
+openssl req -x509 -new -key "$TMP/ca.key" -sha256 -days 3650 -out "$TMP/ca.crt" -subj "/CN=AETHER K3s internal CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+openssl ecparam -name prime256v1 -genkey -noout -out "$TMP/control.key"
+openssl req -new -key "$TMP/control.key" -out "$TMP/control.csr" -subj "/CN=control-center.aether-system.svc"
+printf '%s\n' 'subjectAltName=DNS:control-center,DNS:control-center.aether-system.svc,DNS:control-center.aether-system.svc.cluster.local,DNS:localhost,IP:127.0.0.1' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature,keyEncipherment' 'basicConstraints=critical,CA:FALSE' > "$TMP/control.ext"
+openssl x509 -req -in "$TMP/control.csr" -CA "$TMP/ca.crt" -CAkey "$TMP/ca.key" -CAcreateserial -out "$TMP/control.crt" -days 397 -sha256 -extfile "$TMP/control.ext"
 NATS_AUTH_TOKEN="$(od -An -N32 -tx1 /dev/urandom | tr -d "[:space:]")"
 [[ "$NATS_AUTH_TOKEN" =~ ^[0-9a-f]{64}$ ]] || fail "failed to generate a NATS authentication token"
 printf %s "$AETHER_OPERATOR_TOKEN" > "$secret_file"
@@ -49,6 +56,7 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
   --from-file=token="$secret_file" \
   --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" -n aether-system create secret generic aether-nats --from-file=token="$nats_secret_file" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+"${KUBECTL[@]}" -n aether-system create secret generic aether-control-tls --from-file=ca.crt="$TMP/ca.crt" --from-file=tls.crt="$TMP/control.crt" --from-file=tls.key="$TMP/control.key" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -k k8s/base
 "${KUBECTL[@]}" -n aether-system rollout restart statefulset/nats
 "${KUBECTL[@]}" -n aether-system rollout status statefulset/nats --timeout=180s
@@ -57,5 +65,6 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
 "${KUBECTL[@]}" -n aether-system rollout status deployment/cpu-worker --timeout=180s
 "${KUBECTL[@]}" -n aether-system rollout status deployment/agent-orchestrator --timeout=180s
 echo "AETHER Kubernetes workloads are ready."
-echo "Control Center is cluster-internal: http://control-center.aether-system.svc.cluster.local:8787"
+echo "Control Center is cluster-internal: https://control-center.aether-system.svc.cluster.local:8787"
+echo "Export CA with: kubectl -n aether-system get secret aether-control-tls -o jsonpath=\"{.data.ca.crt}\" | base64 -d > aether-control-ca.crt"
 echo "No Ingress or public LoadBalancer was created. Use an operator-managed access path."
