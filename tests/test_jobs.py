@@ -124,7 +124,9 @@ def test_schema_migration_recovers_legacy_running_job(tmp_path, monkeypatch):
         )
     store = JobStore(str(path))
     claimed = store.claim()
-    assert claimed == {"id": "legacy-job", "kind": "host_snapshot"}
+    assert claimed["id"] == "legacy-job"
+    assert claimed["kind"] == "host_snapshot"
+    assert claimed["lease_token"]
     item = store.list()[0]
     assert item["attempts"] == 2
     assert item["status"] == "running"
