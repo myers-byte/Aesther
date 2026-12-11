@@ -36,7 +36,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-async function refreshBackgroundEngine(){const el=$('engine-uptime');try{const r=await fetch('runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();el.textContent='Background engine '+s.state+' · uptime '+s.uptime_seconds.toFixed(0)+'s · heartbeat '+(s.heartbeat_age_ms===null?'—':s.heartbeat_age_ms.toFixed(0)+'ms');el.style.color=s.keep_alive?'#4bd48b':'#f6c45b';}catch(e){el.textContent='Background engine status unavailable · '+e.message;el.style.color='#f6c45b';}}
+async function refreshBackgroundEngine(){const el=$('engine-uptime');try{const r=await fetch('/stochastica/runtime-status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const s=await r.json();el.textContent='Background engine '+s.state+' · uptime '+s.uptime_seconds.toFixed(0)+'s · heartbeat '+(s.heartbeat_age_ms===null?'—':s.heartbeat_age_ms.toFixed(0)+'ms');el.style.color=s.keep_alive?'#4bd48b':'#f6c45b';}catch(e){el.textContent='Background engine status unavailable · '+e.message;el.style.color='#f6c45b';}}
 refreshBackgroundEngine();setInterval(refreshBackgroundEngine,1000);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
