@@ -65,12 +65,16 @@ alter firewall rules, create public Ingress, expose a LoadBalancer, mount
     kubectl -n aether-system get pods,services,pvc
     kubectl -n aether-system get networkpolicy
     kubectl -n aether-system logs deployment/control-center
+    kubectl -n aether-system get secret aether-control-tls -o jsonpath="{.data.ca.crt}" | base64 -d > aether-control-ca.crt
     kubectl -n aether-system port-forward service/control-center 8787:8787
 
+The Control Center serves HTTPS using a per-deployment internal CA and
+certificate with service and localhost SANs. Import aether-control-ca.crt into
+the operator browser trust store, then open https://localhost:8787. Validate
+with curl --cacert aether-control-ca.crt https://localhost:8787/api/health.
 The API requires a Bearer token for /api/* and /metrics when bound to a
-non-loopback interface. Port-forwarding is local to the operator machine.
-Do not create public Ingress without TLS, authentication, host allowlisting and
-a reviewed NetworkPolicy.
+non-loopback interface. Do not create public Ingress without a separate managed
+certificate, authentication, host allowlisting and reviewed NetworkPolicy.
 
 ## Independence and limits
 
