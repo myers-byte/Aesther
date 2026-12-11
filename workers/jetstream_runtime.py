@@ -112,6 +112,27 @@ async def run_with_heartbeat(msg, handler, task):
                 continue
 
 
+async def publish_dead_letter(msg, js, worker, task, error, deliveries,
+                             result_subject, dead_subject):
+    failure = {
+        "id": task.get("id") if isinstance(task, dict) else None,
+        "status": "failed",
+        "error": str(error)[:512],
+    }
+    envelope = dead_letter_envelope(worker, task, error, deliveries)
+    try:
+        await js.publish(dead_subject, json.dumps(envelope, sort_keys=True).encode())
+        await js.publish(result_subject, json.dumps(failure, sort_keys=True).encode())
+        await msg.ack()
+        return "dead_lettered"
+    except Exception:
+        try:
+            await msg.nak(delay=retry_delay(deliveries))
+        except Exception:
+            pass
+        return "publish_retry"
+
+
 async def process_message(msg, js, handler, worker, result_subject, dead_subject, approval_subject=None):
     """Ack only after durable result publication; retry transient failures."""
     try:
@@ -135,28 +156,21 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
             except Exception:
                 pass
             return "retry"
-        result = {
-            "id": task.get("id") if isinstance(task, dict) else None,
-            "status": "failed",
-            "error": str(error)[:512],
-        }
-        envelope = dead_letter_envelope(worker, task, error, deliveries)
-        try:
-            await js.publish(dead_subject, json.dumps(envelope, sort_keys=True).encode())
-            await js.publish(result_subject, json.dumps(result, sort_keys=True).encode())
-            await msg.ack()
-            return "dead_lettered"
-        except Exception:
-            try:
-                await msg.nak(delay=retry_delay(deliveries))
-            except Exception:
-                pass
-            return "publish_retry"
+        return await publish_dead_letter(
+            msg, js, worker, task, error, deliveries, result_subject, dead_subject
+        )
 
     try:
-        await js.publish(result_subject, json.dumps(result, sort_keys=True).encode())
+        result_payload = json.dumps(result, sort_keys=True).encode()
+    except (TypeError, ValueError) as error:
+        return await publish_dead_letter(
+            msg, js, worker, task, error, deliveries, result_subject, dead_subject
+        )
+
+    try:
+        await js.publish(result_subject, result_payload)
         if approval_subject and isinstance(result, dict) and result.get("status") == "awaiting_human_approval":
-            await js.publish(approval_subject, json.dumps(result, sort_keys=True).encode())
+            await js.publish(approval_subject, result_payload)
         await msg.ack()
         return "completed"
     except Exception:
