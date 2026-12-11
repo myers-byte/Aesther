@@ -69,6 +69,20 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --bootloader syslinux --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+# live-build uses this configuration override for its BIOS Syslinux stage.
+# Stage concrete package files after lb config, which may reset config/.
+POST_CONFIG_BOOTLOADERS="$WORK/config/bootloaders/isolinux"
+mkdir -p "$POST_CONFIG_BOOTLOADERS"
+install -m 0644 "$ISOLINUX_BIN" "$POST_CONFIG_BOOTLOADERS/isolinux.bin"
+install -m 0644 "$VESAMENU" "$POST_CONFIG_BOOTLOADERS/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$POST_CONFIG_BOOTLOADERS/$module"
+  fi
+done
+test -s "$POST_CONFIG_BOOTLOADERS/isolinux.bin"
+test -s "$POST_CONFIG_BOOTLOADERS/vesamenu.c32"
 # lb config may reset the live-build workspace and host bootloader staging.
 # Stage the host-side files only after configuration, immediately before build.
 # The Debian live-build binary syslinux stage also reads this host path.
