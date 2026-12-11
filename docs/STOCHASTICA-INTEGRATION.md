@@ -93,7 +93,7 @@ The Chromium smoke test now additionally exercises the fingerprint-only seed dis
 
 ## Unified STOCHASTICA Ω v8.1 convergence artifact
 
-The uploaded `stochastica-v7.html` is preserved as the source of the unified application at `stochastica/legacy/stochastica-omega-v8.1-unified.html`. The existing operator shell adds a dedicated `Unified Ω v8.1` view; the current v7-safe convergence/autonomous forks, standalone HARVESTER, secure RNG lab, platform matrix, shared runtime contract and their routes are retained unchanged.
+The uploaded `stochastica-v7.html` is preserved as the source of the unified application at `stochastica/legacy/stochastica-omega-v8.1-unified.html`. The existing operator shell adds a dedicated, lazy-loaded `Unified Ω v8.1` view (the unified engine does not start in the background while another shell view is active); the current v7-safe convergence/autonomous forks, standalone HARVESTER, secure RNG lab, platform matrix, shared runtime contract and their routes are retained unchanged.
 
 The unified application preserves its original Reservoir, Bank, Link, Autonomy, Evidence, Memory, Harvest, Crypto, Lab and Test subsystems, and adds a Qualification tab. The duplicate `bMC` identifier was resolved by giving the live metric its own `bMCLive` ID. The qualification UI exercises the nine existing entropy diagnostics, navigation controls, SHA3-256 known-answer tests, AES-256-CTR NIST block test, ECDSA P-256 sign/verify and tamper rejection, ledger/Merkle verification, bounded source diagnostics export, offline evidence-bundle verification, and an interruptible 30-second software-load probe.
 
