@@ -16,3 +16,13 @@ def test_debian_live_build_preinstalls_python_runtime_offline_at_first_boot():
     assert "0500-aether-python-venv.hook.chroot" in build
     assert "pip install --disable-pip-version-check --no-cache-dir /opt/aesther" in build
     assert "import aether.api, nats" in build
+
+
+def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker():
+    root = Path(__file__).resolve().parents[1]
+    start = (root / "scripts/start-desktop.sh").read_text(encoding="utf-8")
+    boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
+    assert 'curl --fail --silent "$API_URL/api/health"' in start
+    assert 'command -v firefox-esr' in start
+    assert "AETHER_DESKTOP_UI_READY" in start
+    assert "AETHER_DESKTOP_UI_READY" in boot
