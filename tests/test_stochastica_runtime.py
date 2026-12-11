@@ -10,7 +10,8 @@ def test_supervisor_starts_and_reports_live_keep_alive():
         time.sleep(0.12)
         state = runtime.snapshot()
         assert state["state"] == "LIVE"
-        assert state["keep_alive"] is True\n        assert runtime.keep_alive() is True
+        assert state["keep_alive"] is True
+        assert runtime.keep_alive() is True
         assert state["ticks"] >= 2
         assert state["uptime_seconds"] >= 0
         assert state["physical_entropy_credit_bits"] == 0
