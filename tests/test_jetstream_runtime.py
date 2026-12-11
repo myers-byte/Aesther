@@ -217,3 +217,16 @@ def test_delivery_ceiling_is_configurable_and_clamped(monkeypatch):
     assert RUNTIME._max_deliveries() == 10
     monkeypatch.setenv("AETHER_MAX_DELIVERIES", "invalid")
     assert RUNTIME._max_deliveries() == 5
+
+
+def test_unserializable_worker_result_is_dead_lettered():
+    msg = FakeMessage(b'{"id":"bad-result"}')
+    js = FakeJetStream()
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, lambda _task: object(), "cpu",
+        "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert msg.acked
+    assert js.published[0][0] == "aether.cpu.dead"
+    assert "not JSON serializable" in js.published[0][1]["error"]
