@@ -34,7 +34,7 @@ def test_terminal_job_retention_is_bounded(tmp_path, monkeypatch):
     for index in range(4):
         store.submit("host_snapshot")
         claimed = store.claim()
-        store.complete(claimed["id"], {"sequence": index})
+        store.complete(claimed["id"], claimed["lease_token"], {"sequence": index})
     assert len(store.list()) == 2
     assert all(item["status"] == "completed" for item in store.list())
 
@@ -55,12 +55,12 @@ def test_failed_jobs_retry_with_bounded_attempts(tmp_path, monkeypatch):
 
     first = store.claim()
     assert first["id"] == submitted["id"]
-    assert store.fail(first["id"], "transient failure") is True
+    assert store.fail(first["id"], first["lease_token"], "transient failure") is True
     assert store.list()[0]["status"] == "queued"
 
     second = store.claim()
     assert second["id"] == submitted["id"]
-    assert store.fail(second["id"], "permanent failure") is False
+    assert store.fail(second["id"], second["lease_token"], "permanent failure") is False
     item = store.list()[0]
     assert item["status"] == "failed"
     assert item["attempts"] == 2
@@ -128,3 +128,25 @@ def test_schema_migration_recovers_legacy_running_job(tmp_path, monkeypatch):
     item = store.list()[0]
     assert item["attempts"] == 2
     assert item["status"] == "running"
+
+
+def test_stale_worker_cannot_complete_or_fail_reclaimed_job(tmp_path, monkeypatch):
+    import aether.jobs as jobs
+    monkeypatch.setattr(jobs, "JOB_LEASE_SECONDS", 5)
+    monkeypatch.setattr(jobs, "MAX_JOB_ATTEMPTS", 3)
+    store = JobStore(str(tmp_path / "jobs.db"))
+    submitted = store.submit("host_snapshot")
+    first = store.claim()
+    with store.db() as connection:
+        connection.execute(
+            "UPDATE jobs SET lease_expires=0 WHERE id=?", (submitted["id"],)
+        )
+    second = store.claim()
+    assert second["lease_token"] != first["lease_token"]
+
+    assert store.complete(first["id"], first["lease_token"], {"stale": True}) is False
+    assert store.fail(first["id"], first["lease_token"], "late failure") is False
+    assert store.complete(second["id"], second["lease_token"], {"fresh": True}) is True
+    item = store.list()[0]
+    assert item["status"] == "completed"
+    assert item["result"] == {"fresh": True}
