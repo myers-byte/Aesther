@@ -187,13 +187,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
             if path=="/api/kubevirt/start": result=self.kubevirt.start()
             elif path=="/api/kubevirt/stop": result=self.kubevirt.stop()
+            elif path=="/api/kubevirt/migrate": result=self.kubevirt.migrate()
             elif path=="/api/jobs":
                 result=self.store.submit(str(data.get("kind","")))
                 self.store.audit("authenticated_operator","job_requested",result["kind"],{"job_id":result["id"]})
