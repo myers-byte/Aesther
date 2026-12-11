@@ -47,7 +47,7 @@ class JobStore:
             migrations = {
                 "started": "REAL", "finished": "REAL",
                 "attempts": "INTEGER NOT NULL DEFAULT 0",
-                "result": "TEXT", "error": "TEXT", "available_at": "REAL", "lease_expires": "REAL",
+                "result": "TEXT", "error": "TEXT", "available_at": "REAL", "lease_expires": "REAL", "lease_token": "TEXT",
             }
             for name, sql_type in migrations.items():
                 if name not in columns:
@@ -125,7 +125,7 @@ class JobStore:
             connection.execute("""UPDATE jobs SET
                 status=CASE WHEN attempts>=? THEN 'failed' ELSE 'queued' END,
                 finished=CASE WHEN attempts>=? THEN ? ELSE NULL END,
-                available_at=?, lease_expires=NULL,
+                available_at=?, lease_expires=NULL, lease_token=NULL,
                 error='worker lease expired; job recovered'
                 WHERE status='running' AND lease_expires IS NOT NULL
                   AND lease_expires<=?""",
@@ -136,14 +136,15 @@ class JobStore:
                 ORDER BY created,id LIMIT 1""", (now,)).fetchone()
             if row is None:
                 return None
+            lease_token = uuid.uuid4().hex
             changed = connection.execute("""UPDATE jobs
                 SET status='running',started=?,attempts=attempts+1,
-                    lease_expires=?,available_at=NULL
+                    lease_expires=?,lease_token=?,available_at=NULL
                 WHERE id=? AND status='queued'""",
-                (now, now + JOB_LEASE_SECONDS, row["id"])).rowcount
+                (now, now + JOB_LEASE_SECONDS, lease_token, row["id"])).rowcount
             if changed != 1:
                 return None
-            return {"id": row["id"], "kind": row["kind"]}
+            return {"id": row["id"], "kind": row["kind"], "lease_token": lease_token}
 
     def _prune_terminal_jobs(self, connection):
         connection.execute(
@@ -153,21 +154,21 @@ class JobStore:
             (MAX_TERMINAL_JOBS,),
         )
 
-    def complete(self, job_id, result):
+    def complete(self, job_id, lease_token, result):
         with self.db() as connection:
             now = time.time()
             changed = connection.execute("""UPDATE jobs SET status='completed',finished=?,
-                result=?,error=NULL,lease_expires=NULL
-                WHERE id=? AND status='running'""",
-                (now, json.dumps(result, sort_keys=True), job_id)).rowcount
+                result=?,error=NULL,lease_expires=NULL,lease_token=NULL
+                WHERE id=? AND status='running' AND lease_token=?""",
+                (now, json.dumps(result, sort_keys=True), job_id, lease_token)).rowcount
             if changed:
                 self._prune_terminal_jobs(connection)
             return changed == 1
 
-    def fail(self, job_id, error):
+    def fail(self, job_id, lease_token, error):
         with self.db() as connection:
             row = connection.execute(
-                "SELECT attempts FROM jobs WHERE id=? AND status='running'", (job_id,)
+                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=?", (job_id, lease_token)
             ).fetchone()
             if row is None:
                 return False
@@ -176,12 +177,12 @@ class JobStore:
             retry = attempts < MAX_JOB_ATTEMPTS
             delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
             connection.execute("""UPDATE jobs SET
-                status=?,finished=?,available_at=?,lease_expires=NULL,error=?
-                WHERE id=? AND status='running'""",
+                status=?,finished=?,available_at=?,lease_expires=NULL,lease_token=NULL,error=?
+                WHERE id=? AND status='running' AND lease_token=?""",
                 ("queued" if retry else "failed",
                  None if retry else now,
                  now + delay if retry else None,
-                 str(error)[:2000], job_id))
+                 str(error)[:2000], job_id, lease_token))
             self._prune_terminal_jobs(connection)
             return retry
 
