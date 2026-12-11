@@ -34,8 +34,9 @@ def dead_letter_envelope(worker, task, error, deliveries):
         encoded = json.dumps(task, separators=(",", ":"), sort_keys=True)
     except (TypeError, ValueError):
         encoded = repr(task)
-    if len(encoded.encode("utf-8")) > MAX_DEAD_LETTER_BYTES:
-        encoded = encoded[:MAX_DEAD_LETTER_BYTES]
+    encoded_bytes = encoded.encode("utf-8")
+    if len(encoded_bytes) > MAX_DEAD_LETTER_BYTES:
+        encoded = encoded_bytes[:MAX_DEAD_LETTER_BYTES].decode("utf-8", "ignore")
     return {
         "worker": worker,
         "task": encoded,
