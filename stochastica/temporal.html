@@ -36,7 +36,8 @@ function rlsUpdate(y,m){
  m.p=m.p.map((row,i)=>row.map((v,j)=>(v-k[i]*xp[j])/m.lambda));
  m.error=err;m.prediction=m.w[0]+m.w[1]*y+m.w[2]*y*y;m.previous=y;
 }
-function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}\nfunction percentile(a,q){if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor((b.length-1)*q))]}
+function mean(a){return a.length?a.reduce((s,x)=>s+x,0)/a.length:null}
+function percentile(a,q){if(!a.length)return null;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor((b.length-1)*q))]}
 function allanDev(values,tauSamples){
  if(values.length<tauSamples*2)return null;
  const av=[];for(let i=0;i+tauSamples<=values.length;i+=tauSamples)av.push(mean(values.slice(i,i+tauSamples)));
