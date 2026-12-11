@@ -2,9 +2,15 @@
 
 AETHER has an optional Kubernetes control plane independent of managed cloud
 services. The reference target is a self-hosted, single-node K3s installation.
+The repository includes a K3s bootstrapper that installs a checksum-pinned
+release binary and a systemd service without a managed-cloud dependency.
 K3s supplies the Kubernetes API, embedded containerd, local storage provisioner
 and Flannel networking. No cloud account, hosted control plane, Docker Engine
 runtime, Helm repository or external database is required at runtime.
+
+The bootstrap enables embedded etcd on this single server, encrypts Kubernetes
+Secrets at rest and configures scheduled etcd snapshots. A single etcd member is
+not HA; export and test off-host snapshots before relying on recovery.
 
 This is an additional deployment target. It does not replace the existing
 QEMU/TCG local workflow, Buildroot/Debian OS images, Python control plane or
@@ -24,24 +30,29 @@ is documented separately in KUBEVIRT.md.
 
 ## Prerequisites
 
-1. A Linux host with a self-hosted K3s cluster installed and running. For the
-   supplied single-node workflow, build/import images on that K3s node.
-2. kubectl, Docker CLI/daemon for image builds, and sudo permission for
-   k3s ctr image import.
-3. A default StorageClass; K3s local-path is suitable for one node.
-4. A unique token, generated with:
+1. A Linux host with systemd, network access to GitHub release assets, and root
+   access for the K3s bootstrap. The supported bootstrap architectures are
+   x86_64 and aarch64. For KubeVirt guest virtualization, use x86_64 with VT-x
+   or AMD-V and accessible /dev/kvm; the current AetherOS guest image is amd64.
+   The ARM64 K3s base plane is supported, but this x86_64 KubeVirt guest profile
+   is not portable to ARM64.
+2. For the supplied single-node workflow, build/import images on that K3s node.
+3. kubectl and either Buildah or Docker for image builds, plus sudo permission
+   for k3s ctr image import.
+4. A default StorageClass; K3s local-path is suitable for one node.
+5. A unique token, generated with:
    python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 
-K3s/containerd runs the pods. Docker is only the convenient local image builder.
-For multi-node clusters, publish images to an operator-owned registry or import
-them on each eligible node; the single-node script does not claim to distribute
-images across a cluster.
+K3s/containerd runs the pods. Buildah or Docker is only a local image builder;
+Docker Engine is not the Kubernetes runtime. For multi-node clusters, publish
+images to an operator-owned registry or import them on each eligible node; the
+single-node script does not claim to distribute images across a cluster.
 
 ## Deploy
 
+    sudo make k3s-bootstrap
     export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
-    sudo -v
-    bash scripts/k8s-deploy.sh
+    sudo -E bash scripts/k8s-deploy.sh
 
 The script builds the repository Dockerfiles, imports images into K3s
 containerd, creates the namespaced Secret, applies Kustomize and waits for
