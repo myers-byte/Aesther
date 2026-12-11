@@ -242,3 +242,10 @@ def test_oversized_worker_result_is_dead_lettered():
     assert outcome == "dead_lettered"
     assert msg.acked
     assert "result exceeds message size limit" in js.published[0][1]["error"]
+
+
+def test_dead_letter_payload_cap_is_enforced_in_utf8_bytes():
+    envelope = RUNTIME.dead_letter_envelope(
+        "cpu", {"text": "é" * 20000}, ValueError("invalid"), 5
+    )
+    assert len(envelope["task"].encode("utf-8")) <= RUNTIME.MAX_DEAD_LETTER_BYTES
