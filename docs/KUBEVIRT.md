@@ -17,6 +17,7 @@ privileged virtualization components on the Linux nodes.
 - kubectl, virtctl v1.10.0, mkfs.ext4, truncate, sha256sum and a locally built
   AetherOS desktop ISO.
 
+The Kubernetes API server must permit privileged pods (allow-privileged=true).
 KubeVirt's operator and virt-handler require privileged host-level access.
 KubeVirt control components run in a dedicated privileged namespace; VM launcher
 pods run in the separate aether-vms namespace, also labeled privileged because
@@ -40,7 +41,7 @@ administrator on the x86_64 K3s node:
 
 The installer fails closed if /dev/kvm or CPU virtualization extensions are
 unavailable, checks the Kubernetes version and node readiness/architecture, and
-waits for KubeVirt to mark at least one node kubevirt.io/schedulable=true.
+waits for KubeVirt to mark at least one node kubevirt.io/schedulable=true. It
 installs the pinned KubeVirt operator and CR, sets useEmulation to false, then
 installs CDI and waits for both operators to report Available. It does not
 enable software emulation, expose upload services publicly, or install a
@@ -97,7 +98,9 @@ implemented; use virtctl and a local VNC viewer.
     virtctl stop aetheros-desktop -n aether-vms
     virtctl start aetheros-desktop -n aether-vms
 
-The VNC command opens the guest graphical desktop on the operator workstation. The VM namespace NetworkPolicy permits ingress only from the KubeVirt control namespace; no public guest service or upload endpoint is exposed.
+The VNC command opens the guest graphical desktop on the operator workstation.
+The VM namespace NetworkPolicy permits ingress only from the KubeVirt control
+namespace; no public guest service or upload endpoint is exposed.
 The dashboard autostart is inherited from the AetherOS Debian Live build.
 Do not publish VNC, SSH or the CDI upload proxy to the public network. Use
 Kubernetes RBAC, an authenticated bastion/VPN, network policy and audited
