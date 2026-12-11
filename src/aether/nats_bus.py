@@ -6,6 +6,7 @@ import uuid
 
 STREAMS={
     "agent":("AETHER_AGENT",["aether.agent.tasks","aether.agent.results","aether.agent.approvals"]),
+    "agent-dead":("AETHER_AGENT_DLQ",["aether.agent.dead"]),
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
     "cpu-dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
