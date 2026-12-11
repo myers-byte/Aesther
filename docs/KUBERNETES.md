@@ -65,7 +65,7 @@ alter firewall rules, create public Ingress, expose a LoadBalancer, mount
     kubectl -n aether-system get pods,services,pvc
     kubectl -n aether-system get networkpolicy
     kubectl -n aether-system logs deployment/control-center
-    kubectl -n aether-system get secret aether-control-tls -o jsonpath="{.data.ca.crt}" | base64 -d > aether-control-ca.crt
+    kubectl -n aether-system get secret aether-control-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > aether-control-ca.crt
     kubectl -n aether-system port-forward service/control-center 8787:8787
 
 The Control Center serves HTTPS using a per-deployment internal CA and
