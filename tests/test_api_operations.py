@@ -154,7 +154,11 @@ def test_kubevirt_dashboard_status_and_start_stop_are_authenticated(tmp_path, mo
     Handler.kubevirt = FakeKubeVirt()
     server, thread = run_server(tmp_path)
     try:
-        with urlopen(f"http://127.0.0.1:{server.server_port}/api/kubevirt") as response:
+        status_request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/kubevirt",
+            headers={"Authorization": "Bearer " + TOKEN},
+        )
+        with urlopen(status_request) as response:
             status = json.loads(response.read())
             assert status["vm_phase"] == "Running"
             assert status["ready"] is True
