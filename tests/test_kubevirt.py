@@ -66,7 +66,8 @@ def test_kubevirt_verify_script_reports_real_cluster_state():
     assert "kubectl -n aether-vms get vm,vmi,dv,pvc" in script
     assert "KubeVirt API adapter acceptance" in script
     assert "KubeVirtClient().status()" in script
-    assert "curl --cacert" in script
+    assert "--cacert \"$TMP/control-ca.crt\"" in script
+    assert "curl --silent --show-error --fail" in script
     assert "JetStreamBus()._connect()" in script
     assert "No KVM-schedulable nodes" in script
 
