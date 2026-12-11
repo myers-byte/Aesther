@@ -20,7 +20,35 @@ make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
 make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL"
 KERNEL_CONFIG="$BUILDROOT/output/build/linux-6.12.20/.config"
 IMAGE_DIR="$BUILDROOT/output/images"
-if [[ ! -s "$KERNEL_CONFIG" ]] || ! grep -q '^CONFIG_PREEMPT_RT=y$' "$KERNEL_CONFIG"; then
+if [[ ! -s "$KERNEL_CONFIG" ]] || ! grep -q '^CONFIG_EXPERT=yfor image in bzImage rootfs.ext4; do
+  if [[ ! -s "$IMAGE_DIR/$image" ]]; then
+    echo "Required AetherOS image artifact is missing: $IMAGE_DIR/$image" >&2
+    exit 5
+  fi
+done
+(
+  cd "$IMAGE_DIR"
+  sha256sum bzImage rootfs.ext4 > SHA256SUMS
+  sha256sum -c SHA256SUMS
+)
+echo "AetherOS Buildroot images verified in $IMAGE_DIR"
+ "$KERNEL_CONFIG"; then
+  echo "Built kernel config does not prove the EXPERT Kconfig dependency: $KERNEL_CONFIG" >&2
+  exit 4
+fi
+if ! grep -q '^CONFIG_PREEMPT_RT=yfor image in bzImage rootfs.ext4; do
+  if [[ ! -s "$IMAGE_DIR/$image" ]]; then
+    echo "Required AetherOS image artifact is missing: $IMAGE_DIR/$image" >&2
+    exit 5
+  fi
+done
+(
+  cd "$IMAGE_DIR"
+  sha256sum bzImage rootfs.ext4 > SHA256SUMS
+  sha256sum -c SHA256SUMS
+)
+echo "AetherOS Buildroot images verified in $IMAGE_DIR"
+ "$KERNEL_CONFIG"; then
   echo "Built kernel config does not prove CONFIG_PREEMPT_RT=y: $KERNEL_CONFIG" >&2
   exit 4
 fi
