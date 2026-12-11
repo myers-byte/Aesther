@@ -63,13 +63,13 @@ class JetStreamBus:
         current_subjects = set(config.subjects or [])
         if not set(subjects).issubset(current_subjects):
             updates["subjects"] = sorted(current_subjects.union(subjects))
-        if config.max_msgs <= 0 or config.max_msgs > 50000:
+        if config.max_msgs is None or config.max_msgs <= 0 or config.max_msgs > 50000:
             updates["max_msgs"] = 50000
-        if config.max_bytes <= 0 or config.max_bytes > 256 * 1024 * 1024:
+        if config.max_bytes is None or config.max_bytes <= 0 or config.max_bytes > 256 * 1024 * 1024:
             updates["max_bytes"] = 256 * 1024 * 1024
-        if config.max_age <= 0 or config.max_age > 7 * 24 * 3600:
+        if config.max_age is None or config.max_age <= 0 or config.max_age > 7 * 24 * 3600:
             updates["max_age"] = 7 * 24 * 3600
-        if config.max_msg_size <= 0 or config.max_msg_size > 128 * 1024:
+        if config.max_msg_size is None or config.max_msg_size <= 0 or config.max_msg_size > 128 * 1024:
             updates["max_msg_size"] = 128 * 1024
         if updates:
             try:
