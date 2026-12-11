@@ -208,3 +208,12 @@ def test_long_running_handler_sends_ack_heartbeats(monkeypatch):
     assert outcome == "completed"
     assert msg.progress_count >= 1
     assert msg.acked
+
+
+def test_delivery_ceiling_is_configurable_and_clamped(monkeypatch):
+    monkeypatch.setenv("AETHER_MAX_DELIVERIES", "7")
+    assert RUNTIME._max_deliveries() == 7
+    monkeypatch.setenv("AETHER_MAX_DELIVERIES", "99")
+    assert RUNTIME._max_deliveries() == 10
+    monkeypatch.setenv("AETHER_MAX_DELIVERIES", "invalid")
+    assert RUNTIME._max_deliveries() == 5
