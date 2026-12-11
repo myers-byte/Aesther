@@ -25,7 +25,7 @@ Modulation: 8-FSK, 3 bits per symbol. Bands: audible 850–2250 Hz; restored pre
 Symbol duration: 120 ms. Output amplitude is capped at 0.06. RX attempts to decode received acoustic symbols and validates the CRC.</pre></div>
 <script>
 'use strict';
-const $=id=>document.getElementById(id);let ctx=null,osc=null,gain=null,stream=null,source=null,analyser=null,rxFrame=0,rxOn=false,rxState='idle',rxStart=0,rxNext=0,rxSymbols=[],rxBits=[],rxBytes=[],decoded=0,txBusy=false,seq=0;
+const $=id=>document.getElementById(id);let ctx=null,osc=null,gain=null,stream=null,source=null,analyser=null,rxFrame=0,rxOn=false,rxState='idle',rxStart=0,rxNext=0,rxSymbols=[],rxBits=[],rxBytes=[],decoded=0,txBusy=false,seq=0,loopActive=false,loopTimer=0;
 const AUD={base:850,step:200,preamble:650},LEGACY_ULT={base:17000,step:500,preamble:16500},ULT={base:20500,step:180,preamble:20200};let autoTxTimer=0;
 const config=()=> $('band').value==='ultra'?ULT:$('band').value==='near'?LEGACY_ULT:AUD;
 function log(s){$('mesh-log').textContent=new Date().toLocaleTimeString()+' '+s+'\n'+$('mesh-log').textContent.split('\n').slice(0,24).join('\n')}
@@ -58,7 +58,7 @@ async function enableRx(){
  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=c.createMediaStreamSource(stream);analyser=c.createAnalyser();analyser.fftSize=4096;analyser.smoothingTimeConstant=0;source.connect(analyser);rxOn=true;rxState='search';rxSymbols=[];rxBits=[];rxBytes=[];$('mesh-status').textContent='RECEIVING';$('audio-detail').textContent='Microphone permission granted · live FFT receiver';log('RX active · '+c.sampleRate+' Hz · waiting for acoustic preamble');scan();
  }catch(e){$('mesh-status').textContent='RX UNAVAILABLE';$('audio-detail').textContent=e.name||e.message;log('RX failed: '+e.message)}
 }
-function stopRx(){rxOn=false;if(rxFrame)cancelAnimationFrame(rxFrame);rxFrame=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}source=null;analyser=null;rxState='idle';$('mesh-status').textContent=txBusy?'TRANSMITTING':'READY';$('audio-detail').textContent='Microphone stopped';log('RX stopped');}
+function stopRx(){rxOn=false;if(loopTimer)clearTimeout(loopTimer);loopTimer=0;loopActive=false;if(rxFrame)cancelAnimationFrame(rxFrame);rxFrame=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}source=null;analyser=null;rxState='idle';$('mesh-status').textContent=txBusy?'TRANSMITTING':'READY';$('audio-detail').textContent='Microphone stopped';log('RX stopped');}
 function bandEnergy(freq,data,rate){const binHz=rate/analyser.fftSize,center=Math.round(freq/binHz);let peak=-Infinity,index=center;for(let i=Math.max(0,center-3);i<=Math.min(data.length-1,center+3);i++)if(data[i]>peak){peak=data[i];index=i}return {db:peak,hz:index*binHz}}
 function detect(){
  const data=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(data);const b=config(),freqs=[b.preamble,...Array.from({length:8},(_,i)=>b.base+i*b.step)];
@@ -78,7 +78,7 @@ function scan(){
      while(rxBits.length>=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|rxBits.shift();rxBytes.push(v)}
      if(rxBytes.length>=2&&rxBytes[0]===0x53){
        const needed=2+rxBytes[1]+2;
-       if(rxBytes.length>=needed){const result=decodeSymbols(rxSymbols);if(result){decoded++;$('decoded').textContent=String(decoded);log((result.ok?'PASS':'CRC FAIL')+' · '+result.payload+' · CRC '+result.crc_received.toString(16));}else log('RX frame invalid');rxState='search';}
+       if(rxBytes.length>=needed){const result=decodeSymbols(rxSymbols);if(result){decoded++;$('decoded').textContent=String(decoded);log((result.ok?'PASS':'CRC FAIL')+' · '+result.payload+' · CRC '+result.crc_received.toString(16));if(loopActive&&result.ok){loopActive=false;if(loopTimer)clearTimeout(loopTimer);loopTimer=0;log('PHYSICAL LOOPBACK PASS · received packet and CRC verified')}}else log('RX frame invalid');rxState='search';}
      }
      rxNext+=120;
    }
@@ -89,7 +89,7 @@ function scan(){
 function drawSpectrum(){if(!analyser)return;const c=$('spectrum'),x=c.getContext('2d'),d=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(d);x.clearRect(0,0,c.width,c.height);x.strokeStyle='#42e5c3';x.beginPath();const min=$('band').value==='audible'?500:$('band').value==='near'?16000:19000,max=$('band').value==='audible'?2600:$('band').value==='near'?21500:23000,step=ctx.sampleRate/analyser.fftSize;let started=false;for(let f=min;f<=max;f+=step*4){const i=Math.round(f/step),v=d[i]||-120,y=c.height-(Math.max(-100,Math.min(0,v))+100)/100*c.height;if(!started){x.moveTo((f-min)/(max-min)*c.width,y);started=true}else x.lineTo((f-min)/(max-min)*c.width,y)}x.stroke();}
 function stopAutoTx(){if(autoTxTimer){clearInterval(autoTxTimer);autoTxTimer=0}$('auto-tx').textContent='Auto-TX 20 s'}
 $('auto-tx').onclick=()=>{if(autoTxTimer){stopAutoTx();log('Automatic beacon stopped')}else{autoTxTimer=setInterval(()=>transmit().catch(e=>log('Auto-TX failed: '+e.message)),20000);$('auto-tx').textContent='Stop Auto-TX';log('Automatic beacon armed · immediate frame then 20 s interval');transmit().catch(e=>log('Auto-TX failed: '+e.message))}};
-$('rx').onclick=enableRx;$('stop-rx').onclick=stopRx;$('tx').onclick=()=>transmit().catch(e=>log('TX failed: '+e.message));$('loop').onclick=()=>{if(!rxOn){log('Enable microphone RX first; physical loopback requires speaker-to-microphone acoustic path.');return}transmit().catch(e=>log('Loopback TX failed: '+e.message))};
+$('rx').onclick=enableRx;$('stop-rx').onclick=stopRx;$('tx').onclick=()=>transmit().catch(e=>log('TX failed: '+e.message));$('loop').onclick=async()=>{if(!rxOn){log('Enable microphone RX first; physical loopback requires speaker-to-microphone acoustic path.');return}if(loopActive)return;loopActive=true;log('Physical loopback started · waiting for received packet and valid CRC');loopTimer=setTimeout(()=>{if(loopActive){loopActive=false;log('PHYSICAL LOOPBACK FAIL · no valid frame decoded within 22 seconds')}} ,22000);try{await transmit()}catch(e){loopActive=false;if(loopTimer)clearTimeout(loopTimer);loopTimer=0;log('Loopback TX failed: '+e.message)}};
 $('band').onchange=()=>{log('Band changed to '+$('band').value+'; receiver resynchronizes on the next preamble.');rxState=rxOn?'search':'idle';};
 addEventListener('pagehide',()=>{stopRx();stopAutoTx()});
 </script></body></html>
