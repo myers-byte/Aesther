@@ -1,5 +1,4 @@
 from pathlib import Path
-import json
 
 from aether.kubevirt import KubeVirtClient, KubeVirtError
 
