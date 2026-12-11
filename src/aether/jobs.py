@@ -52,6 +52,11 @@ class JobStore:
             for name, sql_type in migrations.items():
                 if name not in columns:
                     connection.execute(f"ALTER TABLE jobs ADD COLUMN {name} {sql_type}")
+            # Jobs created by older versions have no lease timestamp. Treat
+            # those orphaned running rows as expired during the first upgrade.
+            connection.execute(
+                "UPDATE jobs SET lease_expires=0 WHERE status='running' AND lease_expires IS NULL"
+            )
             connection.execute("""CREATE TABLE IF NOT EXISTS audit_events(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL,
                 actor TEXT NOT NULL, event TEXT NOT NULL, subject TEXT NOT NULL,
