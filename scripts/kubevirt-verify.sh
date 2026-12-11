@@ -20,7 +20,7 @@ echo "== AETHER guest =="
 kubectl -n aether-vms get vm,vmi,dv,pvc -o wide
 echo "== Guest readiness =="
 kubectl -n aether-vms wait vmi/aetheros-desktop --for=condition=Ready --timeout=10s
-echo "== Control Center Kubernetes API adapter acceptance =="
+echo "== KubeVirt API adapter acceptance via Control Center =="
 kubectl -n aether-system rollout status deployment/control-center --timeout=30s
 STATUS_JSON="$(kubectl -n aether-system exec deployment/control-center -- python -c 'import json; from aether.kubevirt import KubeVirtClient; print(json.dumps(KubeVirtClient().status()))')"
 python3 - "$STATUS_JSON" <<'PY'
