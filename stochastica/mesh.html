@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050a11"><title>STOCHASTICA-Ω · Acoustic Mesh</title>
+<style>
+:root{color-scheme:dark;background:#050a11;color:#e2edf7;font:13px/1.5 ui-monospace,monospace;--p:#0b1420;--l:#1d3044;--t:#42e5c3;--m:#8aa0b8;--g:#4bd48b;--a:#f6c45b;--r:#ff647b}
+*{box-sizing:border-box}body{margin:0;padding:12px}h1,h2{color:var(--t)}h1{font-size:17px}h2{font-size:12px;margin:0 0 6px}.muted{color:var(--m)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.card{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:10px;margin:8px 0}.metric{font-size:20px;color:var(--t)}button,select,input{font:inherit;background:#0e2b29;border:1px solid #2d5365;color:var(--t);border-radius:7px;padding:9px 11px;margin:3px;min-height:38px}input{background:#07101a;width:min(100%,360px)}button:disabled{opacity:.4}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#020509;border:1px solid var(--l);border-radius:6px;padding:8px;max-height:220px;overflow:auto}.warn{border-left:3px solid var(--a);background:#1a1710;color:#ecd8a4;padding:9px;margin:8px 0}canvas{width:100%;height:120px;background:#020509;border:1px solid var(--l);border-radius:6px}
+</style></head><body>
+<h1>STOCHASTICA-Ω // ACOUSTIC MESH</h1>
+<p class="muted">Physical speaker → acoustic channel → microphone receiver · audible 8-FSK and near-ultrasonic 8-FSK</p>
+<div class="warn">Audio transmission is enabled only by an explicit user action. Microphone access requires browser permission. Near-ultrasonic performance depends on the speaker, microphone, codec, sample rate and environment; a browser cannot guarantee that a device emits or receives frequencies above 20 kHz. Use low output levels and do not use this as a safety or proximity system.</div>
+<div class="grid">
+ <div class="card"><div class="muted">Audio engine</div><div class="metric" id="mesh-status">Ready — audio is user-activated</div><div id="audio-detail" class="muted">No microphone permission requested.</div></div>
+ <div class="card"><div class="muted">Audio sample rate</div><div class="metric" id="sample-rate">—</div></div>
+ <div class="card"><div class="muted">Detected peak</div><div class="metric" id="peak">—</div></div>
+ <div class="card"><div class="muted">Decoded frames</div><div class="metric" id="decoded">0</div></div>
+</div>
+<div class="card"><h2>Acoustic link configuration</h2>
+<label>Band <select id="band"><option value="audible">AUDIBLE · 850–2250 Hz</option><option value="ultra">NEAR-ULTRASONIC · 20.5–21.76 kHz</option></select></label>
+<label>Callsign <input id="callsign" value="SENZYO" maxlength="12" autocomplete="off"></label>
+<div><button id="rx">Enable microphone RX</button><button id="stop-rx">Stop RX</button><button id="tx">Transmit acoustic frame</button><button id="loop">Physical loopback check</button></div>
+<pre id="mesh-log">Ready. Enable RX on the receiving device, then transmit from the sending device.</pre>
+</div>
+<div class="card"><h2>Live spectrum</h2><canvas id="spectrum" width="1000" height="180"></canvas><p class="muted">The receiver displays measured FFT energy from the microphone. It does not synthesize receive data or claim an RF link.</p></div>
+<div class="card"><h2>Protocol</h2><pre id="protocol">Frame: 0x53 magic · payload length · UTF-8 callsign/time · CRC-16/CCITT-FALSE
+Modulation: 8-FSK, 3 bits per symbol; 650 Hz preamble in audible mode and a band-local preamble in near-ultrasonic mode.
+Symbol duration: 120 ms. Output amplitude is capped at 0.06. RX attempts to decode received acoustic symbols and validates the CRC.</pre></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);let ctx=null,osc=null,gain=null,stream=null,source=null,analyser=null,rxFrame=0,rxOn=false,rxState='idle',rxStart=0,rxNext=0,rxSymbols=[],rxBits=[],rxBytes=[],decoded=0,txBusy=false,seq=0;
+const AUD={base:850,step:200,preamble:650},ULT={base:20500,step:180,preamble:20200};
+const config=()=> $('band').value==='ultra'?ULT:AUD;
+function log(s){$('mesh-log').textContent=new Date().toLocaleTimeString()+' '+s+'\n'+$('mesh-log').textContent.split('\n').slice(0,24).join('\n')}
+function crc16(bytes){let c=0xffff;for(const b of bytes){c^=b<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xffff}return c}
+function bitsFor(bytes){const bits=[];for(const b of bytes)for(let i=7;i>=0;i--)bits.push((b>>i)&1);while(bits.length%3)bits.push(0);const out=[];for(let i=0;i<bits.length;i+=3)out.push((bits[i]<<2)|(bits[i+1]<<1)|bits[i+2]);return out}
+function decodeSymbols(symbols){
+ const bits=[];for(const s of symbols){bits.push((s>>2)&1,(s>>1)&1,s&1)}
+ const bytes=[];for(let i=0;i+7<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];bytes.push(b)}
+ if(bytes.length<2||bytes[0]!==0x53)return null;
+ const total=2+bytes[1]+2;if(bytes.length<total)return null;
+ const frame=bytes.slice(0,total),payload=frame.slice(2,-2),got=(frame[total-2]<<8)|frame[total-1],want=crc16(frame.slice(0,-2));
+ return {ok:got===want,payload:new TextDecoder().decode(new Uint8Array(payload)),crc_expected:want,crc_received:got};
+}
+async function audioContext(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});$('sample-rate').textContent=ctx.sampleRate+' Hz';}if(ctx.state!=='running')await ctx.resume();return ctx}
+async function transmit(){
+ if(txBusy)return;const c=await audioContext(),band=config();if($('band').value==='ultra'&&c.sampleRate<44100){log('ULTRASONIC TX BLOCKED: audio sample rate '+c.sampleRate+' Hz is below 44.1 kHz.');return}
+ const payload=new TextEncoder().encode($('callsign').value.slice(0,12)+'|'+new Date().toISOString()+'|'+(++seq));
+ const body=[0x53,payload.length,...payload],crc=crc16(body),frame=[...body,(crc>>8)&255,crc&255],symbols=bitsFor(frame);
+ const o=c.createOscillator(),g=c.createGain();o.type='sine';g.gain.setValueAtTime(0,c.currentTime);o.connect(g);g.connect(c.destination);
+ const start=c.currentTime+.05,amp=$('band').value==='ultra'?.035:.06,symbolSeconds=.12;
+ o.frequency.setValueAtTime(band.preamble,start);g.gain.setValueAtTime(amp,start);g.gain.setValueAtTime(0,start+.5);
+ g.gain.setValueAtTime(0,start+.5);g.gain.setValueAtTime(amp,start+.62);
+ symbols.forEach((sym,i)=>o.frequency.setValueAtTime(band.base+sym*band.step,start+.62+i*symbolSeconds));
+ g.gain.setValueAtTime(0,start+.62+symbols.length*symbolSeconds);
+ o.start(start);o.stop(start+.63+symbols.length*symbolSeconds);txBusy=true;$('mesh-status').textContent='TRANSMITTING';log('TX frame '+seq+' · '+symbols.length+' 8-FSK symbols · '+($('band').value==='ultra'?'near-ultrasonic':'audible')+' band');
+ await new Promise(resolve=>o.onended=resolve);o.disconnect();g.disconnect();txBusy=false;$('mesh-status').textContent=rxOn?'RECEIVING':'READY';log('TX complete · '+frame.length+' bytes · CRC16 '+crc.toString(16).padStart(4,'0'));
+}
+async function enableRx(){
+ if(rxOn)return;try{const c=await audioContext();if(!navigator.mediaDevices?.getUserMedia)throw Error('getUserMedia unavailable; use HTTPS or localhost');
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});source=c.createMediaStreamSource(stream);analyser=c.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=0;source.connect(analyser);rxOn=true;rxState='search';rxSymbols=[];rxBits=[];rxBytes=[];$('mesh-status').textContent='RECEIVING';$('audio-detail').textContent='Microphone permission granted · live FFT receiver';log('RX active · '+c.sampleRate+' Hz · waiting for acoustic preamble');scan();
+ }catch(e){$('mesh-status').textContent='RX UNAVAILABLE';$('audio-detail').textContent=e.name||e.message;log('RX failed: '+e.message)}
+}
+function stopRx(){rxOn=false;if(rxFrame)cancelAnimationFrame(rxFrame);rxFrame=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}source=null;analyser=null;rxState='idle';$('mesh-status').textContent=txBusy?'TRANSMITTING':'READY';$('audio-detail').textContent='Microphone stopped';log('RX stopped');}
+function bandEnergy(freq,data,rate){const binHz=rate/analyser.fftSize,center=Math.round(freq/binHz);let peak=-Infinity,index=center;for(let i=Math.max(0,center-3);i<=Math.min(data.length-1,center+3);i++)if(data[i]>peak){peak=data[i];index=i}return {db:peak,hz:index*binHz}}
+function detect(){
+ const data=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(data);const b=config(),freqs=[b.preamble,...Array.from({length:8},(_,i)=>b.base+i*b.step)];
+ let best={db:-Infinity,hz:0,index:-1};for(let i=0;i<freqs.length;i++){const e=bandEnergy(freqs[i],data,ctx.sampleRate);if(e.db>best.db)best={...e,index:i}}
+ return best;
+}
+function scan(){
+ if(!rxOn||!analyser)return;const d=detect();$('peak').textContent=d.hz?d.hz.toFixed(0)+' Hz · '+d.db.toFixed(0)+' dB':'—';drawSpectrum();
+ const now=performance.now(),b=config();
+ if(rxState==='search'&&d.index===0&&d.db>-68){rxState='preamble';rxStart=now;rxSymbols=[];rxBytes=[];rxBits=[];rxNext=now+530;log('Preamble detected · synchronizing symbol clock')}
+ else if(rxState==='preamble'&&now-rxStart>900){rxState='search'}
+ else if(rxState==='data'&&now>=rxNext){
+   const symbol=d.index>0?d.index-1:-1;
+   if(symbol<0||d.db<-72){rxSymbols=[];rxBytes=[];rxBits=[];rxState='search';log('RX frame lost · low signal or timing slip')}
+   else{
+     rxSymbols.push(symbol);rxBits.push((symbol>>2)&1,(symbol>>1)&1,symbol&1);
+     while(rxBits.length>=8){let v=0;for(let j=0;j<8;j++)v=(v<<1)|rxBits.shift();rxBytes.push(v)}
+     if(rxBytes.length>=2&&rxBytes[0]===0x53){
+       const needed=2+rxBytes[1]+2;
+       if(rxBytes.length>=needed){const result=decodeSymbols(rxSymbols);if(result){decoded++;$('decoded').textContent=String(decoded);log((result.ok?'PASS':'CRC FAIL')+' · '+result.payload+' · CRC '+result.crc_received.toString(16));}else log('RX frame invalid');rxState='search';}
+     }
+     rxNext+=120;
+   }
+ }
+ if(rxState==='preamble'&&now-rxStart>=150)rxState='data';
+ rxFrame=requestAnimationFrame(scan);
+}
+function drawSpectrum(){if(!analyser)return;const c=$('spectrum'),x=c.getContext('2d'),d=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(d);x.clearRect(0,0,c.width,c.height);x.strokeStyle='#42e5c3';x.beginPath();const b=config(),min=$('band').value==='ultra'?19000:500,max=$('band').value==='ultra'?23000:2600,step=ctx.sampleRate/analyser.fftSize;let started=false;for(let f=min;f<=max;f+=step*4){const i=Math.round(f/step),v=d[i]||-120,y=c.height-(Math.max(-100,Math.min(0,v))+100)/100*c.height;if(!started){x.moveTo((f-min)/(max-min)*c.width,y);started=true}else x.lineTo((f-min)/(max-min)*c.width,y)}x.stroke();}
+$('rx').onclick=enableRx;$('stop-rx').onclick=stopRx;$('tx').onclick=()=>transmit().catch(e=>log('TX failed: '+e.message));$('loop').onclick=()=>{if(!rxOn){log('Enable microphone RX first; physical loopback requires speaker-to-microphone acoustic path.');return}transmit().catch(e=>log('Loopback TX failed: '+e.message))};
+$('band').onchange=()=>{log('Band changed to '+$('band').value+'; receiver resynchronizes on the next preamble.');rxState=rxOn?'search':'idle';};
+addEventListener('pagehide',stopRx);
+</script></body></html>
