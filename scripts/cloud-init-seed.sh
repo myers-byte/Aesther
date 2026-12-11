@@ -13,7 +13,8 @@ done
 [[ -f "$USER_DATA" && -s "$USER_DATA" ]] || { echo "Required non-empty user-data file is missing" >&2; exit 2; }
 user_bytes="$(wc -c < "$USER_DATA")"
 (( user_bytes <= 262144 )) || { echo "user-data exceeds 256 KiB" >&2; exit 2; }
-if [[ -f "$NETWORK_CONFIG" ]]; then
+if [[ -e "$NETWORK_CONFIG" ]]; then
+  [[ -f "$NETWORK_CONFIG" ]] || { echo "network-config must be a regular file" >&2; exit 2; }
   network_bytes="$(wc -c < "$NETWORK_CONFIG")"
   (( network_bytes <= 65536 )) || { echo "network-config exceeds 64 KiB" >&2; exit 2; }
 fi
@@ -28,7 +29,11 @@ OUTPUT_PARENT="$(dirname "$OUTPUT")"
 mkdir -p "$OUTPUT_PARENT"
 OUTPUT_PARENT="$(realpath -e -- "$OUTPUT_PARENT")"
 OUTPUT="$OUTPUT_PARENT/$(basename "$OUTPUT")"
+case "$OUTPUT" in
+  "$SOURCE_DIR"/*) echo "Output ISO must be outside the cloud-init input directory" >&2; exit 2 ;;
+esac
 [[ ! -L "$OUTPUT" ]] || { echo "Refusing to replace symlink output: $OUTPUT" >&2; exit 2; }
+[[ ! -d "$OUTPUT" ]] || { echo "Output ISO path must not be a directory" >&2; exit 2; }
 TEMP_DIR="$(mktemp -d "$OUTPUT_PARENT/.aether-cloud-init.XXXXXX")"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 if [[ -f "$META_DATA" ]]; then

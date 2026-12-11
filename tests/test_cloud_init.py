@@ -106,3 +106,27 @@ def test_run_vm_attaches_read_only_cloud_init_seed_when_configured(tmp_path):
     cloud_drive = next(item for item in drives if "format=raw" in item)
     assert str(seed) in cloud_drive
     assert "readonly=on" in cloud_drive
+
+def test_cloud_init_rejects_output_inside_input_directory(tmp_path):
+    source = tmp_path / "seed"
+    source.mkdir()
+    (source / "user-data").write_text("#cloud-config\\n", encoding="utf-8")
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(source / "seed.iso")],
+        text=True, capture_output=True,
+    )
+    assert result.returncode == 2
+    assert "outside" in result.stderr
+
+
+def test_cloud_init_rejects_non_file_network_config(tmp_path):
+    source = tmp_path / "seed"
+    source.mkdir()
+    (source / "user-data").write_text("#cloud-config\\n", encoding="utf-8")
+    (source / "network-config").mkdir()
+    result = subprocess.run(
+        ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(tmp_path / "seed.iso")],
+        text=True, capture_output=True,
+    )
+    assert result.returncode == 2
+    assert "regular file" in result.stderr
