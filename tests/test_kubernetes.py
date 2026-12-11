@@ -1,0 +1,53 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def test_kustomize_includes_all_core_planes():
+    content = read("k8s/base/kustomization.yaml")
+    for resource in ("namespace.yaml", "control-center.yaml", "nats.yaml", "workers.yaml", "network-policy.yaml"):
+        assert f"  - {resource}" in content
+
+
+def test_control_center_is_internal_and_secret_backed():
+    content = read("k8s/base/control-center.yaml")
+    assert "type: ClusterIP" in content
+    assert "secretKeyRef:" in content
+    assert "name: aether-operator" in content
+    assert "readOnlyRootFilesystem: true" in content
+    assert "automountServiceAccountToken: false" in content
+    assert "claimName: aether-state" in content
+
+
+def test_nats_jetstream_has_persistent_state():
+    content = read("k8s/base/nats.yaml")
+    assert '"--jetstream"' in content
+    assert "volumeClaimTemplates:" in content
+    assert "storage: 8Gi" in content
+    assert "clusterIP: None" in content
+
+
+def test_workers_use_internal_nats_and_non_root_security():
+    content = read("k8s/base/workers.yaml")
+    assert content.count("nats.aether-system.svc.cluster.local:4222") == 2
+    assert content.count("runAsNonRoot: true") == 2
+    assert content.count("automountServiceAccountToken: false") == 2
+
+
+def test_deploy_script_refuses_implicit_or_unsafe_setup():
+    content = read("scripts/k8s-deploy.sh")
+    assert '[[ -n "${AETHER_OPERATOR_TOKEN:-}" ]]' in content
+    assert "sudo k3s ctr images import" in content
+    assert 'apply -k k8s/base' in content
+    assert "LoadBalancer" not in content
+
+
+def test_docs_distinguish_runtime_from_image_builder():
+    content = read("docs/KUBERNETES.md")
+    assert "Docker is only the convenient local image builder" in content
+    assert "managed cloud" in content
+    assert "not an HA claim" in content
