@@ -84,9 +84,9 @@ class JobRunner:
             return False
         try:
             handler = self.meta_observe if job["kind"] == "meta_observe" else self.HANDLERS[job["kind"]]
-            self.store.complete(job["id"], handler())
+            self.store.complete(job["id"], job["lease_token"], handler())
         except Exception as error:
-            self.store.fail(job["id"], f"{type(error).__name__}: {error}")
+            self.store.fail(job["id"], job["lease_token"], f"{type(error).__name__}: {error}")
         return True
 
     def _worker_loop(self):
