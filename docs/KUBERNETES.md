@@ -40,7 +40,9 @@ is documented separately in KUBEVIRT.md.
 3. kubectl, OpenSSL, and either Buildah or Docker for image builds, plus sudo
    permission for k3s ctr image import.
 4. A default StorageClass; K3s local-path is suitable for one node.
-5. A unique token, generated with:
+5. Copy the root-only K3s kubeconfig into the operator account's protected
+   ~/.kube/config as shown in Deploy; this is a cluster-admin credential.
+6. A unique operator token, generated with:
    python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 
 K3s/containerd runs the pods. Buildah or Docker is only a local image builder;
@@ -51,6 +53,10 @@ single-node script does not claim to distribute images across a cluster.
 ## Deploy
 
     sudo make k3s-bootstrap
+    sudo install -d -m 0700 "$HOME/.kube"
+    sudo cp /etc/rancher/k3s/k3s.yaml "$HOME/.kube/config"
+    sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
+    chmod 0600 "$HOME/.kube/config"
     export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
     sudo -E bash scripts/k8s-deploy.sh
 
