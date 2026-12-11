@@ -26,7 +26,7 @@ is documented separately in KUBEVIRT.md.
 - NetworkPolicy restricts ingress to pods inside the AETHER namespace.
 - Pods use non-root UIDs, RuntimeDefault seccomp, no service-account token,
   dropped Linux capabilities, read-only root filesystems and resource limits.
-- Operator and NATS credentials are generated at deployment and stored in Kubernetes Secrets; no credentials are committed. NATS uses authenticated client connections. The deploy script rotates its secret and restarts the NATS StatefulSet before restarting clients.
+- Operator and NATS credentials are generated at deployment and stored in Kubernetes Secrets; no credentials are committed. NATS uses authenticated client connections over TLS with a per-deployment CA; all Control Center and worker clients verify the NATS server certificate. The same CA signs the internal Control Center HTTPS certificate. The deploy script rotates its secret and restarts the NATS StatefulSet before restarting clients.
 
 ## Prerequisites
 
