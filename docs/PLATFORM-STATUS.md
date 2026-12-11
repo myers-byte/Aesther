@@ -9,6 +9,7 @@ This file reports repository evidence, not a declaration that every technology i
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
 - SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
 - QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
+- Optional NoCloud seed ISO generation with bounded inputs and read-only attachment in CLI and API VM launch paths.
 - Direct Buildroot AetherOS boot with kernel/rootfs and writable qcow2 overlay.
 - KVM when /dev/kvm is accessible; TCG fallback otherwise.
 - Offline QCOW2 backup script with disk-open checks, integrity hashes and pre-restore backup.
@@ -25,6 +26,7 @@ This file reports repository evidence, not a declaration that every technology i
 
 - VM lifecycle now uses QMP for pause/resume/powerdown/quit with verified process identity and signal fallback; guest recovery/restart supervision remains incomplete.
 - A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
+- Cloud-init provisioning requires cloud-localds and a guest image with the NoCloud datasource; the seed configures an existing guest and does not install an operating system.
 - Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
 - Debian desktop ISO build and boot test are separate from Buildroot AetherOS.
 - KVM acceleration requires a compatible host and successful KVM runner evidence.

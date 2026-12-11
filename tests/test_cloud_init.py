@@ -103,6 +103,6 @@ def test_run_vm_attaches_read_only_cloud_init_seed_when_configured(tmp_path):
     subprocess.run(["bash", str(ROOT / "scripts/run-vm.sh")], env=env, check=True)
     args = (tmp_path / "qemu-args.txt").read_text(encoding="utf-8").splitlines()
     drives = [args[i + 1] for i, item in enumerate(args[:-1]) if item == "-drive"]
-    cloud_drive = next(item for item in drives if "media=cdrom" in item)
+    cloud_drive = next(item for item in drives if "format=raw" in item)
     assert str(seed) in cloud_drive
     assert "readonly=on" in cloud_drive

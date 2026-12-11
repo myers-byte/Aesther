@@ -183,6 +183,29 @@ class VMManager:
         self._write(record)
         return record
 
+    def _cloud_init_args(self):
+        source = os.environ.get("AETHER_CLOUD_INIT_DIR")
+        if not source:
+            return []
+        source_path = Path(source).resolve()
+        if not source_path.is_dir():
+            raise VMError("AETHER_CLOUD_INIT_DIR must name an existing directory")
+        output = Path(os.environ.get("AETHER_CLOUD_INIT_OUTPUT", ROOT / "build/cloud-init/seed.iso")).resolve()
+        script = ROOT / "scripts" / "cloud-init-seed.sh"
+        if not script.is_file():
+            raise VMError("Cloud-init seed builder is missing")
+        try:
+            subprocess.run(
+                ["bash", str(script), str(source_path), str(output)],
+                check=True, capture_output=True, text=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            detail = getattr(error, "stderr", None) or str(error)
+            raise VMError("Cloud-init seed build failed: " + str(detail)[-1000:])
+        if not output.is_file() or output.stat().st_size == 0:
+            raise VMError("Cloud-init seed image was not created")
+        return ["-drive", "file={0},format=raw,if=virtio,readonly=on".format(output)]
+
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
@@ -191,6 +214,7 @@ class VMManager:
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
              "-nic","user,model=virtio-net-pci","-display","none",
              "-serial","stdio","-monitor","none","-no-reboot"]
+        cmd.extend(self._cloud_init_args())
         return self._launch(cmd,selected,memory_mib,cpus,self.disk,"disk")
 
     def start_aetheros(self,memory_mib=2048,cpus=2,accelerator="auto"):
@@ -211,6 +235,7 @@ class VMManager:
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
              "-nic","user,model=virtio-net-pci","-display","none",
              "-serial","stdio","-monitor","none","-no-reboot"]
+        cmd.extend(self._cloud_init_args())
         return self._launch(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
                             {"kernel":str(kernel),"rootfs":str(rootfs)})
 
