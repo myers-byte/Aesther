@@ -197,3 +197,14 @@ def test_mesh_audio_worklet_is_a_separate_valid_runtime_asset():
     assert "this.B = 512" in source
     result = subprocess.run(["node", "--check", str(worklet)], text=True, capture_output=True, check=False)
     assert result.returncode == 0, result.stderr
+
+
+def test_harvester_computes_live_window_diagnostics_without_crediting_entropy():
+    source = (ROOT / "stochastica" / "harvester.html").read_text()
+    for metric in ("mcv_hmin_bits", "collision_h2_bits", "tuple2_hmin_bits_per_symbol",
+                   "markov_conditional_hmin_bits", "longest_repeat_run", "CompressionStream"):
+        assert metric in source
+    assert "async function estimateWindow" in source
+    assert "not SP 800-90B validated" in source
+    assert "NOT IMPLEMENTED / 0 CREDIT" in source
+    assert "entropy_credit_bits:0" in source
