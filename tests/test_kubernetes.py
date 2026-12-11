@@ -20,6 +20,9 @@ def test_control_center_is_internal_and_secret_backed():
     assert "type: ClusterIP" in content
     assert "secretKeyRef:" in content
     assert "name: aether-operator" in content
+    assert "name: aether-nats" in content
+    assert "NATS_AUTH_TOKEN" in content
+    assert "nats://aether:$(NATS_AUTH_TOKEN)@" in content
     assert "readOnlyRootFilesystem: true" in content
     assert "automountServiceAccountToken: false" in content
     assert "claimName: aether-state" in content
@@ -51,6 +54,8 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "buildah push" in content
     assert "docker build" in content
     assert "k3s ctr images import" in content
+    assert "aether-nats" in content
+    assert "NATS_AUTH_TOKEN" in content
     assert 'apply -k k8s/base' in content
     assert "kubectl" in content
     assert "apply -k k8s/base" in content
@@ -92,3 +97,13 @@ def test_k3s_bootstrap_is_pinned_and_refuses_existing_cluster_overwrite():
     assert "refusing to alter an existing cluster" in script
     assert "systemctl enable --now k3s" in script
     assert "ln -s /usr/local/bin/k3s /usr/local/bin/kubectl" in script
+
+
+def test_nats_jetstream_requires_generated_authentication_secret():
+    nats = read("k8s/base/nats.yaml")
+    workers = read("k8s/base/workers.yaml")
+    control = read("k8s/base/control-center.yaml")
+    assert "--user=aether" in nats and "--pass=$(NATS_AUTH_TOKEN)" in nats
+    assert nats.count("name: aether-nats") == 1
+    assert workers.count("name: aether-nats") == 2
+    assert "nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
