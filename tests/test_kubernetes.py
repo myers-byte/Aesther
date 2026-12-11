@@ -43,6 +43,9 @@ def test_workers_use_internal_nats_and_non_root_security():
 def test_deploy_script_refuses_implicit_or_unsafe_setup():
     content = read("scripts/k8s-deploy.sh")
     assert '[[ -n "${AETHER_OPERATOR_TOKEN:-}" ]]' in content
+    assert "--from-file=token=" in content
+    assert "--from-literal=token=" not in content
+    assert "at least 32 characters" in content
     assert "sudo k3s ctr images import" in content
     assert 'apply -k k8s/base' in content
     assert "kubectl" in content
