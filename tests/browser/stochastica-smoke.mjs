@@ -29,7 +29,7 @@ try {
  const harvester=page.frameLocator('iframe[title="HARVESTER safe diagnostics"]');
  await harvester.locator('#credited').filter({hasText:'0 bits'}).waitFor({timeout:10000});
  const sourceRows=await harvester.locator('#sources tr').count();
- if(sourceRows!==7)throw new Error('expected seven live harvester channels, found '+sourceRows);
+ if(sourceRows!==12)throw new Error('expected twelve live harvester channels, found '+sourceRows);
  await harvester.locator('#camera').waitFor({timeout:10000});
  await harvester.locator('#magnetometer').waitFor({timeout:10000});
  await harvester.locator('#audit').click();
