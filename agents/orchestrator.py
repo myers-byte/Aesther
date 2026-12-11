@@ -62,7 +62,7 @@ def dispatch(task, policy):
 
 def handle_agent_task(task, policy):
     result = dispatch(task, policy)
-    if result.get("status") in {"invalid", "denied"}:
+    if not result.get("ok", False) and result.get("status") != "awaiting_human_approval":
         raise ValueError(result.get("error", "agent task rejected"))
     return result
 
