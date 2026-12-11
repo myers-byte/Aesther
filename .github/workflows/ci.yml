@@ -43,6 +43,7 @@ jobs:
               Path("stochastica/secure-rng.html"),
               Path("stochastica/legacy/stochastica-v7-safe.html"),
               Path("stochastica/legacy/stochastica-omega-v7-safe.html"),
+              Path("stochastica/legacy/stochastica-omega-v8.1-unified.html"),
           ]
           out = Path("/tmp/stochastica-js")
           out.mkdir(exist_ok=True)
