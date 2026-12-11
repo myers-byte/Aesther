@@ -40,6 +40,11 @@ etcd, secrets encryption and a root-only kubeconfig. It refuses to overwrite
 an existing K3s installation. Run the following on the x86_64 KVM host:
 
     sudo make k3s-bootstrap
+    sudo install -d -m 0700 "$HOME/.kube"
+    sudo cp /etc/rancher/k3s/k3s.yaml "$HOME/.kube/config"
+    sudo chown "$(id -u):$(id -g)" "$HOME/.kube/config"
+    chmod 0600 "$HOME/.kube/config"
+    export KUBECONFIG="$HOME/.kube/config"
     export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
     sudo -E bash scripts/k8s-deploy.sh
     sudo -E bash scripts/kubevirt-install.sh
@@ -69,13 +74,14 @@ Build the existing Debian/XFCE desktop ISO:
 The live image is configured with Debian Live persistence. The provisioning
 script creates an ext4 filesystem labeled persistence with /persistence.conf
 set to / union, then uploads both the verified ISO and persistence image
-through CDI's upload proxy using a local-only kubectl port-forward. The
-script verifies TLS by default against the host trust store and uses the
-localhost DNS name so a trusted localhost-SAN certificate can be installed.
-For an isolated one-user bootstrap only, AETHER_CDI_INSECURE=1 opts into
-virtctl's certificate bypass; do not use that mode for enterprise production.
-For production, install an operator-managed certificate in the cdi-uploadproxy
-TLS Secret with localhost SAN and trust its issuing CA on the provisioning host.
+through CDI's upload proxy using a localhost-only Kubernetes API port-forward.
+It retrieves the CDI-managed cdi-uploadproxy-server-cert, adds it to a
+temporary Go trust bundle via SSL_CERT_FILE, and maps the certificate's
+cdi-uploadproxy DNS SAN to 127.0.0.1 in /etc/hosts for the duration of the
+upload. The alias is removed on normal exit; no public upload endpoint is
+created. Set AETHER_SYSTEM_CA_BUNDLE for a nonstandard host trust bundle.
+AETHER_CDI_INSECURE=1 is a diagnostic fallback only; it disables certificate
+verification and is not suitable for production.
 
 Install the checksum-verified virtctl v1.10.0 binary:
 
