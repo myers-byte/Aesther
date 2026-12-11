@@ -20,11 +20,12 @@ def test_cpu_worker_round_trip_through_jetstream():
         while time.monotonic()<deadline:
             try:
                 status=bus.status()
-                if status["available"]: break
+                cpu_dlq = status.get("streams", {}).get("cpu_deadletter", {})
+                if status["available"] and cpu_dlq.get("exists"): break
             except Exception:
                 time.sleep(.25)
         else:
-            pytest.fail("NATS JetStream did not become available")
+            pytest.fail("CPU worker did not create its durable and dead-letter streams")
         text="AETHER JetStream integration proof"
         published=bus.publish_cpu("sha256",{"text":text})
         deadline=time.monotonic()+25
