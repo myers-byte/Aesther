@@ -41,6 +41,8 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "existing ISO DataVolume differs" in script
     assert "Reusing existing persistence DataVolume" in script
     assert "VMI_PHASE" in script
+    assert "AETHER_K8S_ACCESS_MODE" in script
+    assert "--access-mode=ReadWriteOnce" not in script
 
 
 def test_kubevirt_manifests_parse():
