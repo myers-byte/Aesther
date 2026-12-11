@@ -25,3 +25,39 @@ def test_unknown_tool_denied():
     result = AGENT.dispatch({"id": "t3", "tool": "shell", "args": {"cmd": "id"}},
                             {"allowed_tools": [], "privileged_tools": []})
     assert result["status"] == "denied"
+
+
+def test_agent_worker_rejects_invalid_and_denied_tasks_for_dead_letter():
+    policy = {"allowed_tools": [], "privileged_tools": []}
+    try:
+        AGENT.handle_agent_task({"id": "t4", "tool": "shell", "args": {}}, policy)
+    except ValueError as error:
+        assert "not allowlisted" in str(error)
+    else:
+        raise AssertionError("denied agent task did not enter terminal failure path")
+
+
+def test_agent_worker_preserves_human_approval_state():
+    policy = {"allowed_tools": [], "privileged_tools": ["host_tune"]}
+    result = AGENT.handle_agent_task({"id": "t5", "tool": "host_tune", "args": {}}, policy)
+    assert result["status"] == "awaiting_human_approval"
+    assert result["execution"] == "not_executed"
+
+
+def test_agent_worker_rejects_non_object_task():
+    try:
+        AGENT.handle_agent_task(None, {"allowed_tools": [], "privileged_tools": []})
+    except ValueError as error:
+        assert "task must be an object" in str(error)
+    else:
+        raise AssertionError("non-object agent task was accepted")
+
+
+def test_agent_worker_enforces_message_size_limit():
+    task = {"id": "t6", "tool": "sha256_text", "args": {"text": "x" * AGENT.MAX_MESSAGE}}
+    try:
+        AGENT.handle_agent_task(task, {"allowed_tools": ["sha256_text"], "privileged_tools": []})
+    except ValueError as error:
+        assert "16 KiB" in str(error)
+    else:
+        raise AssertionError("oversized agent task was accepted")

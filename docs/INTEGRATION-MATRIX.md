@@ -20,9 +20,9 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 
 - `make compose-up`: local control center, loopback port 8787.
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
-- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools.
-- `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; retry/dead-letter remain outstanding.
-- `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection and CPU fallback; the base image includes CPU inference only.
+- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools, explicit acknowledgements, bounded retries and persisted dead letters.
+- `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks. Agent/CPU/GPU JetStream consumers use explicit acknowledgements, bounded exponential retries, heartbeat renewal for long-running tasks and persisted dead-letter streams; SQLite operator jobs separately use expiring leases, stale-worker fencing and bounded retries.
+- `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection, CPU fallback, heartbeat renewal, bounded retries and persisted dead letters; the base image includes CPU inference only.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
 - `make meta-once`: one evidence-first meta-agent cycle; `make meta` runs the observer continuously.
 - `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
@@ -43,3 +43,9 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 ## Current engineering boundary
 
 The architecture and optional technology registries are planning metadata. A package name, plane, UI card or workflow definition is not proof that a daemon is installed, configured, started or healthy. Use the evidence returned by `/api/coverage` and the corresponding CI artifacts to determine status.
+
+
+Compose worker profiles use Docker cgroup-backed CPU, memory and PID ceilings and wait for NATS health before connecting. Override the limits with the `AETHER_*_CPU_LIMIT` and `AETHER_*_MEMORY_LIMIT` variables in `.env`; `AETHER_MAX_DELIVERIES` is clamped to 1–10 (default 5). These are quota/ceiling controls, not CPU affinity or NUMA pinning.
+
+
+JetStream worker delivery is at-least-once, not exactly-once. Results and dead-letter records are persisted before source acknowledgement; downstream consumers must deduplicate by task ID where duplicate effects matter. Dead-letter streams are bounded by message count, total bytes and age.

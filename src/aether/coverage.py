@@ -26,11 +26,11 @@ FEATURES = [
     ("AI CPU inference", "partial", "Optional Ollama CPU service is wired to authenticated local prompt/status API and dashboard; model pull and inference benchmarks remain operator tasks."),
     ("CUDA/ROCm/Vulkan inference", "not_implemented", "Registry references only; backend services absent."),
     ("Verified AI model registry and signing", "partial", "Local-only manifest verifies SHA-256, allowed formats and path containment; cryptographic signatures, remote provenance and model-serving workflow are not implemented."),
-    ("Agent orchestrator", "partial", "NATS JetStream orchestrator runs in a restricted non-root container with a default-deny read-only tool policy; no LLM planner, MCP server, WASM tool sandbox or privileged executor."),
+    ("Agent orchestrator", "partial", "NATS JetStream orchestrator runs in a restricted non-root container with a default-deny read-only tool policy, explicit acknowledgements, bounded retries, a persisted dead-letter stream and a separate human-approval event; no LLM planner, MCP server, WASM tool sandbox or privileged executor."),
     ("Sandboxed tools/WASM", "not_implemented", "Wasmtime and gVisor are catalogued only."),
-    ("CPU worker queue", "partial", "Bounded NATS JetStream worker executes SHA-256 and integer-sum tasks in a non-root read-only container; cgroup pinning, retry and dead-letter policy remain outstanding."),
-    ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference and CPU fallback; optional NVIDIA CUDA/cuDNN image and Docker device reservation are included, but real CUDA execution remains hardware-gated."),
-    ("NATS JetStream", "partial", "Authenticated API publishes bounded agent/CPU/GPU tasks and reads recent persisted results; retry/dead-letter and authenticated multi-tenant policy remain outstanding."),
+    ("CPU worker queue", "partial", "Bounded NATS JetStream worker executes SHA-256 and integer-sum tasks in a non-root read-only container with explicit acknowledgements, bounded exponential retries and a persisted dead-letter stream; cgroup pinning remains outstanding."),
+    ("GPU worker queue", "partial", "NATS JetStream ONNX Runtime worker supports provider discovery, bounded inference, CPU fallback, explicit acknowledgements, bounded exponential retries and a persisted dead-letter stream; optional NVIDIA CUDA/cuDNN image and Docker device reservation are included, but real CUDA execution remains hardware-gated."),
+    ("NATS JetStream", "partial", "Authenticated API publishes bounded agent/CPU/GPU tasks and exposes recent results plus persisted dead letters; all three worker classes use explicit acknowledgements, bounded retries and dead-letter handling. Authenticated multi-tenant policy remains outstanding."),
     ("Gaming mode", "partial", "Host preflight plus QEMU gaming-VM launcher with explicit VFIO/IOMMU checks; guest OS, Proton session and hardware passthrough still require deployment validation."),
     ("Microsoft 365 launchers", "partial", "Dashboard links to web applications; no installed PWAs or account integration."),
     ("Browser integration", "partial", "Firefox package in desktop profile; no browser profile manager or isolation service."),
@@ -51,7 +51,7 @@ FEATURES = [
     ("OSTree/RAUC updates", "partial", "Explicit status, OSTree stage and RAUC inspect/install commands exist; bootloader integration, slot rollback and target acceptance remain required."),
     ("GitHub CI tests", "implemented", "Repository test suite, shell validation, Compose validation and container builds are enforced by GitHub Actions; each release candidate must pass on its exact commit."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
-    ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
+    ("Worker resource isolation enforcement", "partial", "Docker Compose applies CPU quota, memory and PID cgroup limits to NATS, agent, CPU and GPU services; host-side cgroup_run profiles remain opt-in and CPU affinity/NUMA placement are not implemented."),
 ]
 
 

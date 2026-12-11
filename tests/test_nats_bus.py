@@ -1,6 +1,6 @@
 import asyncio
 import pytest
-from aether.nats_bus import BusError,JetStreamBus
+from aether.nats_bus import BusError,JetStreamBus,STREAMS
 
 def test_agent_bus_is_read_only_allowlisted():
     bus=JetStreamBus("nats://localhost:4222")
@@ -29,3 +29,9 @@ def test_results_limit_is_bounded():
     bus=JetStreamBus()
     with pytest.raises(BusError):
         bus.results(1000)
+
+
+def test_agent_cpu_gpu_deadletter_streams_are_registered():
+    assert STREAMS["agent-dead"][0] == "AETHER_AGENT_DLQ"
+    assert STREAMS["cpu-dead"][0] == "AETHER_CPU_DLQ"
+    assert STREAMS["gpu-dead"][0] == "AETHER_GPU_DLQ"

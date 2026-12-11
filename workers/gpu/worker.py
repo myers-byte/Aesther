@@ -91,15 +91,14 @@ def handle(task):
 
 async def run():
     from nats.aio.client import Client as NATS
+    from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+
     nc = NATS()
     await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"))
     js = nc.jetstream()
-    try:
-        await js.stream_info("AETHER_GPU")
-    except Exception:
-        await js.add_stream(name="AETHER_GPU",
-                            subjects=["aether.gpu.tasks", "aether.gpu.results"])
-    sub = await js.pull_subscribe("aether.gpu.tasks", durable="aether-gpu-v1")
+    await ensure_stream(js, "AETHER_GPU", ["aether.gpu.tasks", "aether.gpu.results"])
+    await ensure_stream(js, "AETHER_GPU_DLQ", ["aether.gpu.dead"])
+    sub = await durable_pull_subscribe(js, "aether.gpu.tasks", "aether-gpu-v1")
     print("AETHER GPU/ONNX worker ready", flush=True)
     try:
         while True:
@@ -108,15 +107,11 @@ async def run():
             except Exception:
                 continue
             for msg in messages:
-                try:
-                    if len(msg.data) > 131072:
-                        raise ValueError("message too large")
-                    result = handle(json.loads(msg.data))
-                except Exception as error:
-                    result = {"status": "failed", "error": str(error)[:256]}
-                await js.publish("aether.gpu.results",
-                                 json.dumps(result, sort_keys=True).encode())
-                await msg.ack()
+                await process_message(
+                    msg, js, handle, "gpu",
+                    "aether.gpu.results",
+                    "aether.gpu.dead",
+                )
     finally:
         await nc.drain()
 

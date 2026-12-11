@@ -6,8 +6,11 @@ import uuid
 
 STREAMS={
     "agent":("AETHER_AGENT",["aether.agent.tasks","aether.agent.results","aether.agent.approvals"]),
+    "agent-dead":("AETHER_AGENT_DLQ",["aether.agent.dead"]),
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
+    "cpu-dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
+    "gpu-dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
 }
 MAX_MESSAGE=16*1024
 
@@ -39,15 +42,40 @@ class JetStreamBus:
 
     async def _ensure_stream(self,js,stream,subjects):
         try:
-            await js.stream_info(stream)
+            info = await js.stream_info(stream)
+        except Exception:
+            try:
+                await js.add_stream(
+                    name=stream, subjects=subjects, max_msgs=50000,
+                    max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600,
+                    max_msg_size=128 * 1024,
+                )
+            except Exception:
+                try:
+                    await js.stream_info(stream)
+                except Exception as error:
+                    raise BusError("JetStream stream {0} unavailable: {1}".format(stream, error))
             return
-        except Exception:
-            pass
-        try:
-            await js.add_stream(name=stream,subjects=subjects)
-        except Exception:
-            try: await js.stream_info(stream)
-            except Exception as error: raise BusError("JetStream stream {0} unavailable: {1}".format(stream,error))
+        config = info.config
+        updates = {}
+        current_subjects = set(config.subjects or [])
+        if not set(subjects).issubset(current_subjects):
+            updates["subjects"] = sorted(current_subjects.union(subjects))
+        if config.max_msgs is None or config.max_msgs <= 0 or config.max_msgs > 50000:
+            updates["max_msgs"] = 50000
+        if config.max_bytes is None or config.max_bytes <= 0 or config.max_bytes > 256 * 1024 * 1024:
+            updates["max_bytes"] = 256 * 1024 * 1024
+        if config.max_age is None or config.max_age <= 0 or config.max_age > 7 * 24 * 3600:
+            updates["max_age"] = 7 * 24 * 3600
+        if config.max_msg_size is None or config.max_msg_size <= 0 or config.max_msg_size > 128 * 1024:
+            updates["max_msg_size"] = 128 * 1024
+        if updates:
+            try:
+                for key, value in updates.items():
+                    setattr(config, key, value)
+                await js.update_stream(config=config)
+            except Exception as error:
+                raise BusError("JetStream stream {0} limits unavailable: {1}".format(stream, error))
 
     async def _publish(self,kind,subject,message):
         stream,subjects=STREAMS[kind]
@@ -126,8 +154,11 @@ class JetStreamBus:
             js=nc.jetstream(); results=[]
             subjects={
                 "agent":("AETHER_AGENT",["aether.agent.results","aether.agent.approvals"]),
+                "agent-dead":("AETHER_AGENT_DLQ",["aether.agent.dead"]),
                 "cpu":("AETHER_CPU",["aether.cpu.results"]),
+                "cpu-dead":("AETHER_CPU_DLQ",["aether.cpu.dead"]),
                 "gpu":("AETHER_GPU",["aether.gpu.results"]),
+                "gpu-dead":("AETHER_GPU_DLQ",["aether.gpu.dead"]),
             }
             for kind,(stream,filters) in subjects.items():
                 for subject in filters:
