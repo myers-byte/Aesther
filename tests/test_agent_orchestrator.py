@@ -51,3 +51,13 @@ def test_agent_worker_rejects_non_object_task():
         assert "task must be an object" in str(error)
     else:
         raise AssertionError("non-object agent task was accepted")
+
+
+def test_agent_worker_enforces_message_size_limit():
+    task = {"id": "t6", "tool": "sha256_text", "args": {"text": "x" * AGENT.MAX_MESSAGE}}
+    try:
+        AGENT.handle_agent_task(task, {"allowed_tools": ["sha256_text"], "privileged_tools": []})
+    except ValueError as error:
+        assert "16 KiB" in str(error)
+    else:
+        raise AssertionError("oversized agent task was accepted")
