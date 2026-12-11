@@ -109,6 +109,7 @@ class StochasticaRuntime:
         self._reservoir_steps = 0
         self._energy_samples: deque[dict[str, Any]] = deque(maxlen=4096)
         self._energy_totals = {"input_j": 0.0, "load_j": 0.0, "stored_delta_j": 0.0, "residual_j": 0.0}
+        self._energy_sequences: dict[str, int] = {}
 
     @staticmethod
     def _rls_step(y: float, model: dict[str, Any]) -> None:
@@ -189,13 +190,24 @@ class StochasticaRuntime:
             thread.join(timeout=2.0)
 
     def ingest_energy_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
-        required = ("source_id", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
+        required = ("source_id", "sequence", "observed_at_epoch_s", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
         if any(k not in payload for k in required):
             raise ValueError("required fields: " + ", ".join(required))
         source_id = payload["source_id"]
         if not isinstance(source_id, str) or not 1 <= len(source_id) <= 80:
             raise ValueError("source_id must be a 1..80 character string")
-        nums = {k: payload[k] for k in required[1:]}
+        sequence = payload["sequence"]
+        observed_at = payload["observed_at_epoch_s"]
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+            raise ValueError("sequence must be a positive integer")
+        if isinstance(observed_at, bool) or not isinstance(observed_at, (int, float)) or not math.isfinite(observed_at):
+            raise ValueError("observed_at_epoch_s must be a finite epoch timestamp")
+        if abs(time.time() - observed_at) > 300:
+            raise ValueError("hardware measurement timestamp is stale or too far in the future")
+        with self._lock:
+            if sequence <= self._energy_sequences.get(source_id, 0):
+                raise ValueError("replayed or out-of-order hardware sequence")
+        nums = {k: payload[k] for k in required[3:]}
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in nums.values()):
             raise ValueError("electrical measurements must be finite numbers")
         if any(nums[k] < 0 for k in ("source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a")):
@@ -216,7 +228,7 @@ class StochasticaRuntime:
         stored_j = float(stored) if stored is not None else None
         residual_j = input_j - load_j - stored_j if stored_j is not None else None
         record = {
-            "source_id": source_id, "observed_at_epoch_s": time.time(), "sample_period_s": dt,
+            "source_id": source_id, "sequence": sequence, "observed_at_epoch_s": float(observed_at), "received_at_epoch_s": time.time(), "sample_period_s": dt,
             "source_voltage_v": float(nums["source_voltage_v"]), "source_current_a": float(nums["source_current_a"]),
             "source_input_power_w": input_w, "source_input_energy_j": input_j,
             "load_voltage_v": float(nums["load_voltage_v"]), "load_current_a": float(nums["load_current_a"]),
@@ -229,6 +241,7 @@ class StochasticaRuntime:
         }
         with self._lock:
             self._energy_samples.append(record)
+            self._energy_sequences[source_id] = sequence
             self._energy_totals["input_j"] += input_j
             self._energy_totals["load_j"] += load_j
             if stored_j is not None:
@@ -242,6 +255,7 @@ class StochasticaRuntime:
         with self._lock:
             intervals = list(self._intervals)
             latest_energy = self._energy_samples[-1] if self._energy_samples else None
+            energy_age = max(0.0, time.time() - latest_energy["received_at_epoch_s"]) if latest_energy else None
             return {
                 "state": "LIVE" if self._thread and self._thread.is_alive() else "STOPPED",
                 "keep_alive": bool(self._thread and self._thread.is_alive()),
@@ -260,7 +274,8 @@ class StochasticaRuntime:
                 },
                 "host_sensors": sensors,
                 "energy_harvester": {
-                    "status": "MEASURED_HARDWARE_INPUT" if latest_energy else "NOT_CONNECTED",
+                    "status": ("MEASURED_HARDWARE_INPUT" if energy_age is not None and energy_age <= 5.0 else "STALE" if latest_energy else "NOT_CONNECTED"),
+                    "latest_age_s": energy_age,
                     "samples": len(self._energy_samples), "latest": latest_energy,
                     "totals": dict(self._energy_totals), "net_energy_positive_computation_claim": False,
                     "reason": "requires calibrated external source/load/storage measurements and a measured CPU rail; host battery telemetry is not an energy harvester",
