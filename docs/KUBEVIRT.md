@@ -104,8 +104,9 @@ The AETHER Control Center includes a KubeVirt guest panel. After the
 namespace RoleBinding is installed, its authenticated API reads the VM/VMI and
 CDI volume phases and exposes start/stop/migrate actions. Migration is only
 available when the cluster has another eligible KVM node and shared RWX storage. The API uses a projected,
-rotating service-account token with only get access to the selected VM/VMI and
-DataVolumes plus update access to the VM start/stop/migrate subresources. The UI still
+rotating service-account token with get access restricted by resourceNames to
+the AetherOS VM/VMI and its two DataVolumes, plus update access restricted to
+the AetherOS VM start/stop/migrate subresources. The UI still
 requires the operator Bearer token. Browser-native VNC streaming is not
 implemented; use virtctl and a local VNC viewer.
 
