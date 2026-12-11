@@ -159,8 +159,8 @@ class JobStore:
             now = time.time()
             changed = connection.execute("""UPDATE jobs SET status='completed',finished=?,
                 result=?,error=NULL,lease_expires=NULL,lease_token=NULL
-                WHERE id=? AND status='running' AND lease_token=?""",
-                (now, json.dumps(result, sort_keys=True), job_id, lease_token)).rowcount
+                WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?""",
+                (now, json.dumps(result, sort_keys=True), job_id, lease_token, now)).rowcount
             if changed:
                 self._prune_terminal_jobs(connection)
             return changed == 1
@@ -168,7 +168,7 @@ class JobStore:
     def fail(self, job_id, lease_token, error):
         with self.db() as connection:
             row = connection.execute(
-                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=?", (job_id, lease_token)
+                "SELECT attempts FROM jobs WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?", (job_id, lease_token, time.time())
             ).fetchone()
             if row is None:
                 return False
@@ -178,11 +178,11 @@ class JobStore:
             delay = RETRY_BASE_SECONDS * (2 ** max(0, attempts - 1))
             connection.execute("""UPDATE jobs SET
                 status=?,finished=?,available_at=?,lease_expires=NULL,lease_token=NULL,error=?
-                WHERE id=? AND status='running' AND lease_token=?""",
+                WHERE id=? AND status='running' AND lease_token=? AND lease_expires>?""",
                 ("queued" if retry else "failed",
                  None if retry else now,
                  now + delay if retry else None,
-                 str(error)[:2000], job_id, lease_token))
+                 str(error)[:2000], job_id, lease_token, now))
             self._prune_terminal_jobs(connection)
             return retry
 
