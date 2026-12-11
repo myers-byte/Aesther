@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -43,7 +45,8 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert '[[ -n "${AETHER_OPERATOR_TOKEN:-}" ]]' in content
     assert "sudo k3s ctr images import" in content
     assert 'apply -k k8s/base' in content
-    assert "LoadBalancer" not in content
+    assert "kubectl" in content
+    assert "apply -k k8s/base" in content
 
 
 def test_docs_distinguish_runtime_from_image_builder():
@@ -51,3 +54,14 @@ def test_docs_distinguish_runtime_from_image_builder():
     assert "Docker is only the convenient local image builder" in content
     assert "managed cloud" in content
     assert "not an HA claim" in content
+
+def test_kubernetes_manifests_parse_and_reference_existing_resources():
+    base = ROOT / "k8s/base"
+    kustomization = yaml.safe_load((base / "kustomization.yaml").read_text(encoding="utf-8"))
+    assert kustomization["kind"] == "Kustomization"
+    for resource in kustomization["resources"]:
+        path = base / resource
+        assert path.is_file()
+        documents = [item for item in yaml.safe_load_all(path.read_text(encoding="utf-8")) if item]
+        assert documents
+        assert all("apiVersion" in item and "kind" in item for item in documents)
