@@ -1,8 +1,8 @@
 services:
   gpu-worker:
     build:
-      context: ./workers/gpu
-      dockerfile: Dockerfile.cuda
+      context: .
+      dockerfile: workers/gpu/Dockerfile.cuda
     environment:
       AETHER_GPU_MODE: cuda
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
