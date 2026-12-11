@@ -61,6 +61,7 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "openssl x509 -req" in content
     assert "aether-nats-tls" in content
     assert "aether-nats-ca" in content
+    assert "nats.ext" in content
     assert "aether-control-tls" in content
     assert "NATS_AUTH_TOKEN" in content
     assert 'apply -k k8s/base' in content
@@ -116,7 +117,12 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
     assert nats.count("name: aether-nats") == 1
     assert workers.count("name: aether-nats") == 2
-    assert "nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
+    assert "AETHER_NATS_CA_FILE" in control
+    assert "NATS_CA_FILE" in workers
+    assert "tls {" in nats
+    assert "aether-nats-tls" in nats
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in workers
 
 
 def test_nats_secret_rotation_restarts_server_before_clients():
