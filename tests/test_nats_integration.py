@@ -122,7 +122,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
         while time.monotonic() < deadline:
             try:
                 streams = bus.status().get("streams", {})
-                if streams.get("agent", {}).get("exists") and streams.get("agent_dead", {}).get("exists"):
+                if streams.get("agent", {}).get("exists") and streams.get("agent-dead", {}).get("exists"):
                     break
             except Exception:
                 pass
