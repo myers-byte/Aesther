@@ -29,9 +29,10 @@ URL="https://github.com/k3s-io/k3s/releases/download/${ENCODED_VERSION}/${ASSET}
 curl --fail --location --silent --show-error --retry 3 "$URL" -o "$TMP/k3s"
 printf '%s  %s\n' "$SHA256" "$TMP/k3s" | sha256sum --check --status || fail "K3s release binary SHA-256 mismatch"
 install -D -m 0755 "$TMP/k3s" /usr/local/bin/k3s
-if ! command -v kubectl >/dev/null 2>&1; then
+if [[ ! -e /usr/local/bin/kubectl && ! -L /usr/local/bin/kubectl ]]; then
   ln -s /usr/local/bin/k3s /usr/local/bin/kubectl
 fi
+command -v kubectl >/dev/null 2>&1 || fail "kubectl shim could not be installed"
 install -d -m 0700 /etc/rancher/k3s
 cat > "$TMP/config.yaml" <<'YAML'
 write-kubeconfig-mode: "0600"
