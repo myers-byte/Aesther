@@ -25,3 +25,51 @@ def test_unknown_tool_denied():
     result = AGENT.dispatch({"id": "t3", "tool": "shell", "args": {"cmd": "id"}},
                             {"allowed_tools": [], "privileged_tools": []})
     assert result["status"] == "denied"
+
+
+class _FakeAgentMessage:
+    def __init__(self, data, deliveries=1):
+        self.data = data
+        self.metadata = type("Metadata", (), {"num_delivered": deliveries})()
+        self.acked = False
+        self.nak_delay = None
+
+    async def ack(self):
+        self.acked = True
+
+    async def nak(self, delay=None):
+        self.nak_delay = delay
+
+
+class _FakeAgentJetStream:
+    def __init__(self):
+        self.published = []
+
+    async def publish(self, subject, data):
+        self.published.append((subject, data))
+
+
+def test_agent_orchestrator_retries_transient_failures(monkeypatch):
+    import asyncio
+    import agents.orchestrator as orchestrator
+    monkeypatch.setattr(orchestrator, "dispatch", lambda task, policy: (_ for _ in ()).throw(RuntimeError("transient")))
+    js = _FakeAgentJetStream()
+    msg = _FakeAgentMessage(b'{"id":"agent-retry","tool":"host_status","args":{}}', deliveries=2)
+    outcome = asyncio.run(orchestrator.process_message(js, msg, {"allowed_tools": ["host_status"]}))
+    assert outcome == "retry"
+    assert msg.nak_delay == 2
+    assert not msg.acked
+    assert not js.published
+
+
+def test_agent_orchestrator_dead_letters_exhausted_failures(monkeypatch):
+    import asyncio
+    import agents.orchestrator as orchestrator
+    monkeypatch.setattr(orchestrator, "MAX_DELIVERIES", 2)
+    monkeypatch.setattr(orchestrator, "dispatch", lambda task, policy: (_ for _ in ()).throw(RuntimeError("transient")))
+    js = _FakeAgentJetStream()
+    msg = _FakeAgentMessage(b'{"id":"agent-dlq","tool":"host_status","args":{}}', deliveries=2)
+    outcome = asyncio.run(orchestrator.process_message(js, msg, {"allowed_tools": ["host_status"]}))
+    assert outcome == "dead_lettered"
+    assert msg.acked
+    assert [subject for subject, _ in js.published] == ["aether.agent.deadletter", "aether.agent.results"]
