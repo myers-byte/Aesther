@@ -105,3 +105,26 @@ def test_expired_lease_exhausts_attempt_budget(tmp_path, monkeypatch):
     item = store.list()[0]
     assert item["status"] == "failed"
     assert item["attempts"] == 1
+
+
+def test_schema_migration_recovers_legacy_running_job(tmp_path, monkeypatch):
+    import sqlite3
+    import aether.jobs as jobs
+    monkeypatch.setattr(jobs, "MAX_JOB_ATTEMPTS", 3)
+    path = tmp_path / "legacy.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("""CREATE TABLE jobs(
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL,
+            created REAL NOT NULL, started REAL, finished REAL,
+            attempts INTEGER NOT NULL DEFAULT 0, result TEXT, error TEXT
+        )""")
+        connection.execute(
+            "INSERT INTO jobs(id,kind,status,created,attempts) VALUES(?,?,?,?,?)",
+            ("legacy-job", "host_snapshot", "running", 1.0, 1),
+        )
+    store = JobStore(str(path))
+    claimed = store.claim()
+    assert claimed == {"id": "legacy-job", "kind": "host_snapshot"}
+    item = store.list()[0]
+    assert item["attempts"] == 2
+    assert item["status"] == "running"
