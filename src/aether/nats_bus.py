@@ -67,7 +67,9 @@ class JetStreamBus:
             updates["max_age"] = 7 * 24 * 3600
         if updates:
             try:
-                await js.update_stream(name=stream, **updates)
+                for key, value in updates.items():
+                    setattr(config, key, value)
+                await js.update_stream(config=config)
             except Exception as error:
                 raise BusError("JetStream stream {0} limits unavailable: {1}".format(stream, error))
 
