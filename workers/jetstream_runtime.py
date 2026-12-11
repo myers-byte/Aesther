@@ -33,14 +33,33 @@ def dead_letter_envelope(worker, task, error, deliveries):
     }
 
 
-async def ensure_stream(js, name, subjects):
+async def ensure_stream(js, name, subjects, max_msgs=50000,
+                       max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600):
     try:
-        await js.stream_info(name)
+        info = await js.stream_info(name)
     except Exception:
         try:
-            await js.add_stream(name=name, subjects=subjects)
+            await js.add_stream(
+                name=name, subjects=subjects, max_msgs=max_msgs,
+                max_bytes=max_bytes, max_age=max_age,
+            )
         except Exception:
             await js.stream_info(name)
+        return
+
+    config = info.config
+    updates = {}
+    current_subjects = set(config.subjects or [])
+    if not set(subjects).issubset(current_subjects):
+        updates["subjects"] = sorted(current_subjects.union(subjects))
+    if config.max_msgs <= 0 or config.max_msgs > max_msgs:
+        updates["max_msgs"] = max_msgs
+    if config.max_bytes <= 0 or config.max_bytes > max_bytes:
+        updates["max_bytes"] = max_bytes
+    if config.max_age <= 0 or config.max_age > max_age:
+        updates["max_age"] = max_age
+    if updates:
+        await js.update_stream(name=name, **updates)
 
 
 async def durable_pull_subscribe(js, subject, durable):
