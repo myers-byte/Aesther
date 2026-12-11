@@ -20,7 +20,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 
 - `make compose-up`: local control center, loopback port 8787.
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
-- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools.
+- `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools, explicit acknowledgements, bounded retries and a dedicated dead-letter stream.
 - `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; the v2 durable consumer uses explicit acknowledgements, bounded exponential retries and a dedicated dead-letter stream. cgroup pinning remains outstanding.
 - `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection, CPU fallback, bounded retries and a dedicated dead-letter stream; the base image includes CPU inference only.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
