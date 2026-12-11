@@ -8,6 +8,8 @@ STREAMS={
     "agent":("AETHER_AGENT",["aether.agent.tasks","aether.agent.results","aether.agent.approvals"]),
     "cpu":("AETHER_CPU",["aether.cpu.tasks","aether.cpu.results"]),
     "gpu":("AETHER_GPU",["aether.gpu.tasks","aether.gpu.results"]),
+    "cpu_deadletter":("AETHER_CPU_DLQ",["aether.cpu.deadletter"]),
+    "gpu_deadletter":("AETHER_GPU_DLQ",["aether.gpu.deadletter"]),
 }
 MAX_MESSAGE=16*1024
 
