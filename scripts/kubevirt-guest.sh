@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+fail() { echo "kubevirt-guest: $*" >&2; exit 1; }
+ISO="${AETHEROS_ISO:-$ROOT/build/images/aetheros-desktop-amd64.iso}"
+STORAGE_CLASS="${AETHER_K8S_STORAGE_CLASS:-local-path}"
+PERSISTENCE_GIB="${AETHER_PERSISTENCE_SIZE_GIB:-8}"
+UPLOAD_PORT="${AETHER_CDI_UPLOAD_PORT:-18443}"
+NAMESPACE=aether-system
+VM_NAME=aetheros-desktop
+command -v kubectl >/dev/null 2>&1 || fail "kubectl is required"
+command -v virtctl >/dev/null 2>&1 || fail "install the matching KubeVirt virtctl client"
+command -v mkfs.ext4 >/dev/null 2>&1 || fail "e2fsprogs/mkfs.ext4 is required"
+command -v truncate >/dev/null 2>&1 || fail "truncate is required"
+[[ -s "$ISO" ]] || fail "AetherOS desktop ISO not found; run make desktop-image first"
+[[ -s "$ISO.sha256" ]] || fail "ISO checksum file is missing: $ISO.sha256"
+(cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$ISO").sha256") || fail "AetherOS ISO checksum failed"
+[[ "$PERSISTENCE_GIB" =~ ^[1-9][0-9]?$ ]] || fail "AETHER_PERSISTENCE_SIZE_GIB must be 1..99"
+kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=60s >/dev/null || fail "KubeVirt is not Available"
+kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=60s >/dev/null || fail "CDI is not Available"
+kubectl get storageclass "$STORAGE_CLASS" >/dev/null || fail "StorageClass $STORAGE_CLASS does not exist"
+kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+TMP="$(mktemp -d)"
+PF_PID=""
+cleanup() {
+  if [[ -n "$PF_PID" ]]; then kill "$PF_PID" 2>/dev/null || true; wait "$PF_PID" 2>/dev/null || true; fi
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+PERSISTENCE_IMAGE="$TMP/aetheros-persistence.raw"
+mkdir -p "$TMP/persistence-root"
+printf '/ union\n' > "$TMP/persistence-root/persistence.conf"
+truncate -s "${PERSISTENCE_GIB}G" "$PERSISTENCE_IMAGE"
+mkfs.ext4 -F -L persistence -d "$TMP/persistence-root" "$PERSISTENCE_IMAGE" >/dev/null
+kubectl -n cdi port-forward svc/cdi-uploadproxy "${UPLOAD_PORT}:443" >"$TMP/cdi-port-forward.log" 2>&1 &
+PF_PID=$!
+ready=0
+for _ in $(seq 1 30); do
+  if (echo >/dev/tcp/127.0.0.1/"$UPLOAD_PORT") >/dev/null 2>&1; then ready=1; break; fi
+  kill -0 "$PF_PID" 2>/dev/null || { cat "$TMP/cdi-port-forward.log" >&2; fail "CDI upload proxy port-forward exited"; }
+  sleep 1
+done
+[[ "$ready" == 1 ]] || fail "CDI upload proxy did not become reachable"
+ISO_BYTES="$(stat -c %s "$ISO")"
+ISO_SIZE_GIB=$(( (ISO_BYTES + 1073741823) / 1073741824 + 1 ))
+virtctl image-upload dv aetheros-live-iso --namespace="$NAMESPACE" --size="${ISO_SIZE_GIB}Gi" \
+  --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
+  --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$ISO"
+virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \
+  --storage-class="$STORAGE_CLASS" --access-mode=ReadWriteOnce \
+  --uploadproxy-url="https://127.0.0.1:${UPLOAD_PORT}" --insecure --image-path="$PERSISTENCE_IMAGE"
+kubectl apply -f k8s/kubevirt/aetheros-vm.yaml
+virtctl start "$VM_NAME" --namespace="$NAMESPACE"
+kubectl -n "$NAMESPACE" wait "vmi/$VM_NAME" --for=condition=Ready --timeout=600s
+echo "AetherOS KubeVirt guest is Ready."
+echo "Open its graphical desktop with: virtctl vnc $VM_NAME -n $NAMESPACE"
+echo "Open its serial console with: virtctl console $VM_NAME -n $NAMESPACE"
+echo "The Debian Live root overlay persists on the aetheros-persistence DataVolume."
