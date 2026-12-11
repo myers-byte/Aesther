@@ -24,6 +24,10 @@ class StochasticaRuntime:
         self._intervals_ms = deque(maxlen=history_size)
         self._deadline_errors_ms = deque(maxlen=history_size)
         self._wall_offsets_ms = deque(maxlen=history_size)
+        self._last_host_poll_ns = 0
+        self._last_battery_power_w = None
+        self._battery_energy_wh = 0.0
+        self._host_sensors = {}
 
     def start(self):
         with self._lock:
@@ -44,7 +48,19 @@ class StochasticaRuntime:
         while not self._stop.is_set():
             now_mono = time.monotonic_ns()
             now_wall = time.time_ns()
+            host_sensors = None
+            if now_mono - self._last_host_poll_ns >= 1_000_000_000:
+                host_sensors = self._read_host_sensors()
             with self._lock:
+                if host_sensors is not None:
+                    power_values = host_sensors.get("battery_power_w", [])
+                    power = sum(power_values) / len(power_values) if power_values else None
+                    if power is not None and self._last_battery_power_w is not None and self._last_host_poll_ns:
+                        elapsed_hours = (now_mono - self._last_host_poll_ns) / 3_600_000_000_000
+                        self._battery_energy_wh += (self._last_battery_power_w + power) * 0.5 * elapsed_hours
+                    self._last_battery_power_w = power
+                    self._last_host_poll_ns = now_mono
+                    self._host_sensors = host_sensors
                 if self._last_mono_ns:
                     interval_ms = (now_mono - self._last_mono_ns) / 1_000_000
                     self._intervals_ms.append(interval_ms)
@@ -82,7 +98,7 @@ class StochasticaRuntime:
         """Read only host-exposed sysfs telemetry; unavailable sensors stay absent."""
         root = Path("/sys")
         result = {"thermal_c": [], "cpu_frequency_mhz": [], "battery_voltage_v": [],
-                  "battery_current_a": [], "battery_capacity_pct": []}
+                  "battery_current_a": [], "battery_capacity_pct": [], "battery_power_w": []}
         for path in (root / "class/thermal").glob("thermal_zone*/temp"):
             try:
                 value = float(path.read_text().strip())
@@ -97,14 +113,23 @@ class StochasticaRuntime:
         for supply in (root / "class/power_supply").glob("*"):
             if not supply.is_dir():
                 continue
-            for filename, key, divisor in (("voltage_now", "battery_voltage_v", 1_000_000),
-                                           ("current_now", "battery_current_a", 1_000_000),
-                                           ("capacity", "battery_capacity_pct", 1)):
-                try:
-                    value = float((supply / filename).read_text().strip()) / divisor
-                    result[key].append(round(value, 4 if divisor == 1_000_000 else 2))
-                except (OSError, ValueError):
-                    continue
+            voltage = current = None
+            try:
+                voltage = float((supply / "voltage_now").read_text().strip()) / 1_000_000
+                result["battery_voltage_v"].append(round(voltage, 4))
+            except (OSError, ValueError):
+                pass
+            try:
+                current = float((supply / "current_now").read_text().strip()) / 1_000_000
+                result["battery_current_a"].append(round(current, 4))
+            except (OSError, ValueError):
+                pass
+            if voltage is not None and current is not None:
+                result["battery_power_w"].append(round(voltage * current, 4))
+            try:
+                result["battery_capacity_pct"].append(round(float((supply / "capacity").read_text().strip()), 2))
+            except (OSError, ValueError):
+                pass
         result["availability"] = {key: ("LIVE" if values else "UNAVAILABLE") for key, values in result.items() if isinstance(values, list)}
         return result
 
@@ -131,7 +156,7 @@ class StochasticaRuntime:
                 "clock_source": "host time.monotonic_ns + time.time_ns",
                 "physical_entropy_credit_bits": 0,
                 "sensor_sources": "host sysfs telemetry is read-only when exposed; browser permissions remain user-controlled",
-                "host_sensors": self._read_host_sensors(),
+                "host_sensors": {**self._host_sensors, "battery_energy_wh_signed": round(self._battery_energy_wh, 8)},
             }
 
     def stop(self, timeout=2.0):
