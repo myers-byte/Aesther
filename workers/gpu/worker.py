@@ -89,7 +89,15 @@ def handle(task):
     return {"id": task_id, "status": "completed", "result": result}
 
 
-MAX_DELIVERIES = max(1, min(int(os.getenv("AETHER_MAX_DELIVERIES", "5")), 10))
+def _max_deliveries():
+    try:
+        value = int(os.getenv("AETHER_MAX_DELIVERIES", "5"))
+    except (TypeError, ValueError):
+        value = 5
+    return max(1, min(value, 10))
+
+
+MAX_DELIVERIES = _max_deliveries()
 
 
 def retry_delay(delivery_count):
