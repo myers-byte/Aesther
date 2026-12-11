@@ -11,6 +11,9 @@ on:
       - "scripts/qemu-tcg-smoke.py"
       - "scripts/run-vm.sh"
       - ".github/workflows/qemu-tcg.yml"
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
