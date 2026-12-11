@@ -43,7 +43,9 @@ services:
     profiles: [agents, workers, workers-gpu]
 
   agent-orchestrator:
-    build: ./agents
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
     depends_on: [nats]
