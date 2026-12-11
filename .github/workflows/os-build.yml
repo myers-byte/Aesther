@@ -8,17 +8,10 @@ on:
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
       - ".github/workflows/os-build.yml"
-  pull_request:
-    paths:
-      - "os/**"
-      - "src/aether/**"
-      - "ui/**"
-      - "scripts/boot-test-buildroot.py"
-      - ".github/workflows/os-build.yml"
 permissions:
   contents: read
 concurrency:
-  group: aetheros-build-${{ github.head_ref || github.ref_name }}
+  group: aetheros-build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
