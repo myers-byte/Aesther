@@ -46,7 +46,10 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "--from-file=token=" in content
     assert "--from-literal=token=" not in content
     assert "at least 32 characters" in content
-    assert "sudo k3s ctr images import" in content
+    assert "buildah bud" in content
+    assert "buildah push" in content
+    assert "docker build" in content
+    assert "k3s ctr images import" in content
     assert 'apply -k k8s/base' in content
     assert "kubectl" in content
     assert "apply -k k8s/base" in content
@@ -54,7 +57,7 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
 
 def test_docs_distinguish_runtime_from_image_builder():
     content = read("docs/KUBERNETES.md")
-    assert "Docker is only the convenient local image builder" in content
+    assert "Buildah or Docker is only a local image builder" in content
     assert "managed cloud" in content
     assert "not an HA claim" in content
 
@@ -75,3 +78,15 @@ def test_deploy_uses_selected_kubeconfig_for_every_cluster_operation():
     assert 'KUBECTL+=(--kubeconfig "$KUBECONFIG")' in content
     assert '"${KUBECTL[@]}" -n aether-system rollout status' in content
     assert "kubectl -n aether-system rollout status" not in content
+
+
+def test_k3s_bootstrap_is_pinned_and_refuses_existing_cluster_overwrite():
+    script = read("scripts/k3s-bootstrap.sh")
+    assert 'VERSION="v1.37.3+k3s1"' in script
+    assert "08ff1663d3e1aa392785c3d8928a33b296ccb6753037e00b490ce35a9810ec3c" in script
+    assert "7bbdc4f00188922273a26ab6309a9faa5ae197bd9665a2c30f9449a51693af84" in script
+    assert "sha256sum --check --status" in script
+    assert "cluster-init: true" in script
+    assert "secrets-encryption: true" in script
+    assert "refusing to alter an existing cluster" in script
+    assert "systemctl enable --now k3s" in script
