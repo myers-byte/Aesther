@@ -21,7 +21,7 @@
 </div>
 <div class="card"><h2>Live spectrum</h2><canvas id="spectrum" width="1000" height="180"></canvas><p class="muted">The receiver displays measured FFT energy from the microphone. It does not synthesize receive data or claim an RF link.</p></div>
 <div class="card"><h2>Protocol</h2><pre id="protocol">Frame: 0x53 magic · payload length · UTF-8 callsign/time · CRC-16/CCITT-FALSE
-Modulation: 8-FSK, 3 bits per symbol; 650 Hz preamble in audible mode and a band-local preamble in near-ultrasonic mode.
+Modulation: 8-FSK, 3 bits per symbol. Bands: audible 850–2250 Hz; restored predecessor near-ultrasonic 17–20.5 kHz; ultrasonic extension 20.5–21.76 kHz. Each band uses a band-local preamble.
 Symbol duration: 120 ms. Output amplitude is capped at 0.06. RX attempts to decode received acoustic symbols and validates the CRC.</pre></div>
 <script>
 'use strict';
