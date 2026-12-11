@@ -84,6 +84,7 @@ services:
       dockerfile: workers/cpu/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
         condition: service_healthy
@@ -104,6 +105,7 @@ services:
     environment:
       NATS_URL: nats://nats:4222
       AETHER_GPU_MODE: ${AETHER_GPU_MODE:-auto}
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     volumes:
       - ./ai/models:/models:ro
     depends_on:
