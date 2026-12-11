@@ -103,7 +103,7 @@ The qualification manifest explicitly records physical-device validation, indepe
 
 ## STOCHASTICA Ω v8.2 runtime, mesh and temporal additions
 
-The v8.2 engineering branch adds a server-side `StochasticaRuntime` supervisor. It starts with the AETHER control-plane process, before a browser session is opened, and maintains a 10 Hz monotonic-clock heartbeat. The read-only `/stochastica/runtime-status` endpoint reports uptime, tick count, heartbeat age, interval statistics and wall/monotonic offset. Container restart policy remains `unless-stopped`. This is process uptime and scheduler telemetry, not a hard real-time guarantee.
+The v8.2 engineering branch adds a server-side `StochasticaRuntime` supervisor. It starts with the AETHER control-plane process, before a browser session is opened, and maintains a 10 Hz monotonic-clock heartbeat and continuously updates an online RLS AR(1) predictor from measured scheduler intervals before any UI opens. The read-only `/stochastica/runtime-status` endpoint reports uptime, tick count, heartbeat age, interval statistics and wall/monotonic offset. Container restart policy remains `unless-stopped`. This is process uptime and scheduler telemetry, not a hard real-time guarantee.
 
 The operator shell exposes the supervisor status and lazy-loads two dedicated pages:
 
