@@ -111,6 +111,7 @@ class FakeStreamInfo:
             max_msgs=-1,
             max_bytes=-1,
             max_age=0,
+            max_msg_size=-1,
         )
 
 
@@ -147,6 +148,7 @@ def test_existing_streams_are_migrated_to_bounded_retention():
     assert js.updated.max_msgs == 50000
     assert js.updated.max_bytes == 256 * 1024 * 1024
     assert js.updated.max_age == 7 * 24 * 3600
+    assert js.updated.max_msg_size == RUNTIME.MAX_MESSAGE_BYTES
     assert set(js.updated.subjects) == {"aether.cpu.tasks", "aether.cpu.results"}
 
 
@@ -165,3 +167,22 @@ def test_approval_result_is_published_before_ack():
         "aether.agent.results", "aether.agent.approvals"
     ]
     assert msg.acked
+
+
+def test_oversized_task_is_dead_lettered_without_handler_execution():
+    msg = FakeMessage(b"x" * (RUNTIME.MAX_MESSAGE_BYTES + 1))
+    js = FakeJetStream()
+    called = False
+
+    def handler(_task):
+        nonlocal called
+        called = True
+        return {"status": "completed"}
+
+    outcome = asyncio.run(RUNTIME.process_message(
+        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
+    ))
+    assert outcome == "dead_lettered"
+    assert not called
+    assert msg.acked
+    assert "size limit" in js.published[0][1]["error"]
