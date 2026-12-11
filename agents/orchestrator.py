@@ -60,19 +60,30 @@ def dispatch(task, policy):
                 "error": str(error)}
 
 
+def handle_agent_task(task, policy):
+    result = dispatch(task, policy)
+    if result.get("status") in {"invalid", "denied"}:
+        raise ValueError(result.get("error", "agent task rejected"))
+    return result
+
+
 async def run():
     from nats.aio.client import Client as NATS
+    from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+
     policy = json.loads(Path(os.getenv("AETHER_AGENT_POLICY", "/app/policy.json")).read_text())
     nc = NATS()
     await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"))
     js = nc.jetstream()
-    try:
-        await js.stream_info("AETHER_AGENT")
-    except Exception:
-        await js.add_stream(name="AETHER_AGENT",
-                            subjects=["aether.agent.tasks", "aether.agent.results",
-                                      "aether.agent.approvals"])
-    sub = await js.pull_subscribe("aether.agent.tasks", durable="aether-agent-v1")
+    await ensure_stream(
+        js, "AETHER_AGENT",
+        ["aether.agent.tasks", "aether.agent.results", "aether.agent.approvals"],
+    )
+    await ensure_stream(
+        js, "AETHER_AGENT_DLQ", ["aether.agent.dead"],
+        max_msgs=10000, max_bytes=64 * 1024 * 1024,
+    )
+    sub = await durable_pull_subscribe(js, "aether.agent.tasks", "aether-agent-v1")
     print("AETHER agent orchestrator ready; read-only tools only", flush=True)
     try:
         while True:
@@ -81,19 +92,11 @@ async def run():
             except Exception:
                 continue
             for msg in messages:
-                if len(msg.data) > MAX_MESSAGE:
-                    result = {"ok": False, "error": "message exceeds size limit"}
-                else:
-                    try:
-                        result = dispatch(json.loads(msg.data), policy)
-                    except (json.JSONDecodeError, UnicodeDecodeError):
-                        result = {"ok": False, "error": "invalid JSON task"}
-                await js.publish("aether.agent.results",
-                                 json.dumps(result, sort_keys=True).encode())
-                if result.get("status") == "awaiting_human_approval":
-                    await js.publish("aether.agent.approvals",
-                                     json.dumps(result, sort_keys=True).encode())
-                await msg.ack()
+                await process_message(
+                    msg, js, lambda task: handle_agent_task(task, policy), "agent",
+                    "aether.agent.results", "aether.agent.dead",
+                    approval_subject="aether.agent.approvals",
+                )
     finally:
         await nc.drain()
 
