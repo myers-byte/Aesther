@@ -156,7 +156,6 @@ def test_stale_worker_cannot_complete_or_fail_reclaimed_job(tmp_path, monkeypatc
 
 def test_job_listing_never_exposes_worker_lease_token(tmp_path):
     store = JobStore(str(tmp_path / "jobs.db"))
-    claimed = store.claim() if False else None
     submitted = store.submit("host_snapshot")
     claimed = store.claim()
     assert claimed["id"] == submitted["id"]
