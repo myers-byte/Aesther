@@ -13,6 +13,11 @@ spec:
         app.kubernetes.io/name: aether-cpu-worker
     spec:
       automountServiceAccountToken: false
+      volumes:
+        - name: nats-ca
+          secret:
+            secretName: aether-nats-ca
+            defaultMode: 0444
       securityContext:
         runAsNonRoot: true
         runAsUser: 10003
@@ -30,7 +35,13 @@ spec:
                   name: aether-nats
                   key: token
             - name: NATS_URL
-              value: nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+            - name: NATS_CA_FILE
+              value: /run/aether/nats-ca/ca.crt
+          volumeMounts:
+            - name: nats-ca
+              mountPath: /run/aether/nats-ca
+              readOnly: true
           resources:
             requests:
               cpu: 100m
@@ -59,6 +70,11 @@ spec:
         app.kubernetes.io/name: aether-agent-orchestrator
     spec:
       automountServiceAccountToken: false
+      volumes:
+        - name: nats-ca
+          secret:
+            secretName: aether-nats-ca
+            defaultMode: 0444
       securityContext:
         runAsNonRoot: true
         runAsUser: 10002
@@ -76,7 +92,13 @@ spec:
                   name: aether-nats
                   key: token
             - name: NATS_URL
-              value: nats://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+            - name: NATS_CA_FILE
+              value: /run/aether/nats-ca/ca.crt
+          volumeMounts:
+            - name: nats-ca
+              mountPath: /run/aether/nats-ca
+              readOnly: true
           resources:
             requests:
               cpu: 100m
