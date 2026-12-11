@@ -160,3 +160,33 @@ def test_job_listing_never_exposes_worker_lease_token(tmp_path):
     claimed = store.claim()
     assert claimed["id"] == submitted["id"]
     assert "lease_token" not in store.list()[0]
+
+
+def test_expired_lease_cannot_commit_before_reclaim(tmp_path):
+    store = JobStore(str(tmp_path / "jobs.db"))
+    submitted = store.submit("host_snapshot")
+    claimed = store.claim()
+    with store.db() as connection:
+        connection.execute(
+            "UPDATE jobs SET lease_expires=0 WHERE id=?", (submitted["id"],)
+        )
+    assert store.complete(claimed["id"], claimed["lease_token"], {"late": True}) is False
+    assert store.fail(claimed["id"], claimed["lease_token"], "late failure") is False
+    assert store.list()[0]["status"] == "running"
+
+
+def test_expired_lease_exhaustion_obeys_terminal_retention(tmp_path, monkeypatch):
+    import aether.jobs as jobs
+    monkeypatch.setattr(jobs, "MAX_JOB_ATTEMPTS", 1)
+    monkeypatch.setattr(jobs, "MAX_TERMINAL_JOBS", 1)
+    store = JobStore(str(tmp_path / "jobs.db"))
+    for index in range(3):
+        submitted = store.submit("host_snapshot")
+        store.claim()
+        with store.db() as connection:
+            connection.execute(
+                "UPDATE jobs SET lease_expires=0 WHERE id=?", (submitted["id"],)
+            )
+        assert store.claim() is None
+    assert len(store.list()) == 1
+    assert store.list()[0]["status"] == "failed"
