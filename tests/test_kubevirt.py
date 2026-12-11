@@ -43,6 +43,7 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "VMI_PHASE" in script
     assert "AETHER_K8S_ACCESS_MODE" in script
     assert "AETHER_CDI_INSECURE" in script
+    assert "AETHER_CDI_UPLOAD_PORT must be an available TCP port" in script
     assert "cdi-uploadproxy-server-cert" in script
     assert "SSL_CERT_FILE" in script
     assert "AETHER-CDI-UPLOADPROXY" in script
