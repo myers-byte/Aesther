@@ -37,8 +37,8 @@ is documented separately in KUBEVIRT.md.
    The ARM64 K3s base plane is supported, but this x86_64 KubeVirt guest profile
    is not portable to ARM64.
 2. For the supplied single-node workflow, build/import images on that K3s node.
-3. kubectl and either Buildah or Docker for image builds, plus sudo permission
-   for k3s ctr image import.
+3. kubectl, OpenSSL, and either Buildah or Docker for image builds, plus sudo
+   permission for k3s ctr image import.
 4. A default StorageClass; K3s local-path is suitable for one node.
 5. A unique token, generated with:
    python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
@@ -54,8 +54,8 @@ single-node script does not claim to distribute images across a cluster.
     export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
     sudo -E bash scripts/k8s-deploy.sh
 
-The script builds the repository Dockerfiles, imports images into K3s
-containerd, creates the namespaced Secret, applies Kustomize and waits for
+The script builds repository images with Buildah or Docker, imports them into
+K3s containerd, creates operator/NATS/TLS Secrets, applies Kustomize and waits for
 NATS, Control Center, CPU worker and agent rollouts. It does not install K3s,
 alter firewall rules, create public Ingress, expose a LoadBalancer, mount
 /dev/kvm or grant privileged access.
