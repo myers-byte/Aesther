@@ -21,3 +21,14 @@ def test_unknown_mode_is_rejected():
     except ValueError:
         return
     raise AssertionError("unknown backend accepted")
+
+
+def test_gpu_retry_policy_is_bounded_and_exponential():
+    assert GPU.retry_delay(1) == 1
+    assert GPU.retry_delay(3) == 4
+    assert GPU.retry_delay(10) == 60
+
+
+def test_gpu_worker_classifies_missing_model_as_permanent():
+    assert GPU.is_permanent_error(FileNotFoundError("model absent"))
+    assert not GPU.is_permanent_error(RuntimeError("temporary provider failure"))
