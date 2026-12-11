@@ -10,8 +10,8 @@ def read(path):
 
 def test_kubevirt_and_cdi_resources_are_pinned_and_fail_closed():
     install = read("scripts/kubevirt-install.sh")
-    assert 'KUBEVIRT_VERSION="${KUBEVIRT_VERSION:-v1.10.0}"' in install
-    assert 'CDI_VERSION="${CDI_VERSION:-v1.67.0}"' in install
+    assert 'KUBEVIRT_VERSION="v1.10.0"' in install
+    assert 'CDI_VERSION="v1.67.0"' in install
     assert "/dev/kvm" in install
     assert "useEmulation: false" in read("k8s/kubevirt/kubevirt-cr.yaml")
     assert "1.35–1.37" in install
@@ -35,6 +35,7 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "virtctl image-upload dv aetheros-persistence" in script
     assert "virtctl start" in script
     assert "mkfs.ext4 -F -L persistence" in script
+    assert "NAMESPACE=aether-vms" in script
 
 
 def test_kubevirt_manifests_parse():
@@ -49,3 +50,15 @@ def test_kubevirt_verify_script_reports_real_cluster_state():
     assert "kubectl -n kubevirt get kv kubevirt" in script
     assert "kubectl -n cdi get cdi cdi" in script
     assert "kubectl -n aether-system get vm,vmi,dv,pvc" in script
+
+
+def test_kubevirt_workloads_are_isolated_from_restricted_application_namespace():
+    namespaces = [item for item in yaml.safe_load_all(read("k8s/kubevirt/namespaces.yaml")) if item]
+    by_name = {item["metadata"]["name"]: item for item in namespaces}
+    assert by_name["kubevirt"]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "privileged"
+    assert by_name["cdi"]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "baseline"
+    assert by_name["aether-vms"]["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "privileged"
+    assert by_name["aether-vms"]["metadata"]["labels"]["pod-security.kubernetes.io/audit"] == "restricted"
+    policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
+    assert policy["metadata"]["namespace"] == "aether-vms"
+    assert policy["spec"]["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "kubevirt"
