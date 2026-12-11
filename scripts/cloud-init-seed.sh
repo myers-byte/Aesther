@@ -23,7 +23,6 @@ if [[ -e "$META_DATA" ]]; then
   meta_bytes="$(wc -c < "$META_DATA")"
   (( meta_bytes <= 16384 )) || { echo "meta-data exceeds 16 KiB" >&2; exit 2; }
 fi
-command -v cloud-localds >/dev/null 2>&1 || { echo "cloud-localds is required (Debian/Ubuntu: apt install cloud-image-utils)" >&2; exit 127; }
 OUTPUT="${2:-${AETHER_CLOUD_INIT_OUTPUT:-$PWD/build/cloud-init/seed.iso}}"
 OUTPUT_PARENT="$(dirname "$OUTPUT")"
 mkdir -p "$OUTPUT_PARENT"
@@ -34,6 +33,7 @@ case "$OUTPUT" in
 esac
 [[ ! -L "$OUTPUT" ]] || { echo "Refusing to replace symlink output: $OUTPUT" >&2; exit 2; }
 [[ ! -d "$OUTPUT" ]] || { echo "Output ISO path must not be a directory" >&2; exit 2; }
+command -v cloud-localds >/dev/null 2>&1 || { echo "cloud-localds is required (Debian/Ubuntu: apt install cloud-image-utils)" >&2; exit 127; }
 TEMP_DIR="$(mktemp -d "$OUTPUT_PARENT/.aether-cloud-init.XXXXXX")"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 if [[ -f "$META_DATA" ]]; then
