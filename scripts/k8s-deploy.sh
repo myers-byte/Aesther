@@ -66,5 +66,5 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
 "${KUBECTL[@]}" -n aether-system rollout status deployment/agent-orchestrator --timeout=180s
 echo "AETHER Kubernetes workloads are ready."
 echo "Control Center is cluster-internal: https://control-center.aether-system.svc.cluster.local:8787"
-echo "Export CA with: kubectl -n aether-system get secret aether-control-tls -o jsonpath=\"{.data.ca.crt}\" | base64 -d > aether-control-ca.crt"
+echo "Export CA with: kubectl -n aether-system get secret aether-control-tls -o jsonpath='{.data.ca\\.crt}' | base64 -d > aether-control-ca.crt"
 echo "No Ingress or public LoadBalancer was created. Use an operator-managed access path."
