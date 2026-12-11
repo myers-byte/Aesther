@@ -188,8 +188,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
+        if path=="/stochastica/features":
+            try:
+                data=self._read_json()
+                result=self.runtime.ingest_features(data)
+                return self.send_json(202,result)
+            except (ValueError,json.JSONDecodeError) as error:
+                return self.send_json(400,{"error":str(error)})
         if path=="/stochastica/energy-sample":
             try:
                 data=self._read_json()
