@@ -28,6 +28,7 @@ def test_control_center_is_internal_and_secret_backed():
 def test_nats_jetstream_has_persistent_state():
     content = read("k8s/base/nats.yaml")
     assert '"--jetstream"' in content
+    assert "nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a" in content
     assert "volumeClaimTemplates:" in content
     assert "storage: 8Gi" in content
     assert "clusterIP: None" in content
