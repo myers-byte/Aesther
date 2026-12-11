@@ -92,9 +92,10 @@ tested qcow2 installation artifact.
 
 The AETHER Control Center includes a KubeVirt guest panel. After the
 namespace RoleBinding is installed, its authenticated API reads the VM/VMI and
-CDI volume phases and exposes start/stop actions. The API uses a projected,
+CDI volume phases and exposes start/stop/migrate actions. Migration is only
+available when the cluster has another eligible KVM node and shared RWX storage. The API uses a projected,
 rotating service-account token with only get access to the selected VM/VMI and
-DataVolumes plus update access to the VM start/stop subresources. The UI still
+DataVolumes plus update access to the VM start/stop/migrate subresources. The UI still
 requires the operator Bearer token. Browser-native VNC streaming is not
 implemented; use virtctl and a local VNC viewer.
 
