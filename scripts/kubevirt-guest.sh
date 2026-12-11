@@ -28,6 +28,7 @@ command -v getent >/dev/null 2>&1 || fail "getent is required for the CDI certif
 [[ -s "$ISO.sha256" ]] || fail "ISO checksum file is missing: $ISO.sha256"
 (cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$ISO").sha256") || fail "AetherOS ISO checksum failed"
 [[ "$PERSISTENCE_GIB" =~ ^[1-9][0-9]?$ ]] || fail "AETHER_PERSISTENCE_SIZE_GIB must be 1..99"
+[[ "$UPLOAD_PORT" =~ ^[0-9]{4,5}$ ]] && ((UPLOAD_PORT >= 1024 && UPLOAD_PORT <= 65535)) || fail "AETHER_CDI_UPLOAD_PORT must be an available TCP port from 1024 to 65535"
 [[ "$ACCESS_MODE" == "ReadWriteOnce" || "$ACCESS_MODE" == "ReadWriteMany" ]] || fail "AETHER_K8S_ACCESS_MODE must be ReadWriteOnce or ReadWriteMany"
 kubectl -n kubevirt wait kv/kubevirt --for=condition=Available --timeout=60s >/dev/null || fail "KubeVirt is not Available"
 kubectl -n cdi wait cdi/cdi --for=condition=Available --timeout=60s >/dev/null || fail "CDI is not Available"
