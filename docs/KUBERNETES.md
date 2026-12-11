@@ -30,8 +30,10 @@ is documented separately in KUBEVIRT.md.
 
 ## Prerequisites
 
-1. A Linux host with systemd, network access to GitHub release assets, and root
-   access for the K3s bootstrap. The supported bootstrap architectures are
+1. A Linux host with systemd, network access to GitHub release assets and the
+   container registries used by the pinned KubeVirt/CDI and NATS images, plus
+   root access for the K3s bootstrap. This is cloud-independent, not an
+   air-gapped installation profile. The supported bootstrap architectures are
    x86_64 and aarch64. For KubeVirt guest virtualization, use x86_64 with VT-x
    or AMD-V and accessible /dev/kvm; the current AetherOS guest image is amd64.
    The ARM64 K3s base plane is supported, but this x86_64 KubeVirt guest profile
