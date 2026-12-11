@@ -1,4 +1,5 @@
 """Shared at-least-once JetStream worker delivery and dead-letter policy."""
+import asyncio
 import json
 
 MAX_DELIVERIES = 5
@@ -77,8 +78,26 @@ async def durable_pull_subscribe(js, subject, durable):
         ack_wait=ACK_WAIT_SECONDS,
         max_deliver=MAX_DELIVERIES,
         filter_subject=subject,
+        max_ack_pending=1,
     )
     return await js.pull_subscribe(subject, durable=durable, config=config)
+
+
+async def run_with_heartbeat(msg, handler, task):
+    """Run inference off-loop and extend the JetStream ack deadline while it runs."""
+    loop = asyncio.get_running_loop()
+    future = loop.run_in_executor(None, handler, task)
+    interval = max(0.05, ACK_WAIT_SECONDS / 3)
+    while True:
+        try:
+            return await asyncio.wait_for(asyncio.shield(future), timeout=interval)
+        except asyncio.TimeoutError:
+            try:
+                await msg.in_progress()
+            except Exception:
+                # Keep the computation alive; a failed heartbeat is followed
+                # by normal result publication/ack or redelivery on disconnect.
+                continue
 
 
 async def process_message(msg, js, handler, worker, result_subject, dead_subject, approval_subject=None):
@@ -93,7 +112,7 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
         if len(msg.data) > MAX_MESSAGE_BYTES:
             raise ValueError("task message exceeds worker size limit")
         task = json.loads(msg.data)
-        result = handler(task)
+        result = await run_with_heartbeat(msg, handler, task)
     except Exception as error:
         if task is None:
             task = {"raw": msg.data[:MAX_DEAD_LETTER_BYTES].decode("utf-8", "replace")}
