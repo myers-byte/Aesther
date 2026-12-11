@@ -33,6 +33,7 @@ install -d -m 0700 /etc/rancher/k3s
 cat > "$TMP/config.yaml" <<'YAML'
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
+cluster-init: true
 disable:
   - traefik
   - servicelb
