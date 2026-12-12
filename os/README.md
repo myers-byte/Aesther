@@ -1,10 +1,30 @@
-# AetherOS Buildroot scaffold
+# AetherOS
 
-This is an initial external-tree integration point for a minimal x86_64 image, not a boot-tested immutable distribution. Build on a supported Linux host after installing Buildroot prerequisites. Future work includes systemd, PREEMPT_RT, Wayland desktop, OSTree/RAUC, UKI/Secure Boot, TPM, dm-verity, LUKS and ARM64.
+AetherOS is the Linux guest operating-system layer for AETHER-VM Ω³. The repository currently carries two distinct image paths:
 
+- **Buildroot x86_64 system image:** a small systemd-based control-plane image with a Linux 6.12 kernel, QEMU/virtio support and a PREEMPT_RT configuration request.
+- **Debian Live desktop image:** a separate XFCE workstation image build path. Its success does not imply the Buildroot image or KVM host is validated.
 
-## Image acceptance gates and scope
+## Buildroot image
 
-AetherOS currently has a Buildroot x86_64 appliance target and a separate Debian live desktop ISO target. The CI release gates are configured to build each image, verify the PREEMPT_RT kernel configuration where applicable, boot the result with QEMU TCG, check the control service/dashboard assets and publish checksummed artifacts.
+On a supported Linux x86_64 build host, install the dependencies listed by the AetherOS image build GitHub Actions workflow, then run:
 
-An image is accepted only when its build, checksum and QEMU boot-validation steps pass. This is a development appliance/desktop target, not an immutable or security-certified distribution. OSTree/RAUC, UKI/Secure Boot, TPM attestation, dm-verity, LUKS provisioning, ARM64 and physical hardware certification remain separate engineering targets and are not represented as delivered.
+    ./os/build-os.sh
+    python3 scripts/boot-test-buildroot.py --timeout 240 --require-assets
+
+The build pins Buildroot 2025.02.1 and checks the final generated Linux .config, not just the requested fragment. The build fails closed unless both CONFIG_EXPERT=y and CONFIG_PREEMPT_RT=y survive Kconfig resolution. Kernel and rootfs artifacts are SHA-256 checksummed.
+
+## Desktop image
+
+    sudo bash os/debian-live/build.sh
+    python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso
+
+This is a separate Debian Live/XFCE image pipeline. The boot test is the acceptance gate; a successful ISO creation alone is not sufficient.
+
+## Explicit limits
+
+- The Buildroot image is currently x86_64. AArch64 and RISC-V configs are experimental and are not evidence of bootable images.
+- PREEMPT_RT in the final kernel config is not a latency guarantee. Cyclictest/oslat measurements on target hardware are still required.
+- QEMU TCG boot proves a portable emulated guest path, not KVM acceleration, VFIO, GPU passthrough or bare-metal performance.
+- Secure Boot, TPM measured boot, dm-verity, LUKS, immutable/transactional updates and tested rollback are separate release gates.
+- A desktop ISO must pass its own QEMU boot and desktop-service acceptance workflow before it is described as a usable desktop artifact.
