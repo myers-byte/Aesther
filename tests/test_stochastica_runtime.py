@@ -82,7 +82,9 @@ def test_external_energy_ledger_requires_hmac_and_records_conservation_terms():
     assert result["load_output_energy_j"] == 0.016
     assert abs(result["conversion_residual_j"] - 0.007) < 1e-12
     status = runtime.status()["energy_harvester"]
-    assert status["status"] == "MEASURED_HARDWARE_INPUT"
+    assert status["status"] == "AUTHENTICATED_UNVERIFIED"
+    assert status["latest"]["calibration_id_allowlisted"] is False
+    assert "does not independently validate" in status["calibration_policy"]
     assert status["totals"]["input_j"] == 0.024
     assert status["net_energy_positive_computation_claim"] is False
     try:
@@ -91,6 +93,21 @@ def test_external_energy_ledger_requires_hmac_and_records_conservation_terms():
         assert "replayed" in str(error)
     else:
         raise AssertionError("replayed hardware measurement was accepted")
+
+
+def test_energy_ledger_requires_operator_allowlist_before_calibration_state():
+    payload = {
+        "source_id": "calibrated-source", "sequence": 1, "observed_at_epoch_s": time.time(),
+        "source_voltage_v": 1.0, "source_current_a": 0.01,
+        "load_voltage_v": 0.9, "load_current_a": 0.008, "sample_period_s": 1.0,
+        "calibration_id": "CAL-ALLOW-001",
+    }
+    runtime = StochasticaRuntime(calibration_ids={"CAL-ALLOW-001"})
+    runtime.ingest_energy_sample(payload)
+    status = runtime.status()["energy_harvester"]
+    assert status["status"] == "CALIBRATION_ID_ALLOWLISTED"
+    assert status["latest"]["calibration_id_allowlisted"] is True
+    assert "does not independently validate" in status["calibration_policy"]
 
 
 def test_energy_ledger_rejects_missing_invalid_and_stale_measurements():
