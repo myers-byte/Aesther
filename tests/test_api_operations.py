@@ -278,6 +278,8 @@ def test_diagnostic_endpoint_and_worker_repair_are_authenticated_and_audited(tmp
             diagnostic = json.loads(response.read())
             assert diagnostic["schema"] == "aether.system-diagnostics.v1"
             assert diagnostic["summary"]["domains"] == 14
+            names = {item["name"] for item in diagnostic["checks"]}
+            assert {"database", "job_workers", "stochastica_runtime", "entropy_security_invariant", "thermal_telemetry", "physical_harvester", "host_telemetry", "cgroup_resources", "storage_capacity", "qemu_runtime", "kvm_acceleration", "kubevirt_guest_plane", "jetstream_bus", "local_ai_runtime"} <= names
             assert any(item["name"] == "job_workers" and item["repair"] == "restart_missing_job_workers"
                        for item in diagnostic["checks"])
         request = Request(
