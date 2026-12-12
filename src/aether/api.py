@@ -3,6 +3,7 @@ import json
 import mimetypes
 import os
 import ssl
+import socket
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,urlsplit
@@ -20,6 +21,80 @@ from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
 from .workers import JobRunner
+
+
+def _health_snapshot(store, runtime, runner):
+    checks = {"database": False, "stochastica_runtime": False, "job_workers": False}
+    try:
+        with store.db() as connection:
+            checks["database"] = connection.execute("SELECT 1").fetchone()[0] == 1
+    except Exception:
+        pass
+    try:
+        state = runtime.status() if runtime is not None else {}
+        period_s = float(runtime.period_s) if runtime is not None else 0.1
+        checks["stochastica_runtime"] = bool(
+            state.get("state") == "LIVE"
+            and state.get("ticks", 0) > 0
+            and state.get("last_tick_age_s", float("inf")) <= max(2.0, period_s * 10.0)
+        )
+    except Exception:
+        pass
+    try:
+        threads = runner.threads if runner is not None else []
+        checks["job_workers"] = bool(
+            runner is not None
+            and len(threads) == runner.workers
+            and all(thread.is_alive() for thread in threads)
+        )
+    except Exception:
+        pass
+    return {
+        "ok": all(checks.values()),
+        "service": "aether-control",
+        "version": "0.5.0",
+        "checks": checks,
+    }
+
+
+def _systemd_notify(message):
+    address = os.environ.get("NOTIFY_SOCKET")
+    if not address:
+        return False
+    if address.startswith("@"):
+        address = "\\0" + address[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
+            client.connect(address)
+            client.sendall(message.encode("utf-8"))
+        return True
+    except OSError as error:
+        print("aether-systemd-notify:", error, flush=True)
+        return False
+
+
+def _start_systemd_watchdog(store, runtime, runner):
+    try:
+        watchdog_usec = int(os.environ.get("WATCHDOG_USEC", "0"))
+    except ValueError:
+        watchdog_usec = 0
+    if watchdog_usec <= 0 or not os.environ.get("NOTIFY_SOCKET"):
+        return None, None
+    interval = max(1.0, min(watchdog_usec / 3_000_000.0, 10.0))
+    stop_event = threading.Event()
+
+    def heartbeat():
+        while not stop_event.wait(interval):
+            health = _health_snapshot(store, runtime, runner)
+            if health["ok"]:
+                _systemd_notify("WATCHDOG=1")
+            else:
+                print("aether-watchdog: withholding heartbeat; health checks failed: {0}".format(health["checks"]), flush=True)
+
+    thread = threading.Thread(target=heartbeat, name="aether-systemd-watchdog", daemon=True)
+    thread.start()
+    return stop_event, thread
+
 
 ACTIONS={
     "os_build":"os/build-os.sh",
@@ -42,6 +117,7 @@ class Handler(BaseHTTPRequestHandler):
     ai=None
     bus=None
     runtime=None
+    runner=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -139,7 +215,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if path=="/api/health": return self.send_json(200,{"ok":True,"service":"aether-control","version":"0.5.0"})
+        if path=="/api/health":
+            health=_health_snapshot(self.store,self.runtime,self.runner)
+            return self.send_json(200 if health["ok"] else 503,health)
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
         if path=="/api/resources": return self.send_json(200,resource_snapshot())
@@ -286,8 +364,11 @@ def main():
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
+    Handler.runner=runner
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
+    _systemd_notify("READY=1\\nSTATUS=AETHER control plane and worker loops started")
+    watchdog_stop,watchdog_thread=_start_systemd_watchdog(Handler.store,Handler.runtime,runner)
     container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
     if not is_loopback(API_HOST) and not container_loopback:
         tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -298,6 +379,11 @@ def main():
     print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
     finally:
+        _systemd_notify("STOPPING=1\\nSTATUS=AETHER control plane stopping")
+        if watchdog_stop is not None:
+            watchdog_stop.set()
+        if watchdog_thread is not None:
+            watchdog_thread.join(timeout=2.0)
         server.server_close()
         runner.stop()
         Handler.runtime.stop()
