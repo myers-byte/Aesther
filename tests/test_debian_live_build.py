@@ -25,6 +25,8 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
     assert 'curl --fail --silent "$API_URL/api/health"' in start
     assert 'command -v firefox-esr' in start
+    assert 'tail -n 80 "$STATE_DIR/control-center.log"' in start
+    assert 'tail -n 80 "$STATE_DIR/browser.log"' in start
     assert "AETHER_DESKTOP_UI_READY" in build
     assert "desktop-acceptance-marker.sh" in build
     assert "autologin-user=aether" in build
