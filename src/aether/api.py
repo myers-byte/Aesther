@@ -62,7 +62,7 @@ def _systemd_notify(message):
     if not address:
         return False
     if address.startswith("@"):
-        address = "\\0" + address[1:]
+        address = "\0" + address[1:]
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as client:
             client.connect(address)
