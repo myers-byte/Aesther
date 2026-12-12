@@ -131,7 +131,8 @@ class KubeVirtClient:
                 "data_volumes": volumes,
             }
         except KubeVirtError as error:
-            return {"configured": True, "available": False, "reason": str(error), "status": error.status}
+            return {"configured": True, "available": False, "migration_enabled": self.migration_enabled,
+                    "reason": str(error), "status": error.status}
 
     def start(self):
         path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/start".format(
