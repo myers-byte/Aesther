@@ -4,6 +4,7 @@ import mimetypes
 import os
 import ssl
 import socket
+import shutil
 import threading
 import ipaddress
 from pathlib import Path
@@ -33,21 +34,25 @@ def _is_loopback_client(address):
         return False
 
 
-def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
-    """Aggregate one read-only, cross-subsystem diagnostic snapshot."""
+def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt, bus=None, ai=None):
+    """Aggregate live, read-only evidence across the control plane and compute stack."""
     health = _health_snapshot(store, runtime, runner)
     checks = []
+
     def add(name, status, detail, repair=None):
         checks.append({"name": name, "status": status, "detail": detail, "repair": repair})
 
     add("database", "healthy" if health["checks"]["database"] else "critical",
         "SQLite read probe passed" if health["checks"]["database"] else "SQLite read probe failed")
+
     worker_threads = runner.threads if runner is not None else []
     live_workers = [thread.name for thread in worker_threads if thread.is_alive()]
     worker_ok = runner is not None and len(live_workers) == runner.workers
     add("job_workers", "healthy" if worker_ok else "degraded",
         "{0}/{1} worker threads alive".format(len(live_workers), runner.workers if runner else 0),
         None if worker_ok else "restart_missing_job_workers")
+
+    runtime_status = {}
     try:
         runtime_status = runtime.status() if runtime is not None else {}
         runtime_ok = bool(runtime_status.get("state") == "LIVE" and
@@ -58,10 +63,44 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
             "state={0}; ticks={1}; last_tick_age_s={2}".format(
                 runtime_status.get("state", "unavailable"),
                 runtime_status.get("ticks", 0),
-                runtime_status.get("last_tick_age_s", "unknown")))
+                runtime_status.get("last_tick_age_s", "unknown")),
+            None if runtime_ok or runtime is None else "restart_stochastica_runtime")
     except Exception as error:
         runtime_status = {"error": str(error)}
         add("stochastica_runtime", "unavailable", str(error))
+
+    reservoir = runtime_status.get("reservoir") or {}
+    security = runtime_status.get("security") or {}
+    entropy_values = (reservoir.get("entropy_credit_bits"), security.get("sensor_entropy_credit_bits"))
+    if all(value == 0 for value in entropy_values):
+        entropy_state, entropy_detail = "healthy", "sensor-derived cryptographic entropy credit is fixed at zero"
+    elif any(value not in (None, 0) for value in entropy_values):
+        entropy_state, entropy_detail = "critical", "non-zero sensor-derived entropy credit detected"
+    else:
+        entropy_state, entropy_detail = "not_observed", "runtime did not expose both entropy-credit invariants"
+    add("entropy_security_invariant", entropy_state, entropy_detail)
+
+    sensors = runtime_status.get("host_sensors") or {}
+    thermal = sensors.get("thermal_c")
+    thermal_values = thermal if isinstance(thermal, list) else ([thermal] if isinstance(thermal, (int, float)) else [])
+    thermal_values = [float(value) for value in thermal_values if isinstance(value, (int, float))]
+    add("thermal_telemetry", "healthy" if thermal_values else "not_observed",
+        "read-only thermal channels={0}; maximum_c={1}".format(
+            len(thermal_values), round(max(thermal_values), 2) if thermal_values else "unknown"))
+
+    harvester = runtime_status.get("energy_harvester") or {}
+    harvester_state = harvester.get("status", "UNKNOWN")
+    if harvester_state == "NOT_CONNECTED":
+        harvester_health = "not_configured"
+    elif harvester_state in ("AUTHENTICATED_UNVERIFIED", "CALIBRATION_ID_ALLOWLISTED"):
+        harvester_health = "degraded"
+    elif harvester_state == "STALE":
+        harvester_health = "degraded"
+    else:
+        harvester_health = "not_observed"
+    add("physical_harvester", harvester_health,
+        "state={0}; calibration allowlisting is not independent instrument validation".format(harvester_state))
+
     try:
         host_status = snapshot()
         add("host_telemetry", "healthy" if host_status.get("cpu_count") else "degraded",
@@ -70,6 +109,7 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
     except Exception as error:
         host_status = {"error": str(error)}
         add("host_telemetry", "unavailable", str(error))
+
     try:
         resources_status = resource_snapshot()
         add("cgroup_resources", "healthy" if resources_status.get("cgroup_version") == 2 else "degraded",
@@ -79,6 +119,23 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
     except Exception as error:
         resources_status = {"error": str(error)}
         add("cgroup_resources", "unavailable", str(error))
+
+    try:
+        storage_path = Path(DB_PATH).parent
+        if not storage_path.exists():
+            storage_path = Path.cwd()
+        usage = shutil.disk_usage(storage_path)
+        free_percent = (usage.free / usage.total * 100.0) if usage.total else 0.0
+        storage_state = "healthy" if free_percent >= 5.0 and usage.free >= 512 * 1024 * 1024 else "degraded"
+        add("storage_capacity", storage_state,
+            "free_bytes={0}; free_percent={1:.1f}".format(usage.free, free_percent))
+        storage_status = {"path": str(storage_path), "total_bytes": usage.total,
+                          "used_bytes": usage.used, "free_bytes": usage.free,
+                          "free_percent": round(free_percent, 2)}
+    except OSError as error:
+        storage_status = {"error": str(error)}
+        add("storage_capacity", "unavailable", str(error))
+
     try:
         vm_status = vm.status()
         vm_preflight = vm.preflight()
@@ -91,6 +148,7 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
     except Exception as error:
         vm_status, vm_preflight = {"error": str(error)}, {"error": str(error)}
         add("virtual_machine", "unavailable", str(error))
+
     try:
         kubevirt_status = kubevirt.status() if kubevirt is not None else {"configured": False, "available": False}
         if not kubevirt_status.get("configured"):
@@ -103,22 +161,53 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
     except Exception as error:
         kubevirt_status = {"error": str(error)}
         add("kubevirt_guest_plane", "unavailable", str(error))
+
+    try:
+        bus_status = bus.status() if bus is not None else {"available": False, "configured": False}
+        if not bus_status.get("available"):
+            bus_state = "not_configured" if bus is None else "unavailable"
+        else:
+            streams = bus_status.get("streams") or {}
+            bus_state = "healthy" if streams and all(item.get("exists") for item in streams.values()) else "degraded"
+        add("jetstream_bus", bus_state,
+            "available={0}; streams={1}".format(bus_status.get("available", False),
+                                                len(bus_status.get("streams") or {})))
+    except Exception as error:
+        bus_status = {"available": False, "error": str(error)}
+        add("jetstream_bus", "unavailable", str(error))
+
+    try:
+        ai_status = ai.status() if ai is not None else {"available": False, "configured": False}
+        ai_state = "healthy" if ai_status.get("available") else ("not_configured" if ai is None else "degraded")
+        add("local_ai_runtime", ai_state,
+            "available={0}; model_available={1}".format(
+                ai_status.get("available", False), ai_status.get("model_available", False)))
+    except Exception as error:
+        ai_status = {"available": False, "error": str(error)}
+        add("local_ai_runtime", "unavailable", str(error))
+
     critical = sum(item["status"] == "critical" for item in checks)
     degraded = sum(item["status"] in ("degraded", "unavailable") for item in checks)
     return {
         "schema": "aether.system-diagnostics.v1",
         "health": health,
-        "summary": {"domains": len(checks), "critical": critical, "degraded": degraded,
-                    "healthy": sum(item["status"] == "healthy" for item in checks)},
+        "summary": {
+            "domains": len(checks), "critical": critical, "degraded": degraded,
+            "healthy": sum(item["status"] == "healthy" for item in checks),
+            "not_configured": sum(item["status"] == "not_configured" for item in checks),
+            "not_observed": sum(item["status"] == "not_observed" for item in checks),
+        },
         "checks": checks,
         "host": host_status,
         "resources": resources_status,
+        "storage": storage_status,
         "stochastica": runtime_status,
         "vm": {"status": vm_status, "preflight": vm_preflight},
         "kubevirt": kubevirt_status,
-        "repair_policy": "Only the allowlisted worker-thread recovery is automatic; all host, kernel, storage, VM and entropy changes remain operator-controlled.",
+        "jetstream": bus_status,
+        "ai": ai_status,
+        "repair_policy": "Only missing worker threads and a stopped STOCHASTICA supervisor are eligible for authenticated recovery; all host, kernel, storage, VM and entropy changes remain operator-controlled.",
     }
-
 
 def _health_snapshot(store, runtime, runner):
     checks = {"database": False, "stochastica_runtime": False, "job_workers": False}
@@ -337,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path=="/api/diagnostics":
             return self.send_json(200,_diagnostic_snapshot(
-                self.store,self.runtime,self.runner,self.vm,self.kubevirt))
+                self.store,self.runtime,self.runner,self.vm,self.kubevirt,self.bus,self.ai))
         if path=="/api/health":
             health=_health_snapshot(self.store,self.runtime,self.runner)
             return self.send_json(200 if health["ok"] else 503,health)
@@ -432,10 +521,28 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data=self._read_json()
             if path=="/api/diagnostics/repair":
-                if data.get("target") != "job_workers":
-                    return self.send_json(400,{"error":"only target=job_workers is currently eligible for automatic repair"})
-                result=self.runner.reconcile() if self.runner is not None else {"ok":False,"reason":"worker runner unavailable"}
-                self.store.audit("authenticated_operator","diagnostic_repair","job_workers",result)
+                target = data.get("target")
+                if target == "job_workers":
+                    result = self.runner.reconcile() if self.runner is not None else {"ok": False, "reason": "worker runner unavailable"}
+                elif target == "stochastica_runtime":
+                    if self.runtime is None:
+                        result = {"ok": False, "reason": "STOCHASTICA runtime unavailable"}
+                    else:
+                        before = self.runtime.status()
+                        if before.get("state") == "LIVE":
+                            result = {"ok": True, "restarted": False, "reason": "runtime already live"}
+                        else:
+                            self.runtime.start()
+                            deadline = time.monotonic() + 1.0
+                            after = self.runtime.status()
+                            while after.get("state") != "LIVE" and time.monotonic() < deadline:
+                                time.sleep(0.02)
+                                after = self.runtime.status()
+                            result = {"ok": after.get("state") == "LIVE", "restarted": True,
+                                      "state": after.get("state"), "ticks": after.get("ticks", 0)}
+                else:
+                    return self.send_json(400,{"error":"repair target must be job_workers or stochastica_runtime"})
+                self.store.audit("authenticated_operator","diagnostic_repair",str(target),result)
                 return self.send_json(200 if result.get("ok") else 503,{"accepted":result.get("ok",False),"repair":result})
             if path=="/api/kubevirt/start":
                 result=self.kubevirt.start()
