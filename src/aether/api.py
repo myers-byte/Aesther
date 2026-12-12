@@ -22,6 +22,7 @@ from .resources import snapshot as resource_snapshot
 from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
+from .kubevirt import KubeVirtClient,KubeVirtError
 from .workers import JobRunner
 
 
@@ -148,6 +149,7 @@ class Handler(BaseHTTPRequestHandler):
     bus=None
     runtime=None
     runner=None
+    kubevirt=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -249,6 +251,11 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/health":
             health=_health_snapshot(self.store,self.runtime,self.runner)
             return self.send_json(200 if health["ok"] else 503,health)
+        if path=="/api/kubevirt":
+            try:
+                return self.send_json(200,self.kubevirt.status())
+            except KubeVirtError as error:
+                return self.send_json(error.status or 503,{"configured":False,"available":False,"reason":str(error)})
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
         if path=="/api/resources": return self.send_json(200,resource_snapshot())
@@ -303,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -334,6 +341,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
+            if path=="/api/kubevirt/start":
+                result=self.kubevirt.start()
+            elif path=="/api/kubevirt/stop":
+                result=self.kubevirt.stop()
+            elif path=="/api/kubevirt/migrate":
+                result=self.kubevirt.migrate()
+            else:
+                result=None
+            if path.startswith("/api/kubevirt/"):
+                self.store.audit("authenticated_operator","kubevirt_action",path,{"result":result})
+                return self.send_json(202,{"accepted":True,"action":path.rsplit("/",1)[-1],"result":result})
             if path=="/api/jobs":
                 result=self.store.submit(str(data.get("kind","")))
                 self.store.audit("authenticated_operator","job_requested",result["kind"],{"job_id":result["id"]})
@@ -376,6 +394,9 @@ class Handler(BaseHTTPRequestHandler):
         except AIError as error:
             self.store.audit("authenticated_operator","ai_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status,{"error":str(error)})
+        except KubeVirtError as error:
+            self.store.audit("authenticated_operator","kubevirt_request_rejected",path,{"reason":str(error)})
+            return self.send_json(error.status or 503,{"error":str(error)})
         except (ValueError,json.JSONDecodeError,VMError) as error:
             self.store.audit("authenticated_operator","request_rejected",path,{"reason":str(error)})
             return self.send_json(400,{"error":str(error)})
@@ -391,6 +412,7 @@ def main():
     Handler.vm=VMManager()
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
+    Handler.kubevirt=KubeVirtClient()
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
