@@ -282,7 +282,8 @@ def main():
     Handler.vm=VMManager()
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
-    Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")))
+    calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
+    Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     runner.start()
