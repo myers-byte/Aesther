@@ -4,17 +4,21 @@ This file reports repository evidence, not a declaration that every technology i
 
 ## Integrated in the repository
 
-- 20-plane architecture catalogue and separate 20-technology registry.
+- 21-plane architecture catalogue and separate 22-technology registry.
 - Host capability detection, CPU/memory telemetry and cgroup-v2 resource budgets (advisory only).
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
 - SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
 - QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
+- Optional K3s/containerd deployment plane for Control Center, NATS JetStream, CPU worker and agent orchestrator.
+- Pinned KubeVirt v1.10.0 + CDI v1.67.0 install and checksum verification, with KVM hardware preflight and node schedulability gate.
+- Kubernetes VirtualMachine definition for AetherOS Debian Live desktop with uploaded ISO and persistent ext4 overlay disk.
+- Authenticated AETHER Control Center KubeVirt status/start/stop/migrate integration using projected short-lived service-account token and namespace-scoped Role.
 - Direct Buildroot AetherOS boot with kernel/rootfs and writable qcow2 overlay.
 - KVM when /dev/kvm is accessible; TCG fallback otherwise.
 - Offline QCOW2 backup script with disk-open checks, integrity hashes and pre-restore backup.
 - Buildroot external tree with Python control service, systemd unit, QEMU system and Linux-user emulator selections, and PREEMPT_RT kernel fragment.
 - Buildroot TCG boot/service acceptance workflow.
-- Debian live-build workstation image pipeline with XFCE profile and headless boot-test utility.
+- Debian live-build workstation image pipeline with XFCE profile, build-time Python virtual environment, health-gated Firefox autostart, and QEMU TCG acceptance marker that waits for the Control Center API and desktop browser process.
 - QEMU TCG/QMP smoke test and multi-architecture QEMU launcher.
 - Gaming preflight and guarded VFIO/IOMMU launcher; no automatic driver unbinding.
 - eBPF exec tracepoint example and conservative meta-agent observe/analyse/simulate gate.
@@ -25,6 +29,10 @@ This file reports repository evidence, not a declaration that every technology i
 
 - VM lifecycle now uses QMP for pause/resume/powerdown/quit with verified process identity and signal fallback; guest recovery/restart supervision remains incomplete.
 - A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
+- KubeVirt guest image is a persistent Debian Live desktop, not a conventional installed Debian system; VNC uses operator-side virtctl/virt-viewer, not browser-native streaming.
+- KubeVirt manifests, authenticated HTTPS/NATS TLS, guest provisioning and live verification scripts are implemented, but no connected K3s/KVM host is available in this repository session. VMI boot, GUI session, persistence reboot, live migration, hardware acceleration and sustained uptime remain live-host acceptance gates.
+- KubeVirt privileged namespaces and host-level virt-handler access require dedicated-node isolation, restricted RBAC and security review. VM launchers require a privileged Pod Security namespace; application services remain separately restricted.
+- Control Center RBAC and API routes are source-tested but require a live KubeVirt cluster to validate token rotation, role bindings, VM start/stop and dashboard state refresh.
 - Buildroot image must complete its CI build and boot test before packaged QEMU/systemd/PREEMPT_RT options can be called validated.
 - Debian desktop ISO build and boot test are separate from Buildroot AetherOS.
 - KVM acceleration requires a compatible host and successful KVM runner evidence.
@@ -40,4 +48,4 @@ This file reports repository evidence, not a declaration that every technology i
 
 ## Acceptance gates
 
-A subsystem is complete only when implementation, tests, operator interface, integration path and failure behavior are committed and verified. CI success covers the tests that ran; it does not replace physical KVM, GPU, RT, TPM or guest-boot acceptance.
+A subsystem is complete only when implementation, tests, operator interface, integration path and failure behavior are committed and verified. KubeVirt additionally requires a live KVM node, CDI storage import, guest desktop boot, VNC session and persistent reboot acceptance. CI success covers the tests that ran; it does not replace physical KVM, GPU, RT, TPM or guest-boot acceptance.

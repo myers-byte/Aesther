@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import ssl
 import uuid
 
 STREAMS={
@@ -19,6 +20,10 @@ class JetStreamBus:
     def __init__(self,url=None):
         self.url=url or os.environ.get("AETHER_NATS_URL","nats://127.0.0.1:4222")
 
+    def _tls_options(self):
+        ca_file=os.environ.get("AETHER_NATS_CA_FILE")
+        return {"tls":ssl.create_default_context(cafile=ca_file)} if ca_file else {}
+
     def _run(self,coroutine):
         try: return asyncio.run(coroutine)
         except RuntimeError as error:
@@ -32,7 +37,7 @@ class JetStreamBus:
             raise BusError("nats-py is not installed in this runtime")
         nc=NATS()
         try:
-            await nc.connect(servers=[self.url],connect_timeout=2,max_reconnect_attempts=0,allow_reconnect=False)
+            await nc.connect(servers=[self.url],connect_timeout=2,max_reconnect_attempts=0,allow_reconnect=False,**self._tls_options())
         except Exception as error:
             raise BusError("NATS connection failed: {0}".format(error))
         return nc
