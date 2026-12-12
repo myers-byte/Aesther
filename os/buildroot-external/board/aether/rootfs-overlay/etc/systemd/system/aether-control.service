@@ -2,8 +2,12 @@
 Description=AETHER local control plane
 After=network.target
 Wants=network.target
+StartLimitIntervalSec=0
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+WatchdogSec=30s
+TimeoutStartSec=60s
 ExecStart=/usr/bin/aether-control
 Restart=on-failure
 RestartSec=2
