@@ -47,7 +47,8 @@ def test_kubevirt_guest_script_checks_checksum_and_uploads_both_images():
     assert "cdi-uploadproxy-server-cert" in script
     assert "SSL_CERT_FILE" in script
     assert "AETHER-CDI-UPLOADPROXY" in script
-    assert 'https://cdi-uploadproxy:' in script
+    assert script.count('--uploadproxy-url="https://cdi-uploadproxy:${UPLOAD_PORT}"') == 2
+    assert "https://localhost:" not in script
     assert "--insecure" not in script.split("virtctl image-upload")[1].split("kubectl apply")[0]
     assert "--access-mode=ReadWriteOnce" not in script
 
