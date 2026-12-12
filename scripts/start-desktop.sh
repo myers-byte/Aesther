@@ -28,7 +28,7 @@ for _ in $(seq 1 30); do
   fi
   sleep 1
 done
-[[ "$api_ready" == "1" ]] || { echo "AETHER Control Center API did not become healthy" >&2; tail -n 80 "$ROOT/var/control-center.log" >&2; exit 1; }
+[[ "$api_ready" == "1" ]] || { echo "AETHER Control Center API did not become healthy" >&2; tail -n 80 "$STATE_DIR/control-center.log" >&2; exit 1; }
 BROWSER="$(command -v firefox-esr || command -v firefox || true)"
 [[ -n "$BROWSER" ]] || { echo "Firefox is not installed" >&2; exit 1; }
 "$BROWSER" --new-window "$API_URL" >>"$STATE_DIR/browser.log" 2>&1 &
@@ -40,4 +40,4 @@ for _ in $(seq 1 20); do
   fi
   sleep 1
 done
-[[ "$browser_ready" == "1" ]] || { echo "Firefox did not start" >&2; tail -n 80 "$ROOT/var/browser.log" >&2; exit 1; }
+[[ "$browser_ready" == "1" ]] || { echo "Firefox did not start" >&2; tail -n 80 "$STATE_DIR/browser.log" >&2; exit 1; }
