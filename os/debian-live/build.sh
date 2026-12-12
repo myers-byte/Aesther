@@ -15,7 +15,6 @@ if ! command -v rsvg >/dev/null 2>&1; then
   ln -s "$(command -v rsvg-convert)" "$COMPAT_BIN/rsvg"
   export PATH="$COMPAT_BIN:$PATH"
 fi
-ln -sfn /usr/bin/rsvg-convert "$WORK/config/includes.chroot/usr/local/bin/rsvg"
 cat > "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d/10-aether-autologin.conf" <<'LIGHTDM'
 [Seat:*]
 autologin-user=aether
@@ -108,6 +107,14 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
+# The legacy syslinux helper invokes "rsvg" during package installation.
+# librsvg2-bin provides rsvg-convert, so stage the compatibility alias in the
+# pre-package chroot and retain it in the final image after lb config reset.
+PREPACKAGE_LOCAL_BIN="$WORK/config/includes.chroot_before_packages/usr/local/bin"
+FINAL_LOCAL_BIN="$WORK/config/includes.chroot/usr/local/bin"
+mkdir -p "$PREPACKAGE_LOCAL_BIN" "$FINAL_LOCAL_BIN"
+ln -sfn /usr/bin/rsvg-convert "$PREPACKAGE_LOCAL_BIN/rsvg"
+ln -sfn /usr/bin/rsvg-convert "$FINAL_LOCAL_BIN/rsvg"
 # live-build's binary syslinux helper prefers config/bootloaders/isolinux.
 # This is the single authoritative bootloader source; a copy is also staged
 # before package installation because syslinux maintainer scripts need it.

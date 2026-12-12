@@ -35,6 +35,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common cpio librsvg2-bin
+          sudo ln -sf /usr/bin/rsvg-convert /usr/local/bin/rsvg
       - name: Build desktop ISO
         run: sudo bash os/debian-live/build.sh
       - name: Verify image checksum

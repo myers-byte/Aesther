@@ -42,3 +42,11 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
     assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
+
+def test_legacy_rsvg_alias_exists_before_package_install_and_in_final_image():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
+    assert 'PREPACKAGE_LOCAL_BIN="$WORK/config/includes.chroot_before_packages/usr/local/bin"' in build
+    assert 'ln -sfn /usr/bin/rsvg-convert "$PREPACKAGE_LOCAL_BIN/rsvg"' in build
+    assert 'ln -sfn /usr/bin/rsvg-convert "$FINAL_LOCAL_BIN/rsvg"' in build
