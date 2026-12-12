@@ -89,11 +89,12 @@ def read_host_sensors(sys_root: str | Path = "/sys") -> dict[str, Any]:
 
 class StochasticaRuntime:
     """10 Hz host metrology and a 32-state deterministic nonlinear reservoir."""
-    def __init__(self, sys_root: str | Path = "/sys", period_s: float = 0.1):
+    def __init__(self, sys_root: str | Path = "/sys", period_s: float = 0.1, calibration_ids: set[str] | None = None):
         if not 0.02 <= period_s <= 1.0:
             raise ValueError("period_s must be between 0.02 and 1.0 seconds")
         self.sys_root = Path(sys_root)
         self.period_s = period_s
+        self.calibration_ids = {value.strip() for value in (calibration_ids or set()) if isinstance(value, str) and value.strip()}
         self.started = time.monotonic()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -284,6 +285,10 @@ class StochasticaRuntime:
         load_j = load_w * dt
         stored_j = float(stored) if stored is not None else None
         residual_j = input_j - load_j - stored_j if stored_j is not None else None
+        calibration_id = payload.get("calibration_id")
+        if calibration_id is not None and (not isinstance(calibration_id, str) or len(calibration_id) > 120):
+            raise ValueError("calibration_id must be a string of at most 120 characters")
+        calibration_id = calibration_id.strip() if isinstance(calibration_id, str) else ""
         record = {
             "source_id": source_id, "sequence": sequence, "observed_at_epoch_s": float(observed_at), "received_at_epoch_s": time.time(), "sample_period_s": dt,
             "source_voltage_v": float(nums["source_voltage_v"]), "source_current_a": float(nums["source_current_a"]),
@@ -294,7 +299,8 @@ class StochasticaRuntime:
             "cpu_rail_power_w": float(cpu_rail) if cpu_rail is not None else None,
             "cpu_rail_energy_j": float(cpu_rail) * dt if cpu_rail is not None else None,
             "measurement_point": str(payload.get("measurement_point", "unspecified"))[:120],
-            "calibration_id": str(payload.get("calibration_id", "unspecified"))[:120],
+            "calibration_id": calibration_id or None,
+            "calibration_id_allowlisted": bool(calibration_id and calibration_id in self.calibration_ids),
         }
         with self._lock:
             if sequence <= self._energy_sequences.get(source_id, 0):
@@ -335,8 +341,10 @@ class StochasticaRuntime:
                 },
                 "host_sensors": sensors,
                 "energy_harvester": {
-                    "status": ("MEASURED_HARDWARE_INPUT" if energy_age is not None and energy_age <= 5.0 else "STALE" if latest_energy else "NOT_CONNECTED"),
+                    "status": ("CALIBRATION_ID_ALLOWLISTED" if energy_age is not None and energy_age <= 5.0 and latest_energy.get("calibration_id_allowlisted") else "AUTHENTICATED_UNVERIFIED" if energy_age is not None and energy_age <= 5.0 else "STALE" if latest_energy else "NOT_CONNECTED"),
                     "latest_age_s": energy_age,
+                    "calibration_allowlist_configured": bool(self.calibration_ids),
+                    "calibration_policy": "allowlist match is operator configuration only; it does not independently validate a calibration certificate or instrument accuracy",
                     "samples": len(self._energy_samples), "latest": latest_energy,
                     "totals": dict(self._energy_totals), "net_energy_positive_computation_claim": False,
                     "reason": "requires calibrated external source/load/storage measurements and a measured CPU rail; host battery telemetry is not an energy harvester",
