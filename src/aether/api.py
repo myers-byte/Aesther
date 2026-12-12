@@ -73,28 +73,49 @@ def _systemd_notify(message):
         return False
 
 
-def _start_systemd_watchdog(store, runtime, runner):
+def _start_keepalive_watchdog(store, runtime, runner):
     try:
         watchdog_usec = int(os.environ.get("WATCHDOG_USEC", "0"))
     except ValueError:
         watchdog_usec = 0
-    if watchdog_usec <= 0 or not os.environ.get("NOTIFY_SOCKET"):
+    systemd_mode = watchdog_usec > 0 and bool(os.environ.get("NOTIFY_SOCKET"))
+    container_mode = not systemd_mode and os.environ.get("AETHER_WATCHDOG_EXIT_ON_FAILURE") == "1"
+    if not systemd_mode and not container_mode:
         return None, None
-    interval = max(1.0, min(watchdog_usec / 3_000_000.0, 10.0))
+    if systemd_mode:
+        interval = max(1.0, min(watchdog_usec / 3_000_000.0, 10.0))
+        failure_limit = 1
+    else:
+        try:
+            interval = max(0.1, float(os.environ.get("AETHER_WATCHDOG_INTERVAL_S", "5")))
+            failure_limit = max(1, int(os.environ.get("AETHER_WATCHDOG_FAILURE_LIMIT", "6")))
+        except ValueError:
+            interval, failure_limit = 5.0, 6
     stop_event = threading.Event()
 
     def heartbeat():
+        failures = 0
         while not stop_event.wait(interval):
             health = _health_snapshot(store, runtime, runner)
             if health["ok"]:
-                _systemd_notify("WATCHDOG=1")
-            else:
-                print("aether-watchdog: withholding heartbeat; health checks failed: {0}".format(health["checks"]), flush=True)
+                failures = 0
+                if systemd_mode:
+                    _systemd_notify("WATCHDOG=1")
+                continue
+            failures += 1
+            print("aether-watchdog: critical health failure {0}/{1}: {2}".format(
+                failures, failure_limit, health["checks"]), flush=True)
+            if container_mode and failures >= failure_limit:
+                print("aether-watchdog: terminating unhealthy process for restart-policy recovery", flush=True)
+                os._exit(1)
+                return
+            # In systemd mode, withholding WATCHDOG=1 lets systemd restart the
+            # service after WatchdogSec. Container mode exits after a bounded
+            # consecutive-failure window so restart: unless-stopped can recover.
 
-    thread = threading.Thread(target=heartbeat, name="aether-systemd-watchdog", daemon=True)
+    thread = threading.Thread(target=heartbeat, name="aether-keepalive-watchdog", daemon=True)
     thread.start()
     return stop_event, thread
-
 
 ACTIONS={
     "os_build":"os/build-os.sh",
@@ -368,7 +389,7 @@ def main():
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
     _systemd_notify("READY=1\nSTATUS=AETHER control plane and worker loops started")
-    watchdog_stop,watchdog_thread=_start_systemd_watchdog(Handler.store,Handler.runtime,runner)
+    watchdog_stop,watchdog_thread=_start_keepalive_watchdog(Handler.store,Handler.runtime,runner)
     container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
     if not is_loopback(API_HOST) and not container_loopback:
         tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
