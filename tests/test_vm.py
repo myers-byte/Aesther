@@ -46,3 +46,27 @@ def test_snapshot_inventory_rejects_tampered_digest(tmp_path, monkeypatch):
     assert result["sha256_valid"] is False
     assert result["verified"] is False
     assert result["verification"] == "invalid"
+
+def test_launch_reaps_guest_if_lifecycle_state_cannot_be_written(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+
+    class FakeProcess:
+        pid = 4242
+        terminated = False
+        def poll(self):
+            return None
+        def terminate(self):
+            self.terminated = True
+        def wait(self, timeout=None):
+            return 0
+
+    process = FakeProcess()
+    monkeypatch.setattr("aether.vm.subprocess.Popen", lambda *args, **kwargs: process)
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("12345", "S"))
+    monkeypatch.setattr("aether.vm.time.sleep", lambda _: None)
+    monkeypatch.setattr(manager, "_write", lambda state: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        manager._launch(["qemu-system-x86_64"], "tcg", 1024, 1,
+                        tmp_path / "guest.qcow2", "disk")
+    assert process.terminated is True
+    assert not (manager.vm_dir / "default.qmp").exists()
