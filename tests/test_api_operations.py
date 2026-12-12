@@ -238,12 +238,15 @@ def test_container_watchdog_exits_after_sustained_critical_failure(tmp_path, mon
 def test_worker_runner_reconciles_dead_threads_without_duplicates(tmp_path):
     store = JobStore(tmp_path / "workers.sqlite3")
     runner = JobRunner(store, workers=2, poll_seconds=0.01)
-    first = runner.start()
+    dead = threading.Thread(target=lambda: None)
+    dead.start()
+    dead.join(timeout=1)
+    assert not dead.is_alive()
+    runner.threads = [dead]
+    first = runner.reconcile()
     assert first["ok"] is True
     assert first["restarted"] == 2
     assert len([thread for thread in runner.threads if thread.is_alive()]) == 2
-    runner.threads[0].join(timeout=0.001)
-    # A live runner is idempotent: a second reconciliation cannot add duplicates.
     second = runner.reconcile()
     assert second["ok"] is True
     assert second["restarted"] == 0
@@ -251,10 +254,14 @@ def test_worker_runner_reconciles_dead_threads_without_duplicates(tmp_path):
     runner.stop()
 
 
-def test_diagnostic_repair_endpoint_restores_missing_worker_threads(tmp_path, monkeypatch):
+def test_diagnostic_endpoint_and_worker_repair_are_authenticated_and_audited(tmp_path, monkeypatch):
     monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     server, thread = run_server(tmp_path)
     runner = JobRunner(Handler.store, workers=2, poll_seconds=0.01)
+    dead = threading.Thread(target=lambda: None)
+    dead.start()
+    dead.join(timeout=1)
+    runner.threads = [dead]
     Handler.runner = runner
     Handler.runtime = type("Runtime", (), {"period_s": 0.1, "status": lambda self: {
         "state": "LIVE", "ticks": 1, "last_tick_age_s": 0.01
@@ -267,22 +274,38 @@ def test_diagnostic_repair_endpoint_restores_missing_worker_threads(tmp_path, mo
         "configured": False, "available": False
     }})()
     try:
-        runner.start()
-        runner.stop()
-        # Stopped pools are intentionally not restarted; this protects shutdown semantics.
+        with urlopen(f"http://127.0.0.1:{server.server_port}/api/diagnostics") as response:
+            diagnostic = json.loads(response.read())
+            assert diagnostic["schema"] == "aether.system-diagnostics.v1"
+            assert diagnostic["summary"]["domains"] == 8
+            assert any(item["name"] == "job_workers" and item["repair"] == "restart_missing_job_workers"
+                       for item in diagnostic["checks"])
         request = Request(
             f"http://127.0.0.1:{server.server_port}/api/diagnostics/repair",
             data=json.dumps({"target": "job_workers"}).encode(),
             headers={"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN},
             method="POST",
         )
+        with urlopen(request) as response:
+            result = json.loads(response.read())
+            assert response.status == 200
+            assert result["accepted"] is True
+            assert result["repair"]["restarted"] == 2
+            assert result["repair"]["alive"] == 2
+        assert sum(event["event"] == "diagnostic_repair" for event in Handler.store.list_audit()) == 1
+        bad_request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/diagnostics/repair",
+            data=json.dumps({"target": "kernel"}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN},
+            method="POST",
+        )
         try:
-            urlopen(request)
-            assert False, "a stopped worker runner must not be revived"
+            urlopen(bad_request)
+            assert False, "unapproved diagnostic repair targets must be rejected"
         except Exception as error:
-            assert getattr(error, "code", None) == 503
-        assert any(event["event"] == "diagnostic_repair" for event in Handler.store.list_audit()) is False
+            assert getattr(error, "code", None) == 400
     finally:
+        runner.stop()
         stop_server(server, thread)
 
 
