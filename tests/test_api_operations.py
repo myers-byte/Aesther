@@ -180,3 +180,32 @@ def test_systemd_notify_supports_abstract_socket_addresses(tmp_path, monkeypatch
         assert receiver.recv(256) == b"READY=1\\nSTATUS=healthy"
     finally:
         receiver.close()
+
+
+
+def test_container_watchdog_exits_after_sustained_critical_failure(tmp_path, monkeypatch):
+    import threading
+    import aether.api as api
+
+    store = JobStore(tmp_path / "watchdog.sqlite3")
+    exits = []
+    finished = threading.Event()
+    monkeypatch.setenv("AETHER_WATCHDOG_EXIT_ON_FAILURE", "1")
+    monkeypatch.setenv("AETHER_WATCHDOG_INTERVAL_S", "0.1")
+    monkeypatch.setenv("AETHER_WATCHDOG_FAILURE_LIMIT", "1")
+    monkeypatch.delenv("NOTIFY_SOCKET", raising=False)
+    monkeypatch.setenv("WATCHDOG_USEC", "0")
+
+    def fake_exit(code):
+        exits.append(code)
+        finished.set()
+
+    monkeypatch.setattr(api.os, "_exit", fake_exit)
+    stop_event, watchdog = api._start_keepalive_watchdog(store, None, None)
+    try:
+        assert finished.wait(2)
+        watchdog.join(timeout=1)
+        assert exits == [1]
+    finally:
+        stop_event.set()
+        watchdog.join(timeout=1)
