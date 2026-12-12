@@ -268,7 +268,8 @@ def test_diagnostic_endpoint_and_worker_repair_are_authenticated_and_audited(tmp
     }})()
     Handler.vm = type("VM", (), {
         "status": lambda self: {"status": "stopped"},
-        "preflight": lambda self: {"qemu": "/usr/bin/qemu-system-x86_64", "kvm_device": False}
+        "preflight": lambda self: {"qemu": "/usr/bin/qemu-system-x86_64", "qemu_img": None, "kvm_device": False},
+        "list_snapshots": lambda self: {"snapshots": []}
     })()
     Handler.kubevirt = type("KubeVirt", (), {"status": lambda self: {
         "configured": False, "available": False
@@ -277,9 +278,9 @@ def test_diagnostic_endpoint_and_worker_repair_are_authenticated_and_audited(tmp
         with urlopen(f"http://127.0.0.1:{server.server_port}/api/diagnostics") as response:
             diagnostic = json.loads(response.read())
             assert diagnostic["schema"] == "aether.system-diagnostics.v1"
-            assert diagnostic["summary"]["domains"] == 14
+            assert diagnostic["summary"]["domains"] == 17
             names = {item["name"] for item in diagnostic["checks"]}
-            assert {"database", "job_workers", "stochastica_runtime", "entropy_security_invariant", "thermal_telemetry", "physical_harvester", "host_telemetry", "cgroup_resources", "storage_capacity", "qemu_runtime", "kvm_acceleration", "kubevirt_guest_plane", "jetstream_bus", "local_ai_runtime"} <= names
+            assert {"database", "job_workers", "stochastica_runtime", "entropy_security_invariant", "thermal_telemetry", "physical_harvester", "host_telemetry", "cgroup_resources", "storage_capacity", "qemu_runtime", "kvm_acceleration", "vm_lifecycle", "vm_disk_integrity", "vm_snapshot_integrity", "kubevirt_guest_plane", "jetstream_bus", "local_ai_runtime"} <= names
             assert any(item["name"] == "job_workers" and item["repair"] == "restart_missing_job_workers"
                        for item in diagnostic["checks"])
         request = Request(
