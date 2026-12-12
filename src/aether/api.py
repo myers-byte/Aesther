@@ -5,6 +5,7 @@ import os
 import ssl
 import socket
 import threading
+import ipaddress
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,urlsplit
@@ -22,6 +23,13 @@ from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
 from .workers import JobRunner
+
+
+def _is_loopback_client(address):
+    try:
+        return ipaddress.ip_address(address[0].split("%", 1)[0]).is_loopback
+    except (IndexError, TypeError, ValueError):
+        return False
 
 
 def _health_snapshot(store, runtime, runner):
@@ -204,7 +212,8 @@ class Handler(BaseHTTPRequestHandler):
             if not is_loopback(API_HOST) and not loopback_published and not explicitly_public:
                 return self.send_json(403,{"error":"remote runtime telemetry is disabled; use loopback or explicitly enable AETHER_STOCHASTICA_STATUS_PUBLIC behind a private TLS boundary"})
             return self.send_json(200,self.runtime.status())
-        if not is_loopback(API_HOST) and ((path.startswith("/api/") and path!="/api/health") or path=="/metrics"):
+        local_health_probe = path == "/api/health" and _is_loopback_client(self.client_address)
+        if not is_loopback(API_HOST) and ((path.startswith("/api/") and not local_health_probe) or path=="/metrics"):
             if not self._authorized_operator(): return
 
         if path=="/stochastica" or path.startswith("/stochastica/"):
