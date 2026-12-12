@@ -44,6 +44,18 @@ try {
   await page.locator('#run-probes').click();
   await page.waitForFunction(() => document.querySelector('#probe-summary')?.textContent.includes('/30 available'), null, { timeout: 30000 });
   if (errors.length) throw new Error(`browser page errors: ${errors.join(' | ')}`);
+  await page.locator('[data-view="engineering"]').click();
+  const engineering = page.frameLocator('iframe[title="STOCHASTICA Engineering Control"]');
+  await engineering.locator('nav[role="tablist"] button').nth(11).waitFor({ timeout: 10000 });
+  const engineeringTabs = await engineering.locator('nav[role="tablist"] button').count();
+  if (engineeringTabs !== 12) throw new Error(`integrated engineering workspace expected 12 tabs, found ${engineeringTabs}`);
+  await engineering.locator('nav[role="tablist"] button[data-t="harvest"]').click();
+  const harvestTheme = await engineering.locator('#t-harvest').evaluate(el => getComputedStyle(el).backgroundColor);
+  if (harvestTheme !== 'rgb(243, 246, 248)') throw new Error(`Harvester light theme mismatch: ${harvestTheme}`);
+  await engineering.locator('nav[role="tablist"] button[data-t="mesh"]').click();
+  const meshTheme = await engineering.locator('#t-mesh').evaluate(el => getComputedStyle(el).backgroundColor);
+  if (meshTheme !== 'rgb(243, 246, 248)') throw new Error(`Acoustic Mesh light theme mismatch: ${meshTheme}`);
+
   console.log('STOCHASTICA runtime browser acceptance passed: Harvester UI, audit chain, Merkle proof, same-origin feature ingestion, 32-state reservoir and 30-capability matrix.');
 } finally {
   await browser.close();
