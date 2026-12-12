@@ -170,6 +170,12 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt, bus=None, ai=None
     qemu_img = vm_preflight.get("qemu_img") if isinstance(vm_preflight, dict) else None
     if not disk_path.is_file():
         add("vm_disk_integrity", "not_configured", "configured guest disk does not exist")
+    elif vm_state in ("running", "paused"):
+        add("vm_disk_integrity", "not_observed",
+            "deferred: qemu-img integrity checks are unsafe against an active guest disk")
+    elif vm_state != "stopped":
+        add("vm_disk_integrity", "unavailable",
+            "guest lifecycle state is not verified stopped; disk check was not attempted")
     elif not qemu_img:
         add("vm_disk_integrity", "unavailable", "qemu-img is not installed; disk integrity was not checked")
     else:
