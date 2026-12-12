@@ -3,7 +3,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
-from aether.api import Handler
+from aether.api import Handler, _diagnostic_snapshot
 from aether.jobs import JobStore
 from aether.workers import JobRunner
 
@@ -388,3 +388,33 @@ def test_diagnostic_runtime_repair_restarts_only_a_stopped_supervisor(tmp_path, 
     finally:
         Handler.runtime = previous
         stop_server(server, thread)
+
+def test_vm_disk_diagnostic_never_checks_an_active_guest_disk(tmp_path, monkeypatch):
+    disk = tmp_path / "active.qcow2"
+    disk.write_bytes(b"guest-disk")
+    store = JobStore(tmp_path / "diag.sqlite3")
+
+    class Runtime:
+        period_s = 0.1
+        def status(self):
+            return {"state": "LIVE", "ticks": 2, "last_tick_age_s": 0.01,
+                    "reservoir": {"entropy_credit_bits": 0},
+                    "security": {"sensor_entropy_credit_bits": 0}}
+
+    class VM:
+        def status(self):
+            return {"status": "running", "pid": 1234, "disk": str(disk)}
+        def preflight(self):
+            return {"qemu": "/usr/bin/qemu-system-x86_64",
+                    "qemu_img": "/usr/bin/qemu-img", "kvm_device": False}
+        def list_snapshots(self):
+            return {"snapshots": []}
+
+    monkeypatch.setattr("aether.api.subprocess.run",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("active guest disk must never be checked")))
+    diagnostic = _diagnostic_snapshot(store, Runtime(), None, VM(), None)
+    disk_check = next(item for item in diagnostic["checks"]
+                      if item["name"] == "vm_disk_integrity")
+    assert disk_check["status"] == "not_observed"
+    assert "active guest disk" in disk_check["detail"]
