@@ -19,12 +19,22 @@ try {
   await page.locator('nav button[data-t="mesh"]').click();
   const acousticTheme = await page.evaluate(() => ({ scheme: getComputedStyle(document.documentElement).colorScheme, background: getComputedStyle(document.body).backgroundColor }));
   if (acousticTheme.scheme !== 'light' || acousticTheme.background !== 'rgb(233, 238, 242)') throw new Error(`Acoustic Mesh did not retain light theme under dark OS preference: ${JSON.stringify(acousticTheme)}`);
+  const meshControls = await page.locator('#t-mesh button').first().evaluate(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+  if (meshControls.background !== 'rgb(223, 243, 239)' || meshControls.color !== 'rgb(11, 93, 80)') throw new Error(`Acoustic Mesh controls lost light-theme contrast: ${JSON.stringify(meshControls)}`);
+  const meshCanvas = await page.locator('#t-mesh canvas').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  if (meshCanvas !== 'rgb(243, 246, 248)') throw new Error(`Acoustic Mesh canvas remained dark: ${meshCanvas}`);
+  const meshWarning = await page.locator('#t-mesh .warn').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  if (meshWarning !== 'rgb(255, 244, 214)') throw new Error(`Acoustic Mesh warning panel remained dark: ${meshWarning}`);
   const harvesterPage = await context.newPage();
   await harvesterPage.emulateMedia({ colorScheme: 'dark' });
   const harvesterResponse = await harvesterPage.goto(`${base}/stochastica/harvester.html`, { waitUntil: 'domcontentloaded' });
   if (!harvesterResponse?.ok()) throw new Error(`standalone Harvester returned HTTP ${harvesterResponse?.status()}`);
   const harvesterTheme = await harvesterPage.evaluate(() => ({ scheme: getComputedStyle(document.documentElement).colorScheme, background: getComputedStyle(document.body).backgroundColor }));
   if (harvesterTheme.scheme !== 'light' || harvesterTheme.background !== 'rgb(233, 238, 242)') throw new Error(`Harvester did not retain light theme under dark OS preference: ${JSON.stringify(harvesterTheme)}`);
+  const standaloneControls = await harvesterPage.locator('button').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  if (standaloneControls !== 'rgb(223, 243, 239)') throw new Error(`Standalone Harvester controls remained dark: ${standaloneControls}`);
+  const standaloneWarning = await harvesterPage.locator('.warn').first().evaluate(el => getComputedStyle(el).backgroundColor);
+  if (standaloneWarning !== 'rgb(255, 244, 214)') throw new Error(`Standalone Harvester warning panel remained dark: ${standaloneWarning}`);
   await harvesterPage.close();
 
   const tabs = page.locator('nav button');
