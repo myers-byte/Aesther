@@ -9,11 +9,23 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ acceptDownloads: true });
 await context.grantPermissions(['microphone'], { origin: base });
 const page = await context.newPage();
+await page.emulateMedia({ colorScheme: 'dark' });
 const errors = [];
 page.on('pageerror', error => errors.push(String(error)));
 try {
   const response = await page.goto(`${base}/stochastica/engineering.html`, { waitUntil: 'domcontentloaded' });
   if (!response?.ok()) throw new Error(`integrated engineering UI returned HTTP ${response?.status()}`);
+
+  await page.locator('nav button[data-t="mesh"]').click();
+  const acousticTheme = await page.evaluate(() => ({ scheme: getComputedStyle(document.documentElement).colorScheme, background: getComputedStyle(document.body).backgroundColor }));
+  if (acousticTheme.scheme !== 'light' || acousticTheme.background !== 'rgb(233, 238, 242)') throw new Error(`Acoustic Mesh did not retain light theme under dark OS preference: ${JSON.stringify(acousticTheme)}`);
+  const harvesterPage = await context.newPage();
+  await harvesterPage.emulateMedia({ colorScheme: 'dark' });
+  const harvesterResponse = await harvesterPage.goto(`${base}/stochastica/harvester.html`, { waitUntil: 'domcontentloaded' });
+  if (!harvesterResponse?.ok()) throw new Error(`standalone Harvester returned HTTP ${harvesterResponse?.status()}`);
+  const harvesterTheme = await harvesterPage.evaluate(() => ({ scheme: getComputedStyle(document.documentElement).colorScheme, background: getComputedStyle(document.body).backgroundColor }));
+  if (harvesterTheme.scheme !== 'light' || harvesterTheme.background !== 'rgb(233, 238, 242)') throw new Error(`Harvester did not retain light theme under dark OS preference: ${JSON.stringify(harvesterTheme)}`);
+  await harvesterPage.close();
 
   const tabs = page.locator('nav button');
   if (await tabs.count() !== 12) throw new Error(`expected 12 tabs, found ${await tabs.count()}`);
