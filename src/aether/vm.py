@@ -294,13 +294,37 @@ class VMManager:
                 continue
 
     def list_snapshots(self):
+        """Return verified snapshot inventory; a sidecar alone is never proof of integrity."""
         items=[]
+        qemu_img=shutil.which("qemu-img")
         for sidecar in sorted(self.vm_dir.glob("*.qcow2.sha256")):
             disk=sidecar.with_suffix("")
             if not disk.is_file(): continue
-            try: digest=sidecar.read_text().split()[0]
-            except (OSError,IndexError): continue
-            items.append({"name":disk.stem,"path":str(disk),"sha256":digest})
+            try:
+                expected=sidecar.read_text().split()[0]
+                if len(expected)!=64 or any(char not in "0123456789abcdef" for char in expected.lower()):
+                    raise ValueError("invalid SHA-256 sidecar")
+                with disk.open("rb") as stream:
+                    actual=hashlib.file_digest(stream,"sha256").hexdigest()
+                digest_valid=actual==expected.lower()
+            except (OSError,IndexError,ValueError):
+                expected,actual,digest_valid=None,None,False
+            qcow2_valid=None
+            check_error=None
+            if digest_valid and qemu_img:
+                try:
+                    subprocess.run([qemu_img,"check",str(disk)],check=True,capture_output=True,
+                                   text=True,timeout=120)
+                    qcow2_valid=True
+                except (OSError,subprocess.SubprocessError) as error:
+                    qcow2_valid=False
+                    check_error=str(error)
+            items.append({"name":disk.stem,"path":str(disk),"sha256":actual,
+                          "sha256_valid":digest_valid,"qcow2_valid":qcow2_valid,
+                          "verified":bool(digest_valid and qcow2_valid is True),
+                          "verification":"verified" if digest_valid and qcow2_valid is True else
+                              "sha256_only" if digest_valid and qcow2_valid is None else "invalid",
+                          "error":check_error})
         return {"snapshots":items}
 
     def restore_snapshot(self,name,confirmation):
