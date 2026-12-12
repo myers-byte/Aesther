@@ -126,8 +126,11 @@ def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
         stop_server(server, thread)
 
 
-def test_health_endpoint_requires_database_runtime_and_workers(tmp_path):
+def test_health_endpoint_requires_database_runtime_and_workers(tmp_path, monkeypatch):
     import time
+    import aether.api as api
+    monkeypatch.setattr(api, "API_HOST", "0.0.0.0")
+    monkeypatch.delenv("AETHER_OPERATOR_TOKEN", raising=False)
     from urllib.error import HTTPError
     from aether.stochastica_runtime import StochasticaRuntime
 
