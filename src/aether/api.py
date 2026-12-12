@@ -367,7 +367,7 @@ def main():
     Handler.runner=runner
     runner.start()
     server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
-    _systemd_notify("READY=1\\nSTATUS=AETHER control plane and worker loops started")
+    _systemd_notify("READY=1\nSTATUS=AETHER control plane and worker loops started")
     watchdog_stop,watchdog_thread=_start_systemd_watchdog(Handler.store,Handler.runtime,runner)
     container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
     if not is_loopback(API_HOST) and not container_loopback:
@@ -379,7 +379,7 @@ def main():
     print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
     try: server.serve_forever()
     finally:
-        _systemd_notify("STOPPING=1\\nSTATUS=AETHER control plane stopping")
+        _systemd_notify("STOPPING=1\nSTATUS=AETHER control plane stopping")
         if watchdog_stop is not None:
             watchdog_stop.set()
         if watchdog_thread is not None:
