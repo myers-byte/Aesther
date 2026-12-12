@@ -33,6 +33,93 @@ def _is_loopback_client(address):
         return False
 
 
+def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt):
+    """Aggregate one read-only, cross-subsystem diagnostic snapshot."""
+    health = _health_snapshot(store, runtime, runner)
+    checks = []
+    def add(name, status, detail, repair=None):
+        checks.append({"name": name, "status": status, "detail": detail, "repair": repair})
+
+    add("database", "healthy" if health["checks"]["database"] else "critical",
+        "SQLite read probe passed" if health["checks"]["database"] else "SQLite read probe failed")
+    worker_threads = runner.threads if runner is not None else []
+    live_workers = [thread.name for thread in worker_threads if thread.is_alive()]
+    worker_ok = runner is not None and len(live_workers) == runner.workers
+    add("job_workers", "healthy" if worker_ok else "degraded",
+        "{0}/{1} worker threads alive".format(len(live_workers), runner.workers if runner else 0),
+        None if worker_ok else "restart_missing_job_workers")
+    try:
+        runtime_status = runtime.status() if runtime is not None else {}
+        runtime_ok = bool(runtime_status.get("state") == "LIVE" and
+                          runtime_status.get("ticks", 0) > 0 and
+                          runtime_status.get("last_tick_age_s", float("inf")) <=
+                          max(2.0, float(runtime.period_s) * 10.0))
+        add("stochastica_runtime", "healthy" if runtime_ok else "degraded",
+            "state={0}; ticks={1}; last_tick_age_s={2}".format(
+                runtime_status.get("state", "unavailable"),
+                runtime_status.get("ticks", 0),
+                runtime_status.get("last_tick_age_s", "unknown")))
+    except Exception as error:
+        runtime_status = {"error": str(error)}
+        add("stochastica_runtime", "unavailable", str(error))
+    try:
+        host_status = snapshot()
+        add("host_telemetry", "healthy" if host_status.get("cpu_count") else "degraded",
+            "machine={0}; logical_cpus={1}".format(
+                host_status.get("machine", "unknown"), host_status.get("cpu_count", 0)))
+    except Exception as error:
+        host_status = {"error": str(error)}
+        add("host_telemetry", "unavailable", str(error))
+    try:
+        resources_status = resource_snapshot()
+        add("cgroup_resources", "healthy" if resources_status.get("cgroup_version") == 2 else "degraded",
+            "cgroup_version={0}; enforcement={1}".format(
+                resources_status.get("cgroup_version", "unknown"),
+                resources_status.get("enforcement", "unknown")))
+    except Exception as error:
+        resources_status = {"error": str(error)}
+        add("cgroup_resources", "unavailable", str(error))
+    try:
+        vm_status = vm.status()
+        vm_preflight = vm.preflight()
+        qemu_ok = bool(vm_preflight.get("qemu"))
+        add("qemu_runtime", "healthy" if qemu_ok else "unavailable",
+            "QEMU executable detected" if qemu_ok else "QEMU system emulator is not installed")
+        kvm_ok = bool(vm_preflight.get("kvm_device"))
+        add("kvm_acceleration", "healthy" if kvm_ok else "degraded",
+            "KVM device accessible" if kvm_ok else "KVM unavailable; TCG fallback may be used")
+    except Exception as error:
+        vm_status, vm_preflight = {"error": str(error)}, {"error": str(error)}
+        add("virtual_machine", "unavailable", str(error))
+    try:
+        kubevirt_status = kubevirt.status() if kubevirt is not None else {"configured": False, "available": False}
+        if not kubevirt_status.get("configured"):
+            kubevirt_state, kubevirt_detail = "not_configured", "Kubernetes service-account access is not mounted"
+        elif not kubevirt_status.get("available"):
+            kubevirt_state, kubevirt_detail = "degraded", kubevirt_status.get("reason", "Kubernetes API unavailable")
+        else:
+            kubevirt_state, kubevirt_detail = "healthy", "KubeVirt API adapter is reachable"
+        add("kubevirt_guest_plane", kubevirt_state, kubevirt_detail)
+    except Exception as error:
+        kubevirt_status = {"error": str(error)}
+        add("kubevirt_guest_plane", "unavailable", str(error))
+    critical = sum(item["status"] == "critical" for item in checks)
+    degraded = sum(item["status"] in ("degraded", "unavailable") for item in checks)
+    return {
+        "schema": "aether.system-diagnostics.v1",
+        "health": health,
+        "summary": {"domains": len(checks), "critical": critical, "degraded": degraded,
+                    "healthy": sum(item["status"] == "healthy" for item in checks)},
+        "checks": checks,
+        "host": host_status,
+        "resources": resources_status,
+        "stochastica": runtime_status,
+        "vm": {"status": vm_status, "preflight": vm_preflight},
+        "kubevirt": kubevirt_status,
+        "repair_policy": "Only the allowlisted worker-thread recovery is automatic; all host, kernel, storage, VM and entropy changes remain operator-controlled.",
+    }
+
+
 def _health_snapshot(store, runtime, runner):
     checks = {"database": False, "stochastica_runtime": False, "job_workers": False}
     try:
@@ -248,6 +335,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path=="/api/diagnostics":
+            return self.send_json(200,_diagnostic_snapshot(
+                self.store,self.runtime,self.runner,self.vm,self.kubevirt))
         if path=="/api/health":
             health=_health_snapshot(self.store,self.runtime,self.runner)
             return self.send_json(200 if health["ok"] else 503,health)
@@ -310,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -341,6 +431,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
+            if path=="/api/diagnostics/repair":
+                if data.get("target") != "job_workers":
+                    return self.send_json(400,{"error":"only target=job_workers is currently eligible for automatic repair"})
+                result=self.runner.reconcile() if self.runner is not None else {"ok":False,"reason":"worker runner unavailable"}
+                self.store.audit("authenticated_operator","diagnostic_repair","job_workers",result)
+                return self.send_json(200 if result.get("ok") else 503,{"accepted":result.get("ok",False),"repair":result})
             if path=="/api/kubevirt/start":
                 result=self.kubevirt.start()
             elif path=="/api/kubevirt/stop":

@@ -64,6 +64,8 @@ class JobRunner:
         self.poll_seconds = max(0.1, float(poll_seconds))
         self.stop_event = threading.Event()
         self.threads = []
+        self._thread_lock = threading.Lock()
+        self._next_worker_id = 0
 
     def meta_observe(self):
         jobs = self.store.list()
@@ -94,20 +96,44 @@ class JobRunner:
             if not self.run_once():
                 self.stop_event.wait(self.poll_seconds)
 
+    def reconcile(self):
+        """Restore missing worker threads without duplicating live workers."""
+        with self._thread_lock:
+            if self.stop_event.is_set():
+                return {
+                    "ok": False,
+                    "restarted": 0,
+                    "alive": sum(thread.is_alive() for thread in self.threads),
+                    "reason": "worker runner is stopping or stopped",
+                }
+            self.threads = [thread for thread in self.threads if thread.is_alive()]
+            missing = max(0, self.workers - len(self.threads))
+            for _ in range(missing):
+                index = self._next_worker_id
+                self._next_worker_id += 1
+                thread = threading.Thread(
+                    target=self._worker_loop,
+                    name=f"aether-worker-{index}",
+                    daemon=True,
+                )
+                thread.start()
+                self.threads.append(thread)
+            alive = [thread.name for thread in self.threads if thread.is_alive()]
+            return {
+                "ok": len(alive) == self.workers,
+                "restarted": missing,
+                "alive": len(alive),
+                "workers": alive,
+            }
+
     def start(self):
-        if self.threads:
-            return
-        for index in range(self.workers):
-            thread = threading.Thread(
-                target=self._worker_loop,
-                name=f"aether-worker-{index}",
-                daemon=True,
-            )
-            thread.start()
-            self.threads.append(thread)
+        return self.reconcile()
 
     def stop(self, timeout=2):
-        self.stop_event.set()
-        for thread in self.threads:
+        with self._thread_lock:
+            self.stop_event.set()
+            threads = list(self.threads)
+        for thread in threads:
             thread.join(timeout=timeout)
-        self.threads.clear()
+        with self._thread_lock:
+            self.threads = [thread for thread in self.threads if thread.is_alive()]
