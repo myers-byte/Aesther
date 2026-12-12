@@ -43,8 +43,14 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt, bus=None, ai=None
     def add(name, status, detail, repair=None):
         checks.append({"name": name, "status": status, "detail": detail, "repair": repair})
 
-    add("database", "healthy" if health["checks"]["database"] else "critical",
-        "SQLite read probe passed" if health["checks"]["database"] else "SQLite read probe failed")
+    try:
+        with store.db() as connection:
+            integrity = connection.execute("PRAGMA quick_check(1)").fetchone()[0]
+        database_ok = integrity == "ok"
+        add("database", "healthy" if database_ok else "critical",
+            "SQLite quick_check passed" if database_ok else "SQLite quick_check: " + str(integrity))
+    except Exception as error:
+        add("database", "critical", "SQLite integrity probe failed: " + str(error))
 
     worker_threads = runner.threads if runner is not None else []
     live_workers = [thread.name for thread in worker_threads if thread.is_alive()]
@@ -533,14 +539,25 @@ class Handler(BaseHTTPRequestHandler):
                         if before.get("state") == "LIVE":
                             result = {"ok": True, "restarted": False, "reason": "runtime already live"}
                         else:
+                            previous_ticks = int(before.get("ticks", 0))
                             self.runtime.start()
-                            deadline = time.monotonic() + 1.0
+                            deadline = time.monotonic() + max(1.0, float(self.runtime.period_s) * 5.0)
                             after = self.runtime.status()
-                            while after.get("state") != "LIVE" and time.monotonic() < deadline:
+                            while not (
+                                after.get("state") == "LIVE"
+                                and int(after.get("ticks", 0)) > previous_ticks
+                                and after.get("last_tick_age_s", float("inf")) <= max(2.0, float(self.runtime.period_s) * 10.0)
+                            ) and time.monotonic() < deadline:
                                 time.sleep(0.02)
                                 after = self.runtime.status()
-                            result = {"ok": after.get("state") == "LIVE", "restarted": True,
-                                      "state": after.get("state"), "ticks": after.get("ticks", 0)}
+                            recovered = bool(
+                                after.get("state") == "LIVE"
+                                and int(after.get("ticks", 0)) > previous_ticks
+                                and after.get("last_tick_age_s", float("inf")) <= max(2.0, float(self.runtime.period_s) * 10.0)
+                            )
+                            result = {"ok": recovered, "restarted": True,
+                                      "state": after.get("state"), "ticks": after.get("ticks", 0),
+                                      "new_tick_observed": int(after.get("ticks", 0)) > previous_ticks}
                 else:
                     return self.send_json(400,{"error":"repair target must be job_workers or stochastica_runtime"})
                 self.store.audit("authenticated_operator","diagnostic_repair",str(target),result)
