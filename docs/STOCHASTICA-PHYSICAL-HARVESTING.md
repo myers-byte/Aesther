@@ -12,7 +12,7 @@ All browser/host sensor features receive **zero cryptographic entropy credit**. 
 
 - `GET /stochastica/runtime-status` returns supervisor liveness, monotonic interval model, reservoir state, actual Linux sysfs readings, browser-feature counts and external-harvester ledger state.
 - `POST /stochastica/features` accepts same-origin, bounded browser sensor-feature batches. The Harvester sends measured feature bytes to the 32-state server reservoir as computational inputs; this route never assigns entropy credit.
-- `POST /stochastica/energy-sample` accepts a signed measurement frame from an external physical harvesting circuit. It is disabled until `AETHER_HARVESTER_HMAC_KEY` is configured with at least 32 random bytes.
+- `POST /stochastica/energy-sample` accepts a signed measurement frame from an external physical harvesting circuit. It is disabled until `AETHER_HARVESTER_HMAC_KEY` is configured with at least 32 random bytes. A valid HMAC authenticates the report; it does not validate the instrument or its calibration.
 - The endpoint is authenticated separately from operator actions with HMAC-SHA256. The signature header is `X-Harvester-Signature: sha256=<hex>`.
 
 The signed body is canonical UTF-8 JSON: sort object keys, use compact separators (comma and colon), preserve the exact numeric values, and encode without ASCII escaping. The signature is HMAC-SHA256 over those canonical bytes. Each source must send a monotonically increasing integer `sequence` and a fresh `observed_at_epoch_s` timestamp (within five minutes of server time); stale and replayed frames are rejected.
@@ -47,7 +47,7 @@ For each frame the ledger computes:
 - conversion residual = input energy − load output energy − measured storage-energy change (only when storage delta is supplied);
 - optional CPU-rail energy = measured CPU-rail power × sample interval.
 
-A positive residual is a loss only if the measurement boundaries account for all energy paths. A negative residual is a measurement-boundary/calibration inconsistency, not a gain. The service deliberately does not claim net-energy-positive computation: that requires calibrated, synchronized measurement of every input, storage change, conversion path, and compute rail over the same interval, plus uncertainty analysis.
+A fresh signed report is labelled `AUTHENTICATED_UNVERIFIED` by default. Configure `AETHER_HARVESTER_CALIBRATION_IDS` as a comma-separated operator-managed allowlist to label a matching report `CALIBRATION_ID_ALLOWLISTED`. This is only an allowlist match, not independent certificate validation or proof of instrument accuracy. A positive residual is a loss only if the measurement boundaries account for all energy paths. A negative residual is a measurement-boundary/calibration inconsistency, not a gain. The service deliberately does not claim net-energy-positive computation: that requires calibrated, synchronized measurement of every input, storage change, conversion path, and compute rail over the same interval, plus uncertainty analysis.
 
 ## Physical equipment still required
 
@@ -60,7 +60,7 @@ The web browser's microphone/camera/motion APIs measure signals; they are not en
 1. Configure `AETHER_HARVESTER_HMAC_KEY` with a randomly generated secret of at least 32 bytes; never commit it.
 2. Keep the API loopback-bound unless a remote hardware gateway is required. For remote hardware, configure TLS, an explicit `AETHER_ALLOWED_HOSTS` allowlist and network firewall rules. Remote runtime telemetry is denied by default; set `AETHER_STOCHASTICA_STATUS_PUBLIC=1` only behind a private TLS/firewall boundary. Do not expose it to the public internet.
 3. Serve the browser UI from the AETHER same-origin `/stochastica/` route or another secure context. Microphone/camera and sensor APIs require HTTPS or localhost and explicit browser permission.
-4. Connect calibrated hardware and begin sending signed frames. The status remains `NOT_CONNECTED` until the first valid report and becomes `STALE` when the last report is older than five seconds.
+4. Connect the external circuit and begin sending signed frames. Fresh signed frames without an allowlisted calibration ID are `AUTHENTICATED_UNVERIFIED`; matching IDs are `CALIBRATION_ID_ALLOWLISTED`; no frames are `NOT_CONNECTED`; reports older than five seconds are `STALE`. The allowlist is an operator assertion, not independent calibration verification.
 5. Export the ledger and independently compare the energy balance against instrument logs before making any energy-harvesting or computation-energy claim.
 
 ## Qualification status
