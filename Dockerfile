@@ -10,5 +10,5 @@ RUN python -m pip install --no-cache-dir .
 RUN useradd --system --uid 10001 --create-home aether && mkdir -p /var/lib/aether && chown -R aether:aether /opt/aether /var/lib/aether
 USER aether
 EXPOSE 8787
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/', timeout=3).read(1)"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=3).read()"
 CMD ["python","-m","aether.api"]
