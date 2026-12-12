@@ -4,6 +4,7 @@ import mimetypes
 import os
 import ssl
 import socket
+import subprocess
 import shutil
 import threading
 import time
@@ -156,6 +157,43 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt, bus=None, ai=None
         vm_status, vm_preflight = {"error": str(error)}, {"error": str(error)}
         add("virtual_machine", "unavailable", str(error))
 
+    vm_state = vm_status.get("status") if isinstance(vm_status, dict) else None
+    vm_pid = vm_status.get("pid") if isinstance(vm_status, dict) else None
+    vm_lifecycle_state = "healthy" if vm_state in ("running", "paused", "stopped") else "degraded"
+    add("vm_lifecycle", vm_lifecycle_state,
+        "state={0}; pid={1}; accelerator={2}; boot_mode={3}".format(
+            vm_state or "unknown", vm_pid or "none",
+            vm_status.get("accelerator", "none") if isinstance(vm_status, dict) else "unknown",
+            vm_status.get("boot_mode", "none") if isinstance(vm_status, dict) else "unknown"))
+
+    disk_path = Path(vm_status.get("disk", vm_preflight.get("disk", ""))) if isinstance(vm_status, dict) else Path()
+    qemu_img = vm_preflight.get("qemu_img") if isinstance(vm_preflight, dict) else None
+    if not disk_path.is_file():
+        add("vm_disk_integrity", "not_configured", "configured guest disk does not exist")
+    elif not qemu_img:
+        add("vm_disk_integrity", "unavailable", "qemu-img is not installed; disk integrity was not checked")
+    else:
+        try:
+            disk_check = subprocess.run([qemu_img, "check", str(disk_path)], check=False,
+                                        capture_output=True, text=True, timeout=30)
+            add("vm_disk_integrity", "healthy" if disk_check.returncode == 0 else "critical",
+                "qemu-img check exit={0}; {1}".format(disk_check.returncode,
+                    (disk_check.stdout or disk_check.stderr or "no detail").strip()[:240]))
+        except (OSError, subprocess.SubprocessError) as error:
+            add("vm_disk_integrity", "unavailable", "disk integrity check failed to execute: " + str(error))
+
+    try:
+        snapshot_inventory = vm.list_snapshots()
+        snapshots = snapshot_inventory.get("snapshots", [])
+        invalid_snapshots = [item for item in snapshots if not item.get("verified")]
+        snapshot_state = "degraded" if invalid_snapshots else "healthy"
+        add("vm_snapshot_integrity", snapshot_state,
+            "verified={0}; invalid_or_unverified={1}".format(
+                len(snapshots) - len(invalid_snapshots), len(invalid_snapshots)))
+    except Exception as error:
+        snapshot_inventory = {"snapshots": [], "error": str(error)}
+        add("vm_snapshot_integrity", "unavailable", str(error))
+
     try:
         kubevirt_status = kubevirt.status() if kubevirt is not None else {"configured": False, "available": False}
         if not kubevirt_status.get("configured"):
@@ -209,11 +247,11 @@ def _diagnostic_snapshot(store, runtime, runner, vm, kubevirt, bus=None, ai=None
         "resources": resources_status,
         "storage": storage_status,
         "stochastica": runtime_status,
-        "vm": {"status": vm_status, "preflight": vm_preflight},
+        "vm": {"status": vm_status, "preflight": vm_preflight, "snapshots": snapshot_inventory},
         "kubevirt": kubevirt_status,
         "jetstream": bus_status,
         "ai": ai_status,
-        "repair_policy": "Only missing worker threads and a stopped STOCHASTICA supervisor are eligible for authenticated recovery; all host, kernel, storage, VM and entropy changes remain operator-controlled.",
+        "repair_policy": "Only missing worker threads and a stopped STOCHASTICA supervisor are eligible for authenticated recovery; VM lifecycle, guest disks, snapshots, host, kernel, storage and entropy changes remain operator-controlled.",
     }
 
 def _health_snapshot(store, runtime, runner):
