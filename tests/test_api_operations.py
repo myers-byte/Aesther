@@ -127,19 +127,19 @@ def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
 
 
 def test_health_endpoint_requires_database_runtime_and_workers(tmp_path):
+    import time
+    from urllib.error import HTTPError
     from aether.stochastica_runtime import StochasticaRuntime
 
-    previous = (Handler.runtime, Handler.runner)
+    previous = (Handler.store, Handler.runtime, Handler.runner)
+    server, thread = run_server(tmp_path)
     runtime = StochasticaRuntime(period_s=0.02)
-    runner = JobRunner(Handler.store if Handler.store else JobStore(tmp_path / "health.sqlite3"))
-    Handler.store = runner.store
+    runner = JobRunner(Handler.store)
     Handler.runtime = runtime
     Handler.runner = runner
     runtime.start()
     runner.start()
-    server, thread = run_server(tmp_path)
     try:
-        import time
         deadline = time.monotonic() + 2.0
         while runtime.status()["ticks"] == 0 and time.monotonic() < deadline:
             time.sleep(0.01)
@@ -148,8 +148,17 @@ def test_health_endpoint_requires_database_runtime_and_workers(tmp_path):
             assert response.status == 200
             assert payload["ok"] is True
             assert all(payload["checks"].values())
+
+        # A dead worker pool must make readiness fail instead of reporting
+        # a misleading healthy state to the container/system supervisor.
+        runner.stop()
+        try:
+            urlopen(f"http://127.0.0.1:{server.server_port}/api/health", timeout=3)
+            assert False, "health must fail when the worker pool is stopped"
+        except HTTPError as error:
+            assert error.code == 503
     finally:
         stop_server(server, thread)
         runner.stop()
         runtime.stop()
-        Handler.runtime, Handler.runner = previous
+        Handler.store, Handler.runtime, Handler.runner = previous
