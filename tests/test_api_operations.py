@@ -126,6 +126,15 @@ def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
         stop_server(server, thread)
 
 
+def test_health_probe_anonymous_access_is_loopback_only():
+    from aether.api import _is_loopback_client
+
+    assert _is_loopback_client(("127.0.0.1", 41000)) is True
+    assert _is_loopback_client(("::1", 41000, 0, 0)) is True
+    assert _is_loopback_client(("172.18.0.1", 41000)) is False
+    assert _is_loopback_client(("not-an-ip", 41000)) is False
+
+
 def test_health_endpoint_requires_database_runtime_and_workers(tmp_path, monkeypatch):
     import time
     import aether.api as api
