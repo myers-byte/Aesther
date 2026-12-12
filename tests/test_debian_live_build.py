@@ -32,3 +32,13 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert "autologin-user=aether" in build
     assert "user-session=xfce" in build
     assert "AETHER_DESKTOP_UI_READY" in boot
+
+def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
+    assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
+    assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
+    assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
+    assert 'HOST_ISOLINUX="/root/isolinux"' not in build

@@ -74,10 +74,7 @@ deb https://security.debian.org/debian-security bookworm-security main contrib n
 EOF
 tar -C "$ROOT" --exclude=.git --exclude=build --exclude=.venv --exclude=var -cf - . | tar -C "$WORK/config/includes.chroot/opt/aesther" -xf -
 chmod +x "$WORK/config/includes.chroot/opt/aesther"/scripts/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/*.sh "$WORK/config/includes.chroot/opt/aesther"/os/debian-live/*.sh
-# The syslinux package maintainer scripts need these files before package
-# installation completes. includes.chroot is applied too late (after package
-# installation), so stage the real BIOS files in includes.chroot_before_packages.
-# Keep a copy in includes.chroot as well for the final live filesystem.
+# Resolve real BIOS package assets once; they are staged after lb config below.
 ISOLINUX_BIN="$(dpkg -L isolinux 2>/dev/null | grep -E '/isolinux[.]bin$' | head -n 1)"
 VESAMENU="$(dpkg -L syslinux-common 2>/dev/null | grep -F '/modules/bios/vesamenu.c32' | head -n 1)"
 if [[ -z "$ISOLINUX_BIN" || ! -s "$ISOLINUX_BIN" ]]; then
@@ -88,21 +85,6 @@ if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
   echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
   exit 4
 fi
-CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
-FINAL_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
-mkdir -p "$CHROOT_ISOLINUX" "$FINAL_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
-for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
-  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
-  fi
-done
-# Also retain the assets in the completed image for diagnostics/recovery.
-cp -a "$CHROOT_ISOLINUX/." "$FINAL_ISOLINUX/"
-test -s "$CHROOT_ISOLINUX/isolinux.bin"
-test -s "$CHROOT_ISOLINUX/vesamenu.c32"
 cat > "$WORK/config/includes.chroot/etc/skel/.config/autostart/aether-control.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -125,45 +107,51 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
-# lb config resets generated configuration directories. Re-stage the BIOS
-# assets afterwards so live-build's pre-package chroot hook can expose real
-# files (not broken syslinux symlinks) to the syslinux maintainer scripts.
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
+# live-build's binary syslinux helper prefers config/bootloaders/isolinux.
+# This is the single authoritative bootloader source; a copy is also staged
+# before package installation because syslinux maintainer scripts need it.
+BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"
+SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"
+SYSTEM_SYSLINUX_THEME="/usr/share/live/build/bootloaders/syslinux"
+mkdir -p "$BOOTLOADER_SOURCE"
+if [[ -d "$SYSTEM_ISOLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_ISOLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+elif [[ -d "$SYSTEM_SYSLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_SYSLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+  if [[ -s "$BOOTLOADER_SOURCE/syslinux.cfg" && ! -s "$BOOTLOADER_SOURCE/isolinux.cfg" ]]; then
+    cp "$BOOTLOADER_SOURCE/syslinux.cfg" "$BOOTLOADER_SOURCE/isolinux.cfg"
+  fi
+else
+  echo "No live-build ISOLINUX/SYSLINUX theme templates were installed" >&2
+  exit 4
+fi
+install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
+install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$BOOTLOADER_SOURCE/$module"
+  fi
+done
+# Debian mode's syslinux helper expects a bootlogo cpio archive even though
+# only Ubuntu mode generates it; an empty valid archive is a safe no-op.
+printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/bootlogo"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
+  [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
+done
 CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
-FINAL_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
-mkdir -p "$CHROOT_ISOLINUX" "$FINAL_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
-for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
-  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
-  fi
-done
-cp -a "$CHROOT_ISOLINUX/." "$FINAL_ISOLINUX/"
-test -s "$CHROOT_ISOLINUX/isolinux.bin"
-test -s "$CHROOT_ISOLINUX/vesamenu.c32"
-
-# lb config may reset the live-build workspace and host bootloader staging.
-# Stage the host-side files only after configuration, immediately before build.
-# The Debian live-build binary syslinux stage also reads this host path.
-# Copy real files (not symlinks) here as well as into includes.chroot below.
-HOST_ISOLINUX="/root/isolinux"
-mkdir -p "$HOST_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
-for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
-  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
-  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
-  fi
-done
-test -s "$HOST_ISOLINUX/isolinux.bin"
-test -s "$HOST_ISOLINUX/vesamenu.c32"
+mkdir -p "$CHROOT_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
 
 lb build
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
+ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
+  [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
+done
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
