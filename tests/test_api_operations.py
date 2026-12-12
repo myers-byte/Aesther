@@ -277,7 +277,7 @@ def test_diagnostic_endpoint_and_worker_repair_are_authenticated_and_audited(tmp
         with urlopen(f"http://127.0.0.1:{server.server_port}/api/diagnostics") as response:
             diagnostic = json.loads(response.read())
             assert diagnostic["schema"] == "aether.system-diagnostics.v1"
-            assert diagnostic["summary"]["domains"] == 8
+            assert diagnostic["summary"]["domains"] == 14
             assert any(item["name"] == "job_workers" and item["repair"] == "restart_missing_job_workers"
                        for item in diagnostic["checks"])
         request = Request(
@@ -346,4 +346,42 @@ def test_kubevirt_dashboard_status_and_lifecycle_are_authenticated(tmp_path, mon
         except Exception as error:
             assert getattr(error, "code", None) == 401
     finally:
+        stop_server(server, thread)
+
+
+
+def test_diagnostic_runtime_repair_restarts_only_a_stopped_supervisor(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
+    server, thread = run_server(tmp_path)
+    previous = Handler.runtime
+
+    class FakeRuntime:
+        period_s = 0.1
+        def __init__(self):
+            self.state = "STOPPED"
+            self.ticks = 0
+        def status(self):
+            return {"state": self.state, "ticks": self.ticks, "last_tick_age_s": 0.0}
+        def start(self):
+            self.state = "LIVE"
+            self.ticks = 1
+
+    runtime = FakeRuntime()
+    Handler.runtime = runtime
+    try:
+        request = Request(
+            f"http://127.0.0.1:{server.server_port}/api/diagnostics/repair",
+            data=json.dumps({"target": "stochastica_runtime"}).encode(),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN},
+            method="POST",
+        )
+        with urlopen(request) as response:
+            result = json.loads(response.read())
+            assert response.status == 200
+            assert result["accepted"] is True
+            assert result["repair"]["restarted"] is True
+            assert result["repair"]["state"] == "LIVE"
+        assert sum(event["event"] == "diagnostic_repair" for event in Handler.store.list_audit()) == 1
+    finally:
+        Handler.runtime = previous
         stop_server(server, thread)
