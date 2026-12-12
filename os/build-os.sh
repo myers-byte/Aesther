@@ -17,16 +17,20 @@ grep -qx 'CONFIG_PREEMPT_RT=y' "$RT_FRAGMENT" || fail "PREEMPT_RT must be select
 grep -qx 'CONFIG_EXPERT=y' "$EXTERNAL/board/aether/linux.config" || fail "CONFIG_EXPERT=y is required for the Linux 6.12 PREEMPT_RT option"
 
 mkdir -p "$ROOT/build"
+if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
+  fail "existing buildroot directory is not a Git checkout; move it aside manually; refusing to delete existing data"
+fi
 if [[ ! -d "$BUILDROOT/.git" ]]; then
-  rm -rf "$BUILDROOT"
   git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"
 else
   actual_version="$(git -C "$BUILDROOT" describe --tags --exact-match 2>/dev/null || true)"
   [[ "$actual_version" == "$BUILDROOT_VERSION" ]] || fail "existing Buildroot checkout is not pinned to $BUILDROOT_VERSION (found: ${actual_version:-unknown}); remove build/buildroot and retry"
 fi
 
-make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
-make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL"
+JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fail "AETHER_BUILD_JOBS must be a positive integer"
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
 
 IMAGE_DIR="$BUILDROOT/output/images"
 mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)

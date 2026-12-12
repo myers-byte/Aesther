@@ -28,3 +28,6 @@ This is a separate Debian Live/XFCE image pipeline. The boot test is the accepta
 - QEMU TCG boot proves a portable emulated guest path, not KVM acceleration, VFIO, GPU passthrough or bare-metal performance.
 - Secure Boot, TPM measured boot, dm-verity, LUKS, immutable/transactional updates and tested rollback are separate release gates.
 - A desktop ISO must pass its own QEMU boot and desktop-service acceptance workflow before it is described as a usable desktop artifact.
+
+
+Build parallelism defaults to the available CPU count. Set `AETHER_BUILD_JOBS` to a positive integer to tune memory/CPU usage; the builder refuses to delete an existing non-Git `build/buildroot` directory.
