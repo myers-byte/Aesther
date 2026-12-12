@@ -7,13 +7,19 @@ command -v lb >/dev/null || { echo "Install live-build first (apt install live-b
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
 mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
-# Keep the compatibility alias inside the disposable build tree; never overwrite
-# a host-provided /usr/local/bin/rsvg executable.
-COMPAT_BIN="$WORK/compat-bin"
-mkdir -p "$COMPAT_BIN"
+# live-build invokes the legacy "rsvg" command on the host. Create a temporary
+# compatibility alias only when no existing command is available, and remove
+# only the alias created by this invocation on every exit path.
+HOST_RSVG_ALIAS="/usr/local/bin/rsvg"
+HOST_RSVG_ALIAS_CREATED=0
 if ! command -v rsvg >/dev/null 2>&1; then
-  ln -s "$(command -v rsvg-convert)" "$COMPAT_BIN/rsvg"
-  export PATH="$COMPAT_BIN:$PATH"
+  if [[ -e "$HOST_RSVG_ALIAS" || -L "$HOST_RSVG_ALIAS" ]]; then
+    echo "An existing /usr/local/bin/rsvg path is present but not executable; refusing to overwrite it" >&2
+    exit 5
+  fi
+  ln -s "$(command -v rsvg-convert)" "$HOST_RSVG_ALIAS"
+  HOST_RSVG_ALIAS_CREATED=1
+  trap 'if [[ "$HOST_RSVG_ALIAS_CREATED" == "1" ]]; then rm -f "$HOST_RSVG_ALIAS"; fi' EXIT
 fi
 cat > "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d/10-aether-autologin.conf" <<'LIGHTDM'
 [Seat:*]
