@@ -230,12 +230,27 @@ class VMManager:
         self._write(state)
         return state
 
+    def _wait_for_process_exit(self,pid,expected_ticks,timeout):
+        """Wait until the exact recorded process exits; never infer exit from a signal."""
+        deadline=time.monotonic()+max(0.0,float(timeout))
+        while True:
+            ticks,proc_state=self._proc_info(pid)
+            if ticks is None or proc_state=="Z" or (expected_ticks and ticks!=expected_ticks):
+                return True
+            if time.monotonic()>=deadline:
+                return False
+            time.sleep(0.1)
+
     def stop(self):
         state=self._read(); pid=state.get("pid")
         if not pid or state.get("status")=="stopped":
             return {"id":"default","status":"stopped","pid":None}
         if state.get("status") not in ("running","paused"):
             raise VMError("Refusing to stop an unverified VM process")
+        expected_ticks=state.get("proc_start_ticks")
+        current_ticks,proc_state=self._proc_info(pid)
+        if current_ticks is None or proc_state=="Z" or (expected_ticks and current_ticks!=expected_ticks):
+            raise VMError("VM process identity changed before stop; refusing to signal PID")
         try: self._qmp("system_powerdown",timeout=3)
         except VMError: pass
         deadline=time.monotonic()+8
@@ -247,18 +262,22 @@ class VMManager:
         if state.get("status")!="stopped":
             try: self._qmp("quit",timeout=3)
             except VMError:
-                try: os.kill(int(pid),signal.SIGTERM)
-                except ProcessLookupError: pass
-            deadline=time.monotonic()+5
-            while time.monotonic()<deadline:
-                state=self._read()
-                if state.get("status")=="stopped": break
-                time.sleep(.1)
+                current_ticks,proc_state=self._proc_info(pid)
+                if current_ticks==expected_ticks and proc_state!="Z":
+                    try: os.kill(int(pid),signal.SIGTERM)
+                    except ProcessLookupError: pass
+            self._wait_for_process_exit(pid,expected_ticks,5)
         state=self._read()
         if state.get("status")!="stopped":
-            try: os.kill(int(pid),signal.SIGKILL)
-            except ProcessLookupError: pass
-            state.update(status="stopped",pid=None,paused=False)
+            current_ticks,proc_state=self._proc_info(pid)
+            if current_ticks==expected_ticks and proc_state!="Z":
+                try: os.kill(int(pid),signal.SIGKILL)
+                except ProcessLookupError: pass
+            if not self._wait_for_process_exit(pid,expected_ticks,5):
+                raise VMError("VM did not exit after SIGKILL; state retained for operator investigation")
+            state=self._read()
+            if state.get("status")!="stopped":
+                state.update(status="stopped",pid=None,paused=False)
         state.update(stopped_at=time.time())
         qmp_path=state.get("qmp_socket")
         if qmp_path: Path(qmp_path).unlink(missing_ok=True)
