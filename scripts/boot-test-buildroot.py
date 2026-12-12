@@ -54,7 +54,7 @@ def main():
         log = Path(temp) / "serial.log"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-m", "1024", "-smp", "2", "-kernel",
+            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0 loglevel=4",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),

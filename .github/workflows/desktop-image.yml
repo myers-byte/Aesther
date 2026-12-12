@@ -2,6 +2,16 @@ name: AetherOS desktop ISO
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths:
+      - "os/debian-live/**"
+      - "scripts/start-desktop.sh"
+      - "scripts/boot-test-iso.py"
+      - "src/**"
+      - "ui/**"
+      - ".github/workflows/desktop-image.yml"
+      - "README.md"
+  pull_request:
     paths:
       - "os/debian-live/**"
       - "scripts/start-desktop.sh"
@@ -13,7 +23,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-desktop-${{ github.ref }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   desktop-iso:
