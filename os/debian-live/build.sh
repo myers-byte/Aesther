@@ -70,6 +70,24 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+# lb config resets generated configuration directories. Re-stage the BIOS
+# assets afterwards so live-build's pre-package chroot hook can expose real
+# files (not broken syslinux symlinks) to the syslinux maintainer scripts.
+CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
+FINAL_ISOLINUX="$WORK/config/includes.chroot/root/isolinux"
+mkdir -p "$CHROOT_ISOLINUX" "$FINAL_ISOLINUX"
+install -m 0644 "$ISOLINUX_BIN" "$CHROOT_ISOLINUX/isolinux.bin"
+install -m 0644 "$VESAMENU" "$CHROOT_ISOLINUX/vesamenu.c32"
+for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
+  MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
+  if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
+    install -m 0644 "$MODULE_PATH" "$CHROOT_ISOLINUX/$module"
+  fi
+done
+cp -a "$CHROOT_ISOLINUX/." "$FINAL_ISOLINUX/"
+test -s "$CHROOT_ISOLINUX/isolinux.bin"
+test -s "$CHROOT_ISOLINUX/vesamenu.c32"
+
 # lb config may reset the live-build workspace and host bootloader staging.
 # Stage the host-side files only after configuration, immediately before build.
 # The Debian live-build binary syslinux stage also reads this host path.
