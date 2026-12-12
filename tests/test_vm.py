@@ -21,3 +21,28 @@ def test_wait_for_exit_accepts_pid_reuse_or_zombie(tmp_path,monkeypatch):
     assert manager._wait_for_process_exit(77,"123",0) is True
     monkeypatch.setattr(manager,"_proc_info",lambda pid:("123","Z"))
     assert manager._wait_for_process_exit(77,"123",0) is True
+
+def test_snapshot_inventory_verifies_digest_and_qcow2_check(tmp_path, monkeypatch):
+    import hashlib
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    snapshot = manager.vm_dir / "known-good.qcow2"
+    snapshot.write_bytes(b"fixture-qcow2-payload")
+    digest = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+    snapshot.with_suffix(".qcow2.sha256").write_text(digest + "  known-good.qcow2\\n")
+    monkeypatch.setattr("aether.vm.shutil.which", lambda _: "/bin/true")
+    result = manager.list_snapshots()["snapshots"][0]
+    assert result["sha256_valid"] is True
+    assert result["qcow2_valid"] is True
+    assert result["verified"] is True
+
+
+def test_snapshot_inventory_rejects_tampered_digest(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    snapshot = manager.vm_dir / "tampered.qcow2"
+    snapshot.write_bytes(b"tampered")
+    snapshot.with_suffix(".qcow2.sha256").write_text("0" * 64 + "  tampered.qcow2\\n")
+    monkeypatch.setattr("aether.vm.shutil.which", lambda _: "/bin/true")
+    result = manager.list_snapshots()["snapshots"][0]
+    assert result["sha256_valid"] is False
+    assert result["verified"] is False
+    assert result["verification"] == "invalid"
