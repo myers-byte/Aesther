@@ -124,3 +124,32 @@ def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
         assert any(event["event"] == "operator_auth_failed" for event in Handler.store.list_audit())
     finally:
         stop_server(server, thread)
+
+
+def test_health_endpoint_requires_database_runtime_and_workers(tmp_path):
+    from aether.stochastica_runtime import StochasticaRuntime
+
+    previous = (Handler.runtime, Handler.runner)
+    runtime = StochasticaRuntime(period_s=0.02)
+    runner = JobRunner(Handler.store if Handler.store else JobStore(tmp_path / "health.sqlite3"))
+    Handler.store = runner.store
+    Handler.runtime = runtime
+    Handler.runner = runner
+    runtime.start()
+    runner.start()
+    server, thread = run_server(tmp_path)
+    try:
+        import time
+        deadline = time.monotonic() + 2.0
+        while runtime.status()["ticks"] == 0 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        with urlopen(f"http://127.0.0.1:{server.server_port}/api/health", timeout=3) as response:
+            payload = json.loads(response.read())
+            assert response.status == 200
+            assert payload["ok"] is True
+            assert all(payload["checks"].values())
+    finally:
+        stop_server(server, thread)
+        runner.stop()
+        runtime.stop()
+        Handler.runtime, Handler.runner = previous
