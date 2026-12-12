@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-build-${{ github.ref }}
+  group: aetheros-build-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   build:
