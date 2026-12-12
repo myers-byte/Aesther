@@ -203,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
             if not is_loopback(API_HOST) and not loopback_published and not explicitly_public:
                 return self.send_json(403,{"error":"remote runtime telemetry is disabled; use loopback or explicitly enable AETHER_STOCHASTICA_STATUS_PUBLIC behind a private TLS boundary"})
             return self.send_json(200,self.runtime.status())
-        if not is_loopback(API_HOST) and (path.startswith("/api/") or path=="/metrics"):
+        if not is_loopback(API_HOST) and ((path.startswith("/api/") and path!="/api/health") or path=="/metrics"):
             if not self._authorized_operator(): return
 
         if path=="/stochastica" or path.startswith("/stochastica/"):
