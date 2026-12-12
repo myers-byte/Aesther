@@ -170,14 +170,14 @@ def test_systemd_notify_supports_abstract_socket_addresses(tmp_path, monkeypatch
     import time
     from aether.api import _systemd_notify
 
-    address = "\\0aether-notify-{0}-{1}".format(__import__("os").getpid(), time.monotonic_ns())
+    address = "\0aether-notify-{0}-{1}".format(__import__("os").getpid(), time.monotonic_ns())
     receiver = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     receiver.settimeout(2)
     receiver.bind(address)
     monkeypatch.setenv("NOTIFY_SOCKET", "@" + address[1:])
     try:
-        assert _systemd_notify("READY=1\\nSTATUS=healthy")
-        assert receiver.recv(256) == b"READY=1\\nSTATUS=healthy"
+        assert _systemd_notify("READY=1\nSTATUS=healthy")
+        assert receiver.recv(256) == b"READY=1\nSTATUS=healthy"
     finally:
         receiver.close()
 
