@@ -22,8 +22,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-desktop-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   desktop-iso:
     runs-on: ubuntu-24.04
