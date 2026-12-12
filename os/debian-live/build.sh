@@ -4,8 +4,64 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$ROOT/build/aetheros-live"
 if [[ $EUID -ne 0 ]]; then echo "Run with sudo: sudo bash os/debian-live/build.sh" >&2; exit 2; fi
 command -v lb >/dev/null || { echo "Install live-build first (apt install live-build debootstrap squashfs-tools xorriso)" >&2; exit 127; }
+command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
-mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart"
+mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
+# Keep the compatibility alias inside the disposable build tree; never overwrite
+# a host-provided /usr/local/bin/rsvg executable.
+COMPAT_BIN="$WORK/compat-bin"
+mkdir -p "$COMPAT_BIN"
+if ! command -v rsvg >/dev/null 2>&1; then
+  ln -s "$(command -v rsvg-convert)" "$COMPAT_BIN/rsvg"
+  export PATH="$COMPAT_BIN:$PATH"
+fi
+ln -sfn /usr/bin/rsvg-convert "$WORK/config/includes.chroot/usr/local/bin/rsvg"
+cat > "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d/10-aether-autologin.conf" <<'LIGHTDM'
+[Seat:*]
+autologin-user=aether
+autologin-user-timeout=0
+user-session=xfce
+LIGHTDM
+cat > "$WORK/config/includes.chroot/opt/aesther/scripts/desktop-acceptance-marker.sh" <<'MARKER'
+#!/bin/sh
+set -eu
+for _ in $(seq 1 180); do
+  if systemctl is-active --quiet lightdm &&
+     curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null 2>&1 &&
+     (pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1); then
+    printf 'AETHER_DESKTOP_UI_READY\\n' > /dev/ttyS0
+    exit 0
+  fi
+  sleep 1
+done
+echo "AETHER desktop UI did not become ready" >&2
+exit 1
+MARKER
+chmod 0755 "$WORK/config/includes.chroot/opt/aesther/scripts/desktop-acceptance-marker.sh"
+cat > "$WORK/config/includes.chroot/etc/systemd/system/aether-desktop-acceptance.service" <<'UNIT'
+[Unit]
+Description=AETHER desktop UI boot acceptance
+After=lightdm.service
+Wants=lightdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/aesther/scripts/desktop-acceptance-marker.sh
+TimeoutStartSec=190
+
+[Install]
+WantedBy=graphical.target
+UNIT
+ln -sfn /etc/systemd/system/aether-desktop-acceptance.service "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants/aether-desktop-acceptance.service"
+cat > "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot" <<'HOOK'
+#!/bin/sh
+set -eu
+test -f /opt/aesther/pyproject.toml
+python3 -m venv /opt/aesther/.venv
+/opt/aesther/.venv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --editable /opt/aesther
+/opt/aesther/.venv/bin/python -c 'import aether.api, nats; print("AETHER_DESKTOP_RUNTIME_READY")'
+HOOK
+chmod 0755 "$WORK/config/hooks/normal/0500-aether-python-venv.hook.chroot"
 cp "$ROOT/os/debian-live/aetheros.list.chroot" "$WORK/config/package-lists/aetheros.list.chroot"
 # Ubuntu 24.04's packaged live-build still emits the obsolete bookworm/updates
 # security suite. Disable that generated entry and install Debian's current
@@ -69,7 +125,7 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
 # lb config resets generated configuration directories. Re-stage the BIOS
 # assets afterwards so live-build's pre-package chroot hook can expose real
 # files (not broken syslinux symlinks) to the syslinux maintainer scripts.
