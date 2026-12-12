@@ -161,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
             except AIError as error: return self.send_json(error.status,{"available":False,"error":str(error)})
         if path=="/api/preflight": return self.send_json(200,self.vm.preflight())
         if path=="/api/meta/assessment":
-            result=MetaEngine(self.vm).assess()
+            result=MetaEngine(self.vm,self.runtime).assess()
             self.store.audit("local_ui","meta_assessment","meta",{
                 "finding_count":len(result["findings"]),"proposal_count":len(result["proposals"])})
             return self.send_json(200,result)
