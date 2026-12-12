@@ -326,6 +326,7 @@ class StochasticaRuntime:
                 "keep_alive": bool(self._thread and self._thread.is_alive()),
                 "ticks": self._ticks, "period_ms": self.period_s * 1000.0,
                 "uptime_seconds": max(0.0, time.monotonic() - self.started),
+                "last_tick_age_s": max(0.0, time.monotonic() - self._last_tick),
                 "temporal_model": {
                     "predicted_interval_ms": self._clock_model["prediction"],
                     "prediction_error_ms": self._clock_model["error"],
