@@ -28,12 +28,17 @@ class VMManager:
         os.replace(tmp,path)
 
     def _proc_info(self,pid):
+        proc_path=Path("/proc/{0}".format(pid))
         try:
-            raw=Path("/proc/{0}/stat".format(pid)).read_text()
+            raw=(proc_path/"stat").read_text()
             fields=raw[raw.rfind(")")+2:].split()
             return fields[19],fields[0]
+        except FileNotFoundError:
+            return None,"MISSING"
+        except PermissionError:
+            return None,"UNKNOWN"
         except (OSError,IndexError):
-            return None,None
+            return (None,"UNKNOWN") if proc_path.exists() else (None,"MISSING")
 
     def _read(self):
         path,_=self._paths("default")
@@ -45,7 +50,9 @@ class VMManager:
         if pid:
             ticks,proc_state=self._proc_info(pid)
             expected=state.get("proc_start_ticks")
-            if ticks is None or proc_state=="Z" or (expected and ticks!=expected):
+            if proc_state=="UNKNOWN":
+                state["status"]="unknown"
+            elif ticks is None or proc_state in ("Z","MISSING") or (expected and ticks!=expected):
                 try: os.waitpid(int(pid),os.WNOHANG)
                 except (ChildProcessError,ProcessLookupError): pass
                 state.update(status="stopped",pid=None,paused=False)
@@ -254,7 +261,9 @@ class VMManager:
         deadline=time.monotonic()+max(0.0,float(timeout))
         while True:
             ticks,proc_state=self._proc_info(pid)
-            if ticks is None or proc_state=="Z" or (expected_ticks and ticks!=expected_ticks):
+            if proc_state=="UNKNOWN":
+                return False
+            if ticks is None or proc_state in ("Z","MISSING") or (expected_ticks and ticks!=expected_ticks):
                 return True
             if time.monotonic()>=deadline:
                 return False
