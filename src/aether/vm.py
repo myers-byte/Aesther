@@ -171,16 +171,35 @@ class VMManager:
                                   start_new_session=True,close_fds=True)
         finally: log.close()
         time.sleep(.25)
-        if proc.poll() is not None: raise VMError("QEMU exited during startup; inspect VM log")
+        if proc.poll() is not None:
+            qmp_path.unlink(missing_ok=True)
+            raise VMError("QEMU exited during startup; inspect VM log")
         ticks,_=self._proc_info(proc.pid)
         if ticks is None:
-            proc.terminate()
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
+            qmp_path.unlink(missing_ok=True)
             raise VMError("Cannot verify QEMU process identity through procfs")
         record={"id":"default","status":"running","pid":proc.pid,"proc_start_ticks":ticks,
                 "paused":False,"accelerator":selected,"memory_mib":memory_mib,"cpus":cpus,
                 "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),"started_at":time.time()}
         if extra: record.update(extra)
-        self._write(record)
+        try:
+            self._write(record)
+        except Exception:
+            # Do not leave an unmanaged guest if durable lifecycle state cannot be committed.
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
+            qmp_path.unlink(missing_ok=True)
+            raise
         return record
 
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
