@@ -97,7 +97,7 @@ class MetaEngine:
                  "checks": [
                      {"name": "sensor_entropy_credit_zero", "status": entropy_check},
                      {"name": "external_harvester_truthful_state", "status":
-                      "PASS" if energy_status in ("NOT_CONNECTED", "MEASURED_HARDWARE_INPUT", "STALE") else "NOT_OBSERVED"},
+                      "PASS" if energy_status in ("NOT_CONNECTED", "AUTHENTICATED_UNVERIFIED", "CALIBRATION_ID_ALLOWLISTED", "STALE") else "NOT_OBSERVED"},
                      {"name": "boot_readiness_classified", "status": "PASS",
                       "result": boot_status},
                  ]},
