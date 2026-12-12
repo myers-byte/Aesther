@@ -70,3 +70,8 @@ def test_launch_reaps_guest_if_lifecycle_state_cannot_be_written(tmp_path, monke
                         tmp_path / "guest.qcow2", "disk")
     assert process.terminated is True
     assert not (manager.vm_dir / "default.qmp").exists()
+
+def test_wait_for_exit_does_not_treat_inaccessible_process_as_exited(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: (None, "UNKNOWN"))
+    assert manager._wait_for_process_exit(77, "123", 0) is False
