@@ -134,3 +134,10 @@ def test_kubevirt_installer_loads_matching_kvm_modules_before_device_check():
     assert script.index("modprobe kvm_intel") < script.index('[[ -c /dev/kvm')
     assert script.index("modprobe kvm_amd") < script.index('[[ -c /dev/kvm')
     assert "refusing to enable emulation as a production substitute" in script
+
+
+def test_kubevirt_dashboard_gates_live_migration_by_operator_capability():
+    ui = read("ui/index.html")
+    assert 'id="kubevirt-migrate"' in ui
+    assert 'migrate.disabled=d.migration_enabled!==true' in ui
+    assert "two schedulable KVM nodes" in ui

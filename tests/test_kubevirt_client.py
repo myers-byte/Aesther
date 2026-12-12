@@ -104,7 +104,20 @@ def test_rbac_is_limited_to_vm_status_and_start_stop():
     binding = next(item for item in docs if item["kind"] == "RoleBinding")
     assert binding["subjects"][0]["namespace"] == "aether-system"
 
+def test_migration_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("AETHER_KUBEVIRT_MIGRATION_ENABLED", raising=False)
+    client = KubeVirtClient()
+    assert client.migration_enabled is False
+    try:
+        client.migrate()
+        assert False, "migration must remain gated by default"
+    except KubeVirtError as error:
+        assert error.status == 409
+        assert "shared RWX storage" in str(error)
+
+
 def test_migrate_uses_kubevirt_migrate_subresource(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_KUBEVIRT_MIGRATION_ENABLED", "1")
     token = tmp_path / "token"
     ca = tmp_path / "ca.crt"
     token.write_text("test-token", encoding="utf-8")

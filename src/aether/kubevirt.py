@@ -51,6 +51,10 @@ class KubeVirtClient:
         self.timeout = timeout
 
     @property
+    def migration_enabled(self):
+        return os.environ.get("AETHER_KUBEVIRT_MIGRATION_ENABLED") == "1"
+
+    @property
     def configured(self):
         return bool(self.host and self.token_path.is_file() and self.ca_path.is_file())
 
@@ -97,7 +101,7 @@ class KubeVirtClient:
 
     def status(self):
         if not self.configured:
-            return {"configured": False, "available": False,
+            return {"configured": False, "available": False, "migration_enabled": self.migration_enabled,
                     "reason": "Kubernetes service-account token or CA is not mounted"}
         base = "/apis/kubevirt.io/v1/namespaces/{0}".format(self.namespace)
         try:
@@ -113,6 +117,7 @@ class KubeVirtClient:
             return {
                 "configured": True,
                 "available": True,
+                "migration_enabled": self.migration_enabled,
                 "namespace": self.namespace,
                 "name": self.vm_name,
                 "vm_phase": vm_status.get("printableStatus", "NotCreated" if vm is None else "Unknown"),
@@ -141,6 +146,11 @@ class KubeVirtClient:
                              payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StopOptions"})
 
     def migrate(self):
+        if not self.migration_enabled:
+            raise KubeVirtError(
+                "KubeVirt migration is disabled; enable it only after validating at least two schedulable KVM nodes and shared RWX storage",
+                status=409,
+            )
         path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/migrate".format(
             self.namespace, self.vm_name)
         return self._request(path, method="PUT",

@@ -151,3 +151,11 @@ This repository currently has no credentials or connection to the user's K3s
 host. Therefore the code can be tested in CI, but a live KubeVirt guest boot,
 GUI session, persistence reboot and hardware acceleration cannot honestly be
 reported as completed until those acceptance results are collected.
+
+
+## Live migration gate
+
+The Control Center keeps live migration disabled by default. An operator may set
+`AETHER_KUBEVIRT_MIGRATION_ENABLED=1` only after verifying at least two
+schedulable KVM nodes and shared RWX storage for every VM volume. The API
+enforces the same gate and returns HTTP 409 while migration is disabled.
