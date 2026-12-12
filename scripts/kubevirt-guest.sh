@@ -110,7 +110,7 @@ if kubectl -n "$NAMESPACE" get dv aetheros-persistence >/dev/null 2>&1; then
 else
   virtctl image-upload dv aetheros-persistence --namespace="$NAMESPACE" --size="${PERSISTENCE_GIB}Gi" \
     --storage-class="$STORAGE_CLASS" --access-mode="$ACCESS_MODE" \
-    --uploadproxy-url="https://localhost:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$PERSISTENCE_IMAGE"
+    --uploadproxy-url="https://cdi-uploadproxy:${UPLOAD_PORT}" "${INSECURE_ARGS[@]}" --image-path="$PERSISTENCE_IMAGE"
   kubectl -n "$NAMESPACE" wait dv/aetheros-persistence --for=jsonpath='{.status.phase}'=Succeeded --timeout=600s
 fi
 kubectl apply -f k8s/kubevirt/aetheros-vm.yaml
