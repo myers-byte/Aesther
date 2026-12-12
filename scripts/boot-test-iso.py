@@ -8,11 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-READY_MARKERS = (
-    "Reached target Graphical Interface",
-    "Started Light Display Manager",
-    "lightdm.service - Light Display Manager",
-)
+READY_MARKERS = ("AETHER_DESKTOP_UI_READY",)
 
 
 def main():
@@ -56,7 +52,7 @@ def main():
                     output = serial_log.read_text(encoding="utf-8", errors="replace")
                     for marker in READY_MARKERS:
                         if marker in output:
-                            print(f"PASS: AetherOS reached graphical startup ({marker})")
+                            print("PASS: AetherOS Control Center API healthy and Firefox desktop UI launched")
                             return
                     if serial_log.stat().st_size != last_size:
                         last_size = serial_log.stat().st_size

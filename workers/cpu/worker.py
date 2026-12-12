@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import os
+import ssl
 
 
 def handle(task):
@@ -32,7 +33,9 @@ def handle(task):
 async def run():
     from nats.aio.client import Client as NATS
     nc = NATS()
-    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"))
+    ca_file = os.getenv("NATS_CA_FILE")
+    tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
+    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
     js = nc.jetstream()
     try:
         await js.stream_info("AETHER_CPU")

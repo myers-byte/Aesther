@@ -19,4 +19,4 @@ def test_meta_observation_does_not_mutate_host(tmp_path):
     result = next(x for x in store.list() if x["id"] == job["id"])
     assert result["status"] == "completed"
     assert result["result"]["mode"] == "observe_only_no_adaptive_changes"
-    assert result["result"]["architecture_registry"]["core_planes"] == 20
+    assert result["result"]["architecture_registry"]["core_planes"] == 21

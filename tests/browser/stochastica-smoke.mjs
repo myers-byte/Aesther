@@ -37,5 +37,14 @@ try {
  await page.locator('[data-view="platform"]').click();
  await page.locator('#run-probes').click();
  await page.waitForFunction(()=>document.querySelector('#probe-summary')?.textContent.includes('/30 available'),null,{timeout:30000});
- console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG, HARVESTER audit, 30-capability matrix');
+ await page.locator('[data-view="unified"]').click();
+ const unified=page.frameLocator('iframe[title="STOCHASTICA Unified Ω v8.1"]');
+ await unified.locator('nav button[data-t="qual"]').click();
+ await unified.locator('#qRun').click();
+ await unified.locator('#qStatus').filter({hasText:'1 Physical-source acquisition'}).waitFor({timeout:30000});
+ const qualification=await unified.locator('#qStatus').textContent();
+ if(!qualification.includes('7 Production release qualification')||!qualification.includes('BLOCKED'))throw new Error('v8.1 qualification did not preserve explicit external release gates');
+ const tabCount=await unified.locator('nav button[role="tab"]').count();
+ if(tabCount!==12)throw new Error('unified v8.1 expected 12 tabs, found '+tabCount);
+ console.log('Chromium E2E passed: both original engines, shared runtime, CSPRNG lab, HARVESTER audit, 30-capability matrix, unified v8.1 12-tab qualification');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}
