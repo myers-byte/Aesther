@@ -36,7 +36,8 @@ const diagnosticNodes=[
  {id:'STORAGE',p:[-2,1.5,-1],links:[]},{id:'ENTROPY',p:[0,2,-1],links:[]},
  {id:'HARVESTER',p:[2,1.8,-2],links:[]},{id:'THERMAL',p:[3,0.8,-1],links:[]},
  {id:'NATS',p:[-3,0,-1],links:[]},{id:'AI',p:[-2,-1.5,1],links:[]},
- {id:'VM-LIFECYCLE',p:[-1,0.3,2],links:['QEMU','VM-DISK','VM-SNAPSHOTS']},\n {id:'VM-DISK',p:[-2,-0.8,2],links:['STORAGE']},{id:'VM-SNAPSHOTS',p:[0,-1,2],links:['STORAGE']}
+ {id:'VM-LIFECYCLE',p:[-1,0.3,2],links:['QEMU','VM-DISK','VM-SNAPSHOTS']},
+ {id:'VM-DISK',p:[-2,-0.8,2],links:['STORAGE']},{id:'VM-SNAPSHOTS',p:[0,-1,2],links:['STORAGE']}
 ];
 let lastDiagnostics=null;
 function drawDiagnosticTopology(data){
