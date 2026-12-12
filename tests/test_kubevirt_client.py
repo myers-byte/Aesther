@@ -3,6 +3,30 @@ from pathlib import Path
 from aether.kubevirt import KubeVirtClient, KubeVirtError
 
 
+def test_client_rejects_untrusted_resource_path_components(monkeypatch):
+    for kwargs in ({"namespace": "../default"}, {"vm_name": "aetheros-desktop/other"}):
+        try:
+            KubeVirtClient(**kwargs)
+            assert False, "unsafe Kubernetes resource path must be rejected"
+        except KubeVirtError as error:
+            assert "valid Kubernetes" in str(error)
+
+
+def test_client_rejects_invalid_api_port(monkeypatch):
+    monkeypatch.setenv("KUBERNETES_SERVICE_PORT_HTTPS", "443/path")
+    try:
+        KubeVirtClient()
+        assert False, "invalid Kubernetes API port must be rejected"
+    except KubeVirtError as error:
+        assert "port" in str(error)
+
+
+def test_client_formats_ipv6_api_authority(monkeypatch):
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "::1")
+    client = KubeVirtClient()
+    assert client.authority == "[::1]"
+
+
 def test_client_reports_unconfigured_without_projected_service_account(tmp_path, monkeypatch):
     monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
     monkeypatch.setenv("AETHER_K8S_TOKEN_FILE", str(tmp_path / "missing-token"))

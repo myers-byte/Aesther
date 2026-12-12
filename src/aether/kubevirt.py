@@ -1,10 +1,22 @@
 """Least-privilege Kubernetes API adapter for the AETHER KubeVirt guest."""
+import ipaddress
 import json
+import re
 import os
 import ssl
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+
+def _dns_label(value):
+    return bool(re.fullmatch(r"[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?", value))
+
+
+def _dns_subdomain(value):
+    return isinstance(value, str) and len(value) <= 253 and all(
+        _dns_label(label) for label in value.split(".")
+    )
 
 
 class KubeVirtError(RuntimeError):
@@ -21,6 +33,19 @@ class KubeVirtClient:
         self.vm_name = vm_name or os.environ.get("AETHER_KUBEVIRT_VM", "aetheros-desktop")
         self.host = os.environ.get("KUBERNETES_SERVICE_HOST", "")
         self.port = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS", os.environ.get("KUBERNETES_SERVICE_PORT", "443"))
+        if not _dns_label(self.namespace):
+            raise KubeVirtError("KubeVirt namespace must be a valid Kubernetes DNS label")
+        if not _dns_subdomain(self.vm_name):
+            raise KubeVirtError("KubeVirt VM name must be a valid Kubernetes DNS subdomain")
+        if self.host:
+            try:
+                ipaddress.ip_address(self.host)
+            except ValueError:
+                if not _dns_subdomain(self.host):
+                    raise KubeVirtError("Kubernetes API host must be an IP address or DNS name")
+        if not self.port.isdigit() or not 1 <= int(self.port) <= 65535:
+            raise KubeVirtError("Kubernetes API port must be between 1 and 65535")
+        self.authority = "[{0}]".format(self.host) if ":" in self.host else self.host
         self.token_path = Path(os.environ.get("AETHER_K8S_TOKEN_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/token"))
         self.ca_path = Path(os.environ.get("AETHER_K8S_CA_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"))
         self.timeout = timeout
@@ -38,7 +63,7 @@ class KubeVirtClient:
                 raise KubeVirtError("Kubernetes service-account token is empty")
             body = None if payload is None else json.dumps(payload).encode("utf-8")
             request = urllib.request.Request(
-                "https://{0}:{1}{2}".format(self.host, self.port, path),
+                "https://{0}:{1}{2}".format(self.authority, self.port, path),
                 data=body,
                 method=method,
                 headers={"Authorization": "Bearer " + token, "Accept": "application/json",
