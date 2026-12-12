@@ -1467,19 +1467,15 @@ async function safeRelease(gated){
  try{
   if(gated&&typeof gateCheck==='function'){const g=gateCheck();if(!g.ok){$f('vaultOut').textContent='GATED RELEASE REFUSED: '+g.g.filter(x=>!x[1]).map(x=>x[0]).join(' · ');if(typeof seal==='function')seal('REFUSE','gated release');return;}}
   const mode=$f('keyMode').value;let key;
-  if(mode==='pure'){key=await FORTUNA.generate(32);}
-  else{
-   const os=crypto.getRandomValues(new Uint8Array(32));let harvested=null;
-   try{harvested=await FORTUNA.generate(32);}catch(e){}
-   const ikm=harvested?catBytes(os,harvested):os;
-   const hk=await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']);
-   key=new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:crypto.getRandomValues(new Uint8Array(32)),info:enc8('STOCHASTICA-OMEGA-HYBRID-v7')},hk,256));
-   ikm.fill(0);os.fill(0);if(harvested)harvested.fill(0);
-  }
+  if(mode==='pure'){throw new Error('Fortuna output disabled: no independently validated entropy source is connected');}
+  const os=crypto.getRandomValues(new Uint8Array(32));
+  const hk=await crypto.subtle.importKey('raw',os,'HKDF',false,['deriveBits']);
+  key=new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:crypto.getRandomValues(new Uint8Array(32)),info:enc8('STOCHASTICA-OMEGA-HYBRID-v8-OS-CSPRNG-ONLY')},hk,256));
+  os.fill(0);
   const fp=Array.from(sha3_256(key)).map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
   const blob=new Blob([key],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='stochastica-released-key.bin';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);key.fill(0);
-  $f('vaultOut').textContent=`${mode.toUpperCase()} key generated and downloaded · ${mode==='hybrid'?(harvested?'OS CSPRNG + Fortuna':'OS CSPRNG only; Fortuna not seeded'):'Fortuna AES-CTR'} · SHA3 fingerprint ${fp}… · secret not displayed.`;
-  if(typeof seal==='function')seal('KEY-'+mode.toUpperCase(),'fp:'+fp+(gated?' gated':''));
+  $f('vaultOut').textContent=`HYBRID key generated and downloaded · OS CSPRNG only; Fortuna not seeded · SHA3 fingerprint ${fp}… · secret not displayed.`;
+  if(typeof seal==='function')seal('KEY-HYBRID','fp:'+fp+(gated?' gated':''));
  }catch(e){$f('vaultOut').textContent='KEY RELEASE BLOCKED: '+e.message;}
 }
 $f('bKeyG').onclick=()=>safeRelease(true);$f('bKey').onclick=()=>safeRelease(false);
