@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
+.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-gpu-workers compose-gpu-nvidia compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -55,10 +55,6 @@ compose-ai:
 	docker compose --profile ai-cpu up -d
 compose-workers:
 	docker compose --profile workers up -d --build
-compose-gpu-workers:
-	docker compose --profile workers-gpu up -d --build
-compose-gpu-nvidia:
-	docker compose -f compose.yaml -f compose.gpu-nvidia.yaml --profile workers-gpu up -d --build control-center nats gpu-worker
 compose-observability:
 	docker compose --profile observability up -d
 compose-down:
