@@ -163,7 +163,7 @@ class VMFleet:
                                     "allocated_vcpus": allocated_vcpus,
                                     "available_vcpus": max(0, effective_vcpu_limit - allocated_vcpus)}}
 
-    def _admit_start(self, vm_id, memory_mib, cpus):
+    def _admit_start(self, vm_id, memory_mib, cpus, external_allocations=()):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
             raise VMFleetError("Memory must be 512–65536 MiB")
         if type(cpus) is not int or not 1 <= cpus <= 64:
@@ -180,6 +180,15 @@ class VMFleet:
                 continue
             allocated_memory += int(item.get("memory_mib") or 0)
             allocated_vcpus += int(item.get("cpus") or 0)
+        for item in external_allocations:
+            if item.get("id") == vm_id:
+                continue
+            status = item.get("status")
+            if status in ("unknown", "unavailable"):
+                raise VMFleetError("Cannot safely admit a VM start while external backend {0} has unverified state".format(item.get("id", "unknown")))
+            if status in ("running", "paused"):
+                allocated_memory += int(item.get("memory_mib") or 0)
+                allocated_vcpus += int(item.get("cpus") or 0)
         if allocated_memory + memory_mib > self.max_memory_mib:
             raise VMFleetError("Fleet memory budget exceeded: requested {0} MiB with {1} MiB already allocated (limit {2} MiB)".format(memory_mib, allocated_memory, self.max_memory_mib))
         if allocated_vcpus + cpus > self.max_vcpus:
@@ -194,6 +203,18 @@ class VMFleet:
         if allocated_vcpus + cpus > effective_vcpu_limit:
             raise VMFleetError("Effective host/cgroup CPU budget exceeded: requested {0} vCPUs with {1} already allocated (effective limit {2})".format(
                 cpus, allocated_vcpus, effective_vcpu_limit))
+
+    def admit_external_start(self, backend_id, memory_mib, cpus, external_allocations=()):
+        """Apply the same fleet and live-host admission policy to an external managed adapter."""
+        if not isinstance(backend_id, str) or not backend_id:
+            raise VMFleetError("external backend id is required")
+        lock_path = self.root / ".fleet.lock"
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                self._admit_start(backend_id, memory_mib, cpus, external_allocations)
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
     def _start(self, vm_id, memory_mib, cpus, accelerator, aetheros=False):
         vm_id = self.validate_id(vm_id)
