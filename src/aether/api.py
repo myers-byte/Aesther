@@ -803,7 +803,12 @@ def main():
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     Handler.runner=runner
     runner.start()
-    server=ThreadingHTTPServer((API_HOST,API_PORT),Handler)
+    if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
+        from .mini.echo import EchoHTTPServer, EchoJournal
+        journal_path = os.environ.get("AETHER_ECHO_JOURNAL", str(DATA_DIR / "aether-echo-shadow.jsonl"))
+        server = EchoHTTPServer((API_HOST, API_PORT), Handler, journal=EchoJournal(journal_path))
+    else:
+        server = ThreadingHTTPServer((API_HOST, API_PORT), Handler)
     _systemd_notify("READY=1\nSTATUS=AETHER control plane and worker loops started")
     watchdog_stop,watchdog_thread=_start_keepalive_watchdog(Handler.store,Handler.runtime,runner)
     container_loopback = os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
