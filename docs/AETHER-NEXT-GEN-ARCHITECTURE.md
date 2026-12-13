@@ -19,7 +19,7 @@ resource accounting, isolation contracts, telemetry and operator experience.
 
 ## Target architecture
 
-1. Hardware Discovery Fabric — kernel/sysfs CPU topology, heterogeneous CPU capacity,
+1. Hardware Discovery Fabric — kernel/sysfs CPU topology, heterogeneous CPU capacity, per-CPU ISA flags intersected across the allowed set,
    NUMA, cache sharing, frequency ceilings, memory pressure, IOMMU/KVM and accelerator
    capabilities. Discovery is read-only and capability claims carry source/evidence.
 2. Resource & Placement Planner — workload contracts for latency, throughput, memory,
