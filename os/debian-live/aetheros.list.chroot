@@ -22,5 +22,6 @@ git
 curl
 ca-certificates
 librsvg2-bin
+syslinux-utils
 live-boot
 live-config
