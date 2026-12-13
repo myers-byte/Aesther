@@ -23,6 +23,9 @@ from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
+from .topology import snapshot as cpu_topology
+from .cpu_features import snapshot as cpu_features
+from .placement import plan_placement
 from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
@@ -506,6 +509,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
         if path=="/api/resources": return self.send_json(200,resource_snapshot())
+        if path=="/api/topology": return self.send_json(200,cpu_topology())
+        if path=="/api/cpu/features":
+            topology=cpu_topology()
+            return self.send_json(200,cpu_features(allowed_cpu_ids=topology["allowed_cpu_ids"]))
         if path=="/api/architecture": return self.send_json(200,registry())
         if path=="/api/coverage": return self.send_json(200,coverage())
         if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
@@ -575,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -606,6 +613,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
+            if path=="/api/placement/plan":
+                result=plan_placement(data)
+                self.store.audit("authenticated_operator","placement_plan_generated","cpu",{"feasible":result.get("feasible"),"selected_cpu_ids":result.get("selected_cpu_ids",[])})
+                return self.send_json(200,result)
             if path=="/api/diagnostics/repair":
                 target = data.get("target")
                 if target == "job_workers":
