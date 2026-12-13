@@ -68,3 +68,18 @@ def test_placement_does_not_guess_core_type_performance_order():
     assert result["selected_cpu_ids"] == [0, 1]
     assert result["placement_policy"] == "topology_spread_no_capacity_ranking"
     assert any("no performance/efficiency ranking" in warning for warning in result["warnings"])
+
+
+
+def test_placement_does_not_rank_partial_capacity_evidence():
+    topology = {
+        "allowed_cpu_ids": [0, 1],
+        "cpus": [
+            {"id": 0, "package_id": 0, "core_id": 0, "capacity": 1024},
+            {"id": 1, "package_id": 0, "core_id": 1, "capacity": None},
+        ],
+    }
+    result = plan_placement({"workload": "latency", "vcpu_count": 2}, topology, _resources())
+    assert result["placement_policy"] == "topology_spread_no_capacity_ranking"
+    assert result["selected_cpu_ids"] == [0, 1]
+    assert any("no performance/efficiency ranking" in warning for warning in result["warnings"])
