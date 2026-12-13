@@ -113,7 +113,8 @@ def test_dynamic_host_capacity_caps_configured_fleet_budget(tmp_path, monkeypatc
     assert capacity["effective_memory_mib"] == 1536
     assert capacity["effective_vcpus"] == 2
     budget = fleet.list_instances()["resource_budget"]
-    assert budget["max_memory_mib"] == 1536
+    assert budget["max_memory_mib"] == 8192
+    assert budget["available_memory_mib"] == 1536
     assert budget["max_vcpus"] == 2
 
 
@@ -126,7 +127,7 @@ def test_dynamic_host_capacity_rejects_memory_and_cpu_overcommit(tmp_path, monke
         "memory": {"limit_bytes": 3 * 1024 * 1024 * 1024,
                    "current_bytes": 2 * 1024 * 1024 * 1024},
         "cpu": {"advisory_cpu_budget": 1}})
-    monkeypatch.setenv("AETHER_VM_HOST_MEMORY_RESERVE_MIB", "512")
+    monkeypatch.setenv("AETHER_VM_HOST_MEMORY_RESERVE_MIB", "768")
     fleet.list_instances = lambda: {"instances": [
         {"id":"default","status":"running","memory_mib":512,"cpus":1}]}
     with pytest.raises(VMFleetError, match="Host/cgroup memory headroom"):
