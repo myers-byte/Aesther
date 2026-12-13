@@ -4,6 +4,7 @@ Each named guest receives an isolated state directory and QCOW2 disk. The
 legacy default VM remains in place and is exposed as the default fleet member.
 """
 import fcntl
+import os
 import re
 from pathlib import Path
 
@@ -15,13 +16,19 @@ class VMFleetError(VMError):
 
 
 class VMFleet:
-    def __init__(self, default_manager, max_instances=8):
+    def __init__(self, default_manager, max_instances=8, max_memory_mib=None, max_vcpus=None):
         if type(max_instances) is not int or not 1 <= max_instances <= 64:
             raise VMFleetError("VM fleet limit must be between 1 and 64")
         self.default_manager = default_manager
         self.root = default_manager.vm_dir / "instances"
         self.root.mkdir(parents=True, exist_ok=True)
         self.max_instances = max_instances
+        self.max_memory_mib = max_memory_mib if max_memory_mib is not None else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB", "8192"))
+        self.max_vcpus = max_vcpus if max_vcpus is not None else int(os.environ.get("AETHER_VM_FLEET_MAX_VCPUS", str(max(1, min(64, os.cpu_count() or 2)))))
+        if type(self.max_memory_mib) is not int or not 512 <= self.max_memory_mib <= 1048576:
+            raise VMFleetError("Fleet memory budget must be between 512 and 1048576 MiB")
+        if type(self.max_vcpus) is not int or not 1 <= self.max_vcpus <= 256:
+            raise VMFleetError("Fleet vCPU budget must be between 1 and 256")
 
     @staticmethod
     def validate_id(vm_id):
@@ -51,7 +58,7 @@ class VMFleet:
             state = manager.status()
             items.append({"id": vm_id, "status": state.get("status", "unknown"),
                           "pid": state.get("pid"), "disk": state.get("disk", str(manager.disk)),
-                          "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode")})
+                          "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode"), "memory_mib": state.get("memory_mib", 0), "cpus": state.get("cpus", 0)})
         for directory in sorted(self.root.iterdir()):
             if not directory.is_dir() or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", directory.name):
                 continue
@@ -63,7 +70,52 @@ class VMFleet:
                               "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode")})
             except VMError as error:
                 items.append({"id": directory.name, "status": "unavailable", "error": str(error)})
-        return {"instances": items, "count": len(items), "max_instances": self.max_instances}
+        allocated_memory = sum(item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused"))
+        allocated_vcpus = sum(item.get("cpus", 0) for item in items if item.get("status") in ("running", "paused"))
+        return {"instances": items, "count": len(items), "max_instances": self.max_instances,
+                "resource_budget": {"max_memory_mib": self.max_memory_mib,
+                                    "allocated_memory_mib": allocated_memory,
+                                    "available_memory_mib": max(0, self.max_memory_mib - allocated_memory),
+                                    "max_vcpus": self.max_vcpus,
+                                    "allocated_vcpus": allocated_vcpus,
+                                    "available_vcpus": max(0, self.max_vcpus - allocated_vcpus)}}
+
+    def _admit_start(self, vm_id, memory_mib, cpus):
+        if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
+            raise VMFleetError("Memory must be 512–65536 MiB")
+        if type(cpus) is not int or not 1 <= cpus <= 64:
+            raise VMFleetError("CPU count must be 1–64")
+        allocated_memory = 0
+        allocated_vcpus = 0
+        for item in self.list_instances()["instances"]:
+            if item["id"] == vm_id or item.get("status") not in ("running", "paused"):
+                continue
+            allocated_memory += int(item.get("memory_mib") or 0)
+            allocated_vcpus += int(item.get("cpus") or 0)
+        if allocated_memory + memory_mib > self.max_memory_mib:
+            raise VMFleetError("Fleet memory budget exceeded: requested {0} MiB with {1} MiB already allocated (limit {2} MiB)".format(memory_mib, allocated_memory, self.max_memory_mib))
+        if allocated_vcpus + cpus > self.max_vcpus:
+            raise VMFleetError("Fleet vCPU budget exceeded: requested {0} with {1} already allocated (limit {2})".format(cpus, allocated_vcpus, self.max_vcpus))
+
+    def _start(self, vm_id, memory_mib, cpus, accelerator, aetheros=False):
+        vm_id = self.validate_id(vm_id)
+        lock_path = self.root / ".fleet.lock"
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                manager = self.get(vm_id)
+                self._admit_start(vm_id, memory_mib, cpus)
+                if aetheros:
+                    return manager.start_aetheros(memory_mib, cpus, accelerator)
+                return manager.start(memory_mib, cpus, accelerator)
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+    def start(self, vm_id, memory_mib=2048, cpus=2, accelerator="auto"):
+        return self._start(vm_id, memory_mib, cpus, accelerator, False)
+
+    def start_aetheros(self, vm_id, memory_mib=2048, cpus=2, accelerator="auto"):
+        return self._start(vm_id, memory_mib, cpus, accelerator, True)
 
     def create(self, vm_id, size_gib=16):
         vm_id = self.validate_id(vm_id)
