@@ -61,7 +61,28 @@ def dispatch(task, policy):
                 "error": str(error)}
 
 
+def handle_agent_task(task, policy):
+    """Validate and dispatch one bounded task; denied/invalid tasks enter the DLQ."""
+    try:
+        encoded = json.dumps(task, separators=(",", ":"), sort_keys=True).encode()
+    except (TypeError, ValueError) as error:
+        raise ValueError("agent task must be JSON serializable") from error
+    if len(encoded) > MAX_MESSAGE:
+        raise ValueError("agent task exceeds 16 KiB")
+    result = dispatch(task, policy)
+    if not result.get("ok", False) and result.get("status") != "awaiting_human_approval":
+        raise ValueError(result.get("error", "agent task rejected"))
+    return result
+
+
 async def run():
+    import sys
+    try:
+        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+    except ModuleNotFoundError:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workers"))
+        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+
     from nats.aio.client import Client as NATS
     policy = json.loads(Path(os.getenv("AETHER_AGENT_POLICY", "/app/policy.json")).read_text())
     nc = NATS()
@@ -69,14 +90,16 @@ async def run():
     tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
     await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
     js = nc.jetstream()
-    try:
-        await js.stream_info("AETHER_AGENT")
-    except Exception:
-        await js.add_stream(name="AETHER_AGENT",
-                            subjects=["aether.agent.tasks", "aether.agent.results",
-                                      "aether.agent.approvals"])
-    sub = await js.pull_subscribe("aether.agent.tasks", durable="aether-agent-v1")
-    print("AETHER agent orchestrator ready; read-only tools only", flush=True)
+    await ensure_stream(
+        js, "AETHER_AGENT",
+        ["aether.agent.tasks", "aether.agent.results", "aether.agent.approvals"],
+    )
+    await ensure_stream(
+        js, "AETHER_AGENT_DLQ", ["aether.agent.dead"],
+        max_msgs=10000, max_bytes=64 * 1024 * 1024,
+    )
+    sub = await durable_pull_subscribe(js, "aether.agent.tasks", "aether-agent-v1")
+    print("AETHER agent orchestrator ready; read-only tools and approval-only privileged requests", flush=True)
     try:
         while True:
             try:
@@ -84,19 +107,11 @@ async def run():
             except Exception:
                 continue
             for msg in messages:
-                if len(msg.data) > MAX_MESSAGE:
-                    result = {"ok": False, "error": "message exceeds size limit"}
-                else:
-                    try:
-                        result = dispatch(json.loads(msg.data), policy)
-                    except (json.JSONDecodeError, UnicodeDecodeError):
-                        result = {"ok": False, "error": "invalid JSON task"}
-                await js.publish("aether.agent.results",
-                                 json.dumps(result, sort_keys=True).encode())
-                if result.get("status") == "awaiting_human_approval":
-                    await js.publish("aether.agent.approvals",
-                                     json.dumps(result, sort_keys=True).encode())
-                await msg.ack()
+                await process_message(
+                    msg, js, lambda task: handle_agent_task(task, policy), "agent",
+                    "aether.agent.results", "aether.agent.dead",
+                    approval_subject="aether.agent.approvals",
+                )
     finally:
         await nc.drain()
 
