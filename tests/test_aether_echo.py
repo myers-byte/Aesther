@@ -95,3 +95,18 @@ def test_shadow_server_records_without_changing_http_response(tmp_path):
     result = EchoJournal.verify(path)
     assert result["entries"] >= 5
     assert result["digest"] != "0" * 64
+
+
+def test_observer_failure_is_sealed_as_failed_and_cannot_pass_gate(tmp_path):
+    path = tmp_path / "failed.jsonl"
+    journal = EchoJournal(path)
+    server = EchoHTTPServer(("127.0.0.1", 0), _Handler, journal=journal)
+
+    def fail_record(*_args, **_kwargs):
+        raise OSError("simulated journal failure")
+
+    journal.record = fail_record
+    server._observe("test.failure", {})
+    server.server_close()
+    with pytest.raises(ValueError, match="authenticated seal"):
+        EchoJournal.verify(path)
