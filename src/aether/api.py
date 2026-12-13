@@ -3,6 +3,7 @@ import json
 import mimetypes
 import os
 import ssl
+import signal
 import socket
 import subprocess
 import shutil
@@ -819,7 +820,14 @@ def main():
         server.socket=tls.wrap_socket(server.socket,server_side=True)
     scheme="http" if is_loopback(API_HOST) or container_loopback else "https"
     print("AETHER control plane at {0}://{1}:{2}".format(scheme,API_HOST,API_PORT),flush=True)
-    try: server.serve_forever()
+    def _graceful_terminate(_signum, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, _graceful_terminate)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
     finally:
         _systemd_notify("STOPPING=1\nSTATUS=AETHER control plane stopping")
         if watchdog_stop is not None:
