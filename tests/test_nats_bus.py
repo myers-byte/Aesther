@@ -65,3 +65,38 @@ def test_results_limit_is_bounded():
     bus = JetStreamBus()
     with pytest.raises(BusError):
         bus.results(1000)
+
+
+def test_results_expose_persisted_cpu_and_agent_dead_letters(monkeypatch):
+    bus = JetStreamBus("nats://localhost:4222")
+
+    class Message:
+        def __init__(self, subject, seq):
+            self.subject = subject
+            self.seq = seq
+            self.data = b'{"status":"dead_lettered"}'
+
+    class JetStream:
+        async def get_last_msg(self, stream, subject):
+            if stream == "AETHER_AGENT_DLQ":
+                return Message(subject, 11)
+            if stream == "AETHER_CPU_DLQ":
+                return Message(subject, 12)
+            raise RuntimeError("no stored result")
+
+    class Connection:
+        def jetstream(self):
+            return JetStream()
+
+        async def drain(self):
+            return None
+
+    async def connect():
+        return Connection()
+
+    monkeypatch.setattr(bus, "_connect", connect)
+    result = asyncio.run(bus._results(10))["results"]
+    kinds = {item["kind"] for item in result}
+    assert "agent-dead" in kinds
+    assert "cpu-dead" in kinds
+    assert all(item["data"]["status"] == "dead_lettered" for item in result)
