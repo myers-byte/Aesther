@@ -66,7 +66,9 @@ def test_fleet_rejects_symlinked_instance_directory(tmp_path):
 def test_fleet_reconcile_reports_each_guest_without_autostart(tmp_path, monkeypatch):
     default = VMManager(tmp_path / "vms", tmp_path / "default.qcow2")
     fleet = VMFleet(default, max_instances=3)
-    fleet.create("worker", 4)
+    worker_path = fleet.root / "worker"
+    worker_path.mkdir(mode=0o700)
+    (worker_path / "state").mkdir(mode=0o700)
     monkeypatch.setattr(default, "reconcile", lambda: {
         "id":"default","status":"stopped","action":"stale_sockets_cleaned"})
     worker = fleet.get("worker")
