@@ -194,3 +194,41 @@ def test_reconcile_marks_missing_process_stopped_and_cleans_owned_sockets(tmp_pa
     assert result["action"] == "stale_sockets_cleaned"
     assert not qmp.exists()
     assert not agent.exists()
+
+
+def test_legacy_pid_recovery_requires_exact_guest_disk_in_qemu_command_line(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"running","pid":4242,
+                    "disk":str(manager.disk)})
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("12345", "S"))
+    original_read_bytes = __import__("pathlib").Path.read_bytes
+
+    def fake_read_bytes(path):
+        if str(path).endswith("/4242/cmdline"):
+            return (b"qemu-system-x86_64\\0-name\\0aether-default\\0-drive\\0file="
+                    + str(manager.disk).encode() + b",if=virtio\\0")
+        return original_read_bytes(path)
+
+    monkeypatch.setattr("pathlib.Path.read_bytes", fake_read_bytes)
+    monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
+    state = manager.status()
+    assert state["status"] == "running"
+    assert state["proc_start_ticks"] == "12345"
+
+
+def test_legacy_pid_recovery_rejects_other_guest_disk(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"running","pid":4242,
+                    "disk":str(manager.disk)})
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("12345", "S"))
+    original_read_bytes = __import__("pathlib").Path.read_bytes
+
+    def fake_read_bytes(path):
+        if str(path).endswith("/4242/cmdline"):
+            return b"qemu-system-x86_64\\0-name\\0aether-default\\0-drive\\0file=/other/guest.qcow2,if=virtio\\0"
+        return original_read_bytes(path)
+
+    monkeypatch.setattr("pathlib.Path.read_bytes", fake_read_bytes)
+    state = manager.status()
+    assert state["status"] == "stopped"
+    assert state["pid"] is None
