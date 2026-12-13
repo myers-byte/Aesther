@@ -26,14 +26,13 @@ cp .env.example .env
 make compose-up
 make compose-agents
 make compose-workers
-make compose-gpu-workers
 make compose-ai
 make compose-observability
 ```
 
 - Agent orchestrator: NATS JetStream, default-deny read-only tools; privileged
   requests are approval events only and are never executed.
-- CPU worker: bounded SHA-256 and integer-sum tasks over JetStream.
+- CPU worker: bounded SHA-256, integer-sum and ONNX inference tasks over JetStream. ONNX Runtime is pinned to the CPU execution provider; model files are mounted read-only from `ai/models`.
 - AI: optional Ollama CPU runtime with an authenticated dashboard prompt endpoint; download a model explicitly after start.
 - Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
@@ -84,7 +83,7 @@ implemented, partial, hardware-gated and not-implemented features.
 
 ## Remaining implementation boundaries
 
-Not yet complete: vendor GPU runtime/device integration for CUDA/ROCm/Vulkan/OpenVINO providers, Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU, production LLM agent
+Not yet complete: Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU hardware management, production LLM agent
 planning and WASM tool sandboxing, retry/dead-letter worker queues, transactional
 OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
 verification, production telemetry dashboards and log pipelines, native
@@ -110,10 +109,10 @@ Set AETHER_OLLAMA_MODEL in .env, run make compose-ai, then run docker compose ex
 
 ## JetStream agent and worker execution
 
-Start the optional task planes with make compose-agents, make compose-workers or make compose-gpu-workers. The Agent Bus panel publishes bounded JSON tasks to NATS JetStream and displays recent persisted results. Agent tools are read-only; CPU tasks are bounded SHA-256/integer-sum operations; GPU tasks are provider probes or ONNX inference from the offline ai/models cache. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.
+Start the optional task planes with `make compose-agents` and `make compose-workers`. The Agent Bus publishes bounded JSON tasks to NATS JetStream. Agent tools are read-only; CPU tasks include bounded SHA-256/integer sums and ONNX inference. ONNX inference is CPU-only (`CPUExecutionProvider`), uses models from the offline `ai/models` cache mounted read-only, and does not require CUDA, ROCm, Vulkan or a GPU worker. The legacy `/api/bus/gpu` route is retained temporarily as a deprecated alias to the CPU lane; it cannot dispatch GPU work. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.
 
-### NVIDIA GPU worker
+### CPU inference runtime
 
-The default GPU worker image uses ONNX Runtime CPU fallback. On a Linux host with a compatible NVIDIA driver and NVIDIA Container Toolkit, use make compose-gpu-nvidia to build and run the CUDA/cuDNN ONNX Runtime image with explicit GPU device reservation. Pull or place approved ONNX models under ai/models. This path is hardware-gated; the repository does not claim a GPU execution pass until a real GPU runner reports CUDAExecutionProvider and completes an inference test.
+The inference worker uses the standard ONNX Runtime CPU package and explicitly constructs sessions with `providers=["CPUExecutionProvider"]`. It runs as an unprivileged container, reads approved ONNX models from `ai/models` through a read-only mount, and applies bounded input/output tensor sizes and CPU thread limits. It never probes or selects a GPU provider. The QEMU VM accelerator setting (KVM or TCG) is independent of this model-execution policy.
 
 The dashboard VM controller uses QMP for pause, resume and graceful guest powerdown/quit, with verified process identity and a bounded signal fallback. It also exposes the serial log, verified snapshot inventory and confirmation-gated restore with a pre-restore disk backup.
