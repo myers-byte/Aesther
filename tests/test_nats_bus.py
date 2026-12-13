@@ -1,34 +1,43 @@
 import asyncio
 import pytest
-from aether.nats_bus import BusError,JetStreamBus
+
+from aether.nats_bus import BusError, JetStreamBus
+
 
 def test_agent_bus_is_read_only_allowlisted():
-    bus=JetStreamBus("nats://localhost:4222")
+    bus = JetStreamBus("nats://localhost:4222")
     with pytest.raises(BusError) as error:
-        bus.publish_agent("vm_start",{})
-    assert error.value.status==400
+        bus.publish_agent("vm_start", {})
+    assert error.value.status == 400
     with pytest.raises(BusError):
-        bus.publish_agent("host_status",[])
+        bus.publish_agent("host_status", [])
 
-def test_cpu_and_gpu_task_validation():
-    bus=JetStreamBus("nats://localhost:4222")
-    with pytest.raises(BusError): bus.publish_cpu("shell",{})
-    with pytest.raises(BusError): bus.publish_cpu("sum_ints",{"values":[1,True]})
-    with pytest.raises(BusError): bus.publish_gpu("onnx_inference",{"model":"../escape.onnx","input":[1]})
-    with pytest.raises(BusError): bus.publish_gpu("unknown",{})
 
-def test_jetstream_message_size_is_bounded_before_connect():
-    bus=JetStreamBus("nats://localhost:4222")
-    async def oversized():
-        await bus._publish("agent","aether.agent.tasks",{"id":"x","tool":"sha256_text","args":{"text":"x"*20000}})
-    with pytest.raises(BusError) as error:
-        asyncio.run(oversized())
-    assert error.value.status==413
-
-def test_results_limit_is_bounded():
-    bus=JetStreamBus()
+def test_cpu_and_onnx_task_validation():
+    bus = JetStreamBus("nats://localhost:4222")
     with pytest.raises(BusError):
-        bus.results(1000)
+        bus.publish_cpu("shell", {})
+    with pytest.raises(BusError):
+        bus.publish_cpu("sum_ints", {"values": [1, True]})
+    with pytest.raises(BusError):
+        bus.publish_cpu("onnx_inference", {"model": "../escape.onnx", "input": [1]})
+    with pytest.raises(BusError):
+        bus.publish_cpu("onnx_inference", {"model": "model.onnx", "input": [float("nan")]})
+    with pytest.raises(BusError):
+        bus.publish_cpu("onnx_inference", {"model": "model.onnx", "input": [1.0, 2.0], "shape": [1, 3]})
+    with pytest.raises(BusError):
+        bus.publish_cpu("unknown", {})
+
+
+def test_legacy_gpu_route_is_cpu_only_and_deprecated(monkeypatch):
+    bus = JetStreamBus("nats://localhost:4222")
+    monkeypatch.setattr(bus, "publish_cpu", lambda kind, values: {
+        "status": "published", "stream": "AETHER_CPU", "sequence": 1
+    })
+    result = bus.publish_gpu("onnx_inference", {"model": "model.onnx", "input": [1.0]})
+    assert result["stream"] == "AETHER_CPU"
+    assert result["execution_backend"] == "CPUExecutionProvider"
+    assert result["deprecated_gpu_route"] is True
 
 
 def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
@@ -38,3 +47,21 @@ def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
     assert JetStreamBus()._tls_options() == {
         "tls": ("verified-ca", "/run/aether/nats-ca/ca.crt")
     }
+
+
+def test_jetstream_message_size_is_bounded_before_connect():
+    bus = JetStreamBus("nats://localhost:4222")
+
+    async def oversized():
+        await bus._publish("agent", "aether.agent.tasks",
+                           {"id": "x", "tool": "sha256_text", "args": {"text": "x" * 20000}})
+
+    with pytest.raises(BusError) as error:
+        asyncio.run(oversized())
+    assert error.value.status == 413
+
+
+def test_results_limit_is_bounded():
+    bus = JetStreamBus()
+    with pytest.raises(BusError):
+        bus.results(1000)
