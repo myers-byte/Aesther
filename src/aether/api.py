@@ -9,6 +9,7 @@ import shutil
 import threading
 import time
 import ipaddress
+import re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse,urlsplit
@@ -25,6 +26,7 @@ from .resources import snapshot as resource_snapshot
 from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
+from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
 from .workers import JobRunner
 
@@ -372,6 +374,7 @@ ACTION_JOBS={
 class Handler(BaseHTTPRequestHandler):
     store=None
     vm=None
+    vmfleet=None
     ai=None
     bus=None
     runtime=None
@@ -493,6 +496,12 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/coverage": return self.send_json(200,coverage())
         if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
         if path=="/api/audit": return self.send_json(200,{"events":self.store.list_audit()})
+        if path=="/api/vms": return self.send_json(200,self.vmfleet.list_instances())
+        if path=="/api/vms/default": return self.send_json(200,self.vm.status())
+        fleet_match=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})",path)
+        if fleet_match:
+            manager=self.vmfleet.get(fleet_match.group(1))
+            return self.send_json(200,manager.status())
         if path=="/api/vm": return self.send_json(200,self.vm.status())
         if path=="/api/vm/log": return self.send_json(200,self.vm.log_tail())
         if path=="/api/vm/snapshots": return self.send_json(200,self.vm.list_snapshots())
@@ -540,7 +549,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -639,7 +648,21 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.ai.generate(data.get("prompt",""))
                 self.store.audit("authenticated_operator","ai_generate","ollama",{"model":result.get("model"),"prompt_chars":len(data.get("prompt",""))})
                 return self.send_json(200,result)
-            if path=="/api/vm/disk": result=self.vm.create_disk(data.get("size_gib",16))
+            if path=="/api/vms/create":
+                result=self.vmfleet.create(data.get("id",""),data.get("size_gib",16))
+            elif path.startswith("/api/vms/"):
+                match=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})/(start|start-aetheros|stop|pause|resume|snapshot|restore)",path)
+                if not match: return self.send_json(404,{"error":"not found"})
+                manager=self.vmfleet.get(match.group(1))
+                action=match.group(2)
+                if action=="start": result=manager.start(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
+                elif action=="start-aetheros": result=manager.start_aetheros(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
+                elif action=="stop": result=manager.stop()
+                elif action=="pause": result=manager.pause()
+                elif action=="resume": result=manager.resume()
+                elif action=="snapshot": result=manager.snapshot(data.get("name",""))
+                else: result=manager.restore_snapshot(data.get("name",""),data.get("confirmation",""))
+            elif path=="/api/vm/disk": result=self.vm.create_disk(data.get("size_gib",16))
             elif path=="/api/vm/start": result=self.vm.start(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
             elif path=="/api/vm/start-aetheros": result=self.vm.start_aetheros(data.get("memory_mib",2048),data.get("cpus",2),data.get("accelerator","auto"))
             elif path=="/api/vm/stop": result=self.vm.stop()
@@ -675,6 +698,7 @@ def main():
     DATA_DIR.mkdir(parents=True,exist_ok=True)
     Handler.store=JobStore(DB_PATH)
     Handler.vm=VMManager()
+    Handler.vmfleet=VMFleet(Handler.vm,max_instances=int(os.environ.get("AETHER_VM_MAX_INSTANCES","8")))
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
     Handler.kubevirt=KubeVirtClient()
