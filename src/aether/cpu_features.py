@@ -1,4 +1,5 @@
 """Read-only CPU ISA feature discovery with cross-core safety intersection."""
+import os
 import platform
 from pathlib import Path
 
@@ -62,16 +63,14 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
     per_cpu, global_features = parse_cpuinfo(raw)
     if allowed_cpu_ids is None:
         try:
-            allowed_cpu_ids = sorted(__import__("os").sched_getaffinity(0))
+            allowed_cpu_ids = sorted(os.sched_getaffinity(0))
         except (AttributeError, OSError):
             allowed_cpu_ids = sorted(per_cpu)
     allowed = sorted(set(int(cpu) for cpu in allowed_cpu_ids))
 
-    selected = {cpu: per_cpu[cpu] for cpu in allowed if cpu in per_cpu}
-    if not selected and global_features:
+    selected = {cpu: per_cpu.get(cpu, set()) for cpu in allowed} if allowed else dict(per_cpu)
+    if not any(selected.values()) and global_features:
         selected = {cpu: global_features for cpu in allowed} or {None: global_features}
-    if not selected and per_cpu and not allowed:
-        selected = dict(per_cpu)
 
     feature_sets = list(selected.values())
     common = set.intersection(*feature_sets) if feature_sets else set()
@@ -88,7 +87,7 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
         "source": "procfs-cpuinfo-read-only",
         "architecture": arch,
         "allowed_cpu_ids": allowed,
-        "observed_cpu_ids": sorted(cpu for cpu in selected if cpu is not None),
+        "observed_cpu_ids": sorted(cpu for cpu in selected if cpu is not None and cpu in per_cpu),
         "feature_count_common": len(common),
         "common_features": sorted(common),
         "recognized_isa": recognized,
