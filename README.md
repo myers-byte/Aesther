@@ -73,6 +73,7 @@ The Control Center **Integration audit** and `GET /api/coverage` distinguish
 implemented, partial, hardware-gated and not-implemented features.
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Unified hypervisor inventory contract](docs/HYPERVISOR-CONTRACT.md)
 - [Integration matrix](docs/INTEGRATION-MATRIX.md)
 - [Function catalogue](docs/FUNCTION-CATALOG.md)
 - [Engine registry](docs/ENGINE-REGISTRY.md)
@@ -98,7 +99,7 @@ boot or production deployment.
 
 ## VM lifecycle and AetherOS boot
 
-The Control Center includes token-gated QEMU disk creation, start, pause, resume, stop, offline snapshots, direct AetherOS image boot and a read-only serial-console log view. KVM is selected only when accessible; otherwise QEMU uses TCG. A blank qcow2 guest disk is not a bootable operating system.
+The Control Center includes token-gated QEMU disk creation, start, pause, resume, stop, offline snapshots, direct AetherOS image boot and a read-only serial-console log view. `GET /api/hypervisors` provides a versioned, read-only inventory across QEMU VMFleet, external libvirt and KubeVirt while preserving each backend's lifecycle authority. KVM is selected only when accessible; otherwise QEMU uses TCG. A blank qcow2 guest disk is not a bootable operating system.
 
 The Buildroot target installs a systemd control service and QEMU system/Linux-user targets for x86_64, AArch64, ARM and RISC-V64. The OS workflow builds the image and boots its kernel/rootfs under QEMU TCG, requiring the control service to announce its loopback API. On first Buildroot boot, the operator token is generated at /var/lib/aether/operator-token.
 
