@@ -24,7 +24,7 @@ jobs:
       - run: python -m pip install pytest pyyaml numpy==1.26.4 onnxruntime==1.20.1 onnx==1.17.0
       - name: Install QEMU for VM lifecycle tests
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
-      - run: python -m compileall -q src tests scripts
+      - run: python -m compileall -q src tests scripts workers agents
       - name: Validate dashboard JavaScript syntax
         run: |
           python - <<'PY'
