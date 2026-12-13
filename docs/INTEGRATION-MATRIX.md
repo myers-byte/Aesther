@@ -28,6 +28,11 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 - `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
 - `make compose-down`: stop Compose services without deleting named data volumes.
 
+## Optional integrations
+
+- NoCloud guest provisioning is implemented as an optional read-only seed attachment; it does not install an operating system and requires a cloud-init-enabled guest.
+- ECHO Phase 1 is integrated but disabled by default. The independent HMAC seal and replay verifier are unit-tested; the one-hour live soak and latency assessment are release gates.
+
 ## Acceptance gates
 
 1. CI tests, shell syntax, Compose configuration and container image build pass on the current PR head.
