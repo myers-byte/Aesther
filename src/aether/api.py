@@ -680,7 +680,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path=="/api/vm/restore": result=self.vm.restore_snapshot(data.get("name",""),data.get("confirmation",""))
             else: return self.send_json(404,{"error":"not found"})
             self.store.audit("authenticated_operator","vm_action" if path.startswith("/api/vm/") else "bus_task_published",path,{"result":result})
-            status=201 if path in ("/api/vm/disk","/api/vm/snapshot") else 202 if path.startswith("/api/bus/") else 200
+            status=201 if path in ("/api/vm/disk","/api/vm/snapshot","/api/vms/create") else 202 if path.startswith("/api/bus/") else 200
             return self.send_json(status,result)
         except JobQueueFull as error:
             return self.send_json(429,{"error":str(error)})
