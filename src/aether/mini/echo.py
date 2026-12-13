@@ -33,7 +33,10 @@ def _secret(value: str | None = None) -> bytes:
 
 
 class EchoJournal:
-    """Append-only SHA-256 event chain authenticated by a separate HMAC seal."""
+    """Append-only SHA-256 event chain authenticated by a separate HMAC seal.
+
+A missing/invalid seal or an observer error is a hard acceptance failure.
+"""
 
     def __init__(self, path: str | os.PathLike[str]):
         self.path = Path(path)
