@@ -25,6 +25,7 @@ Expected stdout:
 ECHO_MODE=shadow
 SOAK_SECONDS=3600
 REPLAY_EVENTS=<positive integer>
+LIVE_SHA256=<64 hexadecimal characters>
 REPLAY_SHA256=<64 hexadecimal characters>
 REPLAY_IDENTICAL=true
 GATE=PASS
