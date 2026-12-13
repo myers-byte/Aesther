@@ -88,6 +88,28 @@ loopback port forwards, stop/restart each guest, and verify snapshot/restore
 persistence. KVM acceleration, AetherOS image boot, host-reboot recovery and
 KubeVirt cluster acceptance remain distinct gates.
 
+## Host and service restart reconciliation
+
+An operator can request a bounded reconciliation pass with
+`POST /api/vms/reconcile` and the operator Bearer token. The pass scans the
+default guest and every safe, named instance directory. It validates the
+persisted PID against Linux process start-time identity, then queries QMP for
+live guests before accepting their running/paused state.
+
+- A verified process and matching QMP state are marked reconciled.
+- A QMP failure or mismatch is retained as `unknown`; fleet admission fails
+  closed until an operator can re-establish trustworthy state.
+- An unknown state can return to running/paused only after the recorded PID
+  identity and QMP response are both verified.
+- Stopped guests have only manager-owned stale QMP and guest-agent sockets
+  removed.
+- Reconciliation never autostarts guests and never sends process signals.
+- It does not restore a guest after a host reboot; guests whose process identity
+  no longer exists are recorded as stopped and require explicit operator start.
+
+The endpoint is an operational state-reconciliation primitive, not proof of
+host-reboot recovery, guest durability, or a live KVM acceptance run.
+
 ## Guest-agent channel
 
 Both QEMU boot modes attach a dedicated virtio-serial port named
