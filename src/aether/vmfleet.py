@@ -88,7 +88,12 @@ class VMFleet:
         allocated_memory = 0
         allocated_vcpus = 0
         for item in self.list_instances()["instances"]:
-            if item["id"] == vm_id or item.get("status") not in ("running", "paused"):
+            status = item.get("status")
+            if item["id"] == vm_id:
+                continue
+            if status in ("unknown", "unavailable"):
+                raise VMFleetError("Cannot safely admit a VM start while fleet member {0} has unverified state".format(item["id"]))
+            if status not in ("running", "paused"):
                 continue
             allocated_memory += int(item.get("memory_mib") or 0)
             allocated_vcpus += int(item.get("cpus") or 0)
