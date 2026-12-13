@@ -65,6 +65,7 @@ FEATURES = [
     ("Heterogeneous CPU topology discovery", "implemented", "GET /api/topology reads online/allowed CPUs, core and thread topology, kernel CPU capacity clusters, cache sharing and NUMA cpulists from sysfs. Scheduling guidance is advisory; no affinity or host settings are changed."),
     ("CPU ISA capability discovery", "implemented", "GET /api/cpu/features reports the intersection of procfs ISA flags across process-allowed CPUs, including ARM NEON/FP16/DotProd/SVE2/SME and x86 AVX/AVX-512/AMX where exported. Feature discovery does not execute instructions or enable dispatch."),
     ("CPU workload placement simulation", "implemented", "Authenticated POST /api/placement/plan validates vCPU/SMT/memory contracts, respects process-allowed CPUs and observed cgroup memory headroom, and returns explainable capacity-aware placement proposals. No vCPU pinning or host policy is applied."),
+    ("ECHO shadow observer", "partial", "Opt-in HTTP request/lifecycle observer records metadata only and continues the existing request path; a separate HMAC-authenticated seal verifies replay integrity. One-hour live soak and latency acceptance must pass before the feature is enabled outside CI."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
 
