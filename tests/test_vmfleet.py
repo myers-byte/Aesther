@@ -61,3 +61,19 @@ def test_fleet_rejects_symlinked_instance_directory(tmp_path):
     (fleet.root / "linked").symlink_to(outside, target_is_directory=True)
     with pytest.raises(VMFleetError, match="symbolic link"):
         fleet.get("linked")
+
+
+def test_fleet_reconcile_reports_each_guest_without_autostart(tmp_path, monkeypatch):
+    default = VMManager(tmp_path / "vms", tmp_path / "default.qcow2")
+    fleet = VMFleet(default, max_instances=3)
+    fleet.create("worker", 4)
+    monkeypatch.setattr(default, "reconcile", lambda: {
+        "id":"default","status":"stopped","action":"stale_sockets_cleaned"})
+    worker = fleet.get("worker")
+    monkeypatch.setattr(worker, "reconcile", lambda: {
+        "id":"worker","status":"stopped","action":"stale_sockets_cleaned"})
+    monkeypatch.setattr(fleet, "get", lambda vm_id: worker if vm_id == "worker" else default)
+    result = fleet.reconcile()
+    assert result["summary"]["verified"] == 2
+    assert result["autostart"] is False
+    assert result["signals_sent"] is False
