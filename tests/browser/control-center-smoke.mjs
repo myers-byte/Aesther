@@ -44,6 +44,21 @@ try {
   await page.locator('#health').filter({ hasText: 'ONLINE' }).waitFor({ timeout: 20000 });
   await page.locator('#cpu').filter({ hasText: /[0-9]+/ }).waitFor();
   await page.locator('#resource-data').filter({ hasText: /cpu|memory|cgroup/i }).waitFor();
+
+  const topologyResponse = await page.request.get(`${baseURL}/api/topology`, { headers: { Authorization: `Bearer ${operatorToken}` } });
+  if (!topologyResponse.ok()) throw new Error(`CPU topology API returned ${topologyResponse.status()}`);
+  const topology = await topologyResponse.json();
+  if (!Array.isArray(topology.online_cpu_ids) || topology.scheduling_guidance?.applied !== false) throw new Error('CPU topology evidence is incomplete or unexpectedly active');
+
+  const isaResponse = await page.request.get(`${baseURL}/api/cpu/features`, { headers: { Authorization: `Bearer ${operatorToken}` } });
+  if (!isaResponse.ok()) throw new Error(`CPU ISA API returned ${isaResponse.status()}`);
+  const isa = await isaResponse.json();
+  if (isa.execution_dispatch_applied !== false || !Array.isArray(isa.common_features)) throw new Error('CPU ISA discovery is not observational');
+
+  const placementResponse = await page.request.post(`${baseURL}/api/placement/plan`, { headers: { Authorization: `Bearer ${operatorToken}` }, data: { workload: 'latency', vcpu_count: 1, memory_mib: 512, use_smt: false } });
+  if (!placementResponse.ok()) throw new Error(`CPU placement API returned ${placementResponse.status()}`);
+  const placement = await placementResponse.json();
+  if (placement.applied !== false || placement.mode !== 'simulation_only') throw new Error('CPU placement planner attempted or claimed host actuation');
   await page.locator('#coverage-rows tr').first().waitFor();
   const coverageRows = await page.locator('#coverage-rows tr').count();
   if (coverageRows < 5) throw new Error(`expected populated integration matrix, found ${coverageRows} rows`);
