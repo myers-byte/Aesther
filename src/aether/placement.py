@@ -83,10 +83,10 @@ def plan_placement(contract, topology=None, resources=None):
         core_groups.sort(key=lambda group: (-(group["capacity"] or 0), group["members"][0]["id"]))
         policy = "higher_kernel_capacity_first"
     elif heterogeneous and workload == "background":
-        core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, str(group["key"])))
+        core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, group["members"][0]["id"]))
         policy = "lower_kernel_capacity_first"
     else:
-        core_groups.sort(key=lambda group: str(group["key"]))
+        core_groups.sort(key=lambda group: group["members"][0]["id"])
         policy = "topology_spread_no_capacity_ranking"
 
     physical_candidates = [group["members"][0]["id"] for group in core_groups]
