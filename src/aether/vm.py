@@ -86,6 +86,17 @@ class VMManager:
             data=stream.read(max_bytes)
         return {"log":data.decode("utf-8",errors="replace"),"path":str(path)}
 
+    def serial_tail(self,max_bytes=16384):
+        """Read bounded guest serial output; this is an observation endpoint, not an input console."""
+        if type(max_bytes) is not int or not 1<=max_bytes<=65536:
+            raise VMError("Serial read size must be 1..65536 bytes")
+        path=self.vm_dir/"default.serial.log"
+        if not path.exists(): return {"log":"","path":str(path),"available":False}
+        with path.open("rb") as stream:
+            stream.seek(max(0,path.stat().st_size-max_bytes))
+            data=stream.read(max_bytes)
+        return {"log":data.decode("utf-8",errors="replace"),"path":str(path),"available":True}
+
     def preflight(self):
         qemu,img=shutil.which("qemu-system-x86_64"),shutil.which("qemu-img")
         kvm=Path("/dev/kvm").exists() and os.access("/dev/kvm",os.R_OK|os.W_OK)
@@ -193,7 +204,7 @@ class VMManager:
             raise VMError("Cannot verify QEMU process identity through procfs")
         record={"id":"default","status":"running","pid":proc.pid,"proc_start_ticks":ticks,
                 "paused":False,"accelerator":selected,"memory_mib":memory_mib,"cpus":cpus,
-                "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),"started_at":time.time()}
+                "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),\n                "serial_log":str(self.vm_dir / "default.serial.log"),"started_at":time.time()}
         if extra: record.update(extra)
         try:
             self._write(record)
