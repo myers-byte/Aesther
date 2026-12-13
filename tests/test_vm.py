@@ -168,6 +168,8 @@ def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path
     assert result["status"] == "unknown"
     assert result["action"] == "retained_fail_closed"
     assert json.loads((manager.vm_dir / "default.json").read_text())["pid"] == 123
+    monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
+    assert manager.status()["status"] == "unknown"
 
 
 def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp_path, monkeypatch):
