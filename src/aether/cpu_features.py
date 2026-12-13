@@ -88,7 +88,7 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
         "architecture": arch,
         "allowed_cpu_ids": allowed,
         "observed_cpu_ids": sorted(cpu for cpu in selected if cpu is not None and cpu in per_cpu),
-        "feature_scope": "per_cpu_intersection" if any(cpu is not None for cpu in selected) else "global_procfs_record",
+        "feature_scope": ("global_procfs_record" if None in selected else "per_cpu_intersection" if selected else "unavailable"),
         "feature_count_common": len(common),
         "common_features": sorted(common),
         "recognized_isa": recognized,
