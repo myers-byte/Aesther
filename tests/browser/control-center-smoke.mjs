@@ -23,6 +23,11 @@ try {
   const topology = await topologyResponse.json();
   if (!Array.isArray(topology.online_cpu_ids) || topology.scheduling_guidance?.applied !== false) throw new Error('CPU topology evidence is incomplete or unexpectedly active');
 
+  const isaResponse = await page.request.get(`${baseURL}/api/cpu/features`, { headers: { Authorization: `Bearer ${operatorToken}` } });
+  if (!isaResponse.ok()) throw new Error(`CPU ISA API returned ${isaResponse.status()}`);
+  const isa = await isaResponse.json();
+  if (isa.execution_dispatch_applied !== false || !Array.isArray(isa.common_features)) throw new Error('CPU ISA capability discovery is not observational');
+
   const placementResponse = await page.request.post(`${baseURL}/api/placement/plan`, { headers: { Authorization: `Bearer ${operatorToken}` }, data: { workload: 'latency', vcpu_count: 1, memory_mib: 512, use_smt: false } });
   if (!placementResponse.ok()) throw new Error(`CPU placement API returned ${placementResponse.status()}`);
   const placement = await placementResponse.json();
