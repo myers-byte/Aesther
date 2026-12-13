@@ -12,6 +12,8 @@ from pathlib import Path
 
 ROOTFS_ASSETS = (
     "/usr/bin/aether-control",
+    "/usr/bin/qemu-ga",
+    "/etc/systemd/system/qemu-guest-agent.service",
     "/usr/share/aether/index.html",
     "/usr/share/aether/stochastica/index.html",
 )
