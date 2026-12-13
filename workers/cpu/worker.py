@@ -134,19 +134,28 @@ def handle(task):
 
 
 async def run():
+    import sys
+    try:
+        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+    except ModuleNotFoundError:
+        # Local execution uses workers/cpu as sys.path[0]; the shared runtime
+        # lives one directory above it. In the container both files share /app.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+
     from nats.aio.client import Client as NATS
     nc = NATS()
     ca_file = os.getenv("NATS_CA_FILE")
     tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
     await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
     js = nc.jetstream()
-    try:
-        await js.stream_info("AETHER_CPU")
-    except Exception:
-        await js.add_stream(name="AETHER_CPU",
-                            subjects=["aether.cpu.tasks", "aether.cpu.results"])
-    sub = await js.pull_subscribe("aether.cpu.tasks", durable="aether-cpu-v1")
-    print("AETHER CPU-only worker ready", flush=True)
+    await ensure_stream(js, "AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"])
+    await ensure_stream(
+        js, "AETHER_CPU_DLQ", ["aether.cpu.dead"],
+        max_msgs=10000, max_bytes=64 * 1024 * 1024,
+    )
+    sub = await durable_pull_subscribe(js, "aether.cpu.tasks", "aether-cpu-v1")
+    print("AETHER CPU-only worker ready; bounded retry/dead-letter policy active", flush=True)
     try:
         while True:
             try:
@@ -154,20 +163,10 @@ async def run():
             except Exception:
                 continue
             for msg in messages:
-                try:
-                    if len(msg.data) > 131072:
-                        raise ValueError("message too large")
-                    result = handle(json.loads(msg.data))
-                except Exception as error:
-                    result = {"status": "failed", "error": str(error)[:256]}
-                encoded = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
-                if len(encoded) > MAX_RESULT_BYTES:
-                    encoded = json.dumps(
-                        {"status": "failed", "error": "CPU result exceeds 16 KiB result bound"},
-                        sort_keys=True,
-                    ).encode()
-                await js.publish("aether.cpu.results", encoded)
-                await msg.ack()
+                await process_message(
+                    msg, js, handle, "cpu",
+                    "aether.cpu.results", "aether.cpu.dead",
+                )
     finally:
         await nc.drain()
 
