@@ -3,6 +3,7 @@ Description=AETHER local control plane
 After=network.target
 Wants=network.target
 [Service]
+EnvironmentFile=-/etc/aether/aether.env
 Type=simple
 ExecStart=/usr/bin/aether-control
 Restart=on-failure
