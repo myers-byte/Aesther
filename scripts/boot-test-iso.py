@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Headless boot acceptance test for the AetherOS live ISO using QEMU TCG."""
+"""Headless boot acceptance test for the AetherOS live ISO using QEMU TCG or KVM."""
 import argparse
 import json
 import os
 import shutil
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
