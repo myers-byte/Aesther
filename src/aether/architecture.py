@@ -7,7 +7,7 @@ PLANES = [
 ("ai","Local inference runtimes","llama.cpp/ONNX Runtime/Ollama selected by backend","cpu|vulkan|cuda|rocm","ai"),
 ("agents","Policy-governed agents","Allowlisted tools, approval gate, audit","python|policy","agents"),
 ("cpu_workers","CPU worker pool","Bounded process workers and queue telemetry","python|cgroups-v2","workers"),
-("gpu_workers","GPU worker pool","Backend-specific workers; CPU fallback","cuda|rocm|vulkan","workers"),
+("cpu_topology","Heterogeneous CPU topology","Read-only kernel topology, capacity clusters, cache and NUMA discovery","sysfs|cpu_capacity|numa","cpu-topology"),
 ("gaming","Gaming session","Gamescope, Mesa/Vulkan, Wine/Proton where supported","mesa|vulkan|gamescope","gaming"),
 ("storage","Storage acceleration","io_uring, virtio-blk, optional ZFS datasets","io_uring|zfs","storage"),
 ("network","Network dataplane","virtio-net, nftables, optional Cilium/eBPF","virtio-net|nftables|cilium","network"),
