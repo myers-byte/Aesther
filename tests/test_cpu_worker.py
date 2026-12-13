@@ -104,3 +104,24 @@ def test_onnx_inference_uses_cpu_provider_only(monkeypatch, tmp_path):
     assert result["execution_backend"] == "CPUExecutionProvider"
     assert result["device"] == "CPU"
     assert result["outputs"] == [[1.0, 2.0]]
+
+
+def test_real_onnx_model_executes_on_cpu_provider(tmp_path, monkeypatch):
+    onnx = pytest.importorskip("onnx")
+    from onnx import TensorProto, helper
+
+    model_input = helper.make_tensor_value_info("input", TensorProto.FLOAT, [1, 2])
+    model_output = helper.make_tensor_value_info("output", TensorProto.FLOAT, [1, 2])
+    identity = helper.make_node("Identity", ["input"], ["output"])
+    graph = helper.make_graph([identity], "cpu_identity", [model_input], [model_output])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
+    model.ir_version = 10
+    onnx.checker.check_model(model)
+    onnx.save(model, tmp_path / "identity.onnx")
+
+    monkeypatch.setattr(CPU, "MODEL_ROOT", tmp_path.resolve())
+    result = CPU.infer_cpu({"model": "identity.onnx", "input": [2.5, -3.0]})
+    assert result["execution_backend"] == "CPUExecutionProvider"
+    assert result["device"] == "CPU"
+    assert result["input_shape"] == [1, 2]
+    assert result["outputs"] == [[2.5, -3.0]]
