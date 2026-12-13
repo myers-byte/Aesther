@@ -89,13 +89,8 @@ services:
     cpus: ${AETHER_CPU_WORKER_LIMIT:-2}
     mem_limit: ${AETHER_CPU_WORKER_MEMORY_LIMIT:-2g}
     pids_limit: 128
-    environment:
-      NATS_URL: nats://nats:4222
-      AETHER_MODEL_ROOT: /models
-      AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
     volumes:
       - ./ai/models:/models:ro
-    depends_on: [nats]
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
