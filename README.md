@@ -78,6 +78,7 @@ implemented, partial, hardware-gated and not-implemented features.
 - [Engine registry](docs/ENGINE-REGISTRY.md)
 - [Real-time kernel](docs/REALTIME.md)
 - [Gaming VM and VFIO](docs/GAMING-VM.md)
+- [CPU-only inference contract](docs/AETHER-CPU-EXECUTION.md)
 - [Meta-agent safety](docs/META-AGENT.md)
 - [Multi-architecture](docs/MULTIARCH.md)
 - [Security](docs/SECURITY.md)
