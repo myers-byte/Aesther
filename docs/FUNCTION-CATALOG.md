@@ -8,6 +8,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Capability discovery | Detect KVM, VFIO, GPU, BPF, TPM | Capability JSON | GET `/api/capabilities` | Host devices/tools | Read-only |
 | Resource inspection | cgroup v2 CPU/memory/cpuset | JSON resource snapshot | GET `/api/resources` | cgroup v2 | Read-only |
 | CPU topology | Online/allowed CPUs, physical cores, SMT siblings, capacity clusters, cache sharing and NUMA | Topology and advisory placement guidance | GET `/api/topology` | Linux sysfs | Read-only; no affinity changes |
+| CPU placement simulation | Workload class, vCPU count, SMT and memory contract | Feasibility and explainable CPU placement proposal | POST `/api/placement/plan` | CPU topology and cgroup v2 observations | Authenticated, simulation-only; no host actuation |
 | Architecture registry | 20 plane catalogue | JSON registry | GET `/api/architecture` | Python | Read-only |
 | Coverage audit | Evidence-based implementation status | JSON matrix/counts | GET `/api/coverage` | Python | Read-only |
 | Job queue | Submit bounded read-only job kinds | Job ID/status | POST `/api/jobs` | SQLite, operator token | Authenticated |
