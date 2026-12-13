@@ -61,10 +61,17 @@ def plan_placement(contract, topology=None, resources=None):
         }
 
     cores = defaultdict(list)
+    core_topology_complete = True
     for row in cpu_rows:
         package = row.get("package_id")
         core = row.get("core_id")
-        key = (package, core) if package is not None and core is not None else ("logical", row["id"])
+        if package is not None and core is not None:
+            key = ("core", package, core)
+        elif row.get("thread_siblings_observed") and row.get("thread_siblings"):
+            key = ("siblings", tuple(sorted(set(row["thread_siblings"]))))
+        else:
+            core_topology_complete = False
+            key = ("logical", row["id"])
         cores[key].append(row)
 
     core_groups = []
@@ -90,6 +97,16 @@ def plan_placement(contract, topology=None, resources=None):
         policy = "topology_spread_no_capacity_ranking"
 
     physical_candidates = [group["members"][0]["id"] for group in core_groups]
+    if vcpus > 1 and not core_topology_complete and not use_smt:
+        return {
+            "feasible": False,
+            "reason": "Physical-core and SMT relationships are not fully observable; refusing a multi-vCPU no-SMT placement guess.",
+            "selected_cpu_ids": [],
+            "physical_core_identity_available": False,
+            "requested_vcpus": vcpus,
+            "applied": False,
+            "mode": "simulation_only",
+        }
     if vcpus > len(physical_candidates) and not use_smt:
         return {
             "feasible": False,
@@ -141,6 +158,7 @@ def plan_placement(contract, topology=None, resources=None):
         "requested_vcpus": vcpus,
         "selected_cpu_ids": selected,
         "physical_core_candidates": len(physical_candidates),
+        "physical_core_identity_available": core_topology_complete,
         "use_smt": use_smt,
         "placement_policy": policy,
         "requested_memory_mib": memory_mib,
