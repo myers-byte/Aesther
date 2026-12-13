@@ -54,3 +54,19 @@ def test_topology_ignores_malformed_online_cpu_list(tmp_path):
     _write(root / "cpu" / "cpu0" / "topology" / "physical_package_id", "0")
     result = snapshot(root, affinity=[0])
     assert result["online_cpu_ids"] == [0]
+
+
+
+def test_hybrid_core_type_is_reported_without_guessing_vendor_semantics(tmp_path):
+    root = tmp_path / "system"
+    _write(root / "cpu" / "online", "0-1")
+    for cpu_id, kind in enumerate((1, 2)):
+        _write(root / "cpu" / f"cpu{cpu_id}" / "topology" / "core_type", kind)
+    result = snapshot(root, affinity=[0, 1])
+    assert result["heterogeneous_core_type_available"] is True
+    assert result["core_type_clusters"] == [
+        {"core_type": 1, "cpu_ids": [0]},
+        {"core_type": 2, "cpu_ids": [1]},
+    ]
+    assert result["scheduling_guidance"]["latency_sensitive_cpu_ids"] == [0, 1]
+    assert "without assuming their vendor-specific meaning" in result["scheduling_guidance"]["reason"]
