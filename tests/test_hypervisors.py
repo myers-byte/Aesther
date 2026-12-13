@@ -21,10 +21,12 @@ class FakeLibvirt:
 
 class FakeKubeVirt:
     def status(self):
-        return {"available": True, "vm": {
-            "name": "cluster-guest", "namespace": "aether-vm",
-            "status": {"printableStatus": "Running"},
-        }}
+        return {"configured": True, "available": True,
+                "name": "cluster-guest", "namespace": "aether-vm",
+                "vm_phase": "Running", "vmi_phase": "Running",
+                "ready": True, "node_name": "node-a",
+                "ip_address": "10.0.0.12",
+                "data_volumes": [{"name": "root", "phase": "Succeeded"}]}
 
 
 def test_inventory_normalizes_backends_without_collapsing_ownership():
