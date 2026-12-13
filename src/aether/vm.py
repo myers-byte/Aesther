@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 from .config import VM_DIR,DEFAULT_DISK,ROOT
+from .guest_agent import GuestAgentClient,GuestAgentError
 
 class VMError(RuntimeError): pass
 
@@ -18,6 +19,10 @@ class VMManager:
         self.vm_dir,self.disk=Path(vm_dir),Path(disk)
         self.network_forwards_env=network_forwards_env
         self.vm_dir.mkdir(parents=True,exist_ok=True)
+        self.agent_dir=self.vm_dir/"guest-agent"
+        self.agent_dir.mkdir(mode=0o700,parents=True,exist_ok=True)
+        try: self.agent_dir.chmod(0o700)
+        except OSError: pass
 
     def _locked_call(self,callback,*args,**kwargs):
         """Serialize per-VM lifecycle and offline disk mutations across API threads."""
@@ -97,6 +102,28 @@ class VMManager:
             stream.seek(max(0,path.stat().st_size-max_bytes))
             data=stream.read(max_bytes)
         return {"log":data.decode("utf-8",errors="replace"),"path":str(path)}
+
+    def _guest_agent_args(self):
+        """Attach the optional QEMU guest-agent virtio-serial channel."""
+        socket_path=self.agent_dir/"agent.sock"
+        if len(str(socket_path).encode("utf-8"))>100:
+            raise VMError("Guest-agent socket path is too long for a Unix-domain socket")
+        socket_path.unlink(missing_ok=True)
+        return ["-chardev","socket,path={0},server=on,wait=off,id=qga0".format(socket_path),
+                "-device","virtio-serial-pci",
+                "-device","virtserialport,chardev=qga0,name=org.qemu.guest_agent.0"],str(socket_path)
+
+    def guest_agent(self,command="guest-info"):
+        """Run one allowlisted, read-only guest-agent query."""
+        state=self._read()
+        if state.get("status") not in ("running","paused"):
+            return {"available":False,"reason":"VM is not running","socket":str(self.agent_dir/"agent.sock")}
+        socket_path=state.get("guest_agent_socket") or str(self.agent_dir/"agent.sock")
+        try:
+            result=GuestAgentClient(socket_path).request(command)
+            return dict(result,socket=socket_path)
+        except GuestAgentError as error:
+            return {"available":False,"command":command,"socket":socket_path,"reason":str(error)}
 
     def serial_tail(self,max_bytes=16384):
         """Read bounded guest serial output; this is an observation endpoint, not an input console."""
@@ -292,12 +319,14 @@ class VMManager:
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
         network_args,host_forwards=self._network_args()
+        agent_args,agent_socket=self._guest_agent_args()
         cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
-             *network_args,"-display","none",
+             *network_args,*agent_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
-        return self._launch_unlocked(cmd,selected,memory_mib,cpus,self.disk,"disk",{"host_forwards":host_forwards})
+        return self._launch_unlocked(cmd,selected,memory_mib,cpus,self.disk,"disk",
+                                     {"host_forwards":host_forwards,"guest_agent_socket":agent_socket})
 
     def start_aetheros(self,memory_mib=2048,cpus=2,accelerator="auto"):
         return self._locked_call(self._start_aetheros_unlocked,memory_mib,cpus,accelerator)
@@ -315,14 +344,16 @@ class VMManager:
             subprocess.run([qemu_img,"create","-f","qcow2","-F","raw","-b",str(rootfs),str(overlay)],
                            check=True,capture_output=True,text=True,timeout=60)
         network_args,host_forwards=self._network_args()
+        agent_args,agent_socket=self._guest_agent_args()
         cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),"-kernel",str(kernel),
              "-append","root=/dev/vda rootwait rw console=ttyS0",
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
-             *network_args,"-display","none",
+             *network_args,*agent_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch_unlocked(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
-                            {"kernel":str(kernel),"rootfs":str(rootfs),"host_forwards":host_forwards})
+                            {"kernel":str(kernel),"rootfs":str(rootfs),"host_forwards":host_forwards,
+                             "guest_agent_socket":agent_socket})
 
     def pause(self):
         return self._locked_call(self._pause_unlocked)
