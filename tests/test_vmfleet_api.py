@@ -47,6 +47,11 @@ def test_authenticated_vm_fleet_api_provisions_and_lists_instances(tmp_path, mon
             state = json.loads(response.read())
             assert state["status"] == "stopped"
 
+        with urlopen(Request(base + "/api/vms/ci-runner/inspect", headers={"Authorization": "Bearer " + TOKEN})) as response:
+            inspection = json.loads(response.read())
+            assert inspection["qmp"]["available"] is False
+            assert inspection["network"]["mode"] == "user-nat"
+
         denied = Request(base + "/api/vms/create", data=b'{"id":"denied","size_gib":8}',
                          headers={"Content-Type": "application/json", "Authorization": "Bearer invalid"},
                          method="POST")
