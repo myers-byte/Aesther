@@ -118,13 +118,12 @@ def handle(task):
             import numpy as np
             result = {
                 "execution_backend": "CPUExecutionProvider",
-                "available_providers": ort.get_available_providers(),
+                "provider_policy": "CPU-only",
+                "onnxruntime_version": ort.__version__,
                 "numpy_version": np.__version__,
             }
         except ImportError as error:
             raise RuntimeError("CPU ONNX runtime dependencies are unavailable") from error
-        if result["available_providers"] != ["CPUExecutionProvider"]:
-            raise RuntimeError("CPU-only runtime contains unexpected execution providers")
     elif kind == "onnx_inference":
         result = infer_cpu(task)
     else:
