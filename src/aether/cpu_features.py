@@ -68,7 +68,7 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
             allowed_cpu_ids = sorted(per_cpu)
     allowed = sorted(set(int(cpu) for cpu in allowed_cpu_ids))
 
-    selected = {cpu: per_cpu.get(cpu, set()) for cpu in allowed} if allowed else dict(per_cpu)
+    selected = {cpu: per_cpu.get(cpu, set()) for cpu in allowed} if allowed else {}
     if not any(selected.values()) and global_features:
         selected = {None: global_features}
 
