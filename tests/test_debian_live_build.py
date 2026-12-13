@@ -68,3 +68,9 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     assert 'choices=("tcg", "kvm")' in boot
     assert 'kvm.is_char_device()' in boot
     assert '"q35,accel={0}".format(args.accel)' in boot
+
+
+def test_debian_live_build_includes_isohybrid_in_chroot():
+    root = Path(__file__).resolve().parents[1]
+    packages = (root / "os/debian-live/aetheros.list.chroot").read_text(encoding="utf-8")
+    assert "syslinux-utils" in packages.splitlines()
