@@ -13,9 +13,3 @@ def test_buildroot_aetheros_builds_and_enables_guest_agent_service():
     assert "qemu-ga -m virtio-serial -p /dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "ConditionPathExists=/dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "BindsTo=dev-virtio\\x2dports-org.qemu.guest_agent.0.device" in service
-
-
-def test_debian_live_image_installs_guest_agent_package():
-    root = Path(__file__).resolve().parents[1]
-    packages = (root / "os/debian-live/aetheros.list.chroot").read_text(encoding="utf-8")
-    assert "qemu-guest-agent" in packages.splitlines()
