@@ -43,6 +43,8 @@ class EchoJournal:
         self._lock = threading.Lock()
         self._seq = 0
         self._head = _ZERO_HASH
+        self._failed = False
+        self._failure_type = None
         self._fd = None
         if self.path.exists() or self.path.is_symlink() or self.seal_path.exists() or self.seal_path.is_symlink():
             raise ValueError("ECHO journal or authenticated seal already exists; rotate both before a new run")
@@ -79,13 +81,19 @@ class EchoJournal:
     def digest(self) -> str:
         return self._head
 
+    def mark_failed(self, error: Exception) -> None:
+        with self._lock:
+            self._failed = True
+            self._failure_type = type(error).__name__
+
     def close(self) -> None:
         with self._lock:
             if self._fd is None:
                 return
             os.close(self._fd)
             self._fd = None
-            seal_body = {"entries": self._seq, "head": self._head}
+            seal_body = {"entries": self._seq, "head": self._head,
+                         "observer_active": not self._failed, "failure_type": self._failure_type}
             signature = hmac.new(self._key, _canonical(seal_body), hashlib.sha256).hexdigest()
             payload = _canonical({**seal_body, "hmac": signature}) + b"\n"
             fd = os.open(self.seal_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -139,10 +147,14 @@ class EchoJournal:
         except (OSError, ValueError) as error:
             raise ValueError("ECHO authenticated seal is missing or invalid") from error
         signature = seal.pop("hmac", None)
-        seal_body = {"entries": seal.get("entries"), "head": seal.get("head")}
+        seal_body = {"entries": seal.get("entries"), "head": seal.get("head"),
+                     "observer_active": seal.get("observer_active"),
+                     "failure_type": seal.get("failure_type")}
         expected = hmac.new(secret, _canonical(seal_body), hashlib.sha256).hexdigest()
         if (type(seal_body["entries"]) is not int or seal_body["entries"] != count
                 or not isinstance(seal_body["head"], str)
+                or seal_body["observer_active"] is not True
+                or seal_body["failure_type"] is not None
                 or not hmac.compare_digest(seal_body["head"], previous)
                 or not isinstance(signature, str)
                 or not hmac.compare_digest(signature, expected)):
@@ -173,6 +185,7 @@ class EchoHTTPServer(ThreadingHTTPServer):
         try:
             self.echo_journal.record(kind, fields)
         except Exception as exc:
+            self.echo_journal.mark_failed(exc)
             self._echo_active = False
             import sys
             print("ECHO_SHADOW_DISABLED: {0}: {1}".format(type(exc).__name__, exc),
