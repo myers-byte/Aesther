@@ -1,0 +1,74 @@
+# AETHER-VM local fleet operations
+
+The local QEMU backend now supports the legacy `default` guest plus named,
+isolated instances. Each named instance has its own directory under
+`$AETHER_DATA_DIR/vms/instances/<id>`, its own `state/default.json`, QMP
+socket, serial log and `disk.qcow2`. The default VM's existing state and disk
+paths are preserved.
+
+## Fleet capacity and identifiers
+
+- `AETHER_VM_MAX_INSTANCES` controls the total fleet size including the
+  default VM. It defaults to 8 and is bounded from 1 to 64.
+- Instance IDs must match `[a-z][a-z0-9-]{0,30}`.
+- New named guests are provisioned with a 4–512 GiB QCOW2 disk.
+- Provisioning is serialized with a host-side file lock. A failed provision
+  remains visible for inspection; the system does not silently delete partial
+  disk artifacts.
+- The API deliberately does not expose guest deletion. Disk destruction and
+  retention need a separately reviewed operator workflow.
+
+## Authenticated API
+
+All mutating routes require the configured operator Bearer token and same-origin
+browser requests.
+
+- `GET /api/vms` — fleet inventory and capacity.
+- `POST /api/vms/create` — JSON `{"id":"build-agent","size_gib":16}`.
+- `GET /api/vms/<id>` — lifecycle status.
+- `POST /api/vms/<id>/start` — start the provisioned disk guest.
+- `POST /api/vms/<id>/start-aetheros` — boot the Buildroot image overlay.
+- `POST /api/vms/<id>/pause`, `resume`, `stop` — QMP lifecycle operations.
+- `POST /api/vms/<id>/snapshot` — offline verified snapshot, JSON
+  `{"name":"checkpoint"}`.
+- `POST /api/vms/<id>/restore` — offline restore with exact
+  `RESTORE:<name>` confirmation.
+- `GET /api/vms/<id>/inspect` — QMP status, vCPU and block-device observations.
+- `GET /api/vms/<id>/serial` — bounded read-only serial output.
+
+The original `/api/vm/*` endpoints remain supported for the default guest.
+
+## Guest networking
+
+Each QEMU guest uses user-mode NAT and a virtio network device. Optional TCP
+forwards are configured using `AETHER_VM_HOSTFWD`, a comma-separated list of
+`HOSTPORT:GUESTPORT` pairs, for example:
+
+    AETHER_VM_HOSTFWD=2222:22,8080:80
+
+Every forward binds the host side explicitly to `127.0.0.1`. Host ports must
+be 1024–65535, guest ports 1–65535, duplicate host ports are rejected, and no
+more than eight forwards are accepted. No wildcard/external host bind is
+available through this setting. The guest must have the corresponding service
+running and its own firewall configured.
+
+This is user-mode NAT, not a bridged LAN connection. TAP/bridge networking,
+VLAN policy, multi-tenant network isolation and live guest connectivity tests
+remain separate engineering gates.
+
+## Console and observability
+
+QEMU serial output is directed to a dedicated per-instance file and exposed as
+a bounded read-only log. The UI also displays QMP observations for VM state,
+vCPU inventory and block devices. This is not an interactive serial terminal
+or graphical VNC/SPICE console. Use an operator-managed virt-viewer/virtctl
+path for graphical guest access where the selected hypervisor supports it.
+
+## Acceptance boundaries
+
+The fleet manager and API are code-level integrations. A production acceptance
+run still needs to provision at least two guests on a real Linux host, boot
+both, verify independent disks and QMP sockets, test their serial output and
+loopback port forwards, stop/restart each guest, and verify snapshot/restore
+persistence. KVM acceleration, AetherOS image boot, host-reboot recovery and
+KubeVirt cluster acceptance remain distinct gates.
