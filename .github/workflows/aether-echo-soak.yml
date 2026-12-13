@@ -60,7 +60,13 @@ jobs:
           api_pid="$(cat "$RUNNER_TEMP/aether-api.pid")"
           stop_api() {
             kill -TERM "$api_pid" 2>/dev/null || true
-            wait "$api_pid" 2>/dev/null || true
+            for attempt in $(seq 1 30); do
+              if [[ -s "${AETHER_ECHO_JOURNAL}.seal" ]]; then return 0; fi
+              sleep 1
+            done
+            echo "ECHO API did not write its authenticated shutdown seal" >&2
+            cat "$RUNNER_TEMP/aether-api.log" || true
+            return 1
           }
           trap stop_api EXIT
           deadline=$((SECONDS + 3600))
