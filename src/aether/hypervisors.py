@@ -142,6 +142,7 @@ class HypervisorInventory:
         # and acceptance suite are implemented.
         if self.cloud_hypervisor is not None:
             try:
+                preflight = self.cloud_hypervisor.preflight()
                 state = self.cloud_hypervisor.status()
                 instances = []
                 if state.get("status") != "stopped":
@@ -163,9 +164,10 @@ class HypervisorInventory:
                     })
                 backends.append(_backend(
                     "cloud-hypervisor", "cloud-hypervisor", "aether_cloud_hypervisor",
-                    bool(self.cloud_hypervisor.binary), instances,
-                    ["inventory", "create", "start", "pause", "resume", "stop", "reconcile"],
-                    reason=state.get("reason"),
+                    preflight.get("ready", False), instances,
+                    (["inventory", "create", "start", "pause", "resume", "stop", "reconcile"]
+                     if preflight.get("ready") else ["inventory", "preflight"]),
+                    reason=state.get("reason") or preflight.get("reason"),
                     control="operator_authenticated",
                 ))
             except Exception as error:
