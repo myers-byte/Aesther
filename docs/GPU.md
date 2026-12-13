@@ -1,3 +1,17 @@
-# GPU and gaming
+# GPU hardware boundary
 
-Modes are none, cpu, cuda, rocm, vulkan, passthrough, sriov, mig, vgpu and auto. Host detection exists; complete GPU worker execution does not. VFIO requires IOMMU, safe group isolation, explicit PCI IDs, driver unbinding and reset validation. Do not pass through the active host display GPU without recovery. MIG and SR-IOV are vendor/hardware-specific.
+AETHER model and tensor inference is CPU-only. The JetStream inference worker
+uses ONNX Runtime with the provider list fixed to
+`["CPUExecutionProvider"]`; it does not select, probe, or dispatch CUDA,
+ROCm, Vulkan, OpenVINO, or other GPU execution providers.
+
+GPU references elsewhere in the VM project concern host capability observation,
+gaming preflight, or explicitly operator-managed VFIO passthrough. They are not
+model execution paths. No host GPU device is detached, rebound, or assigned by
+the CPU inference integration.
+
+The former GPU worker and NVIDIA Compose overlay have been retired. The
+`/api/bus/gpu` endpoint remains temporarily as a deprecated compatibility
+alias and forwards accepted tasks to the CPU stream only. New clients must use
+`/api/bus/cpu`. Remove the legacy alias only in a separately versioned API
+change after clients have migrated.
