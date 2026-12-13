@@ -62,3 +62,4 @@ def test_empty_allowed_cpu_set_does_not_fall_back_to_all_host_features(tmp_path)
     assert result["common_features"] == []
     assert result["recognized_isa"] == []
     assert result["observed_cpu_ids"] == []
+    assert result["feature_scope"] == "unavailable"
