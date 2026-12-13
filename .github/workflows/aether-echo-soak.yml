@@ -59,7 +59,7 @@ jobs:
           set -euo pipefail
           api_pid="$(cat "$RUNNER_TEMP/aether-api.pid")"
           stop_api() {
-            kill -INT "$api_pid" 2>/dev/null || true
+            kill -TERM "$api_pid" 2>/dev/null || true
             wait "$api_pid" 2>/dev/null || true
           }
           trap stop_api EXIT
