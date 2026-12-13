@@ -19,6 +19,7 @@ def test_journal_is_append_only_hash_chained_and_replay_verifiable(tmp_path):
 
     replay = EchoJournal.verify(path)
     assert replay["entries"] == 2
+    assert replay["live_digest"] == live_digest
     assert replay["digest"] == live_digest
     assert replay["identical"] is True
 
