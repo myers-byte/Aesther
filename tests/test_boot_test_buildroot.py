@@ -21,7 +21,7 @@ def test_rootfs_asset_check_requires_all_release_assets(tmp_path, monkeypatch):
 
     monkeypatch.setattr(BOOT_TEST.subprocess, "run", fake_run)
     assert BOOT_TEST.verify_rootfs_assets(tmp_path, required=True) is True
-    assert len(calls) == 3
+    assert len(calls) == len(BOOT_TEST.ROOTFS_ASSETS)
 
 
 def test_rootfs_asset_check_fails_when_dashboard_missing(tmp_path, monkeypatch):
