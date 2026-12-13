@@ -49,9 +49,9 @@ def wait_for_guest_agent(socket_path, timeout):
                 client.connect(str(socket_path))
                 responses = []
                 for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
                     buffer = b""
-                    while b"\\n" not in buffer:
+                    while b"\n" not in buffer:
                         chunk = client.recv(65536)
                         if not chunk:
                             raise RuntimeError("guest-agent closed the channel")
