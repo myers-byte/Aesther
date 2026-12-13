@@ -26,6 +26,9 @@ def test_fleet_provisions_isolated_named_guests(tmp_path, monkeypatch):
 
     named = fleet.get("build-agent")
     assert named.status()["status"] == "stopped"
+    monkeypatch.setenv("AETHER_VM_HOSTFWD_BUILD_AGENT", "2222:22")
+    _, forwards = named._network_args()
+    assert forwards == [{"host": "127.0.0.1", "host_port": 2222, "guest_port": 22}]
     inventory = fleet.list_instances()
     assert inventory["count"] == 2
     assert {item["id"] for item in inventory["instances"]} == {"default", "build-agent"}
