@@ -19,12 +19,13 @@ def _resources():
 
 def test_latency_and_energy_workloads_choose_observed_capacity_clusters():
     latency = plan_placement({"workload": "latency", "vcpu_count": 1}, _topology(), _resources())
-    energy = plan_placement({"workload": "energy_saver", "vcpu_count": 1}, _topology(), _resources())
+    background = plan_placement({"workload": "background", "vcpu_count": 1}, _topology(), _resources())
     assert latency["selected_cpu_ids"] == [0]
     assert latency["placement_policy"] == "higher_kernel_capacity_first"
-    assert energy["selected_cpu_ids"] == [2]
-    assert energy["placement_policy"] == "lower_kernel_capacity_first"
-    assert latency["applied"] is False and energy["applied"] is False
+    assert background["selected_cpu_ids"] == [2]
+    assert background["placement_policy"] == "lower_kernel_capacity_first"
+    assert any("not measured energy data" in warning for warning in background["warnings"])
+    assert latency["applied"] is False and background["applied"] is False
 
 
 def test_placement_respects_allowed_cpu_set_and_smt_contract():
