@@ -16,6 +16,7 @@ from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
+from .topology import snapshot as cpu_topology
 from .security import is_loopback,require_bind
 from .vm import VMManager,VMError
 from .workers import JobRunner
@@ -135,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
         if path=="/api/resources": return self.send_json(200,resource_snapshot())
+        if path=="/api/topology": return self.send_json(200,cpu_topology())
         if path=="/api/architecture": return self.send_json(200,registry())
         if path=="/api/coverage": return self.send_json(200,coverage())
         if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
