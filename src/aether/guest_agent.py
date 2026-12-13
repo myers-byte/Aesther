@@ -29,7 +29,7 @@ class GuestAgentClient:
             raise GuestAgentError("Guest-agent timeout must be between 0.1 and 10 seconds")
 
     def request(self, command):
-        if command not in READ_ONLY_COMMANDS:
+        if not isinstance(command, str) or command not in READ_ONLY_COMMANDS:
             raise GuestAgentError("Guest-agent command is not in the read-only allowlist")
         request = json.dumps({"execute": command}, separators=(",", ":")).encode("utf-8") + b"\n"
         try:
