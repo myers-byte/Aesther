@@ -496,6 +496,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200,self.hypervisors.snapshot())
         if path=="/api/cloud-hypervisor":
             return self.send_json(200,self.cloud_hypervisor.status())
+        if path=="/api/cloud-hypervisor/preflight":
+            return self.send_json(200,self.cloud_hypervisor.preflight())
         if path=="/api/kubevirt":
             try:
                 return self.send_json(200,self.kubevirt.status())
