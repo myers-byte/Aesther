@@ -149,8 +149,16 @@ class JetStreamBus:
                                     "last_sequence": info.state.last_seq}
                 except Exception:
                     result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
+            for kind, stream in (("agent-dead", "AETHER_AGENT_DLQ"),
+                                 ("cpu-dead", "AETHER_CPU_DLQ")):
+                try:
+                    info = await js.stream_info(stream)
+                    result[kind] = {"exists": True, "messages": info.state.messages,
+                                    "last_sequence": info.state.last_seq}
+                except Exception:
+                    result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
             return {"available": True, "url": self.url, "streams": result,
-                    "execution_policy": "CPU-only"}
+                    "execution_policy": "CPU-only; bounded retries and persisted dead letters"}
         finally:
             try:
                 await nc.drain()
@@ -168,6 +176,8 @@ class JetStreamBus:
             subjects = {
                 "agent": ("AETHER_AGENT", ["aether.agent.results", "aether.agent.approvals"]),
                 "cpu": ("AETHER_CPU", ["aether.cpu.results"]),
+                "agent-dead": ("AETHER_AGENT_DLQ", ["aether.agent.dead"]),
+                "cpu-dead": ("AETHER_CPU_DLQ", ["aether.cpu.dead"]),
             }
             for kind, (stream, filters) in subjects.items():
                 for subject in filters:
