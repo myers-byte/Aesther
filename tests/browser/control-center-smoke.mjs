@@ -23,6 +23,11 @@ try {
   const topology = await topologyResponse.json();
   if (!Array.isArray(topology.online_cpu_ids) || topology.scheduling_guidance?.applied !== false) throw new Error('CPU topology evidence is incomplete or unexpectedly active');
 
+  const placementResponse = await page.request.post(`${baseURL}/api/placement/plan`, { headers: { Authorization: `Bearer ${operatorToken}` }, data: { workload: 'latency', vcpu_count: 1, memory_mib: 512, use_smt: false } });
+  if (!placementResponse.ok()) throw new Error(`CPU placement API returned ${placementResponse.status()}`);
+  const placement = await placementResponse.json();
+  if (placement.applied !== false || placement.mode !== 'simulation_only') throw new Error('CPU placement planner attempted or claimed host actuation');
+
   // Every navigation item must resolve to a real section.
   const navLinks = page.locator('nav.nav a[href^="#"]');
   const navCount = await navLinks.count();
