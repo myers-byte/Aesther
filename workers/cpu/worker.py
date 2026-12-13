@@ -9,7 +9,8 @@ from pathlib import Path
 
 MODEL_ROOT = Path(os.getenv("AETHER_MODEL_ROOT", "/models")).resolve()
 MAX_INPUT_ELEMENTS = 4096
-MAX_OUTPUT_ELEMENTS = 100000
+MAX_OUTPUT_ELEMENTS = 4096
+MAX_RESULT_BYTES = 16 * 1024
 
 
 def resolve_model(name):
@@ -156,8 +157,13 @@ async def run():
                     result = handle(json.loads(msg.data))
                 except Exception as error:
                     result = {"status": "failed", "error": str(error)[:256]}
-                await js.publish("aether.cpu.results",
-                                 json.dumps(result, sort_keys=True).encode())
+                encoded = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+                if len(encoded) > MAX_RESULT_BYTES:
+                    encoded = json.dumps(
+                        {"status": "failed", "error": "CPU result exceeds 16 KiB result bound"},
+                        sort_keys=True,
+                    ).encode()
+                await js.publish("aether.cpu.results", encoded)
                 await msg.ack()
     finally:
         await nc.drain()
