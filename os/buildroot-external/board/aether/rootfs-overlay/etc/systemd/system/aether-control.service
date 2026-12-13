@@ -4,6 +4,7 @@ After=network.target
 Wants=network.target
 StartLimitIntervalSec=0
 [Service]
+EnvironmentFile=-/etc/aether/aether.env
 Type=notify
 NotifyAccess=main
 WatchdogSec=30s
