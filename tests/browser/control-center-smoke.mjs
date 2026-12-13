@@ -18,6 +18,11 @@ try {
   await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
   await unauthorizedHealth;
 
+  const topologyResponse = await page.request.get(`${baseUrl}/api/topology`);
+  if (!topologyResponse.ok()) throw new Error(`CPU topology API returned ${topologyResponse.status()}`);
+  const topology = await topologyResponse.json();
+  if (!Array.isArray(topology.online_cpu_ids) || topology.scheduling_guidance?.applied !== false) throw new Error('CPU topology evidence is incomplete or unexpectedly active');
+
   // Every navigation item must resolve to a real section.
   const navLinks = page.locator('nav.nav a[href^="#"]');
   const navCount = await navLinks.count();
