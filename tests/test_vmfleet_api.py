@@ -3,7 +3,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
-from aether.api import Handler
+from aether.api import Handler, _startup_vm_reconcile
 from aether.jobs import JobStore
 from aether.vm import VMManager
 from aether.vmfleet import VMFleet
@@ -115,3 +115,29 @@ def test_vm_fleet_reconcile_requires_operator_auth_and_returns_safe_report(tmp_p
         server.server_close()
         thread.join(timeout=3)
         Handler.store, Handler.vm, Handler.vmfleet = previous
+
+
+def test_api_startup_runs_fail_closed_vm_reconciliation(capsys):
+    class FakeFleet:
+        called = False
+        def reconcile(self):
+            self.called = True
+            return {"summary":{"verified":2,"fail_closed":1,"unavailable":0},
+                    "autostart":False,"signals_sent":False}
+    fleet = FakeFleet()
+    report = _startup_vm_reconcile(fleet)
+    assert fleet.called is True
+    assert report["autostart"] is False
+    assert report["signals_sent"] is False
+    assert "verified=2 fail_closed=1" in capsys.readouterr().out
+
+
+def test_api_startup_reconcile_failure_does_not_hide_control_plane(capsys):
+    class BrokenFleet:
+        def reconcile(self):
+            raise OSError("state directory unavailable")
+    report = _startup_vm_reconcile(BrokenFleet())
+    assert "error" in report
+    assert report["autostart"] is False
+    assert report["signals_sent"] is False
+    assert "WARNING" in capsys.readouterr().out
