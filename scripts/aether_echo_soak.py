@@ -40,7 +40,11 @@ def main() -> int:
     print("ECHO_MODE=shadow")
     print(f"SOAK_SECONDS={elapsed}")
     print(f"REPLAY_EVENTS={result['entries']}")
+    print(f"LIVE_SHA256={result['live_digest']}")
     print(f"REPLAY_SHA256={result['digest']}")
+    if not result["identical"] or result["live_digest"] != result["digest"]:
+        print("ECHO_GATE=FAIL reason=live_replay_digest_mismatch", file=sys.stderr)
+        return 1
     print("REPLAY_IDENTICAL=true")
     print("GATE=PASS")
     return 0
