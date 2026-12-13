@@ -39,16 +39,34 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data"]
+    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    cpus: ${AETHER_NATS_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     ports: ["127.0.0.1:4222:4222"]
     volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
     profiles: [agents, workers]
 
   agent-orchestrator:
-    build: ./agents
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
-    depends_on: [nats]
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
+    depends_on:
+      nats:
+        condition: service_healthy
+    cpus: ${AETHER_AGENT_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_AGENT_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -57,7 +75,17 @@ services:
     profiles: [agents]
 
   cpu-worker:
-    build: ./workers/cpu
+    build:
+      context: .
+      dockerfile: workers/cpu/Dockerfile
+    environment:
+      NATS_URL: nats://nats:4222
+      AETHER_MODEL_ROOT: /models
+      AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
+    depends_on:
+      nats:
+        condition: service_healthy
     cpus: ${AETHER_CPU_WORKER_LIMIT:-2}
     mem_limit: ${AETHER_CPU_WORKER_MEMORY_LIMIT:-2g}
     pids_limit: 128
