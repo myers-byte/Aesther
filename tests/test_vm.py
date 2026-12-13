@@ -75,3 +75,31 @@ def test_wait_for_exit_does_not_treat_inaccessible_process_as_exited(tmp_path, m
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     monkeypatch.setattr(manager, "_proc_info", lambda pid: (None, "UNKNOWN"))
     assert manager._wait_for_process_exit(77, "123", 0) is False
+
+def test_network_forwarding_binds_only_loopback_and_is_bounded(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setenv("AETHER_VM_HOSTFWD", "2222:22,8080:80")
+    args, forwards = manager._network_args()
+    assert args[0] == "-netdev"
+    assert "hostfwd=tcp:127.0.0.1:2222-:22" in args[1]
+    assert "hostfwd=tcp:127.0.0.1:8080-:80" in args[1]
+    assert all(item["host"] == "127.0.0.1" for item in forwards)
+
+
+@pytest.mark.parametrize("value", ["22:22", "2222:22,2222:80", "70000:22", "2222:0", "2222:22," + ",".join(f"{3000+i}:{80+i}" for i in range(8))])
+def test_network_forwarding_rejects_unsafe_or_invalid_entries(tmp_path, monkeypatch, value):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setenv("AETHER_VM_HOSTFWD", value)
+    with pytest.raises(VMError):
+        manager._network_args()
+
+
+def test_inspect_reports_qmp_and_serial_state(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setattr(manager, "_read", lambda: {"status": "running", "pid": 123, "host_forwards": []})
+    monkeypatch.setattr(manager, "serial_tail", lambda: {"available": True, "log": "boot"})
+    monkeypatch.setattr(manager, "_qmp", lambda command: {"command": command})
+    result = manager.inspect()
+    assert result["qmp"]["available"] is True
+    assert set(result["qmp"]["observations"]) == {"query-status", "query-cpus-fast", "query-block"}
+    assert result["serial_log"]["log"] == "boot"
