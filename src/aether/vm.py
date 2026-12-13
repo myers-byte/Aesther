@@ -103,7 +103,7 @@ class VMManager:
         kernel=Path(os.environ.get("AETHER_KERNEL",ROOT/"build/buildroot/output/images/bzImage"))
         rootfs=Path(os.environ.get("AETHER_ROOTFS",ROOT/"build/buildroot/output/images/rootfs.ext4"))
         return {"qemu":qemu,"qemu_img":img,"kvm_device":kvm,"disk_exists":self.disk.is_file(),
-                "disk":str(self.disk),"tcg_available":bool(qemu),"kvm_available":bool(qemu and kvm),
+                "disk":str(self.disk),"tcg_available":bool(qemu),"kvm_available":bool(qemu and kvm),\n                "network_mode":"user-nat","host_forwards":self._network_args()[1],
                 "ready_for_tcg":bool(qemu and self.disk.is_file()),
                 "ready_for_kvm":bool(qemu and kvm and self.disk.is_file()),
                 "aetheros_kernel":str(kernel),"aetheros_rootfs":str(rootfs),
@@ -119,6 +119,51 @@ class VMManager:
         subprocess.run([tool,"create","-f","qcow2",str(self.disk),str(size_gib)+"G"],
                        check=True,capture_output=True,text=True,timeout=60)
         return {"disk":str(self.disk),"size_gib":size_gib,"created":True}
+
+    def _network_args(self):
+        """Configure isolated user-mode NAT with optional loopback-only host forwards.
+
+        AETHER_VM_HOSTFWD is a comma-separated list of HOSTPORT:GUESTPORT pairs.
+        No wildcard or external host bind is accepted.
+        """
+        raw=os.environ.get("AETHER_VM_HOSTFWD","").strip()
+        forwards=[]
+        if raw:
+            seen=set()
+            for item in raw.split(","):
+                parts=item.strip().split(":")
+                if len(parts)!=2 or not all(part.isdigit() for part in parts):
+                    raise VMError("AETHER_VM_HOSTFWD entries must be HOSTPORT:GUESTPORT")
+                host_port,guest_port=map(int,parts)
+                if not (1024<=host_port<=65535 and 1<=guest_port<=65535):
+                    raise VMError("Host forwards require host ports 1024..65535 and guest ports 1..65535")
+                if host_port in seen:
+                    raise VMError("Duplicate host-forward port: {0}".format(host_port))
+                seen.add(host_port)
+                forwards.append({"host":"127.0.0.1","host_port":host_port,"guest_port":guest_port})
+        if len(forwards)>8:
+            raise VMError("At most eight loopback host forwards are permitted")
+        netdev="user,id=net0"
+        for item in forwards:
+            netdev+=",hostfwd=tcp:127.0.0.1:{0}-:{1}".format(item["host_port"],item["guest_port"])
+        return ["-netdev",netdev,"-device","virtio-net-pci,netdev=net0"],forwards
+
+    def inspect(self):
+        """Return QMP-backed VM, vCPU and block-device observations when running."""
+        state=self._read()
+        result={"state":state,"network":{"mode":"user-nat","host_forwards":state.get("host_forwards",[])},
+                "serial_log":self.serial_tail()}
+        if state.get("status") not in ("running","paused"):
+            result["qmp"]={"available":False,"reason":"VM is not running"}
+            return result
+        qmp={}
+        for command in ("query-status","query-cpus-fast","query-block"):
+            try:
+                qmp[command]=self._qmp(command)
+            except VMError as error:
+                qmp[command]={"error":str(error)}
+        result["qmp"]={"available":True,"observations":qmp}
+        return result
 
     def _validate_resources(self,memory_mib,cpus,accelerator):
         if type(memory_mib) is not int or not 512<=memory_mib<=65536:
@@ -224,12 +269,12 @@ class VMManager:
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
-        cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
+        network_args,host_forwards=self._network_args()\n        cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
-             "-nic","user,model=virtio-net-pci","-display","none",
+             *network_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
-        return self._launch(cmd,selected,memory_mib,cpus,self.disk,"disk")
+        return self._launch(cmd,selected,memory_mib,cpus,self.disk,"disk",{"host_forwards":host_forwards})
 
     def start_aetheros(self,memory_mib=2048,cpus=2,accelerator="auto"):
         kernel=Path(os.environ.get("AETHER_KERNEL",ROOT/"build/buildroot/output/images/bzImage"))
