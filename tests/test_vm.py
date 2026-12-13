@@ -210,8 +210,8 @@ def test_legacy_pid_recovery_requires_exact_guest_disk_in_qemu_command_line(tmp_
 
     def fake_read_bytes(path):
         if str(path).endswith("/4242/cmdline"):
-            return (b"qemu-system-x86_64\\0-name\\0aether-default\\0-drive\\0file="
-                    + str(manager.disk).encode() + b",if=virtio\\0")
+            return (b"qemu-system-x86_64\0-name\0aether-default\0-drive\0file="
+                    + str(manager.disk).encode() + b",if=virtio\0")
         return original_read_bytes(path)
 
     monkeypatch.setattr("pathlib.Path.read_bytes", fake_read_bytes)
@@ -230,7 +230,7 @@ def test_legacy_pid_recovery_rejects_other_guest_disk(tmp_path, monkeypatch):
 
     def fake_read_bytes(path):
         if str(path).endswith("/4242/cmdline"):
-            return b"qemu-system-x86_64\\0-name\\0aether-default\\0-drive\\0file=/other/guest.qcow2,if=virtio\\0"
+            return b"qemu-system-x86_64\0-name\0aether-default\0-drive\0file=/other/guest.qcow2,if=virtio\0"
         return original_read_bytes(path)
 
     monkeypatch.setattr("pathlib.Path.read_bytes", fake_read_bytes)
