@@ -29,6 +29,7 @@ from .vm import VMManager,VMError
 from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
 from .libvirt_probe import LibvirtProbe
+from .hypervisors import HypervisorInventory
 from .workers import JobRunner
 
 
@@ -488,6 +489,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200 if health["ok"] else 503,health)
         if path=="/api/libvirt":
             return self.send_json(200,self.libvirt.snapshot())
+        if path=="/api/hypervisors":
+            return self.send_json(200,self.hypervisors.snapshot())
         if path=="/api/kubevirt":
             try:
                 return self.send_json(200,self.kubevirt.status())
@@ -740,6 +743,7 @@ def main():
     Handler.bus=JetStreamBus()
     Handler.kubevirt=KubeVirtClient()
     Handler.libvirt=LibvirtProbe()
+    Handler.hypervisors=HypervisorInventory(Handler.vmfleet,Handler.libvirt,Handler.kubevirt)
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
