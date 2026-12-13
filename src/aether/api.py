@@ -660,6 +660,10 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.ai.generate(data.get("prompt",""))
                 self.store.audit("authenticated_operator","ai_generate","ollama",{"model":result.get("model"),"prompt_chars":len(data.get("prompt",""))})
                 return self.send_json(200,result)
+            if path=="/api/vms/reconcile":
+                result=self.vmfleet.reconcile()
+                self.store.audit("authenticated_operator","vm_fleet_reconcile","fleet",result)
+                return self.send_json(200,result)
             if path=="/api/vms/create":
                 result=self.vmfleet.create(data.get("id",""),data.get("size_gib",16))
             elif path.startswith("/api/vms/"):
