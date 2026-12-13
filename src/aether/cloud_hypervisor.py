@@ -168,10 +168,16 @@ class CloudHypervisorManager:
         lock = self._lock()
         try:
             current = self._read_state()
-            if current.get("status") in ("running", "paused"):
+            if current:
                 if self._identity(current):
-                    raise CloudHypervisorError("Cloud Hypervisor guest is already active")
-                raise CloudHypervisorError("Cloud Hypervisor state is ambiguous; reconcile before starting")
+                    raise CloudHypervisorError("Cloud Hypervisor process is already active; reconcile before another start")
+                if self._proc_start_ticks(current.get("pid")) is None:
+                    current.update(status="stopped", pid=None, proc_start_ticks=None,
+                                   reconciliation="verified_process_absent")
+                    self._write_state(current)
+                    self.socket_path.unlink(missing_ok=True)
+                else:
+                    raise CloudHypervisorError("Cloud Hypervisor state is ambiguous; refusing to launch a second VMM")
             self._validate_inputs(memory_mib, cpus)
             self.socket_path.unlink(missing_ok=True)
             command = [str(self.binary), "--api-socket", "path={0}".format(self.socket_path)]
