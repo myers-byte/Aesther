@@ -69,7 +69,7 @@ jobs:
             return 1
           }
           trap stop_api EXIT
-          deadline=$((SECONDS + 3600))
+          deadline=$((SECONDS + 3620))
           while (( SECONDS < deadline )); do
             curl -fsS http://127.0.0.1:18787/ >/dev/null
             sleep 5
