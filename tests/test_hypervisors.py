@@ -110,6 +110,10 @@ def test_cloud_hypervisor_managed_adapter_is_reported_with_aether_ownership():
                     "kernel": "/images/vmlinux",
                     "rootfs": "/images/rootfs.raw"}
 
+        def preflight(self):
+            return {"ready": True, "checks": {
+                "binary": True, "kvm": True, "kernel": True, "rootfs": True}}
+
     result = HypervisorInventory(
         FakeFleet(), FakeLibvirt(), FakeKubeVirt(),
         ManagedCloudHypervisor()).snapshot()
