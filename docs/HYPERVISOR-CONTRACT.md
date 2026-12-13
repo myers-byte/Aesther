@@ -8,6 +8,9 @@ existing virtualization planes:
   adopted into VMFleet and are not included in VMFleet admission accounting.
 - **KubeVirt** remains managed by its own Kubernetes control plane. The
   inventory does not bypass its RBAC-scoped adapter.
+- **Cloud Hypervisor** and **Firecracker** now appear as optional standalone
+  launch capabilities when their executable and accessible `/dev/kvm` are
+  present. They are not yet VMFleet-managed and no guest inventory is claimed.
 
 The control-center endpoint `GET /api/hypervisors` returns
 `aether.hypervisor.inventory.v1`. Each backend is isolated: a failed observer
@@ -26,8 +29,8 @@ is represented as unavailable without hiding healthy backends.
 
 ## Next adapter gates
 
-Cloud Hypervisor and Firecracker remain opt-in launch helpers, not adapters
-behind this contract. Before either can join the managed fleet, each needs a
+Cloud Hypervisor and Firecracker remain opt-in standalone launchers, not
+managed adapters behind this contract. Before either can join the managed fleet, each needs a
 dedicated lifecycle adapter, process/socket identity verification, resource
 admission integration, storage/snapshot semantics, network policy, guest
 observability, crash recovery and backend-specific acceptance tests. Until
