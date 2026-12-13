@@ -9,4 +9,4 @@ VFIO requires firmware/kernel IOMMU, isolated groups, safe device reset, explici
 Guest desktop, app center, browser and remote console are separate milestones; current UI is the host dashboard. No arbitrary shell agent is exposed.
 
 
-The Control Center now exposes read-only kernel CPU topology and an authenticated, simulation-only placement planner. No CPU affinity, cgroup, IRQ, governor or guest vCPU pinning is changed by those features.
+The Control Center now exposes read-only kernel CPU topology, ISA features common to all allowed CPUs, and an authenticated, simulation-only placement planner. No CPU affinity, cgroup, IRQ, governor or guest vCPU pinning is changed by those features.
