@@ -1,4 +1,5 @@
 """Local QEMU lifecycle manager with disk-guest and Buildroot AetherOS boot modes."""
+import fcntl
 import hashlib
 import json
 import os
@@ -16,6 +17,16 @@ class VMManager:
     def __init__(self,vm_dir=VM_DIR,disk=DEFAULT_DISK):
         self.vm_dir,self.disk=Path(vm_dir),Path(disk)
         self.vm_dir.mkdir(parents=True,exist_ok=True)
+
+    def _locked_call(self,callback,*args,**kwargs):
+        """Serialize per-VM lifecycle and offline disk mutations across API threads."""
+        lock_path=self.vm_dir/"default.lifecycle.lock"
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock.fileno(),fcntl.LOCK_EX)
+            try:
+                return callback(*args,**kwargs)
+            finally:
+                fcntl.flock(lock.fileno(),fcntl.LOCK_UN)
 
     def _paths(self,vm_id):
         if vm_id!="default": raise VMError("Only the configured default VM is enabled")
@@ -111,6 +122,9 @@ class VMManager:
                 "aetheros_ready":bool(qemu and img and kernel.is_file() and rootfs.is_file())}
 
     def create_disk(self,size_gib=16):
+        return self._locked_call(self._create_disk_unlocked,size_gib)
+
+    def _create_disk_unlocked(self,size_gib=16):
         if type(size_gib) is not int or not 4<=size_gib<=512:
             raise VMError("Disk size must be an integer from 4 to 512 GiB")
         tool=shutil.which("qemu-img")
@@ -222,6 +236,9 @@ class VMManager:
             sock.close()
 
     def _launch(self,cmd,selected,memory_mib,cpus,disk,boot_mode,extra=None):
+        return self._locked_call(self._launch_unlocked,cmd,selected,memory_mib,cpus,disk,boot_mode,extra)
+
+    def _launch_unlocked(self,cmd,selected,memory_mib,cpus,disk,boot_mode,extra=None):
         state=self._read()
         if state.get("status")!="stopped":
             raise VMError("VM state is not safely stopped; inspect the recorded process first")
@@ -268,6 +285,9 @@ class VMManager:
         return record
 
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
+        return self._locked_call(self._start_unlocked,memory_mib,cpus,accelerator)
+
+    def _start_unlocked(self,memory_mib=2048,cpus=2,accelerator="auto"):
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
         network_args,host_forwards=self._network_args()
@@ -276,9 +296,12 @@ class VMManager:
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
              *network_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
-        return self._launch(cmd,selected,memory_mib,cpus,self.disk,"disk",{"host_forwards":host_forwards})
+        return self._launch_unlocked(cmd,selected,memory_mib,cpus,self.disk,"disk",{"host_forwards":host_forwards})
 
     def start_aetheros(self,memory_mib=2048,cpus=2,accelerator="auto"):
+        return self._locked_call(self._start_aetheros_unlocked,memory_mib,cpus,accelerator)
+
+    def _start_aetheros_unlocked(self,memory_mib=2048,cpus=2,accelerator="auto"):
         kernel=Path(os.environ.get("AETHER_KERNEL",ROOT/"build/buildroot/output/images/bzImage"))
         rootfs=Path(os.environ.get("AETHER_ROOTFS",ROOT/"build/buildroot/output/images/rootfs.ext4"))
         if not kernel.is_file() or not rootfs.is_file():
@@ -297,10 +320,13 @@ class VMManager:
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
              *network_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
-        return self._launch(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
+        return self._launch_unlocked(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
                             {"kernel":str(kernel),"rootfs":str(rootfs),"host_forwards":host_forwards})
 
     def pause(self):
+        return self._locked_call(self._pause_unlocked)
+
+    def _pause_unlocked(self):
         state=self._read()
         if state.get("status")!="running": raise VMError("Only a verified running VM can be paused")
         self._qmp("stop")
@@ -309,6 +335,9 @@ class VMManager:
         return state
 
     def resume(self):
+        return self._locked_call(self._resume_unlocked)
+
+    def _resume_unlocked(self):
         state=self._read()
         if state.get("status")!="paused": raise VMError("Only a verified paused VM can be resumed")
         self._qmp("cont")
@@ -330,6 +359,9 @@ class VMManager:
             time.sleep(0.1)
 
     def stop(self):
+        return self._locked_call(self._stop_unlocked)
+
+    def _stop_unlocked(self):
         state=self._read(); pid=state.get("pid")
         if not pid or state.get("status")=="stopped":
             return {"id":"default","status":"stopped","pid":None}
@@ -416,6 +448,9 @@ class VMManager:
         return {"snapshots":items}
 
     def restore_snapshot(self,name,confirmation):
+        return self._locked_call(self._restore_snapshot_unlocked,name,confirmation)
+
+    def _restore_snapshot_unlocked(self,name,confirmation):
         if not isinstance(name,str) or not name or len(name)>48 or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
             raise VMError("Snapshot name may contain only letters, numbers, _ and -")
         if confirmation!="RESTORE:"+name:
@@ -462,6 +497,9 @@ class VMManager:
                 "pre_restore_backup_sha256":backup_digest}
 
     def snapshot(self,name):
+        return self._locked_call(self._snapshot_unlocked,name)
+
+    def _snapshot_unlocked(self,name):
         if not isinstance(name,str) or not name or len(name)>48 or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in name):
             raise VMError("Snapshot name may contain only letters, numbers, _ and -")
         state=self._read()
