@@ -1,3 +1,4 @@
+import json
 import pytest
 from aether.vm import VMManager,VMError
 def test_preflight_without_qemu(tmp_path,monkeypatch):
@@ -155,7 +156,7 @@ def test_reconcile_verifies_live_qmp_state_without_signalling(tmp_path, monkeypa
     assert result["action"] == "verified"
     assert result["status"] == "running"
     assert calls == ["query-status"]
-    assert manager.status()["reconciliation"] == "verified"
+    assert json.loads((manager.vm_dir / "default.json").read_text())["reconciliation"] == "verified"
 
 
 def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path, monkeypatch):
@@ -166,7 +167,7 @@ def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path
     result = manager.reconcile()
     assert result["status"] == "unknown"
     assert result["action"] == "retained_fail_closed"
-    assert manager.status()["pid"] == 123
+    assert json.loads((manager.vm_dir / "default.json").read_text())["pid"] == 123
 
 
 def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp_path, monkeypatch):
@@ -177,7 +178,7 @@ def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp
     result = manager.reconcile()
     assert result["status"] == "paused"
     assert result["action"] == "verified"
-    assert manager.status()["paused"] is True
+    assert json.loads((manager.vm_dir / "default.json").read_text())["paused"] is True
 
 
 def test_reconcile_marks_missing_process_stopped_and_cleans_owned_sockets(tmp_path, monkeypatch):
