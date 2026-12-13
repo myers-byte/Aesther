@@ -407,6 +407,30 @@ class VMManager:
             raise
         return record
 
+    def _cloud_init_args(self):
+        """Build and attach an optional bounded NoCloud seed without executing guest YAML on the host."""
+        source = os.environ.get("AETHER_CLOUD_INIT_DIR")
+        if not source:
+            return []
+        source_path = Path(source).resolve()
+        if not source_path.is_dir():
+            raise VMError("AETHER_CLOUD_INIT_DIR must name an existing directory")
+        output = Path(os.environ.get("AETHER_CLOUD_INIT_OUTPUT", ROOT / "build/cloud-init/seed.iso")).resolve()
+        script = ROOT / "scripts" / "cloud-init-seed.sh"
+        if not script.is_file():
+            raise VMError("Cloud-init seed builder is missing")
+        try:
+            subprocess.run(
+                ["bash", str(script), str(source_path), str(output)],
+                check=True, capture_output=True, text=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            detail = getattr(error, "stderr", None) or str(error)
+            raise VMError("Cloud-init seed build failed: " + str(detail)[-1000:])
+        if not output.is_file() or output.stat().st_size == 0:
+            raise VMError("Cloud-init seed image was not created")
+        return ["-drive", "file={0},format=raw,if=virtio,readonly=on".format(output)]
+
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
         return self._locked_call(self._start_unlocked,memory_mib,cpus,accelerator)
 
@@ -418,7 +442,7 @@ class VMManager:
         cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
-             *network_args,*agent_args,"-display","none",
+             *network_args,*agent_args,*self._cloud_init_args(),"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch_unlocked(cmd,selected,memory_mib,cpus,self.disk,"disk",
                                      {"host_forwards":host_forwards,"guest_agent_socket":agent_socket})
@@ -444,7 +468,7 @@ class VMManager:
              "-m",str(memory_mib),"-smp",str(cpus),"-kernel",str(kernel),
              "-append","root=/dev/vda rootwait rw console=ttyS0",
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
-             *network_args,*agent_args,"-display","none",
+             *network_args,*agent_args,*self._cloud_init_args(),"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch_unlocked(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
                             {"kernel":str(kernel),"rootfs":str(rootfs),"host_forwards":host_forwards,
