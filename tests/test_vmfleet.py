@@ -170,3 +170,24 @@ def test_external_unknown_backend_blocks_fleet_admission(monkeypatch):
     with pytest.raises(VMFleetError, match="external backend"):
         fleet._admit_start("qemu-default", 512, 1, [
             {"id": "cloud-hypervisor", "status": "unknown"}])
+
+
+def test_start_external_runs_admission_and_launch_inside_shared_fleet_lock(tmp_path, monkeypatch):
+    from aether.vmfleet import VMFleet
+
+    fleet = VMFleet.__new__(VMFleet)
+    fleet.root = tmp_path
+    observed = []
+    monkeypatch.setattr(fleet, "_admit_start",
+                        lambda backend, memory, cpus, external=():
+                            observed.append((backend, memory, cpus, external)))
+    class ManagedBackend:
+        def start(self, memory_mib, cpus):
+            observed.append(("launch", memory_mib, cpus))
+            return {"status": "running"}
+    result = fleet.start_external("cloud-hypervisor", ManagedBackend(), 1024, 2, [
+        {"id": "cloud-hypervisor", "status": "stopped"}])
+    assert result["status"] == "running"
+    assert observed[0][0:3] == ("cloud-hypervisor", 1024, 2)
+    assert observed[1] == ("launch", 1024, 2)
+    assert (tmp_path / ".fleet.lock").is_file()
