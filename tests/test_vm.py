@@ -141,3 +141,55 @@ def test_disk_boot_includes_guest_agent_virtio_serial_channel(tmp_path, monkeypa
     assert result["status"] == "running"
     assert any("org.qemu.guest_agent.0" in item for item in captured["command"])
     assert captured["extra"]["guest_agent_socket"].endswith("guest-agent/agent.sock")
+
+
+def test_reconcile_verifies_live_qmp_state_without_signalling(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77",
+                    "qmp_socket":str(manager.vm_dir / "default.qmp")})
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    calls = []
+    monkeypatch.setattr(manager, "_qmp", lambda command: calls.append(command) or
+                        {"running":True,"status":"running"})
+    result = manager.reconcile()
+    assert result["action"] == "verified"
+    assert result["status"] == "running"
+    assert calls == ["query-status"]
+    assert manager.status()["reconciliation"] == "verified"
+
+
+def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77"})
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
+    result = manager.reconcile()
+    assert result["status"] == "unknown"
+    assert result["action"] == "retained_fail_closed"
+    assert manager.status()["pid"] == 123
+
+
+def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"unknown","pid":123,"proc_start_ticks":"77"})
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
+    result = manager.reconcile()
+    assert result["status"] == "paused"
+    assert result["action"] == "verified"
+    assert manager.status()["paused"] is True
+
+
+def test_reconcile_marks_missing_process_stopped_and_cleans_owned_sockets(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77"})
+    qmp = manager.vm_dir / "default.qmp"
+    agent = manager.agent_dir / "agent.sock"
+    qmp.write_text("stale")
+    agent.write_text("stale")
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: (None, "MISSING"))
+    result = manager.reconcile()
+    assert result["status"] == "stopped"
+    assert result["action"] == "stale_sockets_cleaned"
+    assert not qmp.exists()
+    assert not agent.exists()
