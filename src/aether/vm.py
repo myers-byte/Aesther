@@ -132,6 +132,34 @@ class VMManager:
             return {"id": "default", "status": status, "action": "verified",
                     "qmp_status": observed_state}
 
+        if status == "unknown":
+            pid = state.get("pid")
+            expected_ticks = state.get("proc_start_ticks")
+            current_ticks, proc_state = self._proc_info(pid) if pid else (None, "MISSING")
+            if pid and expected_ticks and current_ticks == expected_ticks and proc_state not in ("Z", "MISSING", "UNKNOWN"):
+                try:
+                    qmp_status = self._qmp("query-status")
+                except VMError as error:
+                    return {"id": "default", "status": "unknown",
+                            "action": "retained_fail_closed", "reason": str(error)}
+                if isinstance(qmp_status, dict) and type(qmp_status.get("running")) is bool:
+                    recovered_status = "running" if qmp_status["running"] else "paused"
+                    state.update(status=recovered_status, paused=(recovered_status == "paused"),
+                                 reconciliation="verified", qmp_status=qmp_status.get("status"),
+                                 reconciled_at=time.time())
+                    self._write(state)
+                    return {"id": "default", "status": recovered_status,
+                            "action": "verified", "qmp_status": qmp_status.get("status")}
+                return {"id": "default", "status": "unknown",
+                        "action": "retained_fail_closed", "reason": "QMP returned an invalid status"}
+            if proc_state == "UNKNOWN":
+                return {"id": "default", "status": "unknown",
+                        "action": "retained_fail_closed", "reason": "process identity is inaccessible"}
+            state.update(status="stopped", pid=None, paused=False,
+                         reconciliation="verified_stopped", reconciled_at=time.time())
+            self._write(state)
+            status = "stopped"
+
         if status == "stopped":
             # Only remove sockets at manager-owned paths, and only after _read()
             # has established that no recorded QEMU process remains.
