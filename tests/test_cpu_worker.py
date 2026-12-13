@@ -1,5 +1,7 @@
 import importlib.util
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -40,3 +42,65 @@ def test_model_path_rejects_symlink_escape(tmp_path, monkeypatch):
     monkeypatch.setattr(CPU, "MODEL_ROOT", tmp_path.resolve())
     with pytest.raises(ValueError, match="escapes"):
         CPU.resolve_model("escape.onnx")
+
+
+def test_shape_validation_is_strict():
+    model_input = SimpleNamespace(shape=[1, 2])
+    assert CPU._shape_for(model_input, [1.0, 2.0], None) == [1, 2]
+    with pytest.raises(ValueError, match="does not match"):
+        CPU._shape_for(model_input, [1.0, 2.0, 3.0], None)
+    with pytest.raises(ValueError, match="positive integer"):
+        CPU._shape_for(model_input, [1.0, 2.0], [1, 0])
+
+
+def test_onnx_inference_uses_cpu_provider_only(monkeypatch, tmp_path):
+    class FakeArray:
+        dtype = SimpleNamespace(kind="f")
+        size = 2
+
+        def reshape(self, _shape):
+            return self
+
+        def tolist(self):
+            return [1.0, 2.0]
+
+    class FakeNumpy:
+        float32 = "float32"
+
+        @staticmethod
+        def asarray(_values, dtype=None):
+            return FakeArray()
+
+        @staticmethod
+        def isfinite(_array):
+            return SimpleNamespace(all=lambda: True)
+
+    class FakeSession:
+        def get_providers(self):
+            return ["CPUExecutionProvider"]
+
+        def get_inputs(self):
+            return [SimpleNamespace(name="input", type="tensor(float)", shape=[1, 2])]
+
+        def run(self, _outputs, _feeds):
+            return [FakeArray()]
+
+    class FakeOrt:
+        class ExecutionMode:
+            ORT_SEQUENTIAL = "sequential"
+
+        class SessionOptions:
+            pass
+
+        @staticmethod
+        def InferenceSession(_path, sess_options=None, providers=None):
+            assert providers == ["CPUExecutionProvider"]
+            return FakeSession()
+
+    monkeypatch.setitem(sys.modules, "numpy", FakeNumpy)
+    monkeypatch.setitem(sys.modules, "onnxruntime", FakeOrt)
+    monkeypatch.setattr(CPU, "resolve_model", lambda _name: tmp_path / "model.onnx")
+    result = CPU.infer_cpu({"model": "model.onnx", "input": [1.0, 2.0]})
+    assert result["execution_backend"] == "CPUExecutionProvider"
+    assert result["device"] == "CPU"
+    assert result["outputs"] == [[1.0, 2.0]]
