@@ -144,6 +144,9 @@ port device. An absent or unresponsive agent is reported as unavailable; it does
 not fail VM boot. The client has a bounded timeout and response size.
 Arbitrary `guest-exec`, file transfer, guest shutdown, and filesystem
 freeze/thaw commands are intentionally not exposed. This is host-channel
-integration and image-build configuration. It is not proof that the final images
-were successfully built or that the guest service starts and completes a live
-handshake. Both image builds and a real guest query remain acceptance requirements.
+integration and image-build configuration. The Debian Live and Buildroot QEMU TCG boot-acceptance scripts now attach the
+same virtio-serial channel and require successful `guest-ping` and `guest-info`
+responses, including a guest-agent version, before reporting boot acceptance.
+The corresponding CI workflows therefore exercise the real guest channel when
+they run. Until those exact-head image builds and boot jobs pass, a live
+handshake is still unverified.
