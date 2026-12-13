@@ -96,11 +96,13 @@ private `guest-agent/` directory (mode `0700`). The API exposes only a
 read-only `guest-info` query through `GET /api/vms/<id>/agent`, and that route
 requires the operator bearer token even on loopback.
 
-The guest must have the QEMU Guest Agent service installed and running for the
-channel to respond. An absent or unresponsive agent is reported as unavailable;
-it does not fail VM boot. The client has a bounded timeout and response size.
+Both AetherOS image build paths now include the guest agent: Debian Live installs
+`qemu-guest-agent`, while the Buildroot defconfig enables
+`BR2_PACKAGE_QEMU_GUEST_AGENT` and installs a systemd unit bound to the virtio
+port device. An absent or unresponsive agent is reported as unavailable; it does
+not fail VM boot. The client has a bounded timeout and response size.
 Arbitrary `guest-exec`, file transfer, guest shutdown, and filesystem
 freeze/thaw commands are intentionally not exposed. This is host-channel
-integration, not proof that the guest image contains or successfully starts
-the agent package. Guest image provisioning and live end-to-end handshake
-remain acceptance requirements.
+integration and image-build configuration. It is not proof that the final images
+were successfully built or that the guest service starts and completes a live
+handshake. Both image builds and a real guest query remain acceptance requirements.
