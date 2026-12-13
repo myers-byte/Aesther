@@ -18,7 +18,7 @@ try {
   await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
   await unauthorizedHealth;
 
-  const topologyResponse = await page.request.get(`${baseUrl}/api/topology`);
+  const topologyResponse = await page.request.get(`${baseURL}/api/topology`);
   if (!topologyResponse.ok()) throw new Error(`CPU topology API returned ${topologyResponse.status()}`);
   const topology = await topologyResponse.json();
   if (!Array.isArray(topology.online_cpu_ids) || topology.scheduling_guidance?.applied !== false) throw new Error('CPU topology evidence is incomplete or unexpectedly active');
