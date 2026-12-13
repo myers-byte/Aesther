@@ -271,7 +271,6 @@ class VMManager:
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
         network_args,host_forwards=self._network_args()
-        network_args,host_forwards=self._network_args()
         cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
@@ -291,6 +290,7 @@ class VMManager:
         if not overlay.exists():
             subprocess.run([qemu_img,"create","-f","qcow2","-F","raw","-b",str(rootfs),str(overlay)],
                            check=True,capture_output=True,text=True,timeout=60)
+        network_args,host_forwards=self._network_args()
         cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),"-kernel",str(kernel),
              "-append","root=/dev/vda rootwait rw console=ttyS0",
