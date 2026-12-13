@@ -7,20 +7,20 @@ jobs:
   kvm-fleet:
     # Requires a dedicated Linux runner with the "kvm" label and usable /dev/kvm.
     runs-on: [self-hosted, linux, kvm]
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-      - name: Install AetherOS and KVM build dependencies
+      - name: Install AetherOS, desktop image and KVM build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
+          sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common librsvg2-bin
       - name: Verify host KVM access
         run: |
           test -c /dev/kvm
           test -r /dev/kvm
           test -w /dev/kvm
           qemu-system-x86_64 --version
-      - name: Build the actual AetherOS guest image
+      - name: Build the actual AetherOS Buildroot guest image
         run: ./os/build-os.sh
       - name: Boot and exercise two independent KVM guests
         env:
@@ -28,10 +28,20 @@ jobs:
           AETHER_VM_FLEET_MAX_MEMORY_MIB: "4096"
           AETHER_VM_FLEET_MAX_VCPUS: "8"
         run: python3 scripts/kvm-fleet-acceptance.py --timeout 240 --memory-mib 512 --cpus 1
-      - name: Upload KVM acceptance report and guest serial logs
+      - name: Build the AetherOS desktop ISO
+        run: sudo bash os/debian-live/build.sh
+      - name: Boot-test the graphical desktop on hardware KVM
+        env:
+          AETHER_ACCEL: kvm
+          AETHER_BOOT_TIMEOUT: "600"
+        run: python3 scripts/boot-test-iso.py --accel kvm build/images/aetheros-desktop-amd64.iso
+      - name: Upload KVM acceptance report, serial logs and desktop image
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aetheros-kvm-fleet-acceptance
-          path: build/kvm-fleet-acceptance/
+          path: |
+            build/kvm-fleet-acceptance/
+            build/images/aetheros-desktop-amd64.iso
+            build/images/aetheros-desktop-amd64.iso.sha256
           if-no-files-found: warn
