@@ -93,6 +93,61 @@ class VMManager:
                 except PermissionError: state["status"]="unknown"
         return state
 
+    def reconcile(self):
+        """Reconcile persisted state against process identity and the live QMP control socket.
+
+        This never autostarts or signals a guest. Ambiguous live state is retained
+        as unknown so fleet admission and lifecycle actions fail closed.
+        """
+        return self._locked_call(self._reconcile_unlocked)
+
+    def _reconcile_unlocked(self):
+        state = self._read()
+        status = state.get("status")
+        result = {"id": "default", "status": status, "action": "no_change"}
+
+        if status in ("running", "paused"):
+            try:
+                qmp_status = self._qmp("query-status")
+            except VMError as error:
+                state.update(status="unknown", reconciliation="qmp_unavailable",
+                             reconciliation_error=str(error), reconciled_at=time.time())
+                self._write(state)
+                return {"id": "default", "status": "unknown",
+                        "action": "retained_fail_closed", "reason": str(error)}
+
+            expected_running = status == "running"
+            observed_running = qmp_status.get("running") if isinstance(qmp_status, dict) else None
+            observed_state = qmp_status.get("status") if isinstance(qmp_status, dict) else None
+            if type(observed_running) is not bool or observed_running != expected_running:
+                state.update(status="unknown", reconciliation="qmp_state_mismatch",
+                             reconciliation_error="QMP state does not match persisted lifecycle state",
+                             reconciled_at=time.time())
+                self._write(state)
+                return {"id": "default", "status": "unknown",
+                        "action": "retained_fail_closed", "qmp": qmp_status}
+            state.update(reconciliation="verified", qmp_status=observed_state,
+                         reconciled_at=time.time())
+            self._write(state)
+            return {"id": "default", "status": status, "action": "verified",
+                    "qmp_status": observed_state}
+
+        if status == "stopped":
+            # Only remove sockets at manager-owned paths, and only after _read()
+            # has established that no recorded QEMU process remains.
+            qmp_path = self.vm_dir / "default.qmp"
+            agent_path = self.agent_dir / "agent.sock"
+            qmp_path.unlink(missing_ok=True)
+            agent_path.unlink(missing_ok=True)
+            state.update(status="stopped", pid=None, paused=False,
+                         reconciliation="verified_stopped", reconciled_at=time.time())
+            self._write(state)
+            result.update(status="stopped", action="stale_sockets_cleaned")
+            return result
+
+        return {"id": "default", "status": "unknown",
+                "action": "retained_fail_closed", "reason": "unrecognized persisted lifecycle state"}
+
     def status(self): return self._read()
 
     def log_tail(self,max_bytes=8192):
