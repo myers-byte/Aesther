@@ -70,7 +70,7 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
 
     selected = {cpu: per_cpu.get(cpu, set()) for cpu in allowed} if allowed else dict(per_cpu)
     if not any(selected.values()) and global_features:
-        selected = {cpu: global_features for cpu in allowed} or {None: global_features}
+        selected = {None: global_features}
 
     feature_sets = list(selected.values())
     common = set.intersection(*feature_sets) if feature_sets else set()
@@ -88,11 +88,12 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
         "architecture": arch,
         "allowed_cpu_ids": allowed,
         "observed_cpu_ids": sorted(cpu for cpu in selected if cpu is not None and cpu in per_cpu),
+        "feature_scope": "per_cpu_intersection" if any(cpu is not None for cpu in selected) else "global_procfs_record",
         "feature_count_common": len(common),
         "common_features": sorted(common),
         "recognized_isa": recognized,
         "heterogeneous_feature_sets": heterogeneous,
-        "per_cpu_feature_counts": {str(cpu): len(features) for cpu, features in sorted(selected.items(), key=lambda item: (-1 if item[0] is None else item[0]))},
+        "per_cpu_feature_counts": ({"global": len(selected[None])} if None in selected else {str(cpu): len(features) for cpu, features in sorted(selected.items())}),
         "dispatch_policy": "common_features_only",
         "execution_dispatch_applied": False,
         "safety": "Feature presence is observed only; no ISA instruction is executed and no optimized kernel is selected.",
