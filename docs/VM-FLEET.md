@@ -53,6 +53,7 @@ remaining budget. Running and paused guests both count; stopped guests do not.
 - Admission fails closed if another fleet member has `unknown` or `unavailable` lifecycle state; an unverifiable guest is never treated as consuming zero resources.
 - The budget is an admission-control ceiling, not a host reservation or proof of available physical RAM. Operators must size it below host/cgroup capacity and account for the host OS and other workloads.
 - Every start also checks live `/proc/meminfo` `MemAvailable` and cgroup v2 `memory.max` minus `memory.current`, then subtracts `AETHER_VM_HOST_MEMORY_RESERVE_MIB` (default 1024 MiB). The effective memory ceiling is the minimum of configured fleet policy and current safe headroom.
+- Dynamic host/cgroup memory is treated as incremental headroom: resident guest memory is already reflected in `MemAvailable`/`memory.current`, so the requested additional VM allocation is compared to current headroom without double-counting existing guests. The aggregate fleet policy budget is still enforced separately.
 - The effective vCPU ceiling is capped by the visible cgroup CPU set/quota-derived budget as well as configured fleet policy. This is conservative admission control; it does not create CPU affinity or memory reservations.
 - If host memory telemetry is unavailable, the dynamic memory ceiling is zero and new starts fail closed rather than assuming capacity.
 
