@@ -24,6 +24,8 @@ def test_cpu_and_onnx_task_validation():
     with pytest.raises(BusError):
         bus.publish_cpu("onnx_inference", {"model": "model.onnx", "input": [float("nan")]})
     with pytest.raises(BusError):
+        bus.publish_cpu("onnx_inference", {"model": "model.onnx", "input": [1.0, 2.0], "shape": [1, 3]})
+    with pytest.raises(BusError):
         bus.publish_cpu("unknown", {})
 
 
