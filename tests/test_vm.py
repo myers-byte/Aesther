@@ -103,3 +103,21 @@ def test_inspect_reports_qmp_and_serial_state(tmp_path, monkeypatch):
     assert result["qmp"]["available"] is True
     assert set(result["qmp"]["observations"]) == {"query-status", "query-cpus-fast", "query-block"}
     assert result["serial_log"]["log"] == "boot"
+
+
+
+def test_guest_agent_socket_is_private_and_attached_to_qemu(tmp_path):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    args, socket_path = manager._guest_agent_args()
+    assert manager.agent_dir.stat().st_mode & 0o777 == 0o700
+    assert "-chardev" in args
+    assert "server=on,wait=off" in args[1]
+    assert "org.qemu.guest_agent.0" in args[-1]
+    assert socket_path == str(manager.agent_dir / "agent.sock")
+
+
+def test_guest_agent_probe_is_nonfatal_when_vm_is_stopped(tmp_path):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    result = manager.guest_agent("guest-info")
+    assert result["available"] is False
+    assert result["reason"] == "VM is not running"
