@@ -42,3 +42,8 @@ def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypa
     assert BOOT_TEST.verify_rootfs_assets(tmp_path, required=False) is False
     with pytest.raises(SystemExit, match="debugfs is required"):
         BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
+
+
+def test_tcg_boot_does_not_autoload_nested_kvm_modules():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
