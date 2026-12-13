@@ -1,21 +1,37 @@
-name: Aether KVM hardware smoke
+name: AetherOS KVM multi-guest acceptance
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  kvm:
-    # Register a dedicated Linux runner with the "kvm" label and usable /dev/kvm.
+  kvm-fleet:
+    # Requires a dedicated Linux runner with the "kvm" label and usable /dev/kvm.
     runs-on: [self-hosted, linux, kvm]
-    timeout-minutes: 10
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Verify KVM device access
+      - name: Install AetherOS and KVM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
+      - name: Verify host KVM access
         run: |
           test -c /dev/kvm
           test -r /dev/kvm
           test -w /dev/kvm
-      - name: Exercise KVM and QMP lifecycle
+          qemu-system-x86_64 --version
+      - name: Build the actual AetherOS guest image
+        run: ./os/build-os.sh
+      - name: Boot and exercise two independent KVM guests
         env:
-          AETHER_ACCEL: kvm
-        run: python3 scripts/qemu-tcg-smoke.py
+          AETHER_VM_HOST_MEMORY_RESERVE_MIB: "1024"
+          AETHER_VM_FLEET_MAX_MEMORY_MIB: "4096"
+          AETHER_VM_FLEET_MAX_VCPUS: "8"
+        run: python3 scripts/kvm-fleet-acceptance.py --timeout 240 --memory-mib 512 --cpus 1
+      - name: Upload KVM acceptance report and guest serial logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetheros-kvm-fleet-acceptance
+          path: build/kvm-fleet-acceptance/
+          if-no-files-found: warn
