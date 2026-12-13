@@ -127,3 +127,17 @@ def test_start_refuses_to_launch_when_existing_process_identity_is_ambiguous(tmp
     monkeypatch.setattr(instance, "_proc_start_ticks", lambda pid: 11)
     with pytest.raises(CloudHypervisorError, match="ambiguous"):
         instance.start(memory_mib=1024, cpus=1)
+
+
+def test_preflight_requires_binary_kvm_kernel_and_rootfs(tmp_path, monkeypatch):
+    import aether.cloud_hypervisor as module
+
+    instance = manager(tmp_path)
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    monkeypatch.setattr(Path, "is_symlink", lambda self: False)
+    monkeypatch.setattr(Path, "is_char_device", lambda self: False)
+    monkeypatch.setattr(module.os, "access", lambda *args: True)
+    result = instance.preflight()
+    assert result["ready"] is False
+    assert result["checks"] == {
+        "binary": True, "kvm": False, "kernel": True, "rootfs": True}
