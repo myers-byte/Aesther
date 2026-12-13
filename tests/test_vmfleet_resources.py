@@ -27,6 +27,7 @@ def test_fleet_admission_rejects_memory_and_cpu_overcommit(tmp_path, monkeypatch
 def test_fleet_admission_serializes_start_and_accounts_for_existing_guests(tmp_path):
     fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
                     max_instances=4, max_memory_mib=4096, max_vcpus=4)
+    fleet._host_capacity = lambda: dict(SAFE_HOST_CAPACITY)
     fleet.list_instances = lambda: {"instances": [
         {"id": "default", "status": "running", "memory_mib": 2048, "cpus": 2}
     ]}
@@ -45,6 +46,7 @@ def test_fleet_admission_serializes_start_and_accounts_for_existing_guests(tmp_p
 def test_fleet_admission_ignores_target_existing_allocation_for_restart_check(tmp_path):
     fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
                     max_instances=2, max_memory_mib=2048, max_vcpus=2)
+    fleet._host_capacity = lambda: dict(SAFE_HOST_CAPACITY)
     fleet.list_instances = lambda: {"instances": [
         {"id": "worker", "status": "running", "memory_mib": 2048, "cpus": 2}
     ]}
@@ -128,4 +130,14 @@ def test_dynamic_host_capacity_rejects_memory_and_cpu_overcommit(tmp_path, monke
     fleet.list_instances = lambda: {"instances": [
         {"id":"default","status":"running","memory_mib":512,"cpus":1}]}
     with pytest.raises(VMFleetError, match="Host/cgroup memory headroom"):
+        fleet._admit_start("worker", 512, 1)
+
+    monkeypatch.setattr("aether.vmfleet.host_snapshot", lambda: {
+        "memory_bytes": {"MemAvailable": 8 * 1024 * 1024 * 1024}})
+    monkeypatch.setattr("aether.vmfleet.cgroup_snapshot", lambda: {
+        "memory": {"limit_bytes": None, "current_bytes": None},
+        "cpu": {"advisory_cpu_budget": 1}})
+    fleet.list_instances = lambda: {"instances": [
+        {"id":"default","status":"running","memory_mib":512,"cpus":1}]}
+    with pytest.raises(VMFleetError, match="Effective host/cgroup CPU budget"):
         fleet._admit_start("worker", 512, 1)
