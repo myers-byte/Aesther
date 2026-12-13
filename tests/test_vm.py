@@ -164,6 +164,7 @@ def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77"})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
     monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
     result = manager.reconcile()
     assert result["status"] == "unknown"
