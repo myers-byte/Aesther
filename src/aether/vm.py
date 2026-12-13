@@ -204,7 +204,8 @@ class VMManager:
             raise VMError("Cannot verify QEMU process identity through procfs")
         record={"id":"default","status":"running","pid":proc.pid,"proc_start_ticks":ticks,
                 "paused":False,"accelerator":selected,"memory_mib":memory_mib,"cpus":cpus,
-                "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),\n                "serial_log":str(self.vm_dir / "default.serial.log"),"started_at":time.time()}
+                "disk":str(disk),"boot_mode":boot_mode,"qmp_socket":str(qmp_path),
+                "serial_log":str(self.vm_dir / "default.serial.log"),"started_at":time.time()}
         if extra: record.update(extra)
         try:
             self._write(record)
@@ -227,7 +228,7 @@ class VMManager:
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
              "-nic","user,model=virtio-net-pci","-display","none",
-             "-serial","stdio","-monitor","none","-no-reboot"]
+             "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch(cmd,selected,memory_mib,cpus,self.disk,"disk")
 
     def start_aetheros(self,memory_mib=2048,cpus=2,accelerator="auto"):
@@ -247,7 +248,7 @@ class VMManager:
              "-append","root=/dev/vda rootwait rw console=ttyS0",
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
              "-nic","user,model=virtio-net-pci","-display","none",
-             "-serial","stdio","-monitor","none","-no-reboot"]
+             "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
                             {"kernel":str(kernel),"rootfs":str(rootfs)})
 
