@@ -52,6 +52,42 @@ class VMFleet:
         return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2",
                          network_forwards_env=network_env)
 
+    def reconcile(self):
+        """Reconcile every known guest without autostarting or signalling processes."""
+        lock_path = self.root / ".fleet.lock"
+        outcomes = []
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                managers = [("default", self.default_manager)]
+                for directory in sorted(self.root.iterdir()):
+                    if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", directory.name):
+                        continue
+                    if directory.is_symlink() or not directory.is_dir():
+                        outcomes.append({"id": directory.name, "status": "unavailable",
+                                         "action": "rejected_path"})
+                        continue
+                    try:
+                        managers.append((directory.name, self.get(directory.name)))
+                    except VMError as error:
+                        outcomes.append({"id": directory.name, "status": "unavailable",
+                                         "action": "retained_fail_closed", "reason": str(error)})
+                for vm_id, manager in managers:
+                    try:
+                        outcome = manager.reconcile()
+                        outcome["id"] = vm_id
+                        outcomes.append(outcome)
+                    except VMError as error:
+                        outcomes.append({"id": vm_id, "status": "unknown",
+                                         "action": "retained_fail_closed", "reason": str(error)})
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        summary = {"verified": sum(item.get("action") in ("verified", "stale_sockets_cleaned") for item in outcomes),
+                   "fail_closed": sum(item.get("action") == "retained_fail_closed" for item in outcomes),
+                   "unavailable": sum(item.get("status") == "unavailable" for item in outcomes)}
+        return {"instances": outcomes, "summary": summary,
+                "autostart": False, "signals_sent": False}
+
     def list_instances(self):
         items = []
         for vm_id, manager in [("default", self.default_manager)]:
