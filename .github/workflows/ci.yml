@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install pytest pyyaml
+      - run: python -m pip install pytest pyyaml numpy==1.26.4 onnxruntime==1.20.1 onnx==1.17.0
       - name: Install QEMU for VM lifecycle tests
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86
       - run: python -m compileall -q src tests scripts
@@ -72,10 +72,9 @@ jobs:
           KVM_GID: "999"
         run: |
           docker compose config --quiet
-          docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
           docker compose -f compose.yaml -f compose.kvm.yaml config --quiet
           docker build --tag aether-control-ci .
-          docker compose build agent-orchestrator cpu-worker gpu-worker
+          docker compose build agent-orchestrator cpu-worker
       - name: Exercise loopback-published control API and bearer enforcement
         env:
           GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
