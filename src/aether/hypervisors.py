@@ -29,10 +29,11 @@ def _backend(backend_id, kind, authority, available, instances, capabilities,
 class HypervisorInventory:
     """Aggregate bounded backend observations into one stable API contract."""
 
-    def __init__(self, vmfleet, libvirt, kubevirt):
+    def __init__(self, vmfleet, libvirt, kubevirt, cloud_hypervisor=None):
         self.vmfleet = vmfleet
         self.libvirt = libvirt
         self.kubevirt = kubevirt
+        self.cloud_hypervisor = cloud_hypervisor
 
     def snapshot(self):
         backends = []
@@ -136,30 +137,74 @@ class HypervisorInventory:
                 control="operator_authenticated",
             ))
 
-        # Standalone launch helpers exist, but these processes are not
-        # VMFleet-managed. Report executable/KVM readiness without claiming
-        # inventory or lifecycle ownership.
+        # Cloud Hypervisor is process-owned by its dedicated adapter.
+        # Firecracker remains a standalone launcher until its lifecycle contract
+        # and acceptance suite are implemented.
+        if self.cloud_hypervisor is not None:
+            try:
+                state = self.cloud_hypervisor.status()
+                instances = []
+                if state.get("status") != "stopped":
+                    instances.append({
+                        "id": "cloud-hypervisor",
+                        "name": "cloud-hypervisor",
+                        "state": state.get("status", "unknown"),
+                        "ownership": "aether_managed",
+                        "resources": {
+                            "memory_mib": state.get("memory_mib"),
+                            "vcpus": state.get("cpus"),
+                        },
+                        "details": {
+                            "pid": state.get("pid"),
+                            "kernel": state.get("kernel"),
+                            "rootfs": state.get("rootfs"),
+                            "api_info": state.get("api_info"),
+                        },
+                    })
+                backends.append(_backend(
+                    "cloud-hypervisor", "cloud-hypervisor", "aether_cloud_hypervisor",
+                    bool(self.cloud_hypervisor.binary), instances,
+                    ["inventory", "create", "start", "stop", "reconcile"],
+                    reason=state.get("reason"),
+                    control="operator_authenticated",
+                ))
+            except Exception as error:
+                backends.append(_backend(
+                    "cloud-hypervisor", "cloud-hypervisor", "aether_cloud_hypervisor",
+                    False, [], ["inventory"],
+                    reason="Cloud Hypervisor adapter unavailable: " + str(error),
+                    control="operator_authenticated",
+                ))
+        else:
+            kvm_available = Path("/dev/kvm").is_char_device() and os.access(
+                "/dev/kvm", os.R_OK | os.W_OK
+            )
+            executable = shutil.which("cloud-hypervisor")
+            ready = bool(executable and kvm_available)
+            reason = None if ready else (
+                "Cloud Hypervisor executable is not installed" if not executable
+                else "Cloud Hypervisor requires accessible /dev/kvm"
+            )
+            backends.append(_backend(
+                "cloud-hypervisor", "cloud-hypervisor", "operator_managed_standalone",
+                ready, [], ["standalone-launcher"] if ready else ["preflight"],
+                reason=reason, control="operator_cli_only",
+            ))
+
+        executable = shutil.which("firecracker")
         kvm_available = Path("/dev/kvm").is_char_device() and os.access(
             "/dev/kvm", os.R_OK | os.W_OK
         )
-        for backend_id, binary, label in (
-            ("cloud-hypervisor", "cloud-hypervisor", "Cloud Hypervisor"),
-            ("firecracker", "firecracker", "Firecracker"),
-        ):
-            executable = shutil.which(binary)
-            ready = bool(executable and kvm_available)
-            reason = None
-            if not executable:
-                reason = label + " executable is not installed"
-            elif not kvm_available:
-                reason = label + " requires accessible /dev/kvm"
-            backends.append(_backend(
-                backend_id, backend_id, "operator_managed_standalone",
-                ready, [],
-                ["standalone-launcher"] if ready else ["preflight"],
-                reason=reason,
-                control="operator_cli_only",
-            ))
+        ready = bool(executable and kvm_available)
+        reason = None if ready else (
+            "Firecracker executable is not installed" if not executable
+            else "Firecracker requires accessible /dev/kvm"
+        )
+        backends.append(_backend(
+            "firecracker", "firecracker", "operator_managed_standalone",
+            ready, [], ["standalone-launcher"] if ready else ["preflight"],
+            reason=reason, control="operator_cli_only",
+        ))
 
         return {
             "schema": CONTRACT_VERSION,
@@ -170,7 +215,7 @@ class HypervisorInventory:
                 "no_implicit_lifecycle_routing": True,
                 "qemu_vmfleet_is_local_authority": True,
                 "external_backends_keep_their_own_authority": True,
-                "cloud_hypervisor_managed_adapter": "not_integrated",
+                "cloud_hypervisor_managed_adapter": "integrated" if self.cloud_hypervisor is not None else "not_integrated",
                 "firecracker_managed_adapter": "not_integrated",
                 "standalone_launchers_are_not_fleet_managed": True,
             },
