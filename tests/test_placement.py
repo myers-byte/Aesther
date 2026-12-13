@@ -5,10 +5,10 @@ def _topology():
     return {
         "allowed_cpu_ids": [0, 2],
         "cpus": [
-            {"id": 0, "package_id": 0, "core_id": 0, "capacity": 1024},
-            {"id": 1, "package_id": 0, "core_id": 0, "capacity": 1024},
-            {"id": 2, "package_id": 0, "core_id": 1, "capacity": 512},
-            {"id": 3, "package_id": 0, "core_id": 1, "capacity": 512},
+            {"id": 0, "package_id": 0, "core_id": 0, "thread_siblings": [0, 1], "thread_siblings_observed": True, "capacity": 1024},
+            {"id": 1, "package_id": 0, "core_id": 0, "thread_siblings": [0, 1], "thread_siblings_observed": True, "capacity": 1024},
+            {"id": 2, "package_id": 0, "core_id": 1, "thread_siblings": [2, 3], "thread_siblings_observed": True, "capacity": 512},
+            {"id": 3, "package_id": 0, "core_id": 1, "thread_siblings": [2, 3], "thread_siblings_observed": True, "capacity": 512},
         ],
     }
 
@@ -92,3 +92,33 @@ def test_smt_never_selects_a_sibling_outside_process_allowed_set():
     result = plan_placement({"workload": "balanced", "vcpu_count": 3, "use_smt": True}, _topology(), _resources())
     assert result["feasible"] is False
     assert result["selected_cpu_ids"] == []
+
+
+
+def test_sibling_topology_can_protect_smt_when_core_ids_are_unavailable():
+    topology = {
+        "allowed_cpu_ids": [0, 1, 2, 3],
+        "cpus": [
+            {"id": 0, "thread_siblings": [0, 1], "thread_siblings_observed": True, "capacity": 1024},
+            {"id": 1, "thread_siblings": [0, 1], "thread_siblings_observed": True, "capacity": 1024},
+            {"id": 2, "thread_siblings": [2, 3], "thread_siblings_observed": True, "capacity": 512},
+            {"id": 3, "thread_siblings": [2, 3], "thread_siblings_observed": True, "capacity": 512},
+        ],
+    }
+    result = plan_placement({"workload": "balanced", "vcpu_count": 2}, topology, _resources())
+    assert result["feasible"] is True
+    assert result["selected_cpu_ids"] == [0, 2]
+    assert result["physical_core_identity_available"] is True
+
+
+def test_unknown_smt_topology_blocks_multi_vcpu_without_explicit_smt():
+    topology = {
+        "allowed_cpu_ids": [0, 1],
+        "cpus": [
+            {"id": 0, "capacity": None},
+            {"id": 1, "capacity": None},
+        ],
+    }
+    result = plan_placement({"workload": "balanced", "vcpu_count": 2}, topology, _resources())
+    assert result["feasible"] is False
+    assert "SMT relationships are not fully observable" in result["reason"]
