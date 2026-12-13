@@ -3,7 +3,7 @@
 Capability-aware VM and AetherOS engineering platform. The existing Python
 control plane, SQLite allowlisted job queue, dashboard, QEMU launcher and
 Buildroot target are preserved and extended with bounded NATS services,
-multi-architecture QEMU launch, RT kernel configuration, meta-observation,
+multi-architecture QEMU launch, read-only heterogeneous CPU topology discovery, RT kernel configuration, meta-observation,
 gaming VM preflight, and supply-chain workflows.
 
 ## Quick start
@@ -68,9 +68,10 @@ require validation.
 
 ## Evidence and registries
 
-The Control Center **Integration audit** and `GET /api/coverage` distinguish
+The Control Center exposes the kernel-reported CPU topology at `GET /api/topology`; its scheduling guidance is advisory and never changes host affinity. The **Integration audit** and `GET /api/coverage` distinguish
 implemented, partial, hardware-gated and not-implemented features.
 
+- [Next-generation architecture](docs/AETHER-NEXT-GEN-ARCHITECTURE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Integration matrix](docs/INTEGRATION-MATRIX.md)
 - [Function catalogue](docs/FUNCTION-CATALOG.md)
