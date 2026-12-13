@@ -216,6 +216,19 @@ class VMFleet:
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
+    def start_external(self, backend_id, manager, memory_mib, cpus, external_allocations=()):
+        """Admit and start a managed non-QEMU backend under the fleet-wide lock."""
+        if not isinstance(backend_id, str) or not backend_id:
+            raise VMFleetError("external backend id is required")
+        lock_path = self.root / ".fleet.lock"
+        with lock_path.open("a+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                self._admit_start(backend_id, memory_mib, cpus, external_allocations)
+                return manager.start(memory_mib=memory_mib, cpus=cpus)
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
     def _start(self, vm_id, memory_mib, cpus, accelerator, aetheros=False):
         vm_id = self.validate_id(vm_id)
         lock_path = self.root / ".fleet.lock"
