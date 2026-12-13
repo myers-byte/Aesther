@@ -53,6 +53,7 @@ FEATURES = [
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Heterogeneous CPU topology discovery", "implemented", "GET /api/topology reads online/allowed CPUs, core and thread topology, kernel CPU capacity clusters, cache sharing and NUMA cpulists from sysfs. Scheduling guidance is advisory; no affinity or host settings are changed."),
     ("CPU workload placement simulation", "implemented", "Authenticated POST /api/placement/plan validates vCPU/SMT/memory contracts, respects process-allowed CPUs and observed cgroup memory headroom, and returns explainable capacity-aware placement proposals. No vCPU pinning or host policy is applied."),
+    ("CPU ISA capability discovery", "implemented", "GET /api/cpu/features reports the intersection of procfs ISA flags across process-allowed CPUs, including ARM NEON/FP16/DotProd/SVE2/SME and x86 AVX/AVX-512/AMX where exported. Feature discovery does not execute instructions or enable dispatch."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
 
