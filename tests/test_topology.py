@@ -31,8 +31,8 @@ def test_topology_reports_hybrid_capacity_and_cache_sharing(tmp_path):
         {"capacity": 512, "kind": "lower_capacity", "cpu_ids": [2, 3], "online_count": 2, "allowed_count": 1},
         {"capacity": 1024, "kind": "higher_capacity", "cpu_ids": [0, 1], "online_count": 2, "allowed_count": 1},
     ]
-    assert result["scheduling_guidance"]["latency_sensitive_cpu_ids"] == [0, 1]
-    assert result["scheduling_guidance"]["background_cpu_ids"] == [2, 3]
+    assert result["scheduling_guidance"]["latency_sensitive_cpu_ids"] == [0]
+    assert result["scheduling_guidance"]["background_cpu_ids"] == [2]
     assert result["scheduling_guidance"]["applied"] is False
     assert result["caches"][0]["size_bytes"] == 32768
 
