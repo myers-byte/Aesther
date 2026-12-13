@@ -35,6 +35,7 @@ browser requests.
   `RESTORE:<name>` confirmation.
 - `GET /api/vms/<id>/inspect` — QMP status, vCPU and block-device observations.
 - `GET /api/vms/<id>/serial` — bounded read-only serial output.
+- `GET /api/vms/<id>/agent` — authenticated, read-only QEMU Guest Agent `guest-info` query.
 
 The original `/api/vm/*` endpoints remain supported for the default guest.
 
@@ -86,3 +87,20 @@ both, verify independent disks and QMP sockets, test their serial output and
 loopback port forwards, stop/restart each guest, and verify snapshot/restore
 persistence. KVM acceleration, AetherOS image boot, host-reboot recovery and
 KubeVirt cluster acceptance remain distinct gates.
+
+## Guest-agent channel
+
+Both QEMU boot modes attach a dedicated virtio-serial port named
+`org.qemu.guest_agent.0`. The host-side Unix socket is stored under each VM's
+private `guest-agent/` directory (mode `0700`). The API exposes only a
+read-only `guest-info` query through `GET /api/vms/<id>/agent`, and that route
+requires the operator bearer token even on loopback.
+
+The guest must have the QEMU Guest Agent service installed and running for the
+channel to respond. An absent or unresponsive agent is reported as unavailable;
+it does not fail VM boot. The client has a bounded timeout and response size.
+Arbitrary `guest-exec`, file transfer, guest shutdown, and filesystem
+freeze/thaw commands are intentionally not exposed. This is host-channel
+integration, not proof that the guest image contains or successfully starts
+the agent package. Guest image provisioning and live end-to-end handshake
+remain acceptance requirements.
