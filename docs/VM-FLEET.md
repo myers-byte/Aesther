@@ -49,6 +49,7 @@ remaining budget. Running and paused guests both count; stopped guests do not.
 - `AETHER_VM_FLEET_MAX_VCPUS` sets the aggregate vCPU budget; default is the host logical CPU count, capped at 64.
 - The fleet inventory reports configured, allocated and available memory/vCPU budgets.
 - A start is rejected before QEMU launch if it would exceed either budget.
+- Admission fails closed if another fleet member has `unknown` or `unavailable` lifecycle state; an unverifiable guest is never treated as consuming zero resources.
 - The budget is an admission-control ceiling, not a host reservation or proof of available physical RAM. Operators must size it below host/cgroup capacity and account for the host OS and other workloads.
 
 ## Guest networking
