@@ -78,7 +78,8 @@ def infer_cpu(task):
     result = []
     for output in outputs:
         array = np.asarray(output)
-        if array.size > MAX_OUTPUT_ELEMENTS or array.dtype.kind not in "fiu":
+        if (array.size > MAX_OUTPUT_ELEMENTS or array.dtype.kind not in "fiu"
+                or (array.dtype.kind == "f" and not np.isfinite(array).all()):
             raise ValueError("model output is non-numeric or exceeds the output bound")
         result.append(array.tolist())
     return {
