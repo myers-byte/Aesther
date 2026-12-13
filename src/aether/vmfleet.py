@@ -67,7 +67,7 @@ class VMFleet:
                 state = manager.status()
                 items.append({"id": directory.name, "status": state.get("status", "unknown"),
                               "pid": state.get("pid"), "disk": state.get("disk", str(manager.disk)),
-                              "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode")})
+                              "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode"), "memory_mib": state.get("memory_mib", 0), "cpus": state.get("cpus", 0)})
             except VMError as error:
                 items.append({"id": directory.name, "status": "unavailable", "error": str(error)})
         allocated_memory = sum(item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused"))
