@@ -1,4 +1,5 @@
 import pytest
+from pathlib import Path
 
 from aether.vm import VMManager
 from aether.vmfleet import VMFleet, VMFleetError
@@ -22,6 +23,7 @@ def test_fleet_provisions_isolated_named_guests(tmp_path, monkeypatch):
     created = fleet.create("build-agent", 8)
     assert created["created"] is True
     assert created["id"] == "build-agent"
+    assert Path(created["cloud_init_dir"]).is_dir()
     assert (tmp_path / "vms" / "instances" / "build-agent" / "disk.qcow2").is_file()
 
     named = fleet.get("build-agent")
