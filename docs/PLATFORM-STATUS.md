@@ -43,7 +43,7 @@ This file reports repository evidence, not a declaration that every technology i
 - eBPF sample has no production loader or adaptive scheduler.
 - NATS JetStream task publishing and result retrieval are connected to the agent, CPU and GPU worker subjects; SQLite remains the local control-plane queue, while cross-backend retries/dead-letter orchestration remain incomplete.
 - Ollama CPU service has a token-protected local prompt/status API and dashboard panel; model pull and quality/performance benchmark validation remain operator tasks.
-- Cloud Hypervisor, Firecracker, confidential VMs, signed model registry and GPU compute backends remain unintegrated.
+- Cloud Hypervisor and Firecracker have standalone KVM-gated launch helpers and are now visible in the unified capability inventory; fleet-managed lifecycle adapters, process supervision, persistence and recovery remain unintegrated. Confidential VMs, signed model registry and GPU compute backends remain unintegrated.
 - SBOM/provenance workflow does not yet prove reproducible builds or signed OS images.
 
 ## Acceptance gates
