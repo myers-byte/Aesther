@@ -92,7 +92,10 @@ class VMManager:
                     state.update(status="stopped",pid=None,paused=False)
                     self._write(state)
             else:
-                try: os.kill(int(pid),0); state["status"]="paused" if state.get("paused") else "running"
+                try:
+                    os.kill(int(pid),0)
+                    if state.get("status") != "unknown":
+                        state["status"]="paused" if state.get("paused") else "running"
                 except ProcessLookupError: state.update(status="stopped",pid=None,paused=False); self._write(state)
                 except PermissionError: state["status"]="unknown"
         return state
