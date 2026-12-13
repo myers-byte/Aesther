@@ -98,3 +98,27 @@ def test_optional_hypervisor_launchers_fail_closed_without_kvm(monkeypatch):
     assert firecracker["reason"] == "Firecracker requires accessible /dev/kvm"
     assert cloud["capabilities"] == ["preflight"]
     assert firecracker["capabilities"] == ["preflight"]
+
+
+def test_cloud_hypervisor_managed_adapter_is_reported_with_aether_ownership():
+    class ManagedCloudHypervisor:
+        binary = "/usr/bin/cloud-hypervisor"
+
+        def status(self):
+            return {"status": "running", "pid": 1234,
+                    "memory_mib": 2048, "cpus": 2,
+                    "kernel": "/images/vmlinux",
+                    "rootfs": "/images/rootfs.raw"}
+
+    result = HypervisorInventory(
+        FakeFleet(), FakeLibvirt(), FakeKubeVirt(),
+        ManagedCloudHypervisor()).snapshot()
+    cloud = next(item for item in result["backends"]
+                 if item["id"] == "cloud-hypervisor")
+    assert cloud["lifecycle_authority"] == "aether_cloud_hypervisor"
+    assert cloud["control"] == "operator_authenticated"
+    assert cloud["instances"][0]["ownership"] == "aether_managed"
+    assert cloud["instances"][0]["resources"] == {
+        "memory_mib": 2048, "vcpus": 2}
+    assert "start" in cloud["capabilities"]
+    assert result["boundaries"]["cloud_hypervisor_managed_adapter"] == "integrated"
