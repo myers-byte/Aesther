@@ -67,7 +67,6 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
 
     cpus = []
     core_keys = set()
-    capacity_values = set()
     core_type_values = set()
     for cpu_id in online:
         base = cpu_root / f"cpu{cpu_id}"
@@ -85,8 +84,6 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         if core_type is not None:
             core_type_values.add(core_type)
         capacity = _integer(base / "cpu_capacity")
-        if capacity is not None and capacity > 0:
-            capacity_values.add(capacity)
         frequency = _integer(base / "cpufreq" / "cpuinfo_max_freq")
         if frequency is None:
             frequency = _integer(base / "cpufreq" / "scaling_max_freq")
@@ -178,8 +175,8 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         "caches": sorted(cache_entries.values(), key=lambda item: (item["level"] or 0, item["type"] or "")),
         "numa_nodes": numa_nodes,
         "scheduling_guidance": {
-            "latency_sensitive_cpu_ids": capacity_groups[sorted_capacities[-1]] if sorted_capacities else sorted(allowed),
-            "background_cpu_ids": capacity_groups[sorted_capacities[0]] if len(sorted_capacities) > 1 else sorted(allowed),
+            "latency_sensitive_cpu_ids": [cpu_id for cpu_id in capacity_groups[sorted_capacities[-1]] if cpu_id in allowed] if sorted_capacities else sorted(allowed),
+            "background_cpu_ids": [cpu_id for cpu_id in capacity_groups[sorted_capacities[0]] if cpu_id in allowed] if len(sorted_capacities) > 1 else sorted(allowed),
             "mode": "advisory_only",
             "applied": False,
             "reason": ("Kernel CPU capacity values provide an advisory ordering." if sorted_capacities else "No comparable CPU capacity values are exposed; core-type identifiers are reported without assuming their vendor-specific meaning.") + " No process affinity or scheduler policy is changed.",
