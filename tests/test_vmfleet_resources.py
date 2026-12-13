@@ -76,3 +76,13 @@ def test_concurrent_starts_cannot_double_spend_fleet_budget(tmp_path):
     assert all(not thread.is_alive() for thread in threads)
     assert sorted(item[1] for item in outcomes) == ["rejected", "started"]
     assert len(allocations) == 1
+
+def test_fleet_admission_fails_closed_on_unverified_guest_state(tmp_path):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
+                    max_instances=4, max_memory_mib=4096, max_vcpus=4)
+    fleet.list_instances = lambda: {"instances": [
+        {"id": "default", "status": "stopped", "memory_mib": 0, "cpus": 0},
+        {"id": "untrusted", "status": "unknown", "pid": 1234}
+    ]}
+    with pytest.raises(VMFleetError, match="unverified state"):
+        fleet._admit_start("worker", 512, 1)
