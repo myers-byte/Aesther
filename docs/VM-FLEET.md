@@ -109,8 +109,9 @@ not a second control plane.
 
 ## Host and service restart reconciliation
 
-An operator can request a bounded reconciliation pass with
-`POST /api/vms/reconcile` and the operator Bearer token. The pass scans the
+The control-plane startup path automatically runs a bounded reconciliation
+before accepting API traffic. An operator can also request a fresh pass with
+`POST /api/vms/reconcile` and the operator Bearer token. Each pass scans the
 default guest and every safe, named instance directory. It validates the
 persisted PID against Linux process start-time identity, then queries QMP for
 live guests before accepting their running/paused state.
