@@ -6,8 +6,12 @@ libvirt, cgroup mutation, device assignment, or host scheduling APIs.
 
 ## Phase 1 — ECHO shadow (only phase implemented in this change)
 
-Enable explicitly with `AETHER_ENABLED=1 AETHER_ECHO_SHADOW=1`. Set
-`AETHER_ECHO_JOURNAL` to a new, private file path. The API server uses the
+Enable inside the guest by copying `/etc/aether/aether.env.example` to
+`/etc/aether/aether.env`, uncommenting `AETHER_ENABLED=1` and
+`AETHER_ECHO_SHADOW=1`, then restarting `aether-control` with
+`systemctl restart aether-control`. Set `AETHER_ECHO_JOURNAL` to a new,
+private file path. The systemd unit reads this optional environment file;
+it is disabled by default. The API server uses the
 `EchoHTTPServer` subclass, which records lifecycle/dispatch observations and
 never replays side effects. Request bodies, query strings, and peer IP addresses are
 not journalled. If journal I/O fails, the observer disables itself and the existing
@@ -31,8 +35,9 @@ REPLAY_IDENTICAL=true
 GATE=PASS
 ```
 
-Rollback: unset `AETHER_ENABLED` / `AETHER_ECHO_SHADOW` or set
-`AETHER_ENABLED=0`, then revert this phase commit. The default configuration
+Rollback: set `AETHER_ENABLED=0` in `/etc/aether/aether.env` and run
+`systemctl restart aether-control`, or remove the file; the original server path
+is restored. Then revert this phase commit. The default configuration
 uses the original `ThreadingHTTPServer` unchanged.
 
 Open risk (HIGH): synchronous fsync per event can add latency under high request
