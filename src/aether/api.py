@@ -30,6 +30,7 @@ from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
 from .libvirt_probe import LibvirtProbe
 from .hypervisors import HypervisorInventory
+from .cloud_hypervisor import CloudHypervisorManager,CloudHypervisorError
 from .workers import JobRunner
 
 
@@ -383,6 +384,8 @@ class Handler(BaseHTTPRequestHandler):
     runner=None
     kubevirt=None
     libvirt=None
+    cloud_hypervisor=None
+    hypervisors=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -491,6 +494,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200,self.libvirt.snapshot())
         if path=="/api/hypervisors":
             return self.send_json(200,self.hypervisors.snapshot())
+        if path=="/api/cloud-hypervisor":
+            return self.send_json(200,self.cloud_hypervisor.status())
         if path=="/api/kubevirt":
             try:
                 return self.send_json(200,self.kubevirt.status())
@@ -568,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -634,6 +639,23 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(400,{"error":"repair target must be job_workers or stochastica_runtime"})
                 self.store.audit("authenticated_operator","diagnostic_repair",str(target),result)
                 return self.send_json(200 if result.get("ok") else 503,{"accepted":result.get("ok",False),"repair":result})
+            if path=="/api/cloud-hypervisor/start":
+                memory_mib=data.get("memory_mib",2048)
+                cpus=data.get("cpus",2)
+                observed=self.cloud_hypervisor.status()
+                allocation=dict(observed,id="cloud-hypervisor")
+                result=self.vmfleet.start_external(
+                    "cloud-hypervisor",self.cloud_hypervisor,memory_mib,cpus,[allocation])
+                self.store.audit("authenticated_operator","cloud_hypervisor_start","cloud-hypervisor",{"result":result})
+                return self.send_json(200,result)
+            if path=="/api/cloud-hypervisor/stop":
+                result=self.cloud_hypervisor.stop()
+                self.store.audit("authenticated_operator","cloud_hypervisor_stop","cloud-hypervisor",{"result":result})
+                return self.send_json(200,result)
+            if path=="/api/cloud-hypervisor/reconcile":
+                result=self.cloud_hypervisor.reconcile()
+                self.store.audit("authenticated_operator","cloud_hypervisor_reconcile","cloud-hypervisor",{"result":result})
+                return self.send_json(200,result)
             if path=="/api/kubevirt/start":
                 result=self.kubevirt.start()
             elif path=="/api/kubevirt/stop":
@@ -708,6 +730,9 @@ class Handler(BaseHTTPRequestHandler):
         except KubeVirtError as error:
             self.store.audit("authenticated_operator","kubevirt_request_rejected",path,{"reason":str(error)})
             return self.send_json(error.status or 503,{"error":str(error)})
+        except CloudHypervisorError as error:
+            self.store.audit("authenticated_operator","cloud_hypervisor_request_rejected",path,{"reason":str(error)})
+            return self.send_json(409,{"error":str(error)})
         except (ValueError,json.JSONDecodeError,VMError) as error:
             self.store.audit("authenticated_operator","request_rejected",path,{"reason":str(error)})
             return self.send_json(400,{"error":str(error)})
@@ -743,7 +768,8 @@ def main():
     Handler.bus=JetStreamBus()
     Handler.kubevirt=KubeVirtClient()
     Handler.libvirt=LibvirtProbe()
-    Handler.hypervisors=HypervisorInventory(Handler.vmfleet,Handler.libvirt,Handler.kubevirt)
+    Handler.cloud_hypervisor=CloudHypervisorManager(DATA_DIR/"cloud-hypervisor")
+    Handler.hypervisors=HypervisorInventory(Handler.vmfleet,Handler.libvirt,Handler.kubevirt,Handler.cloud_hypervisor)
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
