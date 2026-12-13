@@ -38,11 +38,12 @@ class CloudHypervisorManager:
 
     def __init__(self, root, binary=None, kernel=None, rootfs=None,
                  startup_timeout=10.0, shutdown_timeout=10.0):
-        self.root = Path(root).resolve()
+        requested_root = Path(root).expanduser()
+        if requested_root.is_symlink():
+            raise CloudHypervisorError("Cloud Hypervisor state directory must not be a symlink")
+        self.root = requested_root.resolve()
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.root.chmod(0o700)
-        if self.root.is_symlink():
-            raise CloudHypervisorError("Cloud Hypervisor state directory must not be a symlink")
         self.socket_path = self.root / "api.sock"
         self.state_path = self.root / "state.json"
         self.log_path = self.root / "cloud-hypervisor.log"
