@@ -151,3 +151,27 @@ responses, including a guest-agent version, before reporting boot acceptance.
 The corresponding CI workflows therefore exercise the real guest channel when
 they run. Until those exact-head image builds and boot jobs pass, a live
 handshake is still unverified.
+
+## Real KVM multi-guest acceptance
+
+On a dedicated Linux host with a readable/writable `/dev/kvm`, QEMU, qemu-img,
+and a completed Buildroot AetherOS image, run:
+
+```bash
+./os/build-os.sh
+python3 scripts/kvm-fleet-acceptance.py --timeout 240 --memory-mib 512 --cpus 1
+```
+
+The acceptance runner provisions two independent fleet members and boots both
+from the same immutable Buildroot rootfs through separate writable QCOW2
+overlays. It requires a successful QEMU Guest Agent handshake and QMP running
+state for each guest, verifies that pausing/resuming one guest does not pause
+its peer, checks aggregate fleet resource accounting, stops both guests, and
+verifies snapshot SHA-256, QCOW2 integrity and restore. It writes
+`build/kvm-fleet-acceptance/report.json` and per-guest serial logs.
+
+The manual GitHub Actions workflow `AetherOS KVM multi-guest acceptance`
+runs this same test on a runner labeled `self-hosted, linux, kvm` and uploads
+the evidence. A source-code or hosted TCG pass is not a substitute for this
+hardware acceptance. No KVM result is claimed until that workflow has run on
+an actual KVM-capable host.
