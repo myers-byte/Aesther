@@ -9,6 +9,8 @@ import re
 from pathlib import Path
 
 from .vm import VMManager, VMError
+from .host import snapshot as host_snapshot
+from .resources import snapshot as cgroup_snapshot
 
 
 class VMFleetError(VMError):
@@ -88,6 +90,44 @@ class VMFleet:
         return {"instances": outcomes, "summary": summary,
                 "autostart": False, "signals_sent": False}
 
+    def _host_capacity(self):
+        """Return conservative live memory and CPU ceilings from host and cgroup data."""
+        host = host_snapshot()
+        cgroup = cgroup_snapshot()
+        memory = host.get("memory_bytes") or {}
+        host_available = memory.get("MemAvailable")
+        host_available_mib = int(host_available // (1024 * 1024)) if isinstance(host_available, int) else 0
+
+        cgroup_memory = cgroup.get("memory") or {}
+        limit_bytes = cgroup_memory.get("limit_bytes")
+        current_bytes = cgroup_memory.get("current_bytes")
+        if limit_bytes is not None:
+            if not isinstance(current_bytes, int) or current_bytes < 0:
+                cgroup_headroom_mib = 0
+            else:
+                cgroup_headroom_mib = max(0, int((limit_bytes - current_bytes) // (1024 * 1024)))
+            available_before_reserve = min(host_available_mib, cgroup_headroom_mib)
+            memory_source = "host_memavailable_and_cgroup_v2"
+        else:
+            available_before_reserve = host_available_mib
+            memory_source = "host_memavailable"
+        reserve_mib = int(os.environ.get("AETHER_VM_HOST_MEMORY_RESERVE_MIB", "1024"))
+        if not 0 <= reserve_mib <= 1048576:
+            raise VMFleetError("Host memory reserve must be between 0 and 1048576 MiB")
+        available_memory_mib = max(0, available_before_reserve - reserve_mib)
+
+        cpu = cgroup.get("cpu") or {}
+        effective_cpus = cpu.get("advisory_cpu_budget")
+        if not isinstance(effective_cpus, int) or effective_cpus < 1:
+            effective_cpus = max(1, int(os.cpu_count() or 1))
+        return {"host_available_memory_mib": host_available_mib,
+                "cgroup_memory_headroom_mib": cgroup_memory.get("limit_bytes") is None
+                    and None or cgroup_headroom_mib,
+                "memory_reserve_mib": reserve_mib,
+                "effective_memory_mib": available_memory_mib,
+                "effective_vcpus": effective_cpus,
+                "memory_source": memory_source}
+
     def list_instances(self):
         items = []
         for vm_id, manager in [("default", self.default_manager)]:
@@ -108,13 +148,19 @@ class VMFleet:
                 items.append({"id": directory.name, "status": "unavailable", "error": str(error)})
         allocated_memory = sum(item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused"))
         allocated_vcpus = sum(item.get("cpus", 0) for item in items if item.get("status") in ("running", "paused"))
+        host_capacity = self._host_capacity()
+        effective_memory_limit = min(self.max_memory_mib, host_capacity["effective_memory_mib"])
+        effective_vcpu_limit = min(self.max_vcpus, host_capacity["effective_vcpus"])
         return {"instances": items, "count": len(items), "max_instances": self.max_instances,
-                "resource_budget": {"max_memory_mib": self.max_memory_mib,
+                "resource_budget": {"configured_max_memory_mib": self.max_memory_mib,
+                                    "max_memory_mib": effective_memory_limit,
                                     "allocated_memory_mib": allocated_memory,
-                                    "available_memory_mib": max(0, self.max_memory_mib - allocated_memory),
-                                    "max_vcpus": self.max_vcpus,
+                                    "available_memory_mib": max(0, effective_memory_limit - allocated_memory),
+                                    "host_capacity": host_capacity,
+                                    "configured_max_vcpus": self.max_vcpus,
+                                    "max_vcpus": effective_vcpu_limit,
                                     "allocated_vcpus": allocated_vcpus,
-                                    "available_vcpus": max(0, self.max_vcpus - allocated_vcpus)}}
+                                    "available_vcpus": max(0, effective_vcpu_limit - allocated_vcpus)}}
 
     def _admit_start(self, vm_id, memory_mib, cpus):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
@@ -137,6 +183,15 @@ class VMFleet:
             raise VMFleetError("Fleet memory budget exceeded: requested {0} MiB with {1} MiB already allocated (limit {2} MiB)".format(memory_mib, allocated_memory, self.max_memory_mib))
         if allocated_vcpus + cpus > self.max_vcpus:
             raise VMFleetError("Fleet vCPU budget exceeded: requested {0} with {1} already allocated (limit {2})".format(cpus, allocated_vcpus, self.max_vcpus))
+        capacity = self._host_capacity()
+        effective_memory_limit = min(self.max_memory_mib, capacity["effective_memory_mib"])
+        effective_vcpu_limit = min(self.max_vcpus, capacity["effective_vcpus"])
+        if allocated_memory + memory_mib > effective_memory_limit:
+            raise VMFleetError("Host/cgroup memory headroom exceeded: requested allocation would use {0} MiB; safe dynamic limit is {1} MiB after a {2} MiB host reserve".format(
+                allocated_memory + memory_mib, effective_memory_limit, capacity["memory_reserve_mib"]))
+        if allocated_vcpus + cpus > effective_vcpu_limit:
+            raise VMFleetError("Effective host/cgroup CPU budget exceeded: requested {0} vCPUs with {1} already allocated (effective limit {2})".format(
+                cpus, allocated_vcpus, effective_vcpu_limit))
 
     def _start(self, vm_id, memory_mib, cpus, accelerator, aetheros=False):
         vm_id = self.validate_id(vm_id)
