@@ -10,8 +10,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aether-echo-soak-${{ github.event.pull_request.number }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: aether-echo-soak-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   echo-one-hour:
     runs-on: ubuntu-24.04
