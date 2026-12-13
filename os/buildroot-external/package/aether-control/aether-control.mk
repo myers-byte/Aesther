@@ -9,7 +9,9 @@ define AETHER_CONTROL_INSTALL_TARGET_CMDS
 	cp -a $(AETHER_CONTROL_SITE)/../../stochastica $(TARGET_DIR)/usr/share/aether/
 	$(INSTALL) -D -m 0755 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/usr/bin/aether-control $(TARGET_DIR)/usr/bin/aether-control
 	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service $(TARGET_DIR)/etc/systemd/system/aether-control.service
+	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/etc/systemd/system/qemu-guest-agent.service $(TARGET_DIR)/etc/systemd/system/qemu-guest-agent.service
 	$(INSTALL) -d $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants
 	ln -sf ../aether-control.service $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants/aether-control.service
+	ln -sf ../qemu-guest-agent.service $(TARGET_DIR)/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service
 endef
 $(eval $(generic-package))
