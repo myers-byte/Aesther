@@ -65,6 +65,7 @@ class EchoJournal:
     def verify(path: str | os.PathLike[str]) -> dict[str, Any]:
         previous = _ZERO_HASH
         count = 0
+        recorded_head = _ZERO_HASH
         with Path(path).open("rb") as stream:
             for raw in stream:
                 if not raw.endswith(b"\n"):
@@ -77,8 +78,10 @@ class EchoJournal:
                 if not isinstance(supplied, str) or not hmac.compare_digest(supplied, calculated):
                     raise ValueError(f"ECHO digest mismatch at line {count + 1}")
                 previous = calculated
+                recorded_head = supplied
                 count += 1
-        return {"entries": count, "digest": previous, "identical": True}
+        identical = hmac.compare_digest(recorded_head, previous)
+        return {"entries": count, "live_digest": recorded_head, "digest": previous, "identical": identical}
 
 
 class EchoHTTPServer(ThreadingHTTPServer):
