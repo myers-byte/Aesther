@@ -78,9 +78,9 @@ def plan_placement(contract, topology=None, resources=None):
         })
 
     capacity_values = [group["capacity"] for group in core_groups if group["capacity"] is not None]
-    heterogeneous = len(set(capacity_values)) > 1
+    heterogeneous = len(capacity_values) == len(core_groups) and len(set(capacity_values)) > 1
     if heterogeneous and workload in {"latency", "throughput"}:
-        core_groups.sort(key=lambda group: (-(group["capacity"] or 0), str(group["key"])))
+        core_groups.sort(key=lambda group: (-(group["capacity"] or 0), group["members"][0]["id"]))
         policy = "higher_kernel_capacity_first"
     elif heterogeneous and workload == "background":
         core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, str(group["key"])))
