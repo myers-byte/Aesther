@@ -9,7 +9,7 @@ existing virtualization planes:
 - **KubeVirt** remains managed by its own Kubernetes control plane. The
   inventory does not bypass its RBAC-scoped adapter.
 
-The authenticated control-center endpoint `GET /api/hypervisors` returns
+The control-center endpoint `GET /api/hypervisors` returns
 `aether.hypervisor.inventory.v1`. Each backend is isolated: a failed observer
 is represented as unavailable without hiding healthy backends.
 
