@@ -46,7 +46,7 @@ forwards are configured using `AETHER_VM_HOSTFWD`, a comma-separated list of
 
     AETHER_VM_HOSTFWD=2222:22,8080:80
 
-Every forward binds the host side explicitly to `127.0.0.1`. Host ports must
+For a named VM, use its per-instance variable, formed by uppercasing the ID and replacing hyphens with underscores (for example `AETHER_VM_HOSTFWD_BUILD_AGENT`). This prevents two guests from inheriting identical host ports. The default guest uses `AETHER_VM_HOSTFWD`. Every forward binds the host side explicitly to `127.0.0.1`. Host ports must
 be 1024–65535, guest ports 1–65535, duplicate host ports are rejected, and no
 more than eight forwards are accepted. No wildcard/external host bind is
 available through this setting. The guest must have the corresponding service
