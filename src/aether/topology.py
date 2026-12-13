@@ -68,6 +68,7 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
     cpus = []
     core_keys = set()
     capacity_values = set()
+    core_type_values = set()
     for cpu_id in online:
         base = cpu_root / f"cpu{cpu_id}"
         topo = base / "topology"
@@ -80,6 +81,9 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         core = _integer(topo / "core_id")
         if package is not None and core is not None:
             core_keys.add((package, core))
+        core_type = _integer(topo / "core_type")
+        if core_type is not None:
+            core_type_values.add(core_type)
         capacity = _integer(base / "cpu_capacity")
         if capacity is not None and capacity > 0:
             capacity_values.add(capacity)
@@ -95,7 +99,7 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
             "thread_siblings": siblings,
             "capacity": capacity,
             "max_frequency_khz": frequency,
-            "core_type": _integer(topo / "core_type"),
+            "core_type": core_type,
         })
 
     capacity_groups = {}
@@ -120,6 +124,11 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
             "online_count": len(capacity_groups[capacity]),
             "allowed_count": sum(cpu_id in allowed for cpu_id in capacity_groups[capacity]),
         })
+
+    core_type_groups = {}
+    for cpu in cpus:
+        if cpu["core_type"] is not None:
+            core_type_groups.setdefault(cpu["core_type"], []).append(cpu["id"])
 
     cache_entries = {}
     for cpu in cpus:
@@ -162,6 +171,8 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         "allowed_logical_cpus": len(allowed),
         "physical_cores_observed": len(core_keys) if core_keys else None,
         "heterogeneous_capacity_available": len(sorted_capacities) > 1,
+        "core_type_clusters": [{"core_type": kind, "cpu_ids": ids} for kind, ids in sorted(core_type_groups.items())],
+        "heterogeneous_core_type_available": len(core_type_values) > 1,
         "capacity_clusters": clusters,
         "cpus": cpus,
         "caches": sorted(cache_entries.values(), key=lambda item: (item["level"] or 0, item["type"] or "")),
@@ -171,6 +182,6 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
             "background_cpu_ids": capacity_groups[sorted_capacities[0]] if len(sorted_capacities) > 1 else sorted(allowed),
             "mode": "advisory_only",
             "applied": False,
-            "reason": "Kernel topology is observed; no process affinity or scheduler policy is changed.",
+            "reason": ("Kernel CPU capacity values provide an advisory ordering." if sorted_capacities else "No comparable CPU capacity values are exposed; core-type identifiers are reported without assuming their vendor-specific meaning.") + " No process affinity or scheduler policy is changed.",
         },
     }
