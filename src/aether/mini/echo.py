@@ -7,6 +7,7 @@ observer, never the existing VM control plane.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import threading
@@ -41,7 +42,7 @@ class EchoJournal:
         with self._lock:
             body = {"seq": self._seq + 1, "kind": str(kind), "fields": fields or {}, "previous": self._head}
             digest = hashlib.sha256(_canonical(body)).hexdigest()
-            line = _canonical({**body, "digest": digest}) + b"\\n"
+            line = _canonical({**body, "digest": digest}) + b"\n"
             written = os.write(self._fd, line)
             if written != len(line):
                 raise OSError("short ECHO journal write")
@@ -66,14 +67,14 @@ class EchoJournal:
         count = 0
         with Path(path).open("rb") as stream:
             for raw in stream:
-                if not raw.endswith(b"\\n"):
+                if not raw.endswith(b"\n"):
                     raise ValueError(f"truncated ECHO journal line {count + 1}")
                 record = json.loads(raw)
                 supplied = record.pop("digest", None)
                 if record.get("seq") != count + 1 or record.get("previous") != previous:
                     raise ValueError(f"ECHO sequence/hash-chain mismatch at line {count + 1}")
                 calculated = hashlib.sha256(_canonical(record)).hexdigest()
-                if not isinstance(supplied, str) or not __import__('hmac').compare_digest(supplied, calculated):
+                if not isinstance(supplied, str) or not hmac.compare_digest(supplied, calculated):
                     raise ValueError(f"ECHO digest mismatch at line {count + 1}")
                 previous = calculated
                 count += 1
