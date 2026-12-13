@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Boot the Buildroot image under QEMU TCG and verify its AETHER control plane assets."""
 import argparse
+import json
+import socket
 import shutil
 import subprocess
 import tempfile
@@ -36,6 +38,40 @@ def verify_rootfs_assets(rootfs, required=False):
     return True
 
 
+def wait_for_guest_agent(socket_path, timeout):
+    """Require a real QGA ping and guest-info response from the booted image."""
+    deadline = time.monotonic() + max(10, min(int(timeout), 180))
+    last_error = "guest-agent socket has not appeared"
+    while time.monotonic() < deadline:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(1.0)
+                client.connect(str(socket_path))
+                responses = []
+                for command in ("guest-ping", "guest-info"):
+                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+                    buffer = b""
+                    while b"\\n" not in buffer:
+                        chunk = client.recv(65536)
+                        if not chunk:
+                            raise RuntimeError("guest-agent closed the channel")
+                        buffer += chunk
+                        if len(buffer) > 1024 * 1024:
+                            raise RuntimeError("guest-agent response exceeded 1 MiB")
+                    response = json.loads(buffer.splitlines()[0].decode("utf-8"))
+                    if not isinstance(response, dict) or "error" in response or "return" not in response:
+                        raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
+                    responses.append(response["return"])
+                info = responses[1]
+                if not isinstance(info, dict) or not isinstance(info.get("version"), str):
+                    raise RuntimeError("guest-info response did not include a version")
+                return info
+        except (OSError, ValueError, RuntimeError) as error:
+            last_error = str(error)
+            time.sleep(0.5)
+    raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("kernel", nargs="?", default="build/buildroot/output/images/bzImage")
@@ -52,12 +88,15 @@ def main():
         parser.error("qemu-system-x86_64 is required for the TCG boot test")
     with tempfile.TemporaryDirectory(prefix="aether-boot-") as temp:
         log = Path(temp) / "serial.log"
+        agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
             "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0 loglevel=4",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
+            "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
+            "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
             "-monitor", "none", "-no-reboot",
         ]
@@ -78,7 +117,8 @@ def main():
             if not success:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 raise SystemExit("AetherOS TCG boot/service acceptance failed. Serial log tail:\n" + tail)
-            print("PASS: Buildroot kernel booted and AETHER control service announced its loopback API.")
+            guest_info = wait_for_guest_agent(agent_socket, min(args.timeout, 180))
+            print("PASS: Buildroot kernel booted, AETHER control service announced its API, and QGA guest-ping/guest-info succeeded (version {0}).".format(guest_info["version"]))
         finally:
             if process.poll() is None:
                 process.terminate()
