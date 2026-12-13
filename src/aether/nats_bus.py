@@ -1,6 +1,7 @@
 """NATS JetStream task publisher and bounded result reader."""
 import asyncio
 import json
+import math
 import os
 import uuid
 
@@ -110,10 +111,11 @@ class JetStreamBus:
                     or model.startswith("/") or ".." in model.split("/")):
                 raise BusError("CPU model must be a relative .onnx path in the offline model cache", 400)
             if (not isinstance(tensor, list) or not 1 <= len(tensor) <= 4096
-                    or any(type(v) not in (int, float) for v in tensor)):
+                    or any(type(v) not in (int, float) or (isinstance(v, float) and not math.isfinite(v)) or abs(v) > 3.4028235e38 for v in tensor)):
                 raise BusError("CPU input must be a bounded numeric list (1..4096 values)", 400)
             if shape is not None and (not isinstance(shape, list) or not shape
-                                      or any(type(dim) is not int or dim < 1 for dim in shape)):
+                                      or any(type(dim) is not int or dim < 1 for dim in shape)
+                                      or math.prod(shape) != len(tensor)):
                 raise BusError("CPU input shape must contain positive integers", 400)
             payload = {"model": model, "input": tensor}
             if shape is not None:
