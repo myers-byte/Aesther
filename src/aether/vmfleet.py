@@ -109,6 +109,7 @@ class VMFleet:
             available_before_reserve = min(host_available_mib, cgroup_headroom_mib)
             memory_source = "host_memavailable_and_cgroup_v2"
         else:
+            cgroup_headroom_mib = None
             available_before_reserve = host_available_mib
             memory_source = "host_memavailable"
         reserve_mib = int(os.environ.get("AETHER_VM_HOST_MEMORY_RESERVE_MIB", "1024"))
@@ -121,8 +122,7 @@ class VMFleet:
         if not isinstance(effective_cpus, int) or effective_cpus < 1:
             effective_cpus = max(1, int(os.cpu_count() or 1))
         return {"host_available_memory_mib": host_available_mib,
-                "cgroup_memory_headroom_mib": cgroup_memory.get("limit_bytes") is None
-                    and None or cgroup_headroom_mib,
+                "cgroup_memory_headroom_mib": cgroup_headroom_mib,
                 "memory_reserve_mib": reserve_mib,
                 "effective_memory_mib": available_memory_mib,
                 "effective_vcpus": effective_cpus,
