@@ -39,6 +39,8 @@ def test_global_cpuinfo_features_are_supported(tmp_path):
     path.write_text("Features : fp asimd\n")
     result = snapshot(path, allowed_cpu_ids=[0, 1], architecture="aarch64")
     assert result["common_features"] == ["asimd", "fp"]
+    assert result["feature_scope"] == "global_procfs_record"
+    assert result["per_cpu_feature_counts"] == {"global": 2}
 
 
 
