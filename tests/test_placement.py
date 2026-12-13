@@ -38,7 +38,9 @@ def test_placement_respects_allowed_cpu_set_and_smt_contract():
 
 
 def test_placement_allows_smt_only_when_contract_requests_it():
-    result = plan_placement({"workload": "balanced", "vcpu_count": 3, "use_smt": True}, _topology(), _resources())
+    topology = _topology()
+    topology["allowed_cpu_ids"] = [0, 1, 2, 3]
+    result = plan_placement({"workload": "balanced", "vcpu_count": 3, "use_smt": True}, topology, _resources())
     assert result["feasible"] is True
     assert result["selected_cpu_ids"] == [0, 2, 1]
     assert any("SMT sibling" in warning for warning in result["warnings"])
@@ -83,3 +85,10 @@ def test_placement_does_not_rank_partial_capacity_evidence():
     assert result["placement_policy"] == "topology_spread_no_capacity_ranking"
     assert result["selected_cpu_ids"] == [0, 1]
     assert any("no performance/efficiency ranking" in warning for warning in result["warnings"])
+
+
+
+def test_smt_never_selects_a_sibling_outside_process_allowed_set():
+    result = plan_placement({"workload": "balanced", "vcpu_count": 3, "use_smt": True}, _topology(), _resources())
+    assert result["feasible"] is False
+    assert result["selected_cpu_ids"] == []
