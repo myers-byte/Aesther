@@ -91,6 +91,21 @@ loopback port forwards, stop/restart each guest, and verify snapshot/restore
 persistence. KVM acceleration, AetherOS image boot, host-reboot recovery and
 KubeVirt cluster acceptance remain distinct gates.
 
+## Optional libvirt inventory
+
+The dashboard exposes `GET /api/libvirt` as a read-only inventory of local
+libvirt domains when `virsh` is installed. The default URI is
+`qemu:///system`; `AETHER_LIBVIRT_URI` may select another local
+`qemu:///` or test `test:///` URI. Remote transports are rejected.
+
+The probe invokes only `virsh --readonly list --all --uuid` and
+`virsh --readonly dominfo <validated-uuid>`, with bounded command timeouts
+and a capped domain count. It does not adopt, start, stop, or modify domains.
+Libvirt domains remain externally managed and are not counted as AETHER
+VMFleet members. The local QEMU fleet remains the single lifecycle authority
+for AETHER-managed guests; this observer is a visibility/integration layer,
+not a second control plane.
+
 ## Host and service restart reconciliation
 
 An operator can request a bounded reconciliation pass with
