@@ -108,7 +108,6 @@ class VMManager:
         socket_path=self.agent_dir/"agent.sock"
         if len(str(socket_path).encode("utf-8"))>100:
             raise VMError("Guest-agent socket path is too long for a Unix-domain socket")
-        socket_path.unlink(missing_ok=True)
         return ["-chardev","socket,path={0},server=on,wait=off,id=qga0".format(socket_path),
                 "-device","virtio-serial-pci",
                 "-device","virtserialport,chardev=qga0,name=org.qemu.guest_agent.0"],str(socket_path)
@@ -270,6 +269,8 @@ class VMManager:
         state=self._read()
         if state.get("status")!="stopped":
             raise VMError("VM state is not safely stopped; inspect the recorded process first")
+        if extra and extra.get("guest_agent_socket"):
+            Path(extra["guest_agent_socket"]).unlink(missing_ok=True)
         _,log_path=self._paths("default")
         qmp_path=self.vm_dir/"default.qmp"
         if qmp_path.exists(): qmp_path.unlink()
