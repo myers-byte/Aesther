@@ -31,7 +31,7 @@ def test_guest_agent_client_sends_allowlisted_read_only_request(tmp_path):
     assert result == {"available": True, "command": "guest-info", "result": {"version": "8.2.0"}}
 
 
-@pytest.mark.parametrize("command", ["guest-exec", "guest-shutdown", "guest-fsfreeze-freeze", ""])
+@pytest.mark.parametrize("command", ["guest-exec", "guest-shutdown", "guest-fsfreeze-freeze", "", None, []])
 def test_guest_agent_rejects_non_allowlisted_commands(tmp_path, command):
     with pytest.raises(GuestAgentError, match="read-only allowlist"):
         GuestAgentClient(tmp_path / "missing.sock").request(command)
