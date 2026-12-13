@@ -27,7 +27,7 @@
 <script>
 const $=id=>document.getElementById(id);
 function showInfo(s){$('notice').textContent=s}
-async function refreshAll(){await Promise.all([refresh(),refreshVM(),refreshVMFleet(),refreshKubeVirt(),refreshAI(),refreshBus(),refreshDiagnostics()])}
+async function refreshAll(){await Promise.all([refresh(),refreshCpuTopology(),refreshVM(),refreshVMFleet(),refreshKubeVirt(),refreshAI(),refreshBus(),refreshDiagnostics()])}
 async function get(url){const token=$('operator-token')?.value.trim();const headers=token?{'Authorization':'Bearer '+token}:{};const r=await fetch(url,{headers});if(!r.ok)throw Error(url+' '+r.status+(r.status===401?' · enter operator token, then Refresh all':''));return r.json()}
 async function runMetaAssessment(){const out=$('meta-assessment-result'),summary=$('meta-assessment-summary');summary.textContent='Collecting host, VM, AetherOS and STOCHASTICA evidence…';try{const d=await get('/api/meta/assessment');const f=d.findings||[],p=d.reflection||{},rd=d.readiness||{};summary.textContent='Readiness: '+(rd.status||'UNKNOWN')+' · Findings: '+f.length+' · Reflection: '+(p.completed_passes||0)+'/'+(p.max_passes||0)+' bounded passes · Actuation: DISABLED';out.textContent=['READINESS: '+(rd.status||'UNKNOWN'),'REFLECTION: '+(p.completed_passes||0)+' bounded passes','ACTUATION: '+(p.actuation||'disabled'),'','FINDINGS',...f.map(x=>'['+String(x.level||'info').toUpperCase()+'] '+x.code+' — '+x.message),'','PROPOSALS',...(d.proposals||[]).map(x=>x.action+' — '+x.description),'','QUALIFICATION: '+(rd.qualification_note||'No qualification statement returned.')].join('\n')}catch(e){summary.textContent='Assessment unavailable';out.textContent=String(e)}}
 const diagnosticNodes=[
