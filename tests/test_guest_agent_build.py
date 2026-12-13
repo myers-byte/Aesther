@@ -13,3 +13,16 @@ def test_buildroot_aetheros_builds_and_enables_guest_agent_service():
     assert "qemu-ga -m virtio-serial -p /dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "ConditionPathExists=/dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "BindsTo=dev-virtio\\x2dports-org.qemu.guest_agent.0.device" in service
+
+def test_both_image_boot_acceptance_scripts_require_live_guest_agent_handshake():
+    root = Path(__file__).resolve().parents[1]
+    scripts = [
+        root / "scripts/boot-test-buildroot.py",
+        root / "scripts/boot-test-iso.py",
+    ]
+    for path in scripts:
+        source = path.read_text(encoding="utf-8")
+        assert "guest-ping" in source
+        assert "guest-info" in source
+        assert "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0" in source
+        assert "QEMU Guest Agent handshake failed" in source
