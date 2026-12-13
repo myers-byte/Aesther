@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Headless boot acceptance test for the AetherOS live ISO using QEMU TCG."""
+import argparse
 import json
 import os
 import shutil
@@ -48,9 +49,16 @@ def wait_for_guest_agent(socket_path, timeout):
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: boot-test-iso.py PATH_TO_ISO")
-    iso = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description="Boot-test the AetherOS desktop ISO with QEMU TCG or KVM")
+    parser.add_argument("iso", help="path to the AetherOS desktop ISO")
+    parser.add_argument("--accel", choices=("tcg", "kvm"),
+                        default=os.environ.get("AETHER_ACCEL", "tcg"))
+    args = parser.parse_args()
+    if args.accel == "kvm":
+        kvm = Path("/dev/kvm")
+        if not kvm.is_char_device() or not os.access(kvm, os.R_OK | os.W_OK):
+            parser.error("KVM requested but /dev/kvm is unavailable or inaccessible")
+    iso = Path(args.iso).resolve()
     if not iso.is_file() or iso.stat().st_size < 64 * 1024 * 1024:
         raise SystemExit(f"ISO is missing or implausibly small: {iso}")
     qemu = shutil.which(os.environ.get("AETHER_QEMU", "qemu-system-x86_64"))
@@ -62,7 +70,7 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         command = [
             qemu,
-            "-machine", "q35,accel=tcg",
+            "-machine", "q35,accel={0}".format(args.accel),
             "-cpu", "max",
             "-m", "4096",
             "-smp", "2",
@@ -93,7 +101,7 @@ def main():
                     for marker in READY_MARKERS:
                         if marker in output:
                             guest_info = wait_for_guest_agent(agent_socket, min(timeout, 180))
-                            print("PASS: AetherOS Control Center API and Firefox desktop UI launched; QGA guest-ping/guest-info succeeded (version {0}).".format(guest_info["version"]))
+                            print("PASS: AetherOS desktop UI booted with {0}; Control Center API and Firefox launched; QGA guest-ping/guest-info succeeded (version {1}).".format(args.accel.upper(), guest_info["version"]))
                             return
                     if serial_log.stat().st_size != last_size:
                         last_size = serial_log.stat().st_size
