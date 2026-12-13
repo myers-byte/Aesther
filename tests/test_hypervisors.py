@@ -36,7 +36,7 @@ def test_inventory_normalizes_backends_without_collapsing_ownership():
     assert [item["id"] for item in result["backends"]] == [
         "qemu-vmfleet", "libvirt-observer", "kubevirt",
         "cloud-hypervisor", "firecracker"]
-    qemu, libvirt, kubevirt = result["backends"]
+    qemu, libvirt, kubevirt = result["backends"][:3]
     assert qemu["instances"][0]["ownership"] == "aether_managed"
     assert libvirt["instances"][0]["ownership"] == "external_libvirt"
     assert kubevirt["instances"][0]["ownership"] == "external_kubevirt"
@@ -80,3 +80,21 @@ def test_optional_hypervisor_launchers_require_binary_and_kvm(tmp_path, monkeypa
     result = HypervisorInventory(FakeFleet(), FakeLibvirt(), FakeKubeVirt()).snapshot()
     assert all(not backend["available"] for backend in result["backends"][-2:])
     assert "not installed" in result["backends"][-1]["reason"]
+
+
+
+def test_optional_hypervisor_launchers_fail_closed_without_kvm(monkeypatch):
+    from pathlib import Path
+    import aether.hypervisors as module
+
+    monkeypatch.setattr(Path, "is_char_device", lambda self: False)
+    monkeypatch.setattr(module.os, "access", lambda path, mode: True)
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/" + name)
+    result = HypervisorInventory(FakeFleet(), FakeLibvirt(), FakeKubeVirt()).snapshot()
+    cloud, firecracker = result["backends"][-2:]
+    assert cloud["available"] is False
+    assert firecracker["available"] is False
+    assert cloud["reason"] == "Cloud Hypervisor requires accessible /dev/kvm"
+    assert firecracker["reason"] == "Firecracker requires accessible /dev/kvm"
+    assert cloud["capabilities"] == ["preflight"]
+    assert firecracker["capabilities"] == ["preflight"]
