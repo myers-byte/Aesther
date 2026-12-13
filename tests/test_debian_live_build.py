@@ -51,7 +51,7 @@ def test_legacy_rsvg_alias_exists_before_package_install_and_in_final_image():
     assert 'ln -sfn /usr/bin/rsvg-convert "$PREPACKAGE_LOCAL_BIN/rsvg"' in build
     assert 'ln -sfn /usr/bin/rsvg-convert "$FINAL_LOCAL_BIN/rsvg"' in build
 
- 
+
 def test_debian_live_image_includes_qemu_guest_agent_for_host_channel():
     root = Path(__file__).resolve().parents[1]
     packages = (root / "os/debian-live/aetheros.list.chroot").read_text(encoding="utf-8")
