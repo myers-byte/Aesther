@@ -10,7 +10,7 @@ def plan_placement(contract, topology=None, resources=None):
     if not isinstance(contract, dict):
         raise ValueError("placement contract must be an object")
     workload = contract.get("workload", "balanced")
-    if workload not in WORKLOADS:
+    if not isinstance(workload, str) or workload not in WORKLOADS:
         raise ValueError("workload must be latency, throughput, balanced or background")
     vcpus = contract.get("vcpu_count", 1)
     if type(vcpus) is not int or not 1 <= vcpus <= 64:
@@ -82,7 +82,7 @@ def plan_placement(contract, topology=None, resources=None):
     if heterogeneous and workload in {"latency", "throughput"}:
         core_groups.sort(key=lambda group: (-(group["capacity"] or 0), str(group["key"])))
         policy = "higher_kernel_capacity_first"
-    elif heterogeneous and workload == "energy_saver":
+    elif heterogeneous and workload == "background":
         core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, str(group["key"])))
         policy = "lower_kernel_capacity_first"
     else:
