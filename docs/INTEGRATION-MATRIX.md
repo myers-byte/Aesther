@@ -34,7 +34,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 2. Buildroot workflow uploads non-empty kernel and root filesystem artifacts.
 3. Desktop workflow uploads the ISO and SHA-256 file.
 4. ISO is boot-tested in QEMU/TCG and then on supported bare-metal hardware.
-5. UI/API checks cover health, host telemetry, CPU topology, architecture, coverage and allowlisted job queue.
+5. UI/API checks cover health, host telemetry, CPU topology, ISA feature intersection, simulation-only CPU placement, architecture, coverage and allowlisted job queue.
 6. Privileged host execution remains disabled until capability-scoped authorization and explicit per-action approval are implemented. Operator authentication, same-origin checks, bounded request bodies and audit events are in place; remote binds additionally require TLS 1.2+ and authenticate read endpoints.
 7. KVM, VFIO, PREEMPT_RT, TPM and GPU tests run only on matching self-hosted hardware. GitHub-hosted TCG CI is the portable fallback.
 8. The meta-agent is observe-only. The digital-twin stage is a conservative policy gate, not a physical-system simulator; no tuning is applied automatically.
