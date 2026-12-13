@@ -41,7 +41,9 @@ class VMFleet:
             raise VMFleetError("VM instance path escapes fleet storage")
         if not base.is_dir():
             raise VMFleetError("VM instance does not exist: " + vm_id)
-        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
+        network_env = "AETHER_VM_HOSTFWD_" + vm_id.upper().replace("-", "_")
+        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2",
+                         network_forwards_env=network_env)
 
     def list_instances(self):
         items = []
