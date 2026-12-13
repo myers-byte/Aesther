@@ -498,12 +498,16 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/audit": return self.send_json(200,{"events":self.store.list_audit()})
         if path=="/api/vms": return self.send_json(200,self.vmfleet.list_instances())
         if path=="/api/vms/default": return self.send_json(200,self.vm.status())
+        fleet_console=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})/serial",path)
+        if fleet_console:
+            return self.send_json(200,self.vmfleet.get(fleet_console.group(1)).serial_tail())
         fleet_match=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})",path)
         if fleet_match:
             manager=self.vmfleet.get(fleet_match.group(1))
             return self.send_json(200,manager.status())
         if path=="/api/vm": return self.send_json(200,self.vm.status())
         if path=="/api/vm/log": return self.send_json(200,self.vm.log_tail())
+        if path=="/api/vm/serial": return self.send_json(200,self.vm.serial_tail())
         if path=="/api/vm/snapshots": return self.send_json(200,self.vm.list_snapshots())
         if path=="/api/bus/status":
             try: return self.send_json(200,self.bus.status())
