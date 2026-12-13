@@ -103,7 +103,8 @@ class VMManager:
         kernel=Path(os.environ.get("AETHER_KERNEL",ROOT/"build/buildroot/output/images/bzImage"))
         rootfs=Path(os.environ.get("AETHER_ROOTFS",ROOT/"build/buildroot/output/images/rootfs.ext4"))
         return {"qemu":qemu,"qemu_img":img,"kvm_device":kvm,"disk_exists":self.disk.is_file(),
-                "disk":str(self.disk),"tcg_available":bool(qemu),"kvm_available":bool(qemu and kvm),\n                "network_mode":"user-nat","host_forwards":self._network_args()[1],
+                "disk":str(self.disk),"tcg_available":bool(qemu),"kvm_available":bool(qemu and kvm),
+                "network_mode":"user-nat","host_forwards":self._network_args()[1],
                 "ready_for_tcg":bool(qemu and self.disk.is_file()),
                 "ready_for_kvm":bool(qemu and kvm and self.disk.is_file()),
                 "aetheros_kernel":str(kernel),"aetheros_rootfs":str(rootfs),
@@ -269,7 +270,9 @@ class VMManager:
     def start(self,memory_mib=2048,cpus=2,accelerator="auto"):
         if not self.disk.is_file(): raise VMError("Virtual disk missing; create it first")
         qemu,selected=self._validate_resources(memory_mib,cpus,accelerator)
-        network_args,host_forwards=self._network_args()\n        cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
+        network_args,host_forwards=self._network_args()
+        network_args,host_forwards=self._network_args()
+        cmd=[qemu,"-name","aether-default","-machine","q35","-accel",selected,
              "-m",str(memory_mib),"-smp",str(cpus),
              "-drive","file={0},if=virtio,format=qcow2".format(self.disk),
              *network_args,"-display","none",
@@ -292,10 +295,10 @@ class VMManager:
              "-m",str(memory_mib),"-smp",str(cpus),"-kernel",str(kernel),
              "-append","root=/dev/vda rootwait rw console=ttyS0",
              "-drive","file={0},if=virtio,format=qcow2".format(overlay),
-             "-nic","user,model=virtio-net-pci","-display","none",
+             *network_args,"-display","none",
              "-serial","file:{0}".format(self.vm_dir / "default.serial.log"),"-monitor","none","-no-reboot"]
         return self._launch(cmd,selected,memory_mib,cpus,overlay,"aetheros-image",
-                            {"kernel":str(kernel),"rootfs":str(rootfs)})
+                            {"kernel":str(kernel),"rootfs":str(rootfs),"host_forwards":host_forwards})
 
     def pause(self):
         state=self._read()
