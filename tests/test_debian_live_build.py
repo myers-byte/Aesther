@@ -59,3 +59,12 @@ def test_debian_live_image_includes_qemu_guest_agent_for_host_channel():
     root = Path(__file__).resolve().parents[1]
     packages = (root / "os/debian-live/aetheros.list.chroot").read_text(encoding="utf-8")
     assert "qemu-guest-agent" in packages.splitlines()
+
+
+def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
+    assert 'choices=("tcg", "kvm")' in boot
+    assert 'kvm.is_char_device()' in boot
+    assert '"q35,accel={0}".format(args.accel)' in boot
