@@ -73,7 +73,7 @@ class EchoJournal:
                 if record.get("seq") != count + 1 or record.get("previous") != previous:
                     raise ValueError(f"ECHO sequence/hash-chain mismatch at line {count + 1}")
                 calculated = hashlib.sha256(_canonical(record)).hexdigest()
-                if not isinstance(supplied, str) or not hashlib.compare_digest(supplied, calculated):
+                if not isinstance(supplied, str) or not __import__('hmac').compare_digest(supplied, calculated):
                     raise ValueError(f"ECHO digest mismatch at line {count + 1}")
                 previous = calculated
                 count += 1
