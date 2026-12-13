@@ -79,7 +79,11 @@ class VMManager:
             elif not expected:
                 try: args=Path("/proc/{0}/cmdline".format(pid)).read_bytes().split(b"\0")
                 except OSError: args=[]
-                if b"aether-default" in args and any(b"qemu-system-x86_64" in arg for arg in args):
+                expected_disk = str(Path(state.get("disk", self.disk)).resolve()).encode("utf-8")
+                disk_identity_matches = any(expected_disk in arg for arg in args)
+                if (b"aether-default" in args
+                        and any(b"qemu-system-x86_64" in arg for arg in args)
+                        and disk_identity_matches):
                     state["proc_start_ticks"]=ticks
                     self._write(state)
                     try: os.kill(int(pid),0); state["status"]="paused" if state.get("paused") else "running"
@@ -119,7 +123,8 @@ class VMManager:
             expected_running = status == "running"
             observed_running = qmp_status.get("running") if isinstance(qmp_status, dict) else None
             observed_state = qmp_status.get("status") if isinstance(qmp_status, dict) else None
-            if type(observed_running) is not bool or observed_running != expected_running:
+            if (type(observed_running) is not bool or observed_running != expected_running
+                    or not isinstance(observed_state, str) or not observed_state):
                 state.update(status="unknown", reconciliation="qmp_state_mismatch",
                              reconciliation_error="QMP state does not match persisted lifecycle state",
                              reconciled_at=time.time())
@@ -142,7 +147,8 @@ class VMManager:
                 except VMError as error:
                     return {"id": "default", "status": "unknown",
                             "action": "retained_fail_closed", "reason": str(error)}
-                if isinstance(qmp_status, dict) and type(qmp_status.get("running")) is bool:
+                if (isinstance(qmp_status, dict) and type(qmp_status.get("running")) is bool
+                        and isinstance(qmp_status.get("status"), str) and qmp_status.get("status")):
                     recovered_status = "running" if qmp_status["running"] else "paused"
                     state.update(status=recovered_status, paused=(recovered_status == "paused"),
                                  reconciliation="verified", qmp_status=qmp_status.get("status"),
