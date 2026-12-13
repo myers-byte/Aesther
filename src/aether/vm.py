@@ -14,8 +14,9 @@ from .config import VM_DIR,DEFAULT_DISK,ROOT
 class VMError(RuntimeError): pass
 
 class VMManager:
-    def __init__(self,vm_dir=VM_DIR,disk=DEFAULT_DISK):
+    def __init__(self,vm_dir=VM_DIR,disk=DEFAULT_DISK,network_forwards_env="AETHER_VM_HOSTFWD"):
         self.vm_dir,self.disk=Path(vm_dir),Path(disk)
+        self.network_forwards_env=network_forwards_env
         self.vm_dir.mkdir(parents=True,exist_ok=True)
 
     def _locked_call(self,callback,*args,**kwargs):
@@ -138,17 +139,17 @@ class VMManager:
     def _network_args(self):
         """Configure isolated user-mode NAT with optional loopback-only host forwards.
 
-        AETHER_VM_HOSTFWD is a comma-separated list of HOSTPORT:GUESTPORT pairs.
+        The configured per-instance environment variable is a comma-separated list of HOSTPORT:GUESTPORT pairs.
         No wildcard or external host bind is accepted.
         """
-        raw=os.environ.get("AETHER_VM_HOSTFWD","").strip()
+        raw=os.environ.get(self.network_forwards_env,"").strip()
         forwards=[]
         if raw:
             seen=set()
             for item in raw.split(","):
                 parts=item.strip().split(":")
                 if len(parts)!=2 or not all(part.isdigit() for part in parts):
-                    raise VMError("AETHER_VM_HOSTFWD entries must be HOSTPORT:GUESTPORT")
+                    raise VMError(self.network_forwards_env + " entries must be HOSTPORT:GUESTPORT")
                 host_port,guest_port=map(int,parts)
                 if not (1024<=host_port<=65535 and 1<=guest_port<=65535):
                     raise VMError("Host forwards require host ports 1024..65535 and guest ports 1..65535")
