@@ -50,3 +50,11 @@ def test_fleet_rejects_unsafe_instance_ids(tmp_path, vm_id):
     fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"))
     with pytest.raises(VMFleetError):
         fleet.validate_id(vm_id)
+
+def test_fleet_rejects_symlinked_instance_directory(tmp_path):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"))
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (fleet.root / "linked").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(VMFleetError, match="symbolic link"):
+        fleet.get("linked")
