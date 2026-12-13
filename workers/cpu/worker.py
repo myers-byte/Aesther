@@ -57,7 +57,9 @@ def infer_cpu(task):
     model = resolve_model(task.get("model"))
     values = task.get("input")
     if (not isinstance(values, list) or not 1 <= len(values) <= MAX_INPUT_ELEMENTS
-            or any(type(value) not in (int, float) or not math.isfinite(value) for value in values)):
+            or any(type(value) not in (int, float)
+                   or (isinstance(value, float) and not math.isfinite(value))
+                   or abs(value) > 3.4028235e38 for value in values)):
         raise ValueError("input must contain 1..4096 finite numeric values")
     options = ort.SessionOptions()
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
@@ -79,7 +81,7 @@ def infer_cpu(task):
     for output in outputs:
         array = np.asarray(output)
         if (array.size > MAX_OUTPUT_ELEMENTS or array.dtype.kind not in "fiu"
-                or (array.dtype.kind == "f" and not np.isfinite(array).all()):
+                or (array.dtype.kind == "f" and not np.isfinite(array).all())):
             raise ValueError("model output is non-numeric or exceeds the output bound")
         result.append(array.tolist())
     return {
