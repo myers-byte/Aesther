@@ -9,6 +9,7 @@ This file reports repository evidence, not a declaration that every technology i
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
 - SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
 - QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
+- Optional NoCloud seed ISO generation with bounded inputs and read-only attachment in CLI and authenticated API VM launch paths.
 - Optional K3s/containerd deployment plane for Control Center, NATS JetStream, CPU worker and agent orchestrator.
 - Pinned KubeVirt v1.10.0 + CDI v1.67.0 install and checksum verification, with KVM hardware preflight and node schedulability gate.
 - Kubernetes VirtualMachine definition for AetherOS Debian Live desktop with uploaded ISO and persistent ext4 overlay disk.
@@ -29,6 +30,7 @@ This file reports repository evidence, not a declaration that every technology i
 
 - VM lifecycle now uses QMP for pause/resume/powerdown/quit with verified process identity and signal fallback; guest recovery/restart supervision remains incomplete.
 - A blank qcow2 disk is not a bootable guest. Guest installation, console access and end-to-end boot acceptance remain.
+- Cloud-init provisioning requires cloud-localds and a guest image with the NoCloud datasource; it configures an existing guest and does not install an operating system.
 - KubeVirt guest image is a persistent Debian Live desktop, not a conventional installed Debian system; VNC uses operator-side virtctl/virt-viewer, not browser-native streaming.
 - KubeVirt manifests, authenticated HTTPS/NATS TLS, guest provisioning and live verification scripts are implemented, but no connected K3s/KVM host is available in this repository session. VMI boot, GUI session, persistence reboot, live migration, hardware acceleration and sustained uptime remain live-host acceptance gates.
 - KubeVirt privileged namespaces and host-level virt-handler access require dedicated-node isolation, restricted RBAC and security review. VM launchers require a privileged Pod Security namespace; application services remain separately restricted.
