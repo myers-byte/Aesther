@@ -779,6 +779,12 @@ def main():
     Handler.kubevirt=KubeVirtClient()
     Handler.libvirt=LibvirtProbe()
     Handler.cloud_hypervisor=CloudHypervisorManager(DATA_DIR/"cloud-hypervisor")
+    try:
+        cloud_reconcile=Handler.cloud_hypervisor.reconcile()
+        if cloud_reconcile.get("action")=="retained_fail_closed":
+            print("WARNING: Cloud Hypervisor startup reconciliation retained ambiguous state: {0}".format(cloud_reconcile),flush=True)
+    except Exception as error:
+        print("WARNING: Cloud Hypervisor startup reconciliation failed: {0}".format(error),flush=True)
     Handler.hypervisors=HypervisorInventory(Handler.vmfleet,Handler.libvirt,Handler.kubevirt,Handler.cloud_hypervisor)
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
