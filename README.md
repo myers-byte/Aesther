@@ -86,7 +86,7 @@ implemented, partial, hardware-gated and not-implemented features.
 ## Remaining implementation boundaries
 
 Not yet complete: Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU hardware management, production LLM agent
-planning and WASM tool sandboxing, retry/dead-letter worker queues, transactional
+planning and WASM tool sandboxing, transactional
 OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
 verification, production telemetry dashboards and log pipelines, native
 Microsoft desktop applications, complete CAD/BIM/scientific workspace profiles,
@@ -111,7 +111,7 @@ Set AETHER_OLLAMA_MODEL in .env, run make compose-ai, then run docker compose ex
 
 ## JetStream agent and worker execution
 
-Start the optional task planes with `make compose-agents` and `make compose-workers`. The Agent Bus publishes bounded JSON tasks to NATS JetStream. Agent tools are read-only; CPU tasks include bounded SHA-256/integer sums and ONNX inference. ONNX inference is CPU-only (`CPUExecutionProvider`), uses models from the offline `ai/models` cache mounted read-only, and does not require CUDA, ROCm, Vulkan or a GPU worker. The legacy `/api/bus/gpu` route is retained temporarily as a deprecated alias to the CPU lane; it cannot dispatch GPU work. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.
+Start the optional task planes with `make compose-agents` and `make compose-workers`. Both workers use explicit acknowledgements, heartbeat extensions, bounded exponential retries and persisted dead-letter streams with a configurable delivery ceiling. The Agent Bus publishes bounded JSON tasks to NATS JetStream. Agent tools are read-only; CPU tasks include bounded SHA-256/integer sums and ONNX inference. ONNX inference is CPU-only (`CPUExecutionProvider`), uses models from the offline `ai/models` cache mounted read-only, and does not require CUDA, ROCm, Vulkan or a GPU worker. The legacy `/api/bus/gpu` route is retained temporarily as a deprecated alias to the CPU lane; it cannot dispatch GPU work. The API does not expose shell execution. The dedicated JetStream integration workflow exercises a real CPU-worker round trip.
 
 ### CPU inference runtime
 
