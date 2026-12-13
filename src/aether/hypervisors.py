@@ -1,9 +1,14 @@
 """Read-only normalized inventory contract across AETHER VM backends.
 
-This module deliberately unifies observation, not ownership or lifecycle control.
-QEMU VMFleet remains authoritative for AETHER-managed local guests; libvirt and
-KubeVirt retain their independent control planes.
+This module unifies observation, not ownership or lifecycle control. QEMU
+VMFleet remains authoritative for AETHER-managed local guests; libvirt and
+KubeVirt retain their independent control planes. Cloud Hypervisor and
+Firecracker are reported as standalone launch capabilities until managed
+lifecycle adapters pass their acceptance gates.
 """
+import os
+import shutil
+from pathlib import Path
 CONTRACT_VERSION = "aether.hypervisor.inventory.v1"
 
 
@@ -131,6 +136,31 @@ class HypervisorInventory:
                 control="operator_authenticated",
             ))
 
+        # Standalone launch helpers exist, but these processes are not
+        # VMFleet-managed. Report executable/KVM readiness without claiming
+        # inventory or lifecycle ownership.
+        kvm_available = Path("/dev/kvm").is_char_device() and os.access(
+            "/dev/kvm", os.R_OK | os.W_OK
+        )
+        for backend_id, binary, label in (
+            ("cloud-hypervisor", "cloud-hypervisor", "Cloud Hypervisor"),
+            ("firecracker", "firecracker", "Firecracker"),
+        ):
+            executable = shutil.which(binary)
+            ready = bool(executable and kvm_available)
+            reason = None
+            if not executable:
+                reason = label + " executable is not installed"
+            elif not kvm_available:
+                reason = label + " requires accessible /dev/kvm"
+            backends.append(_backend(
+                backend_id, backend_id, "operator_managed_standalone",
+                ready, [],
+                ["standalone-launcher"] if ready else ["preflight"],
+                reason=reason,
+                control="operator_cli_only",
+            ))
+
         return {
             "schema": CONTRACT_VERSION,
             "observation_only": True,
@@ -140,7 +170,8 @@ class HypervisorInventory:
                 "no_implicit_lifecycle_routing": True,
                 "qemu_vmfleet_is_local_authority": True,
                 "external_backends_keep_their_own_authority": True,
-                "cloud_hypervisor_adapter": "not_integrated",
-                "firecracker_adapter": "not_integrated",
+                "cloud_hypervisor_managed_adapter": "not_integrated",
+                "firecracker_managed_adapter": "not_integrated",
+                "standalone_launchers_are_not_fleet_managed": True,
             },
         }
