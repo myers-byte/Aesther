@@ -14,7 +14,7 @@ class LibvirtProbeError(RuntimeError):
     pass
 
 
-_UUID = re.compile(r"^[0-9a-fA-F-]{36}$")
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _MEMORY = re.compile(r"^([0-9]+)\s+KiB$", re.IGNORECASE)
 
 
@@ -49,7 +49,7 @@ def _parse_dominfo(raw, domain_uuid):
 
 
 class LibvirtProbe:
-    def __init__(self, uri=None, timeout=2.0, max_domains=32):
+    def __init__(self, uri=None, timeout=1.5, max_domains=16):
         self.uri = uri or os.environ.get("AETHER_LIBVIRT_URI", "qemu:///system")
         self.timeout = float(timeout)
         self.max_domains = int(max_domains)
