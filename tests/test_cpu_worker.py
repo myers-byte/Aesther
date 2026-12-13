@@ -124,4 +124,4 @@ def test_real_onnx_model_executes_on_cpu_provider(tmp_path, monkeypatch):
     assert result["execution_backend"] == "CPUExecutionProvider"
     assert result["device"] == "CPU"
     assert result["input_shape"] == [1, 2]
-    assert result["outputs"] == [[2.5, -3.0]]
+    assert result["outputs"] == [[[2.5, -3.0]]]
