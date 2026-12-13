@@ -149,6 +149,7 @@ def test_reconcile_verifies_live_qmp_state_without_signalling(tmp_path, monkeypa
     manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77",
                     "qmp_socket":str(manager.vm_dir / "default.qmp")})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
     calls = []
     monkeypatch.setattr(manager, "_qmp", lambda command: calls.append(command) or
                         {"running":True,"status":"running"})
@@ -176,6 +177,7 @@ def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     manager._write({"id":"default","status":"unknown","pid":123,"proc_start_ticks":"77"})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
+    monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
     monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
     result = manager.reconcile()
     assert result["status"] == "paused"
