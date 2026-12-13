@@ -164,7 +164,7 @@ class HypervisorInventory:
                 backends.append(_backend(
                     "cloud-hypervisor", "cloud-hypervisor", "aether_cloud_hypervisor",
                     bool(self.cloud_hypervisor.binary), instances,
-                    ["inventory", "create", "start", "stop", "reconcile"],
+                    ["inventory", "create", "start", "pause", "resume", "stop", "reconcile"],
                     reason=state.get("reason"),
                     control="operator_authenticated",
                 ))
