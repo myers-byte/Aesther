@@ -39,3 +39,14 @@ def test_global_cpuinfo_features_are_supported(tmp_path):
     path.write_text("Features : fp asimd\n")
     result = snapshot(path, allowed_cpu_ids=[0, 1], architecture="aarch64")
     assert result["common_features"] == ["asimd", "fp"]
+
+
+
+def test_missing_allowed_cpu_record_fails_closed_on_common_features(tmp_path):
+    path = tmp_path / "cpuinfo"
+    path.write_text("processor : 0\nFeatures : asimd sve2\n")
+    result = snapshot(path, allowed_cpu_ids=[0, 1], architecture="aarch64")
+    assert result["common_features"] == []
+    assert result["recognized_isa"] == []
+    assert result["observed_cpu_ids"] == [0]
+    assert result["per_cpu_feature_counts"] == {"0": 2, "1": 0}
