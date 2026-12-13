@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
+.PHONY: help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
 	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
 install:
@@ -13,6 +13,9 @@ vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
 	bash scripts/run-vm.sh
+cloud-init-seed:
+	@test -n "$(DIR)" || (echo 'Usage: make cloud-init-seed DIR=./cloud-init [OUTPUT=build/cloud-init/seed.iso]' >&2; exit 2)
+	@if [[ -n "$(OUTPUT)" ]]; then bash scripts/cloud-init-seed.sh "$(DIR)" "$(OUTPUT)"; else bash scripts/cloud-init-seed.sh "$(DIR)"; fi
 vm-multiarch:
 	bash scripts/run-multiarch-vm.sh
 vm-snapshot-list:
