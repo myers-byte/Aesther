@@ -28,6 +28,7 @@ from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
 from .vm import VMManager,VMError
 from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
+from .libvirt_probe import LibvirtProbe
 from .workers import JobRunner
 
 
@@ -380,6 +381,7 @@ class Handler(BaseHTTPRequestHandler):
     runtime=None
     runner=None
     kubevirt=None
+    libvirt=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -484,6 +486,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/health":
             health=_health_snapshot(self.store,self.runtime,self.runner)
             return self.send_json(200 if health["ok"] else 503,health)
+        if path=="/api/libvirt":
+            return self.send_json(200,self.libvirt.snapshot())
         if path=="/api/kubevirt":
             try:
                 return self.send_json(200,self.kubevirt.status())
@@ -718,6 +722,7 @@ def main():
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
     Handler.kubevirt=KubeVirtClient()
+    Handler.libvirt=LibvirtProbe()
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
