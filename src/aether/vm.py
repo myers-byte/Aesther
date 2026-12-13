@@ -20,6 +20,8 @@ class VMManager:
         self.network_forwards_env=network_forwards_env
         self.vm_dir.mkdir(parents=True,exist_ok=True)
         self.agent_dir=self.vm_dir/"guest-agent"
+        if self.agent_dir.is_symlink():
+            raise VMError("Guest-agent directory must not be a symbolic link")
         self.agent_dir.mkdir(mode=0o700,parents=True,exist_ok=True)
         try: self.agent_dir.chmod(0o700)
         except OSError: pass
@@ -117,7 +119,7 @@ class VMManager:
         state=self._read()
         if state.get("status") not in ("running","paused"):
             return {"available":False,"reason":"VM is not running","socket":str(self.agent_dir/"agent.sock")}
-        socket_path=state.get("guest_agent_socket") or str(self.agent_dir/"agent.sock")
+        socket_path=str(self.agent_dir/"agent.sock")
         try:
             result=GuestAgentClient(socket_path).request(command)
             return dict(result,socket=socket_path)
