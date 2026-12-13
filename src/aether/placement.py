@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 
-WORKLOADS = {"latency", "throughput", "balanced", "energy_saver"}
+WORKLOADS = {"latency", "throughput", "balanced", "background"}
 
 
 def plan_placement(contract, topology=None, resources=None):
@@ -11,7 +11,7 @@ def plan_placement(contract, topology=None, resources=None):
         raise ValueError("placement contract must be an object")
     workload = contract.get("workload", "balanced")
     if workload not in WORKLOADS:
-        raise ValueError("workload must be latency, throughput, balanced or energy_saver")
+        raise ValueError("workload must be latency, throughput, balanced or background")
     vcpus = contract.get("vcpu_count", 1)
     if type(vcpus) is not int or not 1 <= vcpus <= 64:
         raise ValueError("vcpu_count must be an integer from 1 to 64")
@@ -40,15 +40,22 @@ def plan_placement(contract, topology=None, resources=None):
             "mode": "simulation_only",
         }
 
-    memory_limit = (resources.get("memory") or {}).get("limit_bytes")
+    memory_data = resources.get("memory") or {}
+    memory_limit = memory_data.get("limit_bytes")
+    memory_current = memory_data.get("current_bytes") or 0
+    memory_reserve = 256 * 1024 * 1024
+    memory_headroom = max(0, memory_limit - memory_current - memory_reserve) if memory_limit is not None else None
     requested_bytes = memory_mib * 1024 * 1024
-    if memory_limit is not None and requested_bytes > memory_limit:
+    if memory_headroom is not None and requested_bytes > memory_headroom:
         return {
             "feasible": False,
             "reason": "Requested guest memory exceeds the observed cgroup memory limit.",
             "selected_cpu_ids": [],
             "requested_memory_bytes": requested_bytes,
             "memory_limit_bytes": memory_limit,
+            "memory_current_bytes": memory_current,
+            "memory_reserve_bytes": memory_reserve,
+            "memory_headroom_bytes": memory_headroom,
             "applied": False,
             "mode": "simulation_only",
         }
@@ -73,13 +80,13 @@ def plan_placement(contract, topology=None, resources=None):
     capacity_values = [group["capacity"] for group in core_groups if group["capacity"] is not None]
     heterogeneous = len(set(capacity_values)) > 1
     if heterogeneous and workload in {"latency", "throughput"}:
-        core_groups.sort(key=lambda group: (-(group["capacity"] or 0), group["key"]))
+        core_groups.sort(key=lambda group: (-(group["capacity"] or 0), str(group["key"])))
         policy = "higher_kernel_capacity_first"
     elif heterogeneous and workload == "energy_saver":
-        core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, group["key"]))
+        core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, str(group["key"])))
         policy = "lower_kernel_capacity_first"
     else:
-        core_groups.sort(key=lambda group: group["key"])
+        core_groups.sort(key=lambda group: str(group["key"]))
         policy = "topology_spread_no_capacity_ranking"
 
     physical_candidates = [group["members"][0]["id"] for group in core_groups]
@@ -123,6 +130,8 @@ def plan_placement(contract, topology=None, resources=None):
         warnings.append("Configured vCPU count exceeds observed CPU-time quota; guest vCPUs may be throttled. This plan does not change quota.")
     if not heterogeneous:
         warnings.append("Comparable kernel CPU-capacity values are unavailable; no performance/efficiency ranking was inferred.")
+    if workload == "background" and heterogeneous:
+        warnings.append("Lower kernel capacity is a placement hint, not measured energy data; lower-power operation is not guaranteed.")
     if use_smt:
         warnings.append("SMT sibling placement is enabled by the requested contract.")
 
