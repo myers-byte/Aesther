@@ -79,3 +79,60 @@ def test_fleet_reconcile_reports_each_guest_without_autostart(tmp_path, monkeypa
     assert result["summary"]["verified"] == 2
     assert result["autostart"] is False
     assert result["signals_sent"] is False
+
+
+
+def _capacity(memory_mib=4096, vcpus=8):
+    return {
+        "effective_memory_mib": memory_mib,
+        "effective_vcpus": vcpus,
+        "memory_reserve_mib": 512,
+    }
+
+
+def test_admission_enforces_aggregate_memory_and_vcpu_budgets(tmp_path, monkeypatch):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
+                    max_memory_mib=4096, max_vcpus=4)
+    fleet.list_instances = lambda: {"instances": [
+        {"id": "default", "status": "running", "memory_mib": 2048, "cpus": 2},
+        {"id": "worker", "status": "stopped", "memory_mib": 0, "cpus": 0},
+    ]}
+    fleet._host_capacity = lambda: _capacity(8192, 8)
+    with pytest.raises(VMFleetError, match="Fleet memory budget exceeded"):
+        fleet._admit_start("worker", 3072, 1)
+    with pytest.raises(VMFleetError, match="Fleet vCPU budget exceeded"):
+        fleet._admit_start("worker", 1024, 3)
+    fleet._admit_start("worker", 1024, 2)
+
+
+def test_admission_fails_closed_on_unknown_or_unavailable_peer(tmp_path):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"))
+    for status in ("unknown", "unavailable"):
+        fleet.list_instances = lambda status=status: {"instances": [
+            {"id": "default", "status": status, "memory_mib": 0, "cpus": 0},
+            {"id": "worker", "status": "stopped", "memory_mib": 0, "cpus": 0},
+        ]}
+        fleet._host_capacity = lambda: _capacity()
+        with pytest.raises(VMFleetError, match="unverified state"):
+            fleet._admit_start("worker", 1024, 1)
+
+
+def test_admission_enforces_incremental_host_and_cgroup_headroom(tmp_path):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
+                    max_memory_mib=8192, max_vcpus=8)
+    fleet.list_instances = lambda: {"instances": [
+        {"id": "default", "status": "stopped", "memory_mib": 0, "cpus": 0},
+    ]}
+    fleet._host_capacity = lambda: _capacity(768, 8)
+    with pytest.raises(VMFleetError, match="Host/cgroup memory headroom exceeded"):
+        fleet._admit_start("default", 1024, 1)
+
+
+def test_admission_does_not_double_count_the_restarting_guest(tmp_path):
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
+                    max_memory_mib=4096, max_vcpus=4)
+    fleet.list_instances = lambda: {"instances": [
+        {"id": "default", "status": "running", "memory_mib": 2048, "cpus": 2},
+    ]}
+    fleet._host_capacity = lambda: _capacity(4096, 4)
+    fleet._admit_start("default", 2048, 2)
