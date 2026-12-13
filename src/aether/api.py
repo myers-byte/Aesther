@@ -504,6 +504,10 @@ class Handler(BaseHTTPRequestHandler):
         fleet_console=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})/serial",path)
         if fleet_console:
             return self.send_json(200,self.vmfleet.get(fleet_console.group(1)).serial_tail())
+        fleet_agent=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})/agent",path)
+        if fleet_agent:
+            if not self._authorized_operator(): return
+            return self.send_json(200,self.vmfleet.get(fleet_agent.group(1)).guest_agent("guest-info"))
         fleet_match=re.fullmatch(r"/api/vms/([a-z][a-z0-9-]{0,30})",path)
         if fleet_match:
             manager=self.vmfleet.get(fleet_match.group(1))
