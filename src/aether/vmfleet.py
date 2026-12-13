@@ -266,10 +266,13 @@ class VMFleet:
                 raise VMFleetError("VM fleet capacity reached ({0})".format(self.max_instances))
             base = self.root / vm_id
             base.mkdir(mode=0o700)
+            cloud_init_dir = base / "cloud-init"
+            cloud_init_dir.mkdir(mode=0o700)
             try:
                 manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
                 result = manager.create_disk(size_gib)
-                return {"id": vm_id, "status": "stopped", **result}
+                return {"id": vm_id, "status": "stopped",
+                        "cloud_init_dir": str(cloud_init_dir), **result}
             except Exception:
                 # Keep failed provisioning visible for operator inspection; never
                 # silently erase a partially created virtual disk.
