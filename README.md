@@ -68,7 +68,7 @@ require validation.
 
 ## Evidence and registries
 
-The Control Center exposes the kernel-reported CPU topology at `GET /api/topology`; its scheduling guidance is advisory and never changes host affinity. The **Integration audit** and `GET /api/coverage` distinguish
+The Control Center exposes kernel-reported CPU topology at `GET /api/topology` and an authenticated workload placement simulator at `POST /api/placement/plan`; both are advisory and never change host affinity or scheduler state. The **Integration audit** and `GET /api/coverage` distinguish
 implemented, partial, hardware-gated and not-implemented features.
 
 - [Next-generation architecture](docs/AETHER-NEXT-GEN-ARCHITECTURE.md)
