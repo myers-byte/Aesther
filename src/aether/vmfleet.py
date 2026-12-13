@@ -33,7 +33,10 @@ class VMFleet:
         vm_id = self.validate_id(vm_id)
         if vm_id == "default":
             return self.default_manager
-        base = (self.root / vm_id).resolve()
+        instance_path = self.root / vm_id
+        if instance_path.is_symlink():
+            raise VMFleetError("VM instance path must not be a symbolic link")
+        base = instance_path.resolve()
         if base.parent != self.root.resolve():
             raise VMFleetError("VM instance path escapes fleet storage")
         if not base.is_dir():
