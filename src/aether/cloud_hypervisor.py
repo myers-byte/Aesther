@@ -134,6 +134,24 @@ class CloudHypervisorManager:
         finally:
             connection.close()
 
+    def preflight(self):
+        binary_ok = bool(self.binary and Path(self.binary).is_file()
+                         and os.access(self.binary, os.X_OK))
+        kvm = Path("/dev/kvm")
+        kvm_ok = kvm.is_char_device() and os.access(kvm, os.R_OK | os.W_OK)
+        kernel_ok = bool(str(self.kernel) and self.kernel.is_absolute()
+                         and not self.kernel.is_symlink() and self.kernel.is_file()
+                         and os.access(self.kernel, os.R_OK))
+        rootfs_ok = bool(str(self.rootfs) and self.rootfs.is_absolute()
+                         and not self.rootfs.is_symlink() and self.rootfs.is_file()
+                         and os.access(self.rootfs, os.R_OK))
+        checks = {"binary": binary_ok, "kvm": kvm_ok,
+                  "kernel": kernel_ok, "rootfs": rootfs_ok}
+        return {"backend": "cloud-hypervisor", "ready": all(checks.values()),
+                "checks": checks,
+                "reason": None if all(checks.values()) else
+                    "Cloud Hypervisor requires executable, accessible KVM, kernel image and raw rootfs"}
+
     def _validate_inputs(self, memory_mib, cpus):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
             raise CloudHypervisorError("memory_mib must be an integer from 512 to 65536")
