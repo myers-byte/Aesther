@@ -712,6 +712,22 @@ class Handler(BaseHTTPRequestHandler):
             self.store.audit("authenticated_operator","request_failed",path,{"error":"{0}: {1}".format(type(error).__name__,error)})
             return self.send_json(500,{"error":"{0}: {1}".format(type(error).__name__,error)})
 
+def _startup_vm_reconcile(vmfleet):
+    """Best-effort, fail-closed reconciliation before accepting API traffic."""
+    try:
+        report = vmfleet.reconcile()
+        summary = report.get("summary", {})
+        print("AETHER VM startup reconciliation: verified={0} fail_closed={1} unavailable={2}; autostart=disabled".format(
+            summary.get("verified", 0), summary.get("fail_closed", 0), summary.get("unavailable", 0)),
+            flush=True)
+        return report
+    except Exception as error:
+        # Keep the control plane available for operator diagnosis. VM starts
+        # still pass through fail-closed fleet state inspection.
+        print("WARNING: AETHER VM startup reconciliation failed: {0}".format(error), flush=True)
+        return {"error": str(error), "autostart": False, "signals_sent": False}
+
+
 def main():
     token=os.environ.get("AETHER_OPERATOR_TOKEN","")
     require_bind(API_HOST,token)
@@ -719,6 +735,7 @@ def main():
     Handler.store=JobStore(DB_PATH)
     Handler.vm=VMManager()
     Handler.vmfleet=VMFleet(Handler.vm,max_instances=int(os.environ.get("AETHER_VM_MAX_INSTANCES","8")))
+    _startup_vm_reconcile(Handler.vmfleet)
     Handler.ai=OllamaClient()
     Handler.bus=JetStreamBus()
     Handler.kubevirt=KubeVirtClient()
