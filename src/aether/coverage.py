@@ -52,6 +52,7 @@ FEATURES = [
     ("GitHub CI tests", "implemented", "Repository test suite, shell validation, Compose validation and container builds are enforced by GitHub Actions; each release candidate must pass on its exact commit."),
     ("cgroup v2 resource inspection", "implemented", "Read-only inspection of CPU quota, cpuset, memory and available controllers."),
     ("Heterogeneous CPU topology discovery", "implemented", "GET /api/topology reads online/allowed CPUs, core and thread topology, kernel CPU capacity clusters, cache sharing and NUMA cpulists from sysfs. Scheduling guidance is advisory; no affinity or host settings are changed."),
+    ("CPU workload placement simulation", "implemented", "Authenticated POST /api/placement/plan validates vCPU/SMT/memory contracts, respects process-allowed CPUs and observed cgroup memory headroom, and returns explainable capacity-aware placement proposals. No vCPU pinning or host policy is applied."),
     ("Worker resource isolation enforcement", "partial", "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled."),
 ]
 
