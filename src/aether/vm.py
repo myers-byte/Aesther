@@ -408,14 +408,43 @@ class VMManager:
         return record
 
     def _cloud_init_args(self):
-        """Build and attach an optional bounded NoCloud seed without executing guest YAML on the host."""
-        source = os.environ.get("AETHER_CLOUD_INIT_DIR")
-        if not source:
-            return []
-        source_path = Path(source).resolve()
+        """Attach an optional NoCloud seed; VMFleet guests always get unique per-instance media."""
+        configured = os.environ.get("AETHER_CLOUD_INIT_DIR")
+        vm_base = self.vm_dir.parent
+        is_fleet_instance = vm_base.parent.name == "instances"
+        if is_fleet_instance:
+            local_source = vm_base / "cloud-init"
+            if local_source.is_dir() and (local_source / "user-data").is_file():
+                source_path = local_source.resolve()
+            elif configured:
+                configured_root = Path(configured).resolve()
+                per_instance = configured_root / vm_base.name
+                if per_instance.is_dir() and (per_instance / "user-data").is_file():
+                    source_path = per_instance.resolve()
+                elif (configured_root / "user-data").is_file():
+                    raise VMError(
+                        "VMFleet requires per-instance NoCloud input: create cloud-init/user-data "
+                        "under each VM directory or provide AETHER_CLOUD_INIT_DIR/<vm-id>/user-data"
+                    )
+                else:
+                    raise VMError(
+                        "AETHER_CLOUD_INIT_DIR must contain a user-data directory for VMFleet instance "
+                        + vm_base.name
+                    )
+            else:
+                return []
+            # Never reuse a global ISO path between fleet guests.
+            output = self.vm_dir / "cloud-init-seed.iso"
+        else:
+            if not configured:
+                return []
+            source_path = Path(configured).resolve()
+            output = Path(os.environ.get(
+                "AETHER_CLOUD_INIT_OUTPUT", ROOT / "build/cloud-init/seed.iso"
+            )).resolve()
+
         if not source_path.is_dir():
             raise VMError("AETHER_CLOUD_INIT_DIR must name an existing directory")
-        output = Path(os.environ.get("AETHER_CLOUD_INIT_OUTPUT", ROOT / "build/cloud-init/seed.iso")).resolve()
         script = ROOT / "scripts" / "cloud-init-seed.sh"
         if not script.is_file():
             raise VMError("Cloud-init seed builder is missing")
