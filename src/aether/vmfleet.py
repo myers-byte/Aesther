@@ -149,13 +149,14 @@ class VMFleet:
         allocated_memory = sum(item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused"))
         allocated_vcpus = sum(item.get("cpus", 0) for item in items if item.get("status") in ("running", "paused"))
         host_capacity = self._host_capacity()
-        effective_memory_limit = min(self.max_memory_mib, host_capacity["effective_memory_mib"])
         effective_vcpu_limit = min(self.max_vcpus, host_capacity["effective_vcpus"])
+        policy_memory_remaining = max(0, self.max_memory_mib - allocated_memory)
+        available_memory = min(policy_memory_remaining, host_capacity["effective_memory_mib"])
         return {"instances": items, "count": len(items), "max_instances": self.max_instances,
                 "resource_budget": {"configured_max_memory_mib": self.max_memory_mib,
-                                    "max_memory_mib": effective_memory_limit,
+                                    "max_memory_mib": self.max_memory_mib,
                                     "allocated_memory_mib": allocated_memory,
-                                    "available_memory_mib": max(0, effective_memory_limit - allocated_memory),
+                                    "available_memory_mib": available_memory,
                                     "host_capacity": host_capacity,
                                     "configured_max_vcpus": self.max_vcpus,
                                     "max_vcpus": effective_vcpu_limit,
@@ -184,11 +185,12 @@ class VMFleet:
         if allocated_vcpus + cpus > self.max_vcpus:
             raise VMFleetError("Fleet vCPU budget exceeded: requested {0} with {1} already allocated (limit {2})".format(cpus, allocated_vcpus, self.max_vcpus))
         capacity = self._host_capacity()
-        effective_memory_limit = min(self.max_memory_mib, capacity["effective_memory_mib"])
         effective_vcpu_limit = min(self.max_vcpus, capacity["effective_vcpus"])
-        if allocated_memory + memory_mib > effective_memory_limit:
-            raise VMFleetError("Host/cgroup memory headroom exceeded: requested allocation would use {0} MiB; safe dynamic limit is {1} MiB after a {2} MiB host reserve".format(
-                allocated_memory + memory_mib, effective_memory_limit, capacity["memory_reserve_mib"]))
+        # MemAvailable and cgroup memory.current already include memory consumed
+        # by currently running guests; compare only the incremental request here.
+        if memory_mib > capacity["effective_memory_mib"]:
+            raise VMFleetError("Host/cgroup memory headroom exceeded: requested {0} MiB; current safe additional headroom is {1} MiB after a {2} MiB host reserve".format(
+                memory_mib, capacity["effective_memory_mib"], capacity["memory_reserve_mib"]))
         if allocated_vcpus + cpus > effective_vcpu_limit:
             raise VMFleetError("Effective host/cgroup CPU budget exceeded: requested {0} vCPUs with {1} already allocated (effective limit {2})".format(
                 cpus, allocated_vcpus, effective_vcpu_limit))
