@@ -22,7 +22,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
 - `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools.
 - `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; retry/dead-letter remain outstanding.
-- `make compose-gpu-workers`: optional ONNX Runtime JetStream worker with provider detection and CPU fallback; the base image includes CPU inference only.
+- `make compose-workers`: bounded CPU JetStream worker, including ONNX inference pinned to CPUExecutionProvider. There is no GPU inference worker or CUDA Compose profile.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
 - `make meta-once`: one evidence-first meta-agent cycle; `make meta` runs the observer continuously.
 - `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
@@ -34,7 +34,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 2. Buildroot workflow uploads non-empty kernel and root filesystem artifacts.
 3. Desktop workflow uploads the ISO and SHA-256 file.
 4. ISO is boot-tested in QEMU/TCG and then on supported bare-metal hardware.
-5. UI/API checks cover health, host telemetry, architecture, coverage and allowlisted job queue.
+5. UI/API checks cover health, host telemetry, CPU topology, architecture, coverage and allowlisted job queue.
 6. Privileged host execution remains disabled until capability-scoped authorization and explicit per-action approval are implemented. Operator authentication, same-origin checks, bounded request bodies and audit events are in place; remote binds additionally require TLS 1.2+ and authenticate read endpoints.
 7. KVM, VFIO, PREEMPT_RT, TPM and GPU tests run only on matching self-hosted hardware. GitHub-hosted TCG CI is the portable fallback.
 8. The meta-agent is observe-only. The digital-twin stage is a conservative policy gate, not a physical-system simulator; no tuning is applied automatically.
