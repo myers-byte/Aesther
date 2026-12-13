@@ -136,3 +136,37 @@ def test_admission_does_not_double_count_the_restarting_guest(tmp_path):
     ]}
     fleet._host_capacity = lambda: _capacity(4096, 4)
     fleet._admit_start("default", 2048, 2)
+
+
+def test_external_managed_backend_allocations_share_fleet_budget(monkeypatch):
+    from aether.vmfleet import VMFleet, VMFleetError
+
+    fleet = VMFleet.__new__(VMFleet)
+    fleet.max_memory_mib = 4096
+    fleet.max_vcpus = 4
+    monkeypatch.setattr(fleet, "list_instances", lambda: {"instances": []})
+    monkeypatch.setattr(fleet, "_host_capacity", lambda: {
+        "effective_memory_mib": 8192, "effective_vcpus": 8,
+        "memory_reserve_mib": 1024,
+    })
+    external = [{"id": "qemu-peer", "status": "running",
+                 "memory_mib": 2048, "cpus": 2}]
+    fleet._admit_start("cloud-hypervisor", 2048, 2, external)
+    with pytest.raises(VMFleetError, match="memory budget exceeded"):
+        fleet._admit_start("cloud-hypervisor", 3072, 2, external)
+
+
+def test_external_unknown_backend_blocks_fleet_admission(monkeypatch):
+    from aether.vmfleet import VMFleet, VMFleetError
+
+    fleet = VMFleet.__new__(VMFleet)
+    fleet.max_memory_mib = 4096
+    fleet.max_vcpus = 4
+    monkeypatch.setattr(fleet, "list_instances", lambda: {"instances": []})
+    monkeypatch.setattr(fleet, "_host_capacity", lambda: {
+        "effective_memory_mib": 8192, "effective_vcpus": 8,
+        "memory_reserve_mib": 1024,
+    })
+    with pytest.raises(VMFleetError, match="external backend"):
+        fleet._admit_start("qemu-default", 512, 1, [
+            {"id": "cloud-hypervisor", "status": "unknown"}])
