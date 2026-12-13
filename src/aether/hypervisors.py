@@ -4,10 +4,6 @@ This module deliberately unifies observation, not ownership or lifecycle control
 QEMU VMFleet remains authoritative for AETHER-managed local guests; libvirt and
 KubeVirt retain their independent control planes.
 """
-from .libvirt_probe import LibvirtProbeError
-from .kubevirt import KubeVirtError
-
-
 CONTRACT_VERSION = "aether.hypervisor.inventory.v1"
 
 
@@ -95,7 +91,7 @@ class HypervisorInventory:
                 ["read-only-inventory", "domain-metadata"],
                 reason=observed.get("reason"),
             ))
-        except (LibvirtProbeError, Exception) as error:
+        except Exception as error:
             backends.append(_backend(
                 "libvirt-observer", "libvirt", "external_libvirt",
                 False, [], ["read-only-inventory"],
@@ -105,15 +101,20 @@ class HypervisorInventory:
         try:
             observed = self.kubevirt.status()
             instances = []
-            vm = observed.get("vm") if isinstance(observed, dict) else None
-            if isinstance(vm, dict):
+            if observed.get("name"):
                 instances.append({
-                    "id": vm.get("name") or vm.get("metadata", {}).get("name"),
-                    "name": vm.get("name") or vm.get("metadata", {}).get("name"),
-                    "state": vm.get("status", {}).get("printableStatus", "unknown"),
+                    "id": observed.get("name"),
+                    "name": observed.get("name"),
+                    "state": observed.get("vmi_phase") or observed.get("vm_phase") or "unknown",
                     "ownership": "external_kubevirt",
                     "resources": {},
-                    "details": {"namespace": vm.get("namespace")},
+                    "details": {
+                        "namespace": observed.get("namespace"),
+                        "ready": observed.get("ready"),
+                        "node_name": observed.get("node_name"),
+                        "ip_address": observed.get("ip_address"),
+                        "data_volumes": observed.get("data_volumes", []),
+                    },
                 })
             backends.append(_backend(
                 "kubevirt", "kubevirt", "kubevirt_cluster",
