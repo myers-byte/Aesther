@@ -231,12 +231,46 @@ class CloudHypervisorManager:
         try:
             info = self._request("GET", "/vm.info")
             reported = str(info.get("state", "")).lower()
-            status = "paused" if "pause" in reported else "running"
+            status = {
+                "running": "running",
+                "paused": "paused",
+                "shutdown": "stopped",
+                "created": "created",
+                "breakpoint": "unknown",
+            }.get(reported, "unknown")
             return dict(state, status=status, backend="cloud-hypervisor",
-                        managed=True, api_info=info)
+                        managed=True, vmm_process_active=True, api_info=info)
         except CloudHypervisorError as error:
             return {"backend": "cloud-hypervisor", "status": "unknown",
                     "managed": True, "reason": str(error)}
+
+    def pause(self):
+        lock = self._lock()
+        try:
+            state = self._read_state()
+            if not self._identity(state):
+                raise CloudHypervisorError("refusing pause because process identity is not verified")
+            self._request("PUT", "/vm.pause")
+            state.update(status="paused", paused_at=time.time())
+            self._write_state(state)
+            return self.status()
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+            lock.close()
+
+    def resume(self):
+        lock = self._lock()
+        try:
+            state = self._read_state()
+            if not self._identity(state):
+                raise CloudHypervisorError("refusing resume because process identity is not verified")
+            self._request("PUT", "/vm.resume")
+            state.update(status="running", resumed_at=time.time())
+            self._write_state(state)
+            return self.status()
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+            lock.close()
 
     def stop(self):
         lock = self._lock()
