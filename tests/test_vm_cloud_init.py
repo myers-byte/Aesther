@@ -51,3 +51,45 @@ def test_vm_manager_rejects_missing_cloud_init_directory(tmp_path, monkeypatch):
     monkeypatch.setattr("aether.vm.shutil.which", lambda name: "/usr/bin/" + name)
     with pytest.raises(VMError, match="existing directory"):
         VMManager(tmp_path / "vms", disk).start(accelerator="tcg")
+
+
+def test_vm_fleet_cloud_init_uses_unique_per_instance_seed(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    vm_base = tmp_path / "instances" / "worker-a"
+    state = vm_base / "state"
+    state.mkdir(parents=True)
+    source = vm_base / "cloud-init"
+    source.mkdir()
+    (source / "user-data").write_text("#cloud-config\\nhostname: worker-a\\n", encoding="utf-8")
+    monkeypatch.delenv("AETHER_CLOUD_INIT_DIR", raising=False)
+    monkeypatch.delenv("AETHER_CLOUD_INIT_OUTPUT", raising=False)
+    captured = {}
+
+    def fake_run(command, **_kwargs):
+        captured["command"] = command
+        output = Path(command[3])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"CIDATA-WORKER-A")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
+    manager = VMManager(vm_dir=state, disk=vm_base / "disk.qcow2")
+    args = manager._cloud_init_args()
+    assert str(source) == captured["command"][2]
+    assert str(state / "cloud-init-seed.iso") == captured["command"][3]
+    assert args[0] == "-drive"
+    assert "readonly=on" in args[1]
+
+
+def test_vm_fleet_rejects_shared_cloud_init_seed_to_prevent_identity_collisions(tmp_path, monkeypatch):
+    vm_base = tmp_path / "instances" / "worker-a"
+    state = vm_base / "state"
+    state.mkdir(parents=True)
+    shared = tmp_path / "shared-cloud-init"
+    shared.mkdir()
+    (shared / "user-data").write_text("#cloud-config\\n", encoding="utf-8")
+    monkeypatch.setenv("AETHER_CLOUD_INIT_DIR", str(shared))
+    manager = VMManager(vm_dir=state, disk=vm_base / "disk.qcow2")
+    with pytest.raises(VMError, match="per-instance NoCloud input"):
+        manager._cloud_init_args()
