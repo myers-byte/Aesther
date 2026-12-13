@@ -34,13 +34,15 @@ def test_inventory_normalizes_backends_without_collapsing_ownership():
     assert result["schema"] == CONTRACT_VERSION
     assert result["observation_only"] is True
     assert [item["id"] for item in result["backends"]] == [
-        "qemu-vmfleet", "libvirt-observer", "kubevirt"]
+        "qemu-vmfleet", "libvirt-observer", "kubevirt",
+        "cloud-hypervisor", "firecracker"]
     qemu, libvirt, kubevirt = result["backends"]
     assert qemu["instances"][0]["ownership"] == "aether_managed"
     assert libvirt["instances"][0]["ownership"] == "external_libvirt"
     assert kubevirt["instances"][0]["ownership"] == "external_kubevirt"
     assert result["boundaries"]["no_cross_backend_adoption"] is True
-    assert result["boundaries"]["cloud_hypervisor_adapter"] == "not_integrated"
+    assert result["boundaries"]["cloud_hypervisor_managed_adapter"] == "not_integrated"
+    assert result["boundaries"]["standalone_launchers_are_not_fleet_managed"] is True
 
 
 def test_inventory_fails_each_backend_independently():
@@ -53,6 +55,28 @@ def test_inventory_fails_each_backend_independently():
             raise RuntimeError("cluster unavailable")
 
     result = HypervisorInventory(Broken(), Broken(), Broken()).snapshot()
-    assert all(not backend["available"] for backend in result["backends"])
+    assert all(not backend["available"] for backend in result["backends"][:3])
     assert all(backend["instances"] == [] for backend in result["backends"])
-    assert len(result["backends"]) == 3
+    assert len(result["backends"]) == 5
+
+
+def test_optional_hypervisor_launchers_require_binary_and_kvm(tmp_path, monkeypatch):
+    from pathlib import Path
+    import aether.hypervisors as module
+
+    monkeypatch.setattr(Path, "is_char_device", lambda self: str(self) == "/dev/kvm")
+    monkeypatch.setattr(module.os, "access", lambda path, mode: path == "/dev/kvm")
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/" + name)
+    result = HypervisorInventory(FakeFleet(), FakeLibvirt(), FakeKubeVirt()).snapshot()
+    cloud, firecracker = result["backends"][-2:]
+    assert cloud["available"] is True
+    assert firecracker["available"] is True
+    assert cloud["control"] == "operator_cli_only"
+    assert firecracker["control"] == "operator_cli_only"
+    assert cloud["instances"] == firecracker["instances"] == []
+    assert "standalone-launcher" in cloud["capabilities"]
+
+    monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    result = HypervisorInventory(FakeFleet(), FakeLibvirt(), FakeKubeVirt()).snapshot()
+    assert all(not backend["available"] for backend in result["backends"][-2:])
+    assert "not installed" in result["backends"][-1]["reason"]
