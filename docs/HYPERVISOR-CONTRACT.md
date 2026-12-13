@@ -53,6 +53,7 @@ default kernel command line.
 Authenticated operator endpoints:
 
 - `GET /api/cloud-hypervisor` — process-identity and VMM API inspection.
+- `GET /api/cloud-hypervisor/preflight` — executable, KVM, kernel and rootfs readiness checks.
 - `POST /api/cloud-hypervisor/start` — starts with bounded `memory_mib`
   and `cpus` request values; admission is serialized with QEMU VMFleet starts.
 - `POST /api/cloud-hypervisor/pause` and `/resume` — authenticated guest
