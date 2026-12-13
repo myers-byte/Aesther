@@ -41,3 +41,38 @@ def test_fleet_admission_ignores_target_existing_allocation_for_restart_check(tm
         {"id": "worker", "status": "running", "memory_mib": 2048, "cpus": 2}
     ]}
     fleet._admit_start("worker", 2048, 2)
+
+def test_concurrent_starts_cannot_double_spend_fleet_budget(tmp_path):
+    import threading
+    fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"),
+                    max_instances=4, max_memory_mib=3072, max_vcpus=4)
+    allocations = []
+    allocation_lock = threading.Lock()
+    def inventory():
+        with allocation_lock:
+            guests = list(allocations)
+        return {"instances": [{"id": "default", "status": "running", "memory_mib": 2048, "cpus": 2}] + guests}
+    fleet.list_instances = inventory
+    class FakeManager:
+        def __init__(self, vm_id):
+            self.vm_id = vm_id
+        def start(self, memory_mib, cpus, accelerator):
+            with allocation_lock:
+                allocations.append({"id": self.vm_id, "status": "running", "memory_mib": memory_mib, "cpus": cpus})
+            return {"status": "running", "id": self.vm_id}
+    managers = {name: FakeManager(name) for name in ("worker-a", "worker-b")}
+    fleet.get = lambda vm_id: managers[vm_id]
+    barrier = threading.Barrier(2)
+    outcomes = []
+    def launch(vm_id):
+        barrier.wait()
+        try:
+            outcomes.append((vm_id, "started", fleet.start(vm_id, 1024, 1, "tcg")))
+        except VMFleetError as error:
+            outcomes.append((vm_id, "rejected", str(error)))
+    threads = [threading.Thread(target=launch, args=(name,)) for name in managers]
+    for thread in threads: thread.start()
+    for thread in threads: thread.join(timeout=5)
+    assert all(not thread.is_alive() for thread in threads)
+    assert sorted(item[1] for item in outcomes) == ["rejected", "started"]
+    assert len(allocations) == 1
