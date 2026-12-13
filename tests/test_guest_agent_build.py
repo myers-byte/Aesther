@@ -13,6 +13,9 @@ def test_buildroot_aetheros_builds_and_enables_guest_agent_service():
     assert "qemu-ga -m virtio-serial -p /dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "ConditionPathExists=/dev/virtio-ports/org.qemu.guest_agent.0" in service
     assert "BindsTo=dev-virtio\\x2dports-org.qemu.guest_agent.0.device" in service
+    boot_test = (root / "scripts/boot-test-buildroot.py").read_text(encoding="utf-8")
+    assert '"/usr/bin/qemu-ga"' in boot_test
+    assert '"/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"' in boot_test
 
 def test_both_image_boot_acceptance_scripts_require_live_guest_agent_handshake():
     root = Path(__file__).resolve().parents[1]
