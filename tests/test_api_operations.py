@@ -418,3 +418,29 @@ def test_vm_disk_diagnostic_never_checks_an_active_guest_disk(tmp_path, monkeypa
                       if item["name"] == "vm_disk_integrity")
     assert disk_check["status"] == "not_observed"
     assert "active guest disk" in disk_check["detail"]
+
+
+
+def test_unified_hypervisor_inventory_endpoint_is_read_only_and_versioned(tmp_path, monkeypatch):
+    from aether.hypervisors import CONTRACT_VERSION
+
+    previous = getattr(Handler, "hypervisors", None)
+    Handler.hypervisors = type("Inventory", (), {"snapshot": lambda self: {
+        "schema": CONTRACT_VERSION,
+        "observation_only": True,
+        "backends": [{"id": "qemu-vmfleet", "lifecycle_authority": "aether_vmfleet"}],
+    }})()
+    server, thread = run_server(tmp_path)
+    try:
+        with urlopen(f"http://127.0.0.1:{server.server_port}/api/hypervisors") as response:
+            payload = json.loads(response.read())
+            assert response.status == 200
+            assert payload["schema"] == CONTRACT_VERSION
+            assert payload["observation_only"] is True
+            assert payload["backends"][0]["id"] == "qemu-vmfleet"
+    finally:
+        stop_server(server, thread)
+        if previous is None:
+            delattr(Handler, "hypervisors")
+        else:
+            Handler.hypervisors = previous
