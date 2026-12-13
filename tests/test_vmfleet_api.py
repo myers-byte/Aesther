@@ -78,3 +78,40 @@ def test_authenticated_vm_fleet_api_provisions_and_lists_instances(tmp_path, mon
         server.server_close()
         thread.join(timeout=3)
         Handler.store, Handler.vm, Handler.vmfleet = previous
+
+
+def test_vm_fleet_reconcile_requires_operator_auth_and_returns_safe_report(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
+    previous = (Handler.store, Handler.vm, Handler.vmfleet)
+    Handler.store = JobStore(tmp_path / "reconcile.sqlite3")
+    Handler.vm = VMManager(tmp_path / "vms", tmp_path / "default.qcow2")
+    Handler.vmfleet = VMFleet(Handler.vm, max_instances=2)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        denied = Request(base + "/api/vms/reconcile", data=b"{}",
+                         headers={"Content-Type":"application/json",
+                                  "Authorization":"Bearer invalid"}, method="POST")
+        try:
+            urlopen(denied)
+            assert False, "reconciliation must require operator authentication"
+        except Exception as error:
+            assert getattr(error, "code", None) == 401
+
+        request = Request(base + "/api/vms/reconcile", data=b"{}",
+                          headers={"Content-Type":"application/json",
+                                   "Authorization":"Bearer " + TOKEN}, method="POST")
+        with urlopen(request) as response:
+            report = json.loads(response.read())
+            assert response.status == 200
+            assert report["autostart"] is False
+            assert report["signals_sent"] is False
+            assert report["summary"]["verified"] == 1
+            assert report["instances"][0]["id"] == "default"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+        Handler.store, Handler.vm, Handler.vmfleet = previous
