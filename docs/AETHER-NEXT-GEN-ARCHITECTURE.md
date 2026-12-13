@@ -75,6 +75,91 @@ resource accounting, isolation contracts, telemetry and operator experience.
 - Foundation F — Expand: optional microVM backend, transactional OS, measured boot,
   snapshot/restore drills and richer operator studio.
 
+
+## Advanced CPU and virtualisation technology roadmap
+
+### Heterogeneous CPU execution
+- Build one host capability model from sysfs topology, per-CPU procfs feature flags,
+  cgroup cpusets and quota, NUMA nodes, cache-sharing domains and thermal/frequency
+  telemetry. A feature is dispatch-safe only when it is available to every CPU in
+  the selected execution set.
+- ARM paths may include NEON/ASIMD, FP16, DotProd, SVE/SVE2, SME/SME2, i8mm and
+  BFloat16. SVE vector length and SME streaming-mode/ZA state need runtime OS
+  capability checks; a procfs flag alone is not enough to enter those execution
+  modes.
+- x86 paths may include SSE4.2, AVX/AVX2, AVX-512, VNNI and AMX. AMX/AVX dispatch
+  must validate OSXSAVE/XSTATE and per-thread permission/state, not only CPUID flags.
+- RISC-V vector paths require hardware probing and vector-length discovery. Never
+  compile the whole control plane for a single optional ISA; keep a portable baseline
+  and dispatch isolated kernels only after verified capability checks.
+- The current feature endpoint is observational. It does not execute instructions,
+  choose optimized kernels, or prove that a guest receives the host ISA.
+
+### vCPU, cache and NUMA placement
+- Model QEMU emulator threads, vCPU threads and I/O threads as separate schedulable
+  entities. Use QMP thread identifiers only after process identity and QMP state
+  are verified.
+- Prefer one vCPU per physical core for latency-sensitive profiles; use SMT only
+  when the contract explicitly allows it and benchmarks show a benefit.
+- Align guest NUMA cells and memory backends with host NUMA nodes. Keep vCPU/cache
+  locality and memory locality in the same placement decision.
+- Preserve housekeeping CPUs for host services, interrupts and kernel work; never
+  assign every CPU to guests or real-time workloads.
+- Consider LLC sharing, cache contention and memory bandwidth in addition to core
+  count. CPU capacity is not a substitute for cache or memory-bandwidth telemetry.
+
+### Real-time and low-jitter execution
+- PREEMPT_RT, IRQ-thread priorities, IRQ affinity, housekeeping/isolated CPU sets,
+  NO_HZ_FULL, RCU callback offload, locked memory, bounded I/O and priority-inversion
+  controls form one coordinated profile. Enabling only isolated CPUs does not create
+  a deterministic real-time VM.
+- Introduce the profile only after kernel configuration verification, cyclictest,
+  scheduler-latency and application-level tail-latency measurements. Thermal
+  throttling, firmware, interrupt routing and power management remain part of the
+  acceptance environment.
+- Keep hard real-time claims hardware-gated; use soft real-time service objectives
+  until the full platform is measured.
+
+### Energy and thermal intelligence
+- Prefer measured energy sources (RAPL/PMU counters, platform power telemetry,
+  thermal zones and frequency residency) over CPU-capacity proxies. A lower-capacity
+  core is not proof of lower energy use.
+- Model thermal headroom, sustained frequency, power limits and workload duty cycle.
+  A scheduler should avoid moving work to a nominally faster core if it causes
+  sustained thermal throttling or worsens end-to-end energy per task.
+- Any power-aware actuation must be opt-in, bounded, logged and reversible.
+
+### Memory and I/O acceleration
+- Evaluate NUMA-local memory, huge pages, virtio-mem, ballooning and KSM only with
+  per-workload latency and fragmentation measurements. Never enable huge pages or
+  memory deduplication globally as an unmeasured default.
+- Use virtio-blk/virtio-scsi and io_uring/vhost paths where the guest and host
+  support them. Keep I/O threads separate from latency-critical vCPUs and measure
+  queue depth, tail latency and CPU cost.
+- eBPF/Cilium, vhost-user and vDPA are optional dataplane paths with independent
+  security and hardware gates, not prerequisites for the base VM.
+
+### Isolation and confidential-compute boundary
+- Each VM needs a stable identity, bounded CPU/memory/PID/I/O budget, private
+  storage and network policy, delegated cgroup lifecycle, seccomp/Landlock and
+  device allowlists. Missing controllers or permissions must fail closed.
+- IOMMU/VFIO remains an explicit device-assignment workflow. Confidential guest
+  technologies such as AMD SEV-SNP, Intel TDX and Arm CCA are capability-gated
+  backends; detecting a CPU flag is not proof of firmware, kernel, hypervisor or
+  guest support.
+- Preserve independent lifecycle authority for QEMU VMFleet, external libvirt and
+  Kubernetes/KubeVirt. A unified inventory does not imply cross-backend migration.
+
+### Benchmark and proof standard
+Every optimization is evaluated against an unoptimized baseline on the same
+hardware, kernel, firmware, power profile and guest image. Record throughput,
+p50/p95/p99 latency, CPU time, context switches, memory bandwidth, thermal
+frequency residency, energy per completed task and failure/recovery behavior.
+Use repeatable suites such as cyclictest/hackbench/schbench, stress-ng, perf,
+fio and iperf3 where relevant. Publish raw artifacts and exact configuration.
+No “surpasses existing architectures” claim is accepted without reproducible,
+workload-specific comparative evidence.
+
 A phase is complete only when tests, integration checks, rollback tests and evidence
 are attached to the exact commit. No performance superiority claim is made without
 comparative measurements on named hardware and workloads.
