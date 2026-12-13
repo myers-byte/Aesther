@@ -106,3 +106,24 @@ def test_reconcile_retains_unknown_if_pid_exists_but_identity_differs(tmp_path, 
     result = instance.reconcile()
     assert result["status"] == "unknown"
     assert result["action"] == "retained_fail_closed"
+
+
+def test_pause_and_resume_require_verified_process_identity(tmp_path, monkeypatch):
+    instance = manager(tmp_path)
+    instance._write_state({"status": "running", "pid": 42, "proc_start_ticks": 77})
+    monkeypatch.setattr(instance, "_identity", lambda state: True)
+    calls = []
+    monkeypatch.setattr(instance, "_request", lambda method, endpoint, payload=None: calls.append(endpoint) or {})
+    monkeypatch.setattr(instance, "status", lambda: {"status": "paused" if calls[-1] == "/vm.pause" else "running"})
+    assert instance.pause()["status"] == "paused"
+    assert instance.resume()["status"] == "running"
+    assert calls == ["/vm.pause", "/vm.resume"]
+
+
+def test_start_refuses_to_launch_when_existing_process_identity_is_ambiguous(tmp_path, monkeypatch):
+    instance = manager(tmp_path)
+    instance._write_state({"status": "unknown", "pid": 99, "proc_start_ticks": 10})
+    monkeypatch.setattr(instance, "_identity", lambda state: False)
+    monkeypatch.setattr(instance, "_proc_start_ticks", lambda pid: 11)
+    with pytest.raises(CloudHypervisorError, match="ambiguous"):
+        instance.start(memory_mib=1024, cpus=1)
