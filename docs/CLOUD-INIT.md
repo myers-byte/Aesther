@@ -66,3 +66,7 @@ The seed builder rejects symlink inputs and bounds user-data (256 KiB),
 network-config (64 KiB) and metadata (16 KiB). The host-side script does not
 interpret or execute YAML. Network policy, guest firewalling and SSH access
 remain the operator's responsibility.
+
+## VMFleet: per-instance identity
+
+Fleet guests must not share one NoCloud seed ISO because a shared instance-id or hostname can cause cloud-init identity collisions. Each newly created fleet member exposes a private `cloud_init_dir` at `<fleet-root>/<vm-id>/cloud-init`; place that guest's `user-data` and optional `meta-data` / `network-config` there. Alternatively set `AETHER_CLOUD_INIT_DIR` to a parent directory containing one subdirectory per VM ID. The generated ISO is stored under that VM's state directory and attached read-only. A single global seed directory is rejected for fleet guests.
