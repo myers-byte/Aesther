@@ -9,6 +9,8 @@ This file reports repository evidence, not a declaration that every technology i
 - Operator-authenticated API writes with constant-time Bearer token comparison, Host allowlist, Origin validation and SQLite audit events.
 - SQLite queue and bounded read-only workers for host, capacity, VM and gaming preflight.
 - QEMU x86_64 VM API: qcow2 disk creation, start, pause, resume, stop, preflight and offline snapshot.
+- Optional NoCloud provisioning builds bounded seed images and attaches them read-only to default/AetherOS launch paths; guest datasource and `cloud-localds` are prerequisites.
+- Optional ECHO shadow observer is wired behind explicit feature flags with an HMAC-authenticated replay seal; the one-hour soak and latency gate remain pending.
 - Optional NoCloud seed ISO generation with bounded inputs and read-only attachment in CLI and authenticated API VM launch paths.
 - Optional K3s/containerd deployment plane for Control Center, NATS JetStream, CPU worker and agent orchestrator.
 - Pinned KubeVirt v1.10.0 + CDI v1.67.0 install and checksum verification, with KVM hardware preflight and node schedulability gate.
