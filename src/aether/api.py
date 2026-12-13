@@ -573,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -647,6 +647,14 @@ class Handler(BaseHTTPRequestHandler):
                 result=self.vmfleet.start_external(
                     "cloud-hypervisor",self.cloud_hypervisor,memory_mib,cpus,[allocation])
                 self.store.audit("authenticated_operator","cloud_hypervisor_start","cloud-hypervisor",{"result":result})
+                return self.send_json(200,result)
+            if path=="/api/cloud-hypervisor/pause":
+                result=self.cloud_hypervisor.pause()
+                self.store.audit("authenticated_operator","cloud_hypervisor_pause","cloud-hypervisor",{"result":result})
+                return self.send_json(200,result)
+            if path=="/api/cloud-hypervisor/resume":
+                result=self.cloud_hypervisor.resume()
+                self.store.audit("authenticated_operator","cloud_hypervisor_resume","cloud-hypervisor",{"result":result})
                 return self.send_json(200,result)
             if path=="/api/cloud-hypervisor/stop":
                 result=self.cloud_hypervisor.stop()
