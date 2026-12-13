@@ -55,13 +55,15 @@ Authenticated operator endpoints:
 - `GET /api/cloud-hypervisor` — process-identity and VMM API inspection.
 - `POST /api/cloud-hypervisor/start` — starts with bounded `memory_mib`
   and `cpus` request values; admission is serialized with QEMU VMFleet starts.
+- `POST /api/cloud-hypervisor/pause` and `/resume` — authenticated guest
+  pause/resume through the Cloud Hypervisor API after process identity checks.
 - `POST /api/cloud-hypervisor/stop` — guest/VMM shutdown followed by
   verified process disappearance.
 - `POST /api/cloud-hypervisor/reconcile` — verifies state without autostart
   or signalling an unverified process.
 
-The adapter deliberately does not advertise pause/resume, networking,
-interactive console, snapshots, migration, or Firecracker lifecycle control.
+The adapter deliberately does not advertise networking, interactive
+console, snapshots, migration, or Firecracker lifecycle control.
 Cloud Hypervisor networking is not configured by this initial adapter; guests
 are therefore not exposed as having host connectivity. Those features require
 their own implementation and acceptance gates. A live KVM boot, real guest
