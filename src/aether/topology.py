@@ -94,6 +94,7 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
             "package_id": package,
             "core_id": core,
             "thread_siblings": siblings,
+            "thread_siblings_observed": bool(siblings_raw),
             "capacity": capacity,
             "max_frequency_khz": frequency,
             "core_type": core_type,
