@@ -121,3 +121,23 @@ def test_guest_agent_probe_is_nonfatal_when_vm_is_stopped(tmp_path):
     result = manager.guest_agent("guest-info")
     assert result["available"] is False
     assert result["reason"] == "VM is not running"
+
+
+
+def test_disk_boot_includes_guest_agent_virtio_serial_channel(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    manager.disk.write_bytes(b"disk-fixture")
+    monkeypatch.setattr(manager, "_validate_resources", lambda *args: ("/usr/bin/qemu-system-x86_64", "tcg"))
+    monkeypatch.setattr(manager, "_network_args", lambda: ([], []))
+    captured = {}
+
+    def launch(command, selected, memory, cpus, disk, boot_mode, extra=None):
+        captured["command"] = command
+        captured["extra"] = extra
+        return {"status": "running"}
+
+    monkeypatch.setattr(manager, "_launch_unlocked", launch)
+    result = manager._start_unlocked(1024, 1, "tcg")
+    assert result["status"] == "running"
+    assert any("org.qemu.guest_agent.0" in item for item in captured["command"])
+    assert captured["extra"]["guest_agent_socket"].endswith("guest-agent/agent.sock")
