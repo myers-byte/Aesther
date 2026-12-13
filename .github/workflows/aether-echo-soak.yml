@@ -58,7 +58,8 @@ jobs:
           trap 'kill "$(cat "$RUNNER_TEMP/aether-api.pid")" 2>/dev/null || true' EXIT
           python scripts/aether_echo_soak.py "$AETHER_ECHO_JOURNAL" --duration-seconds 3600 --poll-seconds 5 &
           soak_pid=$!
-          while kill -0 "$soak_pid" 2>/dev/null; do
+          deadline=$((SECONDS + 3600))
+          while (( SECONDS < deadline )); do
             curl -fsS http://127.0.0.1:18787/ >/dev/null
             sleep 5
           done
