@@ -35,7 +35,7 @@ def test_vm_manager_attaches_read_only_cloud_init_seed(tmp_path, monkeypatch):
         captured["command"] = command
         return {"status": "running", "boot_mode": mode}
 
-    monkeypatch.setattr(VMManager, "_launch", fake_launch)
+    monkeypatch.setattr(VMManager, "_launch_unlocked", fake_launch)
     result = VMManager(tmp_path / "vms", disk).start(accelerator="tcg")
 
     assert result["status"] == "running"
