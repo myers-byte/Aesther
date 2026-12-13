@@ -17,7 +17,32 @@ if ! command -v rsvg >/dev/null 2>&1; then
     echo "An existing /usr/local/bin/rsvg path is present but not executable; refusing to overwrite it" >&2
     exit 5
   fi
-  ln -s "$(command -v rsvg-convert)" "$HOST_RSVG_ALIAS"
+  cat > "$HOST_RSVG_ALIAS" <<'RSVG'
+#!/bin/sh
+# Compatibility for live-build's legacy: rsvg OPTIONS INPUT OUTPUT interface.
+set -eu
+format=png
+height=
+width=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --format) [ "$#" -ge 2 ] || exit 2; format="$2"; shift 2 ;;
+    --height) [ "$#" -ge 2 ] || exit 2; height="$2"; shift 2 ;;
+    --width) [ "$#" -ge 2 ] || exit 2; width="$2"; shift 2 ;;
+    --) shift; break ;;
+    -*) echo "Unsupported legacy rsvg option: $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ "$#" -eq 2 ] || { echo "Usage: rsvg [--format FORMAT] [--height N] [--width N] INPUT OUTPUT" >&2; exit 2; }
+input="$1"
+output="$2"
+set -- --format "$format"
+[ -z "$height" ] || set -- "$@" --height "$height"
+[ -z "$width" ] || set -- "$@" --width "$width"
+exec /usr/bin/rsvg-convert "$@" --output "$output" "$input"
+RSVG
+  chmod 0755 "$HOST_RSVG_ALIAS"
   HOST_RSVG_ALIAS_CREATED=1
   trap 'if [[ "$HOST_RSVG_ALIAS_CREATED" == "1" ]]; then rm -f "$HOST_RSVG_ALIAS"; fi' EXIT
 fi
@@ -119,8 +144,32 @@ lb config --ignore-system-defaults --mode debian --distribution bookworm --archi
 PREPACKAGE_LOCAL_BIN="$WORK/config/includes.chroot_before_packages/usr/local/bin"
 FINAL_LOCAL_BIN="$WORK/config/includes.chroot/usr/local/bin"
 mkdir -p "$PREPACKAGE_LOCAL_BIN" "$FINAL_LOCAL_BIN"
-ln -sfn /usr/bin/rsvg-convert "$PREPACKAGE_LOCAL_BIN/rsvg"
-ln -sfn /usr/bin/rsvg-convert "$FINAL_LOCAL_BIN/rsvg"
+cat > "$PREPACKAGE_LOCAL_BIN/rsvg" <<'RSVG'
+#!/bin/sh
+# live-build expects the removed legacy rsvg INPUT OUTPUT syntax.
+set -eu
+format=png
+height=
+width=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --format) [ "$#" -ge 2 ] || exit 2; format="$2"; shift 2 ;;
+    --height) [ "$#" -ge 2 ] || exit 2; height="$2"; shift 2 ;;
+    --width) [ "$#" -ge 2 ] || exit 2; width="$2"; shift 2 ;;
+    --) shift; break ;;
+    -*) echo "Unsupported legacy rsvg option: $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+[ "$#" -eq 2 ] || { echo "Usage: rsvg [--format FORMAT] [--height N] [--width N] INPUT OUTPUT" >&2; exit 2; }
+input="$1"; output="$2"
+set -- --format "$format"
+[ -z "$height" ] || set -- "$@" --height "$height"
+[ -z "$width" ] || set -- "$@" --width "$width"
+exec /usr/bin/rsvg-convert "$@" --output "$output" "$input"
+RSVG
+chmod 0755 "$PREPACKAGE_LOCAL_BIN/rsvg"
+install -m 0755 "$PREPACKAGE_LOCAL_BIN/rsvg" "$FINAL_LOCAL_BIN/rsvg"
 # live-build's binary syslinux helper prefers config/bootloaders/isolinux.
 # This is the single authoritative bootloader source; a copy is also staged
 # before package installation because syslinux maintainer scripts need it.
