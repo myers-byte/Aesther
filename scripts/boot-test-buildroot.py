@@ -98,7 +98,7 @@ def main():
             # PREEMPT_RT requires a stable virtual TSC. Explicitly expose it
             # to TCG; guest KVM modules remain blacklisted for this software
             # emulation acceptance test (not a KVM acceleration test).
-            "-accel", "tcg", "-cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
+            "-accel", "tcg", "-cpu", "max,+invtsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
