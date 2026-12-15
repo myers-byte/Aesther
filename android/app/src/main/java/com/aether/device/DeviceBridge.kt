@@ -31,6 +31,12 @@ class DeviceBridge(private val context: Context) {
     fun runCpuSelfTest(): String = NativeDevice.selfTest()
 
     @JavascriptInterface
+    fun runDeviceCapsule(): String {
+        val policy = JSONObject(runtimePolicy())
+        return NativeDevice.runCapsule(policy.getInt("workerCeiling"), 250_000L)
+    }
+
+    @JavascriptInterface
     fun runtimePolicy(): String {
         val memory = ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
@@ -53,4 +59,5 @@ internal object NativeDevice {
     init { System.loadLibrary("aether_device") }
     external fun profile(): String
     external fun selfTest(): String
+    external fun runCapsule(workers: Int, operationsPerWorker: Long): String
 }
