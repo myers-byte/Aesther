@@ -74,13 +74,13 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_aether_device_NativeDevice_runCapsule(JNIEnv* env, jobject, jint requested_workers, jlong requested_ops) {
     const int cpu_count = static_cast<int>(std::max(1L, sysconf(_SC_NPROCESSORS_ONLN)));
     const int workers = std::clamp(static_cast<int>(requested_workers), 1, std::min(8, cpu_count));
-    const uint64_t operations = std::clamp(static_cast<uint64_t>(requested_ops), uint64_t{1000}, uint64_t{2000000});
+    const uint64_t operations = static_cast<uint64_t>(std::clamp<jlong>(requested_ops, 1000, 2000000));
     std::atomic<uint64_t> checksum{0};
     std::vector<std::thread> pool;
     pool.reserve(static_cast<size_t>(workers));
     const auto start = std::chrono::steady_clock::now();
     for (int w = 0; w < workers; ++w) {
-        pool.emplace_back([w, workers, operations, &checksum]() {
+        pool.emplace_back([w, operations, &checksum]() {
             uint64_t local = static_cast<uint64_t>(w + 1);
             const uint64_t per_worker = operations;
             for (uint64_t i = 0; i < per_worker; ++i) {
