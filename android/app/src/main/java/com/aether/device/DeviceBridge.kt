@@ -39,13 +39,9 @@ class DeviceBridge(private val context: Context) {
         val thermal = if (Build.VERSION.SDK_INT >= 29) {
             context.getSystemService(android.os.PowerManager::class.java).currentThermalStatus
         } else 0
-        val workers = when {
-            thermal >= 4 || freeRatio < 0.12 -> 1
-            thermal >= 2 || freeRatio < 0.22 -> (cores / 4).coerceAtLeast(1)
-            else -> (cores / 2).coerceAtLeast(1)
-        }
+        val budget = WorkerPolicy.calculate(cores, freeRatio, thermal)
         return JSONObject()
-            .put("workerCeiling", workers)
+            .put("workerCeiling", budget.workers)
             .put("thermalStatus", thermal)
             .put("availableMemoryRatio", freeRatio)
             .put("policy", "adaptive-cooperative-no-cpuset-no-root")
