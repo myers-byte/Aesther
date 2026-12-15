@@ -46,7 +46,9 @@ function refresh(){
   document.getElementById('memorySub').textContent=p.lowMemory?'Android low-memory condition':'Available / total';
   document.getElementById('workers').textContent=r.workerCeiling+' workers max';
   document.getElementById('policy').textContent=r.policy+' · thermal '+r.thermalStatus;
-  devicePressure=1-Math.max(0,Math.min(1,p.availableMemoryBytes/Math.max(1,p.totalMemoryBytes)));\n  deviceThermal=Math.max(0,Math.min(1,r.thermalStatus/6));\n  deviceWorkers=r.workerCeiling/Math.max(1,p.logicalCores);\n  const realm=JSON.parse(AetherDevice.planAdaptiveRealm());
+  devicePressure=1-Math.max(0,Math.min(1,p.availableMemoryBytes/Math.max(1,p.totalMemoryBytes)));
+  deviceThermal=Math.max(0,Math.min(1,r.thermalStatus/6));
+  deviceWorkers=r.workerCeiling/Math.max(1,p.logicalCores);\n  const realm=JSON.parse(AetherDevice.planAdaptiveRealm());
   document.getElementById('realmBackend').textContent=realm.accepted?realm.backend:'NOT ADMITTED';
   document.getElementById('realmIsolation').textContent=realm.isolation+' · '+realm.workers+' workers · '+realm.admittedOperations.toLocaleString()+' ops';
   document.getElementById('state').textContent='DEVICE ONLINE';
