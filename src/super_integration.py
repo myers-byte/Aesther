@@ -24,6 +24,7 @@ from typing import Callable
 
 
 STATE_DIR = Path(os.environ.get("SUPER_STATE_DIR", "/run/super"))
+REQUIRED_SOAK_SECONDS = 86400
 
 
 def _canonical(value) -> bytes:
@@ -356,6 +357,7 @@ class SUPER:
         self.isolation_verifier = isolation_verifier
         self.mode = "observer"
         self.soak_passed = False
+        self._soak_completed_at = None
         self._stop = False
         self.state_dir.mkdir(parents=True, exist_ok=True)
         (self.state_dir / "super.pid").write_text(str(os.getpid()), encoding="ascii")
@@ -369,7 +371,7 @@ class SUPER:
         temp.write_bytes(_canonical(payload))
         os.replace(temp, target)
 
-    def boot_observer(self, soak_seconds=0, sample_interval=None):
+    def boot_observer(self, soak_seconds=REQUIRED_SOAK_SECONDS, sample_interval=None):
         if soak_seconds < 0:
             raise ValueError("soak_seconds must be non-negative")
         interval = sample_interval or self.budget.sample_interval
@@ -388,13 +390,18 @@ class SUPER:
             if remaining > 0:
                 time.sleep(min(interval, remaining))
         report = self.observer.sample()
-        self.soak_passed = not report["violations"] and time.monotonic() - start >= soak_seconds
+        elapsed = time.monotonic() - start
+        self.soak_passed = (not report["violations"] and soak_seconds >= REQUIRED_SOAK_SECONDS
+                            and elapsed >= REQUIRED_SOAK_SECONDS)
+        if self.soak_passed:
+            self._soak_completed_at = time.monotonic()
         self._persist({"mode": self.mode, "report": report, "soak_passed": self.soak_passed})
         return self.status()
 
     def arm(self):
-        if not self.soak_passed:
-            raise PermissionError("ARM blocked: 24h observer soak has not passed")
+        if (not self.soak_passed or self._soak_completed_at is None
+                or self._soak_completed_at - (self._soak_completed_at - REQUIRED_SOAK_SECONDS) < REQUIRED_SOAK_SECONDS):
+            raise PermissionError("ARM blocked: independently observed 24h soak has not passed")
         if self.isolation_verifier is None or self.isolation_verifier() is not True:
             raise PermissionError("ARM blocked: independent syscall/filesystem isolation proof absent")
         if self.observer.write_audit is None:
