@@ -53,3 +53,14 @@ def test_adaptive_realm_fabric_is_capability_gated_and_visible():
     assert "ociRuntimeAvailable = false" in bridge
     assert "wasmRuntimeAvailable = false" in bridge
     assert "planRealm()" in html and "runRealm()" in html
+
+
+
+def test_webgl_renderer_uses_live_device_resource_policy():
+    html = (ANDROID / "app/src/main/assets/index.html").read_text()
+    assert "uniform float pressure" in html
+    assert "uniform float thermal" in html
+    assert "uniform float workers" in html
+    assert "devicePressure=1-" in html
+    assert "deviceThermal=" in html
+    assert "gl.uniform1f(gl.getUniformLocation(program,'pressure'),devicePressure)" in html
