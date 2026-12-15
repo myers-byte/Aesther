@@ -21,6 +21,7 @@ def _armed_test_runtime(tmp_path):
               isolation_verifier=lambda: True,
               budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
     s.soak_passed = True
+    s._soak_completed_at = time.monotonic()
     s.arm()
     admin = Capability.mint([Right.ADMIN, Right.MEM, Right.TIME, Right.FORK], "*")
     r1 = s.kernel.create_realm(admin, [Right.MEM, Right.TIME, Right.FORK])
