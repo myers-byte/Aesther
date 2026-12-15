@@ -179,7 +179,7 @@ done
 if [[ -f "$WORK/binary.hybrid.iso" ]]; then
   rm -f "$WORK/binary.hybrid.iso"
 fi
-lb binary_iso
+lb binary_iso --force
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
