@@ -4,6 +4,10 @@
 #include <chrono>
 #include <cstdint>
 #include <sstream>
+#include <thread>
+#include <vector>
+#include <atomic>
+#include <algorithm>
 #if defined(__aarch64__)
 static constexpr unsigned long kHwcapAsimd = 1UL << 1;
 static constexpr unsigned long kHwcapFp16 = 1UL << 10;
@@ -62,5 +66,38 @@ Java_com_aether_device_NativeDevice_selfTest(JNIEnv* env, jobject) {
         << ",\"elapsedMicros\":" << elapsed
         << ",\"checksum\":" << static_cast<uint64_t>(accumulator)
         << ",\"scope\":\"foreground-diagnostic-only\"}";
+    return env->NewStringUTF(out.str().c_str());
+}
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_aether_device_NativeDevice_runCapsule(JNIEnv* env, jobject, jint requested_workers, jlong requested_ops) {
+    const int cpu_count = static_cast<int>(std::max(1L, sysconf(_SC_NPROCESSORS_ONLN)));
+    const int workers = std::clamp(static_cast<int>(requested_workers), 1, std::min(8, cpu_count));
+    const uint64_t operations = std::clamp(static_cast<uint64_t>(requested_ops), uint64_t{1000}, uint64_t{2000000});
+    std::atomic<uint64_t> checksum{0};
+    std::vector<std::thread> pool;
+    pool.reserve(static_cast<size_t>(workers));
+    const auto start = std::chrono::steady_clock::now();
+    for (int w = 0; w < workers; ++w) {
+        pool.emplace_back([w, workers, operations, &checksum]() {
+            uint64_t local = static_cast<uint64_t>(w + 1);
+            const uint64_t per_worker = operations;
+            for (uint64_t i = 0; i < per_worker; ++i) {
+                const uint64_t n = i + static_cast<uint64_t>(w) * per_worker;
+                local = (local * 0x9E3779B185EBCA87ULL) ^ (n + (local >> 7));
+            }
+            checksum.fetch_xor(local, std::memory_order_relaxed);
+        });
+    }
+    for (auto& worker : pool) worker.join();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    std::ostringstream out;
+    out << "{\\"runtime\\":\\"AETHER_DEVICE_CAPSULE_V1\\",\\"lane\\":\\"CPU\\",\\"workers\\":" << workers
+        << ",\\"operationsPerWorker\\":" << operations
+        << ",\\"elapsedMicros\\":" << elapsed
+        << ",\\"checksum\\":" << checksum.load(std::memory_order_relaxed)
+        << ",\\"hostKernelAuthority\\":\\"Android\\",\\"rootRequired\\":false}";
     return env->NewStringUTF(out.str().c_str());
 }
