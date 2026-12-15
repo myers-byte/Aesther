@@ -37,6 +37,7 @@ from .hypervisors import HypervisorInventory
 from .cloud_hypervisor import CloudHypervisorManager,CloudHypervisorError
 from .workers import JobRunner
 from .aether_native import AetherNativeRuntime
+from .aether_capsule import Genome
 
 
 def _is_loopback_client(address):
@@ -589,7 +590,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/api/native/step","/api/native/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/api/native/step","/api/native/reconcile","/api/native/genomes/register","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -620,9 +621,18 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
-            if path in {"/api/native/step","/api/native/reconcile"}:
+            if path in {"/api/native/step","/api/native/reconcile","/api/native/genomes/register"}:
                 if self.native is None:
                     return self.send_json(503,{"error":"native runtime is disabled; set AETHER_NATIVE_ENABLED=1"})
+                if path=="/api/native/genomes/register":
+                    genome=Genome.from_dict(data.get("genome",data))
+                    if genome.entry!="status-probe":
+                        return self.send_json(400,{"error":"only the trusted built-in status-probe entrypoint is exposed through the operator API"})
+                    self.native.capsules.register(genome)
+                    self.native.fabric.declare(genome)
+                    result={"registered":True,"name":genome.name,"digest":genome.digest(),"entry":genome.entry}
+                    self.store.audit("authenticated_operator","native_genome_registered",genome.name,{"digest":genome.digest()})
+                    return self.send_json(201,result)
                 if path=="/api/native/step":
                     count=data.get("max_tasks",1)
                     if type(count) is not int or not 1 <= count <= 100:
