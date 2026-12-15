@@ -6,6 +6,7 @@ for an independently enforced sandbox. The default is fail-closed.
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import hmac
 import json
@@ -149,14 +150,14 @@ class Kernel:
         self._next_page = 1
         self.clock = 0.0
 
-    def create_realm(self, issuer, rights, scope="*", parent=None):
+    def create_realm(self, issuer, rights, scope=None, parent=None):
         if not issuer.allows(Right.ADMIN):
             raise PermissionError("ADMIN required")
         if len(self.realms) >= self.max_realms:
             raise RuntimeError("realm budget exceeded")
         rid = f"realm-{self._next_realm:04d}"
         self._next_realm += 1
-        cap = issuer.derive(rights, scope)
+        cap = issuer.derive(rights, scope or rid)
         realm = Realm(rid, cap, parent.id if parent else None)
         if parent:
             realm.provenance = list(parent.provenance) + [parent.state_hash()]
@@ -164,16 +165,17 @@ class Kernel:
         self.journal.record("realm.create", {"id": rid})
         return realm
 
-    def alloc(self, realm, size, scope="default"):
+    def alloc(self, realm, size, scope=None):
         if not isinstance(size, int) or size <= 0 or size > 16 * 1024 * 1024:
             raise ValueError("invalid allocation size")
+        scope = scope or realm.id
         if not realm.capability.allows(Right.MEM, scope):
             raise PermissionError("uncapped allocation denied")
         if len(realm.memory) >= self.max_pages:
             raise RuntimeError("page budget exceeded")
         pid = f"page-{self._next_page:08d}"
         self._next_page += 1
-        realm.memory[pid] = Page(bytearray(size), realm.capability.derive([Right.MEM], pid))
+        realm.memory[pid] = Page(bytearray(size), realm.capability.derive([Right.MEM], realm.capability.scope))
         self.journal.record("mem.alloc", {"realm": realm.id, "page": pid, "size": size})
         return pid
 
@@ -181,7 +183,7 @@ class Kernel:
         page = realm.memory.get(page_id)
         if page is None:
             raise KeyError(page_id)
-        if not page.capability.allows(Right.MEM, page_id):
+        if not page.capability.allows(Right.MEM, realm.id):
             raise PermissionError("page write denied")
         raw = bytes(data)
         if offset < 0 or offset + len(raw) > len(page.data):
@@ -198,7 +200,7 @@ class Kernel:
             raise RuntimeError("realm budget exceeded")
         rid = f"realm-{self._next_realm:04d}"
         self._next_realm += 1
-        child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], "*")
+        child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], rid)
         child = Realm(rid, child_cap, parent.id,
                       provenance=list(parent.provenance) + [parent.state_hash()])
         self.realms[rid] = child
@@ -315,17 +317,14 @@ class Observer:
         self.violations = []
         self._cpu_start = time.process_time()
         self._wall_start = time.monotonic()
-        self._last_cpu = self._cpu_start
-        self._last_wall = self._wall_start
 
     def sample(self):
         self.samples += 1
         rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         rss_mb = rss / (1024 if os.name != "darwin" else 1024 * 1024)
         now_cpu, now_wall = time.process_time(), time.monotonic()
-        elapsed = max(now_wall - self._last_wall, 1e-9)
-        cpu_pct = 100.0 * (now_cpu - self._last_cpu) / elapsed
-        self._last_cpu, self._last_wall = now_cpu, now_wall
+        elapsed = max(now_wall - self._wall_start, 1e-9)
+        cpu_pct = 100.0 * (now_cpu - self._cpu_start) / elapsed
         if rss_mb >= self.budget.rss_mb:
             self.violations.append(f"RSS {rss_mb:.2f}MB >= {self.budget.rss_mb:.2f}MB")
         if cpu_pct >= self.budget.cpu_pct:
@@ -351,6 +350,8 @@ class SUPER:
         self.soak_passed = False
         self._stop = False
         self.state_dir.mkdir(parents=True, exist_ok=True)
+        self._closed = False
+        atexit.register(self.shutdown)
 
     def _persist(self, payload):
         self.state_dir.mkdir(parents=True, exist_ok=True)
@@ -401,8 +402,9 @@ class SUPER:
     def shutdown(self):
         self._stop = True
         self.mode = "halted"
-        if self.state_dir.exists():
+        if not self._closed and self.state_dir.exists():
             shutil.rmtree(self.state_dir)
+        self._closed = True
         return {"mode": self.mode, "state_dir_cleared": not self.state_dir.exists()}
 
     def check_kill_switch(self):
