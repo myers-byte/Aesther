@@ -64,3 +64,17 @@ def test_webgl_renderer_uses_live_device_resource_policy():
     assert "devicePressure=1-" in html
     assert "deviceThermal=" in html
     assert "gl.uniform1f(gl.getUniformLocation(program,'pressure'),devicePressure)" in html
+
+
+
+def test_android_realm_lifecycle_is_hash_journaled():
+    journal = (ANDROID / "app/src/main/java/com/aether/device/RealmJournal.kt").read_text()
+    bridge = (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
+    html = (ANDROID / "app/src/main/assets/index.html").read_text()
+    assert "bounded_in_memory_hash_chain" in journal
+    assert "fun verify(): Boolean" in journal
+    assert "while (entries.size > capacity)" in journal
+    assert 'realmJournal.record("realm.start"' in bridge
+    assert '"realm.completed" else "realm.failed"' not in bridge  # event is selected before recording
+    assert "realmJournal.summary()" in bridge
+    assert "realm.journal.head.slice(0,12)" in html
