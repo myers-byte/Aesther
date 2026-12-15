@@ -75,8 +75,9 @@ runner, and a read-only KVM-access probe. GitHub Actions builds and tests an ARM
 debug APK and uploads it as a workflow artifact.
 
 Android remains the trusted host kernel. This companion app is not a bootable
-replacement OS or a Linux hypervisor; a device-specific AetherOS boot image and
-an ARM64 guest VM are separate engineering and hardware-validation gates.
+replacement OS or a Linux hypervisor. The separate ARM64 Buildroot guest target
+can be built and TCG-boot-tested with `make os-arm64`; it is an ARM64 guest image,
+not a device-flashable Android replacement and not yet launched by the APK.
 
 ## Evidence and registries
 
