@@ -37,6 +37,8 @@ def test_step1_uncapped_alloc_denied_and_replay_matches_live_hash(tmp_path):
     s.kernel.write(r1, pid, 0, b"super-safe")
     with pytest.raises(PermissionError):
         s.kernel.alloc(r1, 16, scope="uncapped")
+    with pytest.raises(PermissionError):
+        r1.capability.derive([Right.MEM], "*")
     assert s.kernel.journal.verify()
     assert s.kernel.journal.replay() == s.kernel.live_state_hash()
 
