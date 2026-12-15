@@ -54,6 +54,7 @@ class DeviceBridge(private val context: Context) {
                 kvmAccessible = native.optBoolean("kvmDeviceAccessible", false),
                 // The APK does not bundle QEMU, an OCI runtime, or a WASM engine.
                 qemuPackaged = false,
+                qemuKvmEnabled = false,
                 guestImageReady = false,
                 ociRuntimeAvailable = false,
                 wasmRuntimeAvailable = false,
