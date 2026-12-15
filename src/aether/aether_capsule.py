@@ -148,7 +148,7 @@ class Capsule:
             yield from entry(ctx)
 
         task = self.runtime.kernel.spawn(task_body, self.cap, Lane(lane), units,
-                                         name=self.genome.name + "-" + self.id[:8])
+                                         name=self.genome.name)
         self.task_id = task.id
         self.state = "running"
         return self
