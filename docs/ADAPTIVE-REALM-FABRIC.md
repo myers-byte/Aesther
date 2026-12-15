@@ -12,7 +12,7 @@ WASM, Android's scheduler, or the existing VMFleet lifecycle manager.
 1. Observe device evidence: logical CPU count, available/total memory, Android
    thermal status, native CPU capabilities and read-only `/dev/kvm` access.
 2. Negotiate a backend only when its complete prerequisites are present:
-   - KVM microVM: accessible KVM + packaged QEMU + validated guest image.
+   - KVM microVM: accessible KVM + KVM-enabled packaged QEMU + validated guest image.
    - TCG microVM: packaged QEMU + validated guest image.
    - OCI: an actual OCI runtime is present.
    - WASM: an actual WASM runtime is present.
