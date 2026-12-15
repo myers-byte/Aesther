@@ -94,16 +94,16 @@ Java_com_aether_device_NativeDevice_runCapsule(JNIEnv* env, jobject, jint reques
         }
     } catch (...) {
         for (auto& worker : pool) if (worker.joinable()) worker.join();
-        return env->NewStringUTF("{\\"ok\\":false,\\"reason\\":\\"worker_creation_failed\\"}");
+        return env->NewStringUTF("{\"ok\":false,\"reason\":\"worker_creation_failed\"}");
     }
     for (auto& worker : pool) if (worker.joinable()) worker.join();
     const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now() - start).count();
     std::ostringstream out;
-    out << "{\\"runtime\\":\\"AETHER_DEVICE_CAPSULE_V1\\",\\"lane\\":\\"CPU\\",\\"workers\\":" << workers
-        << ",\\"operationsPerWorker\\":" << operations
-        << ",\\"elapsedMicros\\":" << elapsed
-        << ",\\"checksum\\":" << checksum.load(std::memory_order_relaxed)
-        << ",\\"hostKernelAuthority\\":\\"Android\\",\\"rootRequired\\":false}";
+    out << "{\"runtime\":\"AETHER_DEVICE_CAPSULE_V1\",\"lane\":\"CPU\",\"workers\":" << workers
+        << ",\"operationsPerWorker\":" << operations
+        << ",\"elapsedMicros\":" << elapsed
+        << ",\"checksum\":" << checksum.load(std::memory_order_relaxed)
+        << ",\"hostKernelAuthority\":\"Android\",\"rootRequired\":false}";
     return env->NewStringUTF(out.str().c_str());
 }
