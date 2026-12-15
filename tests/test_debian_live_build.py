@@ -41,8 +41,18 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
     assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
-    assert 'config/hooks/live/9999-aether-restore-isolinux.hook.binary' in build
-    assert 'cp -a "$source_dir/." "$target_dir/"' in build
+    # The implementation deliberately avoids the old late binary-hook restore:
+    # live-build can clean binary/isolinux after hooks have run. It stages the
+    # canonical validated source after lb build, reassembles the ISO, then
+    # inspects the resulting ISO itself.
+    assert 'CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"' in build
+    assert 'cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"' in build
+    assert 'lb build' in build
+    assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
+    assert 'cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"' in build
+    assert 'lb binary_iso' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
+    assert 'config/hooks/live/9999-aether-restore-isolinux.hook.binary' not in build
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
 
 def test_legacy_rsvg_alias_exists_before_package_install_and_in_final_image():
