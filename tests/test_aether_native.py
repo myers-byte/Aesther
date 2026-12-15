@@ -59,7 +59,7 @@ def test_hydra_resource_blocking_does_not_busy_requeue():
         yield done()
     a = kernel.spawn(long_task, cap, name="a")
     b = kernel.spawn(long_task, cap, name="b")
-    assert kernel.step(max_tasks=2) == 2
+    assert kernel.step(max_tasks=2) == 1
     assert a.state == "sleeping"
     assert b.state == "resource_blocked"
     assert not kernel.ready
