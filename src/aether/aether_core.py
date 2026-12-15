@@ -265,10 +265,11 @@ class Hydra:
             task_name = name or f"task-{tid}"
             if any(t.name == task_name for t in self.tasks.values()):
                 raise ValueError("task name must be unique while active")
-            gen = fn(None)
+            task = Task(tid, task_name, None, cap, lane, units, priority)
+            gen = fn(task)
             if not hasattr(gen, "__next__"):
                 raise TypeError("task entrypoint must return a generator")
-            task = Task(tid, task_name, gen, cap, lane, units, priority)
+            task.gen = gen
             self.tasks[tid] = task
             heapq.heappush(self.ready, (-priority, tid))
             self.stats["spawned"] += 1
