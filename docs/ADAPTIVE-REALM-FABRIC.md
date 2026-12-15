@@ -21,7 +21,9 @@ WASM, Android's scheduler, or the existing VMFleet lifecycle manager.
    memory envelope. Critical thermal status reduces execution to one worker.
 4. Execute only the backend that has a real adapter. The current Android APK
    has a native capsule adapter; it does not bundle QEMU, OCI or WASM.
-5. Publish the selected backend, isolation class, budget and execution result
+5. Record admission/start/completion decisions in a bounded, deterministic,
+   in-memory ECHO hash chain and publish its verified head with execution state.
+6. Publish the selected backend, isolation class, budget and execution result
    to the local WebView dashboard.
 
 ## Android safety and capability truth
@@ -38,6 +40,9 @@ WASM, Android's scheduler, or the existing VMFleet lifecycle manager.
 - KVM is selected only if device access, a packaged QEMU binary and a validated
   guest image are all present. The current APK deliberately reports the latter
   two as absent; a readable KVM device alone is insufficient.
+- The mobile ECHO journal is bounded to 128 retained events by default and
+  remains in process memory. It is a tamper-evident hash chain, not durable
+  storage or full process replay.
 - No cgroups, cpusets, governors, IRQ affinity, partitions, boot chain, firmware
   or host kernel settings are modified.
 
@@ -66,6 +71,8 @@ a claim that an Android process can control or host all Linux backends.
 
 - `RealmFabricTest.kt`: backend negotiation, KVM prerequisites, TCG fallback,
   runtime preference, thermal throttling, low-memory denial and invalid IDs.
+- `RealmJournalTest.kt`: deterministic canonical hashes, event ordering, bounded
+  retention and chain verification.
 - `test_android_device_contract.py`: verifies Android wiring, capability truth,
   no-host-mutation claims and WebGL control exposure.
 - GitHub Actions builds the ARM64 APK and runs Kotlin unit tests. CI cannot prove
