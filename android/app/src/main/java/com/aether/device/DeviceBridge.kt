@@ -6,7 +6,7 @@ import android.os.Build
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
-class DeviceBridge(private val context: Context) {
+class DeviceBridge(private val context: Context) {\n    private val realmJournal = RealmJournal()
     @JavascriptInterface
     fun getDeviceProfile(): String {
         val memory = ActivityManager.MemoryInfo()
@@ -77,22 +77,60 @@ class DeviceBridge(private val context: Context) {
         .put("reason", plan.reason ?: JSONObject.NULL)
 
     @JavascriptInterface
-    fun planAdaptiveRealm(): String = realmPlanJson(buildRealmPlan()).toString()
+    fun planAdaptiveRealm(): String {
+        val plan = buildRealmPlan()
+        realmJournal.record("realm.plan", mapOf(
+            "accepted" to plan.accepted.toString(),
+            "backend" to (plan.backend?.name ?: "NONE"),
+            "workers" to plan.workers.toString(),
+            "operations" to plan.admittedOperations.toString()
+        ))
+        return realmPlanJson(plan)
+            .put("journal", JSONObject(realmJournal.summary()))
+            .toString()
+    }
 
     @JavascriptInterface
     fun runAdaptiveRealm(): String {
         val plan = buildRealmPlan()
         val output = realmPlanJson(plan)
-        if (!plan.accepted) return output.toString()
-        val execution = JSONObject(
-            NativeDevice.runCapsule(plan.workers, plan.operationsPerWorker)
-        )
-        return JSONObject()
-            .put("realmPlan", output)
-            .put("execution", execution)
-            .put("status", if (execution.optBoolean("ok", true)) "completed" else "failed")
-            .toString()
+        if (!plan.accepted) {
+            realmJournal.record("realm.rejected", mapOf("reason" to (plan.reason ?: "not admitted")))
+            return output.put("journal", JSONObject(realmJournal.summary())).toString()
+        }
+        realmJournal.record("realm.start", mapOf(
+            "backend" to (plan.backend?.name ?: "NONE"),
+            "workers" to plan.workers.toString(),
+            "operations" to plan.admittedOperations.toString()
+        ))
+        return try {
+            val execution = JSONObject(
+                NativeDevice.runCapsule(plan.workers, plan.operationsPerWorker)
+            )
+            val ok = execution.optBoolean("ok", true)
+            realmJournal.record(if (ok) "realm.completed" else "realm.failed", mapOf(
+                "checksum" to execution.optString("checksum", "unavailable"),
+                "elapsedMicros" to execution.optString("elapsedMicros", "unavailable")
+            ))
+            JSONObject()
+                .put("realmPlan", output)
+                .put("execution", execution)
+                .put("status", if (ok) "completed" else "failed")
+                .put("journal", JSONObject(realmJournal.summary()))
+                .toString()
+        } catch (error: Exception) {
+            realmJournal.record("realm.failed", mapOf("reason" to (error.message ?: "execution error").take(256)))
+            JSONObject()
+                .put("realmPlan", output)
+                .put("status", "failed")
+                .put("reason", error.message ?: "execution error")
+                .put("journal", JSONObject(realmJournal.summary()))
+                .toString()
+        }
     }
+
+    @JavascriptInterface
+    fun getRealmJournalStatus(): String = JSONObject(realmJournal.summary()).toString()
 
     @JavascriptInterface
     fun runtimePolicy(): String {
