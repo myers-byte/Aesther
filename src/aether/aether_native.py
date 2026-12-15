@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .aether_core import Capability, Clock, ComputeMesh, Hydra, Lane
-from .aether_capsule import CapsuleRuntime, EchoAdapter, Fabric
+from .aether_capsule import CapsuleRuntime, DeterministicEcho, EchoAdapter, Fabric
 from .aether_cognition import Enclave, LatentBus, SelfProtocol, Studio
 
 
@@ -13,6 +13,9 @@ class AetherNativeRuntime:
         self.mesh = ComputeMesh(topology=topology, clock=self.clock)
         self.kernel = Hydra(self.mesh, self.clock)
         self.capsules = CapsuleRuntime(self.kernel)
+        self.echo = DeterministicEcho(self.clock)
+        self.echo.bind_kernel(self.kernel)
+        self.capsules.echo = self.echo
         self.fabric = Fabric(self.capsules)
         self.bus = LatentBus(self.clock)
         self.studio = Studio()
@@ -29,6 +32,19 @@ class AetherNativeRuntime:
             del self._audit_events[:-2000]
         if self.echo is not None:
             self.echo.record(self.clock.now(), event, fields)
+
+    def attach_echo_journal(self, journal):
+        self.echo.adapter = EchoAdapter(journal)
+
+    def emit(self, event, payload=None):
+        return self.echo.emit(event, payload)
+
+    def advance(self, duration):
+        self.echo.record("clock.advance", {"duration": duration})
+        self.clock.advance(duration)
+
+    def reconcile(self):
+        return self.fabric.reconcile()
 
     def status(self):
         return {
@@ -47,11 +63,11 @@ class AetherNativeRuntime:
                         "hardware_attestation": False},
             "self_protocol": {"mode": "signed_data_manifest_only",
                               "executable_clone": False},
-            "audit_entries": len(self._audit_events),
+            "echo": self.echo.verify(),\n            "audit_entries": len(self._audit_events),
         }
 
     def step(self, max_tasks=1):
-        return self.kernel.step(max_tasks=max_tasks)
+        ran = self.kernel.step(max_tasks=max_tasks)\n        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})\n        return ran
 
     def close(self):
         for task_id in list(self.kernel.tasks):
