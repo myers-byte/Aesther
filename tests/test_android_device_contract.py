@@ -14,6 +14,8 @@ def test_android_app_is_arm64_native_and_uses_local_only_webview():
     assert "settings.blockNetworkLoads = true" in activity
     assert "settings.allowFileAccess = false" in activity
     assert "settings.allowContentAccess = false" in activity
+    proguard = (ANDROID / "app/proguard-rules.pro").read_text()
+    assert "com.aether.device.NativeDevice" in proguard
 
 
 def test_device_dashboard_checks_webgl2_and_reports_real_renderer():
