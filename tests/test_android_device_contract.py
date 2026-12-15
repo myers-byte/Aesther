@@ -36,3 +36,20 @@ def test_native_runtime_does_not_claim_sve2_or_change_host_cpu_policy():
     assert "no-cpuset-no-root" in (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
     assert "thermal >= 4" in policy
     assert "setCpu" not in cpp
+
+
+
+def test_adaptive_realm_fabric_is_capability_gated_and_visible():
+    fabric = (ANDROID / "app/src/main/java/com/aether/device/RealmFabric.kt").read_text()
+    bridge = (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
+    html = (ANDROID / "app/src/main/assets/index.html").read_text()
+    assert "kvmAccessible && evidence.qemuPackaged && evidence.guestImageReady" in fabric
+    assert "in_process_cooperative" in fabric
+    assert "admission_ceiling_not_reserved" in fabric
+    assert "webgl2_visualisation_only" in fabric
+    assert "fun planAdaptiveRealm()" in bridge
+    assert "fun runAdaptiveRealm()" in bridge
+    assert "qemuPackaged = false" in bridge
+    assert "ociRuntimeAvailable = false" in bridge
+    assert "wasmRuntimeAvailable = false" in bridge
+    assert "planRealm()" in html and "runRealm()" in html
