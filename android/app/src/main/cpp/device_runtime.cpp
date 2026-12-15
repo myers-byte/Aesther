@@ -58,14 +58,14 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
     }
     out << "]";
 #if defined(__aarch64__)
-        << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false")
-        << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false")
-        << ",\"dotprod\":" << (has_hwcap(kHwcapDotprod) ? "true" : "false")
-        << ",\"sve2\":" << ((getauxval(AT_HWCAP2) & kHwcap2Sve2) != 0 ? "true" : "false")
+        out << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false");
+        out << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false");
+        out << ",\"dotprod\":" << (has_hwcap(kHwcapDotprod) ? "true" : "false");
+        out << ",\"sve2\":" << ((getauxval(AT_HWCAP2) & kHwcap2Sve2) != 0 ? "true" : "false");
 #else
-        << ",\"neon\":false,\"fp16\":false,\"dotprod\":false,\"sve2\":false"
+        out << ",\"neon\":false,\"fp16\":false,\"dotprod\":false,\"sve2\":false";
 #endif
-        << "}";
+    out << "}";
     return env->NewStringUTF(out.str().c_str());
 }
 
