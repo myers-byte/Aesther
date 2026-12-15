@@ -41,6 +41,17 @@ def test_step0_observer_samples_and_fails_closed_without_external_write_audit(tm
     assert not (tmp_path / "super").exists()
 
 
+def test_step0_short_soak_never_authorizes_arm(tmp_path):
+    s = SUPER(state_dir=tmp_path / "short-soak", write_audit=lambda: True,
+              budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
+    status = s.boot_observer(soak_seconds=0.003, sample_interval=0.001)
+    assert status["mode"] == "observer"
+    assert s.soak_passed is False
+    with pytest.raises(PermissionError, match="24h"):
+        s.arm()
+    s.shutdown()
+
+
 def test_step1_uncapped_alloc_denied_and_replay_matches_live_hash(tmp_path):
     s, r1 = _armed_test_runtime(tmp_path)
     pid = s.kernel.alloc(r1, 32)
