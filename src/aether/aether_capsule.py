@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from .aether_core import (Await, Capability, ComputeMesh, Done, Hydra, Lane,
-                          R_COMPUTE, R_STORAGE, ResourceError, Sleep, SpawnReq,
+                          R_COMPUTE, ResourceError, Sleep, SpawnReq,
                           yield_now, sleep, await_event, done)
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
@@ -166,13 +166,21 @@ class Capsule:
 
 
 class CapsuleRuntime:
-    def __init__(self, kernel: Hydra):
+    def __init__(self, kernel: Hydra, capability_issuer=None):
         self.kernel = kernel
+        self.capability_issuer = capability_issuer or self._default_capability_issuer
         self.registry: dict[str, Genome] = {}
         self.entrypoints: dict[str, Callable] = {}
         self.capsules: dict[str, Capsule] = {}
         self.echo = None
         self._lock = threading.RLock()
+
+    @staticmethod
+    def _default_capability_issuer(genome):
+        requested = set(genome.capabilities)
+        if requested - {R_COMPUTE}:
+            raise PermissionError("elevated genome rights require a trusted in-process capability issuer")
+        return Capability.mint({R_COMPUTE}, scope=genome.name)
 
     def register_entrypoint(self, name: str, fn: Callable):
         if not isinstance(name, str) or not _NAME.fullmatch(name) or not callable(fn):
@@ -188,7 +196,7 @@ class CapsuleRuntime:
         with self._lock:
             if genome.entry not in self.entrypoints:
                 raise ValueError("genome references an unregistered entrypoint")
-            cap = cap or Capability.mint(genome.capabilities, scope=genome.name)
+            cap = cap or self.capability_issuer(genome)
             if not cap.allows(R_COMPUTE, genome.name):
                 raise PermissionError("compute capability required for capsule deployment")
             capsule = Capsule(genome, cap, self)
