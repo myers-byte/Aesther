@@ -10,6 +10,7 @@ class RealmFabricTest {
         thermal: Int = 0,
         kvm: Boolean = false,
         qemu: Boolean = false,
+        qemuKvm: Boolean = false,
         guest: Boolean = false,
         oci: Boolean = false,
         wasm: Boolean = false,
@@ -21,6 +22,7 @@ class RealmFabricTest {
         thermalStatus = thermal,
         kvmAccessible = kvm,
         qemuPackaged = qemu,
+        qemuKvmEnabled = qemuKvm,
         guestImageReady = guest,
         ociRuntimeAvailable = oci,
         wasmRuntimeAvailable = wasm,
@@ -38,16 +40,16 @@ class RealmFabricTest {
 
     @Test fun kvmRequiresDeviceAccessQemuAndGuestImage() {
         val incomplete = RealmFabric.plan(
-            RealmFabric.Request(), evidence(kvm = true, qemu = true, guest = false)
+            RealmFabric.Request(), evidence(kvm = true, qemu = true, qemuKvm = true, guest = false)
         )
         assertEquals(RealmFabric.Backend.NATIVE_CAPSULE, incomplete.backend)
         val ready = RealmFabric.plan(
-            RealmFabric.Request(), evidence(kvm = true, qemu = true, guest = true)
+            RealmFabric.Request(), evidence(kvm = true, qemu = true, qemuKvm = true, guest = true)
         )
         assertEquals(RealmFabric.Backend.KVM_MICROVM, ready.backend)
     }
 
-    @Test fun qemuWithoutKvmUsesTcgOnlyWhenGuestImageExists() {
+    @Test fun genericQemuBuildCannotClaimHardwareAcceleration() {\n        val plan = RealmFabric.plan(RealmFabric.Request(), evidence(kvm = true, qemu = true, guest = true))\n        assertEquals(RealmFabric.Backend.TCG_MICROVM, plan.backend)\n    }\n\n    @Test fun qemuWithoutKvmUsesTcgOnlyWhenGuestImageExists() {
         val plan = RealmFabric.plan(
             RealmFabric.Request(), evidence(qemu = true, guest = true)
         )
