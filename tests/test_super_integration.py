@@ -79,14 +79,14 @@ def test_step3_time_market_returns_pool_and_does_not_change_wall_clock(tmp_path)
     s, r1 = _armed_test_runtime(tmp_path)
     r2 = s.realms.fork(r1)
     prior = s.market.pool
-    wall_before = time.time_ns()
+    wall_offset_before = time.time_ns() - time.monotonic_ns()
     s.market.donate(r1, 100)
     s.market.bid(r2, 100, priority=5)
     grants = s.market.clear()
-    wall_after = time.time_ns()
+    wall_offset_after = time.time_ns() - time.monotonic_ns()
     assert grants == [(r2.id, 100)]
     assert s.market.pool == prior
-    assert wall_after >= wall_before
+    assert abs(wall_offset_after - wall_offset_before) < 50_000_000
     assert s.kernel.clock == 0.0
 
 
