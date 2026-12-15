@@ -22,6 +22,7 @@ internal object RealmFabric {
         val thermalStatus: Int,
         val kvmAccessible: Boolean,
         val qemuPackaged: Boolean,
+        val qemuKvmEnabled: Boolean,
         val guestImageReady: Boolean,
         val ociRuntimeAvailable: Boolean,
         val wasmRuntimeAvailable: Boolean,
@@ -65,7 +66,7 @@ internal object RealmFabric {
         }
 
         val backend = when {
-            evidence.kvmAccessible && evidence.qemuPackaged && evidence.guestImageReady ->
+            evidence.kvmAccessible && evidence.qemuPackaged && evidence.qemuKvmEnabled && evidence.guestImageReady ->
                 Backend.KVM_MICROVM
             evidence.qemuPackaged && evidence.guestImageReady -> Backend.TCG_MICROVM
             evidence.ociRuntimeAvailable -> Backend.OCI_CONTAINER
