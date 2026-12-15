@@ -191,6 +191,20 @@ class Kernel:
             "realm": realm.id, "page": page_id, "offset": offset, "data": raw.hex()
         })
 
+    def fork_realm(self, parent):
+        if not parent.capability.allows(Right.FORK):
+            raise PermissionError("FORK required")
+        if len(self.realms) >= self.max_realms:
+            raise RuntimeError("realm budget exceeded")
+        rid = f"realm-{self._next_realm:04d}"
+        self._next_realm += 1
+        child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], "*")
+        child = Realm(rid, child_cap, parent.id,
+                      provenance=list(parent.provenance) + [parent.state_hash()])
+        self.realms[rid] = child
+        self.journal.record("realm.create", {"id": rid})
+        return child
+
     def live_state_hash(self):
         state = {
             rid: {pid: bytes(page.data).hex() for pid, page in sorted(r.memory.items())}
@@ -249,10 +263,7 @@ class RealmManager:
             raise PermissionError("FORK required")
         if not self.chain.verify(realm.id):
             raise RuntimeError("parent provenance invalid")
-        child = self.kernel.create_realm(
-            realm.capability, [Right.MEM, Right.TIME, Right.FORK], scope="*",
-            parent=realm,
-        )
+        child = self.kernel.fork_realm(realm)
         for old_id, page in sorted(realm.memory.items()):
             new_id = self.kernel.alloc(child, len(page.data))
             self.kernel.write(child, new_id, 0, page.data)
@@ -379,10 +390,6 @@ class SUPER:
         self.mode = "armed"
         self._persist({"mode": self.mode})
         return self.status()
-
-    def issue_admin_for_test(self):
-        """Explicit test/demo issuer; not exposed to a realm or network API."""
-        return Capability.mint([Right.ADMIN, Right.MEM, Right.TIME, Right.FORK], "*")
 
     def status(self):
         return {"mode": self.mode, "soak_passed": self.soak_passed,
