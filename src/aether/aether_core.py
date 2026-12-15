@@ -251,8 +251,8 @@ class Hydra:
 
     def spawn(self, fn, cap: Capability, lane=Lane.SCALAR, units=1,
               priority=0, name=None) -> Task:
-        if not isinstance(cap, Capability) or not cap.allows(R_COMPUTE):
-            raise PermissionError("compute capability required")
+        if not isinstance(cap, Capability) or not cap.valid():
+            raise PermissionError("valid compute capability required")
         if not isinstance(lane, Lane) or type(units) is not int or units < 1:
             raise ValueError("invalid lane or units")
         if type(priority) is not int or not -100 <= priority <= 100:
@@ -263,6 +263,8 @@ class Hydra:
             self._next_id += 1
             tid = self._next_id
             task_name = name or f"task-{tid}"
+            if not cap.allows(R_COMPUTE, task_name):
+                raise PermissionError("compute capability scope does not authorize task")
             if any(t.name == task_name for t in self.tasks.values()):
                 raise ValueError("task name must be unique while active")
             task = Task(tid, task_name, None, cap, lane, units, priority)
