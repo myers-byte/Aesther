@@ -26,8 +26,8 @@ function initGL(){
  document.getElementById('gpu').textContent='WebGL 2 active';
  document.getElementById('gpuSub').textContent='Context created · '+gl.getParameter(gl.VERSION);
  document.getElementById('renderInfo').textContent='Vendor: '+vendor+' · Renderer: '+renderer+' · Max texture: '+gl.getParameter(gl.MAX_TEXTURE_SIZE);
- const vs='#version 300 es\\nin vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
- const fs='#version 300 es\\nprecision highp float; in vec2 uv; uniform float t; out vec4 color; void main(){vec2 q=uv-.5;float a=atan(q.y,q.x);float r=length(q);float v=.5+.5*cos(18.*r-3.*a-t*1.7);float ring=1.0-smoothstep(0.0,.012,abs(r-(.19+.035*sin(a*4.+t))));vec3 col=mix(vec3(.025,.12,.22),vec3(.12,.72,.9),v*.35+ring*.7);color=vec4(col,1.);}';
+ const vs='#version 300 es\nin vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+ const fs='#version 300 es\nprecision highp float; in vec2 uv; uniform float t; out vec4 color; void main(){vec2 q=uv-.5;float a=atan(q.y,q.x);float r=length(q);float v=.5+.5*cos(18.*r-3.*a-t*1.7);float ring=1.0-smoothstep(0.0,.012,abs(r-(.19+.035*sin(a*4.+t))));vec3 col=mix(vec3(.025,.12,.22),vec3(.12,.72,.9),v*.35+ring*.7);color=vec4(col,1.);}';
  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
