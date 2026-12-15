@@ -1,5 +1,8 @@
 import os
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -73,12 +76,19 @@ def test_step4_kill_switch_exits_and_clears_only_super_state(tmp_path, monkeypat
     state = tmp_path / "super"
     sentinel = tmp_path / "host-sentinel"
     sentinel.write_text("untouched")
+    pid1_before = Path("/proc/1/stat").read_text() if Path("/proc/1/stat").exists() else None
+    unrelated = subprocess.Popen([sys.executable, "-B", "-c", "import time; time.sleep(20)"])
     s = SUPER(state_dir=state, write_audit=lambda: True)
     monkeypatch.setenv("SUPER_KILL", "1")
     result = s.check_kill_switch()
     assert result == {"mode": "halted", "state_dir_cleared": True}
     assert sentinel.read_text() == "untouched"
     assert os.getpid() > 1
+    assert unrelated.poll() is None
+    if pid1_before is not None:
+        assert Path("/proc/1/stat").read_text() == pid1_before
+    unrelated.terminate()
+    unrelated.wait(timeout=5)
     assert not state.exists()
 
 
