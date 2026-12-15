@@ -178,6 +178,8 @@ class CapsuleRuntime:
     @staticmethod
     def _default_capability_issuer(genome):
         requested = set(genome.capabilities)
+        if R_COMPUTE not in requested:
+            raise PermissionError("genome must explicitly request compute")
         if requested - {R_COMPUTE}:
             raise PermissionError("elevated genome rights require a trusted in-process capability issuer")
         return Capability.mint({R_COMPUTE}, scope=genome.name)
