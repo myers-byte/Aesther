@@ -630,7 +630,7 @@ class Handler(BaseHTTPRequestHandler):
                     ran=self.native.step(max_tasks=count)
                     result={"ok":True,"tasks_stepped":ran,"status":self.native.status()}
                 else:
-                    result=self.native.fabric.reconcile()
+                    result=self.native.reconcile()
                 self.store.audit("authenticated_operator","native_runtime_operation",path,{"result":result})
                 return self.send_json(200,result)
             if path=="/api/placement/plan":
@@ -828,7 +828,10 @@ def main():
     if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
         from .mini.echo import EchoHTTPServer, EchoJournal
         journal_path = os.environ.get("AETHER_ECHO_JOURNAL", str(DATA_DIR / "aether-echo-shadow.jsonl"))
-        server = EchoHTTPServer((API_HOST, API_PORT), Handler, journal=EchoJournal(journal_path))
+        echo_journal = EchoJournal(journal_path)
+        server = EchoHTTPServer((API_HOST, API_PORT), Handler, journal=echo_journal)
+        if Handler.native is not None:
+            Handler.native.attach_echo_journal(echo_journal)
     else:
         server = ThreadingHTTPServer((API_HOST, API_PORT), Handler)
     _systemd_notify("READY=1\nSTATUS=AETHER control plane and worker loops started")
