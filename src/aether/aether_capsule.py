@@ -127,6 +127,7 @@ class Capsule:
     runtime: "CapsuleRuntime"
     state: str = "created"
     task_id: int | None = None
+    task: object | None = None
     log: deque = field(default_factory=lambda: deque(maxlen=500))
 
     @property
@@ -150,11 +151,12 @@ class Capsule:
         task = self.runtime.kernel.spawn(task_body, self.cap, Lane(lane), units,
                                          name=self.genome.name)
         self.task_id = task.id
+        self.task = task
         self.state = "running"
         return self
 
     def stop(self):
-        if self.task_id is not None:
+        if self.task_id is not None and self.state == "running":
             self.runtime.kernel.cancel(self.task_id)
         self.state = "stopped"
 
@@ -195,10 +197,24 @@ class CapsuleRuntime:
                 self.capsules.pop(key, None)
                 raise
 
+    def stop(self, name):
+        stopped = []
+        for capsule in self.capsules.values():
+            if capsule.genome.name == name and capsule.state == "running":
+                capsule.stop()
+                stopped.append(capsule.id)
+        return stopped
+
     def list(self):
-        return [{"id": c.id, "name": c.genome.name, "state": c.state,
-                 "task_id": c.task_id, "intent": c.genome.intent}
-                for c in self.capsules.values()]
+        rows = []
+        for capsule in self.capsules.values():
+            if capsule.state == "running" and capsule.task is not None:
+                if capsule.task.state in {"done", "failed", "cancelled"}:
+                    capsule.state = capsule.task.state
+            rows.append({"id": capsule.id, "name": capsule.genome.name,
+                         "state": capsule.state, "task_id": capsule.task_id,
+                         "intent": capsule.genome.intent})
+        return rows
 
 
 class Partition:
@@ -234,18 +250,31 @@ class Fabric:
         self.runtime = runtime
         self.desired: dict[str, Genome] = {}
         self.partitions: dict[str, Partition] = {}
+        self.desired_partitions: dict[str, str] = {}
         self.log = deque(maxlen=2000)
         self.reconcile_count = 0
 
-    def declare(self, genome: Genome):
+    def declare(self, genome: Genome, partition: str | None = None):
         if genome.entry not in self.runtime.entrypoints:
             raise ValueError("entrypoint must be registered before declaration")
+        previous = self.desired_partitions.pop(genome.name, None)
+        if previous is not None:
+            self.partitions[previous].release(self.desired[genome.name])
+        if partition is not None:
+            if partition not in self.partitions:
+                raise ValueError("unknown FABRIC partition")
+            self.partitions[partition].reserve(genome)
+            self.desired_partitions[genome.name] = partition
         self.desired[genome.name] = genome
-        self.log.append(("declare", genome.name, genome.digest()))
+        self.log.append(("declare", genome.name, genome.digest(), partition))
 
     def undeclare(self, name):
-        self.desired.pop(name, None)
-        self.log.append(("undeclare", name))
+        genome = self.desired.pop(name, None)
+        partition = self.desired_partitions.pop(name, None)
+        if genome is not None and partition is not None:
+            self.partitions[partition].release(genome)
+        stopped = self.runtime.stop(name)
+        self.log.append(("undeclare", name, stopped))
 
     def partition(self, name, quota):
         if name in self.partitions:
@@ -273,7 +302,8 @@ class Fabric:
 
     def status(self):
         return {"desired": sorted(self.desired), "partitions": sorted(self.partitions),
-                "reconcile_count": self.reconcile_count, "capsules": self.runtime.list()}
+                "reconcile_count": self.reconcile_count, "capsules": self.runtime.list(),
+                "desired_partitions": dict(self.desired_partitions)}
 
 
 class EchoAdapter:
