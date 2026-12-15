@@ -332,7 +332,9 @@ class DeterministicEcho:
         body = {"seq": len(self.entries) + 1, "virtual_time": self.clock.now(),
                 "kind": str(kind), "payload": payload, "previous": self.head}
         encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=True).encode("ascii")
+                             ensure_ascii=True, allow_nan=False).encode("ascii")
+        if len(encoded) > 65536:
+            raise ValueError("ECHO event exceeds 64 KiB")
         digest = hashlib.sha256(encoded).hexdigest()
         entry = {**body, "digest": digest}
         self.entries.append(entry)
@@ -371,6 +373,8 @@ class DeterministicEcho:
         self.verify()
         replayed = 0
         for entry in self.entries:
+            if abs(target_runtime.clock.now() - entry["virtual_time"]) > 1e-9:
+                raise RuntimeError("ECHO replay virtual clock diverged at sequence {0}".format(entry["seq"]))
             kind, payload = entry["kind"], entry["payload"]
             if kind == "clock.advance":
                 target_runtime.clock.advance(payload["duration"])
