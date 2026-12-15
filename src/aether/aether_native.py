@@ -31,7 +31,7 @@ class AetherNativeRuntime:
         if len(self._audit_events) > 2000:
             del self._audit_events[:-2000]
         if self.echo is not None:
-            self.echo.record(self.clock.now(), event, fields)
+            self.echo.record("audit." + str(event), {"virtual_time": self.clock.now(), "fields": fields})
 
     def attach_echo_journal(self, journal):
         self.echo.adapter = EchoAdapter(journal)
