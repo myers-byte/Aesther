@@ -12,7 +12,7 @@
 <article class="card"><h2>WEBGL GPU PATH</h2><div class="value" id="gpu">Testing…</div><div class="small" id="gpuSub">WebGL 2 context probe</div></article>
 <article class="card"><h2>ADAPTIVE WORKERS</h2><div class="value" id="workers">—</div><div class="small" id="policy">Cooperative limits</div></article>
 <article class="card wide"><h2>LIVE COMPUTE FIELD · WEBGL 2</h2><canvas id="viz"></canvas><div class="small" id="renderInfo">GPU rendering diagnostics</div></article>
-<article class="card wide"><h2>DEVICE SELF-TEST</h2><div class="actions"><button onclick="refresh()">Refresh telemetry</button><button onclick="selfTest()">Run native CPU test</button></div><pre id="test">Ready.</pre></article>
+<article class="card wide"><h2>DEVICE SELF-TEST</h2><div class="actions"><button onclick="refresh()">Refresh telemetry</button><button onclick="selfTest()">Run native CPU test</button><button onclick="runCapsule()">Run capped AETHER capsule</button></div><pre id="test">Ready.</pre></article>
 </section></main>
 <script>
 let gl,program,start=performance.now();
@@ -49,5 +49,6 @@ function refresh(){
  }catch(e){document.getElementById('state').textContent='BRIDGE ERROR';document.getElementById('test').textContent=String(e)}
 }
 function selfTest(){try{document.getElementById('test').textContent=JSON.stringify(JSON.parse(AetherDevice.runCpuSelfTest()),null,2)}catch(e){document.getElementById('test').textContent=String(e)}}
+function runCapsule(){try{document.getElementById("test").textContent=JSON.stringify(JSON.parse(AetherDevice.runDeviceCapsule()),null,2)}catch(e){document.getElementById("test").textContent=String(e)}}
 initGL();refresh();setInterval(refresh,5000);
 </script></body></html>
