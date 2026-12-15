@@ -12,6 +12,7 @@
 static constexpr unsigned long kHwcapAsimd = 1UL << 1;
 static constexpr unsigned long kHwcapFp16 = 1UL << 10;
 static constexpr unsigned long kHwcapDotprod = 1UL << 20;
+static constexpr unsigned long kHwcap2Sve2 = 1UL << 1;
 #endif
 
 static bool has_hwcap(unsigned long bit) {
@@ -43,7 +44,7 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
         << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false")
         << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false")
         << ",\"dotprod\":" << (has_hwcap(kHwcapDotprod) ? "true" : "false")
-        << ",\"sve2\":false"
+        << ",\"sve2\":" << ((getauxval(AT_HWCAP2) & kHwcap2Sve2) != 0 ? "true" : "false")
 #else
         << ",\"neon\":false,\"fp16\":false,\"dotprod\":false,\"sve2\":false"
 #endif
