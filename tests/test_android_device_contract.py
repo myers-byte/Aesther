@@ -63,7 +63,8 @@ def test_webgl_renderer_uses_live_device_resource_policy():
     assert "uniform float workers" in html
     assert "devicePressure=1-" in html
     assert "deviceThermal=" in html
-    assert "gl.uniform1f(gl.getUniformLocation(program,'pressure'),devicePressure)" in html
+    assert "pressureLoc=gl.getUniformLocation(program,'pressure')" in html
+    assert "gl.uniform1f(pressureLoc,devicePressure)" in html
 
 
 
