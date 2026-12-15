@@ -40,7 +40,7 @@ function refresh(){
  try{
   const p=JSON.parse(AetherDevice.getDeviceProfile()),r=JSON.parse(AetherDevice.runtimePolicy());
   document.getElementById('cpu').textContent=p.model+' · '+p.logicalCores+' threads';
-  document.getElementById('features').textContent=p.native.architecture+' · NEON '+p.native.neon+' · FP16 '+p.native.fp16+' · DotProd '+p.native.dotprod+' · SVE2 '+p.native.sve2+' · KVM app access '+p.native.kvmDeviceAccessible;
+  document.getElementById('features').textContent=p.native.architecture+' · NEON '+p.native.neon+' · FP16 '+p.native.fp16+' · DotProd '+p.native.dotprod+' · SVE2 '+p.native.sve2+' · KVM app access '+p.native.kvmDeviceAccessible+' · per-core max kHz '+p.native.cpuTopology.map(c=>c.maxFreqKHz).join('/');
   document.getElementById('memory').textContent=(p.availableMemoryBytes/1073741824).toFixed(2)+' / '+(p.totalMemoryBytes/1073741824).toFixed(1)+' GB';
   document.getElementById('memorySub').textContent=p.lowMemory?'Android low-memory condition':'Available / total';
   document.getElementById('workers').textContent=r.workerCeiling+' workers max';
