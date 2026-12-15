@@ -91,22 +91,27 @@ def main():
         parser.error("qemu-system-x86_64 is required for the TCG boot test")
     with tempfile.TemporaryDirectory(prefix="aether-boot-") as temp:
         log = Path(temp) / "serial.log"
+        qemu_log = Path(temp) / "qemu.stderr.log"
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
+            # PREEMPT_RT requires a stable virtual TSC. Explicitly expose it
+            # to TCG; guest KVM modules remain blacklisted for this software
+            # emulation acceptance test (not a KVM acceleration test).
             "-accel", "tcg", "-cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
-            "root=/dev/vda rootwait rw console=ttyS0 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
+            "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
             "-monitor", "none", "-no-reboot",
         ]
-        process = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT, start_new_session=True,
-        )
+        with qemu_log.open("w", encoding="utf-8") as qemu_stderr:
+            process = subprocess.Popen(
+                cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=qemu_stderr, start_new_session=True,
+            )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
         success = False
         try:
