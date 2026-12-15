@@ -9,7 +9,7 @@ command -v lb >/dev/null || { echo "Install live-build first (apt install live-b
 command -v isohybrid >/dev/null || { echo "Install syslinux-utils; isohybrid is required for hybrid ISO assembly" >&2; exit 127; }
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
-mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
+mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.binary/isolinux" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
 # live-build invokes the legacy "rsvg" command on the host. Create a temporary
 # compatibility alias only when no existing command is available, and remove
 # only the alias created by this invocation on every exit path.
@@ -156,31 +156,22 @@ printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/b
 for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
   [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
 done
-# live-build may delete or regenerate the binary tree during cleanup. A
-# last-priority binary hook is not sufficient on all Debian live-build builds:
-# install the validated files in the final ISO staging tree immediately after
-# lb build, before copying and checking the resulting image.
-CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
-mkdir -p "$CHROOT_ISOLINUX"
-cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
+# Binary local includes are merged into the medium by live-build after its
+# bootloader preparation and before ISO assembly. This is the supported stage
+# for authoritative custom boot files; post-build copies cannot change an ISO
+# that has already been mastered.
+BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"
+mkdir -p "$BINARY_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$BINARY_ISOLINUX/$asset" ]] || { echo "Binary include is missing BIOS boot asset: $asset" >&2; exit 5; }
+done
 
 lb build
-# The first build has completed the chroot and binary stages. Re-run only the
-# binary stages from the completed chroot so the ISO stage's completion marker
-# is invalidated; simply deleting binary.hybrid.iso is insufficient because
-# live-build otherwise reports binary_iso as already done and skips assembly.
-lb clean --binary
-lb binary
-# Stage the canonical, validated BIOS assets after the binary syslinux helper
-# has finished. The binary tree is now complete and binary_iso is not marked
-# complete, so the following command really assembles a fresh hybrid ISO.
 FINAL_ISOLINUX="$WORK/binary/isolinux"
-mkdir -p "$FINAL_ISOLINUX"
-cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  [[ -s "$FINAL_ISOLINUX/$asset" ]] || { echo "Final ISO staging is missing BIOS boot asset: $asset" >&2; exit 5; }
+  [[ -s "$FINAL_ISOLINUX/$asset" ]] || { echo "Final binary tree is missing BIOS boot asset: $asset" >&2; exit 5; }
 done
-lb binary_iso
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
