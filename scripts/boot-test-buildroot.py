@@ -100,7 +100,7 @@ def main():
             # emulation acceptance test (not a KVM acceleration test).
             "-accel", "tcg", "-cpu", "max,+invtsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
-            "root=/dev/vda rootwait rw console=ttyS0 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
+            "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
