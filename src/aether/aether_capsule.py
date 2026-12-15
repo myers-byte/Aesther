@@ -375,6 +375,8 @@ class DeterministicEcho:
                 actual = target_runtime.kernel.step(max_tasks=payload["max_tasks"])
                 if actual != payload["ran"]:
                     raise RuntimeError("ECHO replay diverged at scheduler step {0}".format(entry["seq"]))
+            elif kind.startswith("audit."):
+                pass
             else:
                 raise ValueError("unsupported ECHO replay record: " + kind)
             replayed += 1
