@@ -4,6 +4,8 @@
 #include <chrono>
 #include <cstdint>
 #include <sstream>
+#include <fstream>
+#include <string>
 #include <thread>
 #include <vector>
 #include <atomic>
@@ -14,6 +16,12 @@ static constexpr unsigned long kHwcapFp16 = 1UL << 10;
 static constexpr unsigned long kHwcapDotprod = 1UL << 20;
 static constexpr unsigned long kHwcap2Sve2 = 1UL << 1;
 #endif
+
+static long read_sysfs_long(const std::string& path) {
+    std::ifstream input(path);
+    long value = -1;
+    return (input >> value) ? value : -1;
+}
 
 static bool has_hwcap(unsigned long bit) {
 #if defined(__aarch64__)
@@ -40,6 +48,15 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
         << "\",\"pageSize\":" << page_size
         << ",\"onlineCpus\":" << online_cpus
         << ",\"kvmDeviceAccessible\":" << (access("/dev/kvm", R_OK | W_OK) == 0 ? "true" : "false")
+        << ",\"cpuTopology\":[";
+    for (long cpu = 0; cpu < std::min(online_cpus, 64L); ++cpu) {
+        if (cpu) out << ",";
+        const std::string base = "/sys/devices/system/cpu/cpu" + std::to_string(cpu);
+        out << "{\"cpu\":" << cpu
+            << ",\"capacity\":" << read_sysfs_long(base + "/cpu_capacity")
+            << ",\"maxFreqKHz\":" << read_sysfs_long(base + "/cpufreq/cpuinfo_max_freq") << "}";
+    }
+    out << "]";
 #if defined(__aarch64__)
         << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false")
         << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false")
