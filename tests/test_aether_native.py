@@ -213,3 +213,27 @@ def test_deterministic_echo_replays_virtual_clock_and_scheduler():
     assert replay["identical"] is True
     assert target.clock.now() == source.clock.now()
     assert target.capsules.list()[0]["state"] == "done"
+
+
+def test_genome_cannot_self_grant_privileged_rights():
+    kernel = Hydra(ComputeMesh({Lane.SCALAR: 1}))
+    runtime = CapsuleRuntime(kernel)
+    def entry(ctx):
+        yield done()
+    runtime.register_entrypoint("main", entry)
+    genome = Genome("privilege-escalation", lanes={"scalar": 1},
+                    capabilities=[R_COMPUTE, R_SELF_FORK])
+    with pytest.raises(PermissionError, match="trusted in-process"):
+        runtime.deploy(genome)
+
+
+def test_native_builtin_probe_is_registered_and_reconcilable():
+    runtime = AetherNativeRuntime(topology={Lane.SCALAR: 1})
+    genome = Genome("control-center-probe", lanes={"scalar": 1},
+                    capabilities=[R_COMPUTE], entry="status-probe")
+    runtime.capsules.register(genome)
+    runtime.fabric.declare(genome)
+    result = runtime.reconcile()
+    assert len(result["deployed"]) == 1
+    assert runtime.step() == 1
+    assert runtime.capsules.list()[0]["state"] == "done"
