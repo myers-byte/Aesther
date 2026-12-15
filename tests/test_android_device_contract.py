@@ -43,7 +43,7 @@ def test_adaptive_realm_fabric_is_capability_gated_and_visible():
     fabric = (ANDROID / "app/src/main/java/com/aether/device/RealmFabric.kt").read_text()
     bridge = (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
     html = (ANDROID / "app/src/main/assets/index.html").read_text()
-    assert "kvmAccessible && evidence.qemuPackaged && evidence.guestImageReady" in fabric
+    assert "evidence.kvmAccessible && evidence.qemuPackaged && evidence.qemuKvmEnabled && evidence.guestImageReady" in fabric
     assert "in_process_cooperative" in fabric
     assert "admission_ceiling_not_reserved" in fabric
     assert "webgl2_visualisation_only" in fabric
