@@ -153,3 +153,39 @@ def test_composition_root_reports_guest_only_authority():
     assert status["authority"] == "guest_process_only"
     assert status["host_actuation"] is False
     runtime.close()
+
+
+def test_fabric_partition_quota_and_undeclare_stop():
+    clock = Clock()
+    kernel = Hydra(ComputeMesh({Lane.SCALAR: 4}, clock), clock)
+    runtime = CapsuleRuntime(kernel)
+    def entry(ctx):
+        while True:
+            yield sleep(1)
+    runtime.register_entrypoint("main", entry)
+    fabric = Fabric(runtime)
+    partition = fabric.partition("blue", {"scalar": 1})
+    genome = Genome("blue-worker", lanes={"scalar": 1}, capabilities=[R_COMPUTE])
+    fabric.declare(genome, partition="blue")
+    assert partition.used["scalar"] == 1
+    with pytest.raises(ResourceError):
+        fabric.declare(Genome("blue-worker-2", lanes={"scalar": 1}, capabilities=[R_COMPUTE]), partition="blue")
+    fabric.reconcile()
+    assert runtime.list()[0]["state"] == "running"
+    fabric.undeclare("blue-worker")
+    assert runtime.list()[0]["state"] == "stopped"
+    assert partition.used["scalar"] == 0
+
+
+def test_capsule_state_tracks_completed_hydra_task():
+    clock = Clock()
+    kernel = Hydra(ComputeMesh({Lane.SCALAR: 1}, clock), clock)
+    runtime = CapsuleRuntime(kernel)
+    def entry(ctx):
+        yield done()
+    runtime.register_entrypoint("main", entry)
+    capsule = runtime.deploy(Genome("short-lived", lanes={"scalar": 1},
+                                    capabilities=[R_COMPUTE]))
+    assert capsule.state == "running"
+    kernel.step()
+    assert runtime.list()[0]["state"] == "done"
