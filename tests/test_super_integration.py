@@ -9,6 +9,11 @@ import pytest
 from super_integration import SUPER, Budget, Right, Capability
 
 
+def _pid_starttime(pid):
+    stat = Path(f"/proc/{pid}/stat").read_text()
+    return stat[stat.rfind(")") + 2:].split()[19]
+
+
 def _armed_test_runtime(tmp_path):
     # Tests may exercise synthetic kernel semantics, but must not represent
     # these fixtures as proof of host syscall isolation.
@@ -76,7 +81,7 @@ def test_step4_kill_switch_exits_and_clears_only_super_state(tmp_path, monkeypat
     state = tmp_path / "super"
     sentinel = tmp_path / "host-sentinel"
     sentinel.write_text("untouched")
-    pid1_before = Path("/proc/1/stat").read_text() if Path("/proc/1/stat").exists() else None
+    pid1_before = _pid_starttime(1) if Path("/proc/1/stat").exists() else None
     unrelated = subprocess.Popen([sys.executable, "-B", "-c", "import time; time.sleep(20)"])
     s = SUPER(state_dir=state, write_audit=lambda: True)
     monkeypatch.setenv("SUPER_KILL", "1")
@@ -86,7 +91,7 @@ def test_step4_kill_switch_exits_and_clears_only_super_state(tmp_path, monkeypat
     assert os.getpid() > 1
     assert unrelated.poll() is None
     if pid1_before is not None:
-        assert Path("/proc/1/stat").read_text() == pid1_before
+        assert _pid_starttime(1) == pid1_before
     unrelated.terminate()
     unrelated.wait(timeout=5)
     assert not state.exists()
