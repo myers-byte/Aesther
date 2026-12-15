@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import threading
@@ -114,7 +115,10 @@ class CapsuleContext:
     def emit(self, event, payload=None):
         if not self.capsule.cap.allows("net.egress", self.capsule.genome.name):
             raise PermissionError("net.egress capability required to emit events")
-        self.kernel.emit(event, payload)
+        if self.capsule.runtime.echo is not None:
+            self.capsule.runtime.echo.emit(event, payload)
+        else:
+            self.kernel.emit(event, payload)
 
     def now(self):
         return self.clock.now()
@@ -167,6 +171,7 @@ class CapsuleRuntime:
         self.registry: dict[str, Genome] = {}
         self.entrypoints: dict[str, Callable] = {}
         self.capsules: dict[str, Capsule] = {}
+        self.echo = None
         self._lock = threading.RLock()
 
     def register_entrypoint(self, name: str, fn: Callable):
