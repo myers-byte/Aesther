@@ -187,7 +187,7 @@ class Kernel:
         page = realm.memory.get(page_id)
         if page is None:
             raise KeyError(page_id)
-        if not page.capability.allows(Right.MEM, realm.id):
+        if not page.capability.allows(Right.MEM, realm.capability.scope):
             raise PermissionError("page write denied")
         raw = bytes(data)
         if offset < 0 or offset + len(raw) > len(page.data):
