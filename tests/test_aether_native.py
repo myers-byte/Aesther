@@ -189,3 +189,27 @@ def test_capsule_state_tracks_completed_hydra_task():
     assert capsule.state == "running"
     kernel.step()
     assert runtime.list()[0]["state"] == "done"
+
+
+def test_deterministic_echo_replays_virtual_clock_and_scheduler():
+    def build_runtime():
+        runtime = AetherNativeRuntime(topology={Lane.SCALAR: 1})
+        def entry(ctx):
+            yield sleep(0.25)
+            yield done()
+        runtime.capsules.register_entrypoint("main", entry)
+        runtime.capsules.deploy(Genome("replay-worker", lanes={"scalar": 1},
+                                       capabilities=[R_COMPUTE]))
+        return runtime
+
+    source = build_runtime()
+    assert source.step() == 1
+    source.advance(0.25)
+    assert source.step() == 1
+    assert source.echo.verify()["identical"] is True
+
+    target = build_runtime()
+    replay = source.echo.replay_into(target)
+    assert replay["identical"] is True
+    assert target.clock.now() == source.clock.now()
+    assert target.capsules.list()[0]["state"] == "done"
