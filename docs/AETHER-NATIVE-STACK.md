@@ -5,7 +5,7 @@ The native stack is an additive, opt-in guest-process runtime composed of:
 - **VSL / HYDRA** — typed resource lanes, revocable leases, capability-checked cooperative tasks.
 - **STRATUM** — validated, content-addressed `.agen` genome manifests and registered Python entrypoints.
 - **FABRIC** — desired-state capsule reconciliation and quota partitions.
-- **ECHO** — an adapter into the existing authenticated append-only ECHO journal.
+- **ECHO** — a hash-chained virtual-time scheduler/event journal with deterministic replay into an identically initialized runtime, plus an adapter into the existing authenticated append-only ECHO journal.
 - **COGNITION** — bounded TinyMLP training/inference, local LatentBus and agent loop.
 - **STUDIO** — fixed-timestep scene updates with bounded catch-up.
 - **ENCLAVE** — process-local authenticated sealed contexts and an optional external attestor interface.
@@ -29,7 +29,7 @@ Capability MACs are process-local and are not portable credentials. Never accept
 
 The enclave implementation authenticates in-memory context integrity but does not encrypt durable data or provide a TEE. Hardware attestation is unavailable unless a separately reviewed attestor is configured. SELF fork/merge transports bounded signed JSON manifests only; it never copies executable code, credentials, runtime memory or privileges. Federation transport and peer trust are not implemented by this layer.
 
-The ECHO adapter reuses the existing journal and HMAC seal. ECHO's synchronous durability overhead and failure behavior remain governed by the existing ECHO shadow policy. The native runtime does not silently enable ECHO or change its existing mode.
+The native ECHO keeps a bounded in-memory hash chain and can replay recorded virtual-clock advances, explicit event emissions and scheduler steps into an identically initialized runtime. Replay verifies scheduler step counts. Task code must be deterministic; external I/O, randomness and wall-clock effects must be recorded as explicit inputs. This is not transparent process checkpoint/restore. When the existing ECHO shadow service is enabled, an adapter forwards records into its authenticated journal and HMAC seal. Adapter failures are surfaced as observer errors and do not alter task execution. The native runtime does not silently enable ECHO or change its existing mode.
 
 ## Rollback
 
