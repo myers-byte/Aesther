@@ -9,7 +9,7 @@ host services. The package only writes its own status file under
 
 ```sh
 export SUPER_STATE_DIR=/run/super
-python -c "from super_integration import SUPER; SUPER().boot_observer(soak_seconds=86400)"
+PYTHONDONTWRITEBYTECODE=1 python -B -c "from super_integration import SUPER; SUPER().boot_observer(soak_seconds=86400)"
 ```
 
 The observer samples process RSS and CPU and requires an external filesystem
@@ -37,9 +37,9 @@ are fixtures, not host-isolation evidence. They do not substitute for a real
 ## Rollback
 
 ```sh
-SUPER_KILL=1 python -c "from super_integration import SUPER; s=SUPER(); print(s.check_kill_switch())"
+PYTHONDONTWRITEBYTECODE=1 SUPER_KILL=1 python -B -c "from super_integration import SUPER; s=SUPER(); print(s.check_kill_switch())"
 rm -rf -- /run/super
 ```
 
-The command removes only SUPER's state directory. It does not uninstall Python
+The command removes only SUPER's state directory. Use `-B` to prevent Python bytecode cache writes outside the state directory. The `atexit` cleanup handles normal interpreter exit; SIGKILL, power loss, or kernel failure cannot run cleanup, so remove the volatile directory at the next controlled start. It does not uninstall Python
 or alter the host kernel, services, PID 1, environment, or system configuration.
