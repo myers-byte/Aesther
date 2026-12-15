@@ -355,6 +355,13 @@ class DeterministicEcho:
         return {"entries": len(self.entries), "digest": previous,
                 "identical": previous == self.head}
 
+    def emit(self, event, payload=None):
+        self.record("event.emit", {"event": event, "payload": payload})
+        return self._kernel.emit(event, payload)
+
+    def bind_kernel(self, kernel):
+        self._kernel = kernel
+
     def replay_into(self, target_runtime):
         self.verify()
         replayed = 0
