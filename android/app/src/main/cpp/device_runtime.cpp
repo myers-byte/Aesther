@@ -80,18 +80,23 @@ Java_com_aether_device_NativeDevice_runCapsule(JNIEnv* env, jobject, jint reques
     std::vector<std::thread> pool;
     pool.reserve(static_cast<size_t>(workers));
     const auto start = std::chrono::steady_clock::now();
-    for (int w = 0; w < workers; ++w) {
-        pool.emplace_back([w, operations, &checksum]() {
-            uint64_t local = static_cast<uint64_t>(w + 1);
-            const uint64_t per_worker = operations;
-            for (uint64_t i = 0; i < per_worker; ++i) {
-                const uint64_t n = i + static_cast<uint64_t>(w) * per_worker;
-                local = (local * 0x9E3779B185EBCA87ULL) ^ (n + (local >> 7));
-            }
-            checksum.fetch_xor(local, std::memory_order_relaxed);
-        });
+    try {
+        for (int w = 0; w < workers; ++w) {
+            pool.emplace_back([w, operations, &checksum]() {
+                uint64_t local = static_cast<uint64_t>(w + 1);
+                const uint64_t per_worker = operations;
+                for (uint64_t i = 0; i < per_worker; ++i) {
+                    const uint64_t n = i + static_cast<uint64_t>(w) * per_worker;
+                    local = (local * 0x9E3779B185EBCA87ULL) ^ (n + (local >> 7));
+                }
+                checksum.fetch_xor(local, std::memory_order_relaxed);
+            });
+        }
+    } catch (...) {
+        for (auto& worker : pool) if (worker.joinable()) worker.join();
+        return env->NewStringUTF("{\\"ok\\":false,\\"reason\\":\\"worker_creation_failed\\"}");
     }
-    for (auto& worker : pool) worker.join();
+    for (auto& worker : pool) if (worker.joinable()) worker.join();
     const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
         std::chrono::steady_clock::now() - start).count();
     std::ostringstream out;
