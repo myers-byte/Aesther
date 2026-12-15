@@ -34,7 +34,7 @@ function initGL(){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const loc=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
- function draw(now){const dpr=Math.min(devicePixelRatio||1,2),w=Math.floor(c.clientWidth*dpr),h=Math.floor(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.useProgram(program);gl.uniform1f(gl.getUniformLocation(program,'t'),(now-start)/1000);gl.uniform1f(gl.getUniformLocation(program,'pressure'),devicePressure);gl.uniform1f(gl.getUniformLocation(program,'thermal'),deviceThermal);gl.uniform1f(gl.getUniformLocation(program,'workers'),deviceWorkers);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(draw)}
+ function draw(now){const dpr=Math.min(devicePixelRatio||1,2),w=Math.floor(c.clientWidth*dpr),h=Math.floor(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.useProgram(program);gl.uniform1f(timeLoc,(now-start)/1000);gl.uniform1f(pressureLoc,devicePressure);gl.uniform1f(thermalLoc,deviceThermal);gl.uniform1f(workersLoc,deviceWorkers);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(draw)}
  requestAnimationFrame(draw);
 }
 function refresh(){
