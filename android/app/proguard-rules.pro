@@ -1,2 +1,3 @@
 -keepclasseswithmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keepclasseswithmembers class com.aether.device.DeviceBridge { *; }
+-keep class com.aether.device.NativeDevice { *; }
