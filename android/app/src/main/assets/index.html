@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#101827"><title>AETHER Device OS</title>
+<meta name="theme-color" content="#101827"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>AETHER Device OS</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,Roboto,system-ui;background:#0b1220;color:#e5edf8}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1b3554 0,#0b1220 48%);min-height:100vh}.wrap{max-width:900px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.mark{font-weight:800;letter-spacing:.18em;color:#8ce4ff}.muted{color:#94a9c1;font-size:13px}.pill{border:1px solid #2b5573;border-radius:30px;padding:7px 11px;font-size:12px}.hero{padding:22px 0 12px}.hero h1{font-size:clamp(30px,7vw,52px);line-height:1;margin:10px 0}.hero p{color:#a9bad0;max-width:620px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:#121e30;border:1px solid #263a53;border-radius:17px;padding:15px;min-width:0}.card h2{font-size:14px;color:#8ce4ff;margin:0 0 12px}.value{font-size:21px;font-weight:750;overflow-wrap:anywhere}.small{font-size:12px;color:#9cb0c6;margin-top:5px}.wide{grid-column:1/-1}canvas{width:100%;height:220px;display:block;border-radius:12px;background:#091321}.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}button{background:#143c56;color:#dff7ff;border:1px solid #2d7898;padding:11px 14px;border-radius:11px;font-weight:650}button:active{transform:scale(.98)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#a9c6dc;font-size:12px}@media(max-width:540px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.wrap{padding:15px}}
 </style></head><body><main class="wrap">
@@ -40,7 +40,7 @@ function refresh(){
  try{
   const p=JSON.parse(AetherDevice.getDeviceProfile()),r=JSON.parse(AetherDevice.runtimePolicy());
   document.getElementById('cpu').textContent=p.model+' · '+p.logicalCores+' threads';
-  document.getElementById('features').textContent=p.native.architecture+' · NEON '+p.native.neon+' · FP16 '+p.native.fp16+' · DotProd '+p.native.dotprod+' · SVE2 '+p.native.sve2;
+  document.getElementById('features').textContent=p.native.architecture+' · NEON '+p.native.neon+' · FP16 '+p.native.fp16+' · DotProd '+p.native.dotprod+' · SVE2 '+p.native.sve2+' · KVM app access '+p.native.kvmDeviceAccessible;
   document.getElementById('memory').textContent=(p.availableMemoryBytes/1073741824).toFixed(2)+' / '+(p.totalMemoryBytes/1073741824).toFixed(1)+' GB';
   document.getElementById('memorySub').textContent=p.lowMemory?'Android low-memory condition':'Available / total';
   document.getElementById('workers').textContent=r.workerCeiling+' workers max';
