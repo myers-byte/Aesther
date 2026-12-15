@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from super_integration import SUPER, Budget, Right
+from super_integration import SUPER, Budget, Right, Capability
 
 
 def _armed_test_runtime(tmp_path):
@@ -14,7 +14,7 @@ def _armed_test_runtime(tmp_path):
               budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
     s.soak_passed = True
     s.arm()
-    admin = s.issue_admin_for_test()
+    admin = Capability.mint([Right.ADMIN, Right.MEM, Right.TIME, Right.FORK], "*")
     r1 = s.kernel.create_realm(admin, [Right.MEM, Right.TIME, Right.FORK])
     s.chain.append(r1.id, None, "root")
     return s, r1
