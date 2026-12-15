@@ -91,22 +91,30 @@ def main():
         parser.error("qemu-system-x86_64 is required for the TCG boot test")
     with tempfile.TemporaryDirectory(prefix="aether-boot-") as temp:
         log = Path(temp) / "serial.log"
+        qemu_log = Path(temp) / "qemu.stderr.log"
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
+            # PREEMPT_RT requires a stable virtual TSC. Explicitly expose it
+            # to TCG; guest KVM modules remain blacklisted for this software
+            # emulation acceptance test (not a KVM acceleration test).
+            "-accel", "tcg", "-cpu", "max,+invtsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
-            "root=/dev/vda rootwait rw console=ttyS0 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
+            "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
             "-monitor", "none", "-no-reboot",
         ]
-        process = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT, start_new_session=True,
-        )
+        # Keep QEMU diagnostics separate from the guest serial stream. A
+        # QEMU startup error can otherwise look like a silent guest boot timeout
+        # because stderr was discarded and the serial file remains empty.
+        with qemu_log.open("w", encoding="utf-8") as diagnostics:
+            process = subprocess.Popen(
+                cmd, stdin=subprocess.DEVNULL, stdout=diagnostics,
+                stderr=subprocess.STDOUT, start_new_session=True,
+            )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
         success = False
         try:
@@ -119,7 +127,14 @@ def main():
                 time.sleep(.5)
             if not success:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS TCG boot/service acceptance failed. Serial log tail:\n" + tail)
+                qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                exit_status = process.poll()
+                raise SystemExit(
+                    "AetherOS TCG boot/service acceptance failed "
+                    "(QEMU exit status: {0}).\nQEMU diagnostic tail:\n{1}\nGuest serial log tail:\n{2}".format(
+                        exit_status, qemu_tail, tail
+                    )
+                )
             guest_info = wait_for_guest_agent(agent_socket, min(args.timeout, 180))
             print("PASS: Buildroot kernel booted, AETHER control service announced its API, and QGA guest-ping/guest-info succeeded (version {0}).".format(guest_info["version"]))
         finally:

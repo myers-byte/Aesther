@@ -41,8 +41,16 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
     assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
-    assert 'config/hooks/live/9999-aether-restore-isolinux.hook.binary' in build
-    assert 'cp -a "$source_dir/." "$target_dir/"' in build
+    # Use live-build's binary-local-includes stage so BIOS assets are present
+    # in the binary tree before the ISO is mastered. Post-build copies cannot
+    # repair an ISO that has already been assembled.
+    assert 'BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"' in build
+    assert 'cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"' in build
+    assert build.index('cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"') < build.index('lb build')
+    assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
+    assert 'lb clean --binary' not in build
+    assert 'lb binary_iso' not in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
 
 def test_legacy_rsvg_alias_exists_before_package_install_and_in_final_image():

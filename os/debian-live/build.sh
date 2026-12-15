@@ -9,7 +9,7 @@ command -v lb >/dev/null || { echo "Install live-build first (apt install live-b
 command -v isohybrid >/dev/null || { echo "Install syslinux-utils; isohybrid is required for hybrid ISO assembly" >&2; exit 127; }
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
-mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
+mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.binary/isolinux" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
 # live-build invokes the legacy "rsvg" command on the host. Create a temporary
 # compatibility alias only when no existing command is available, and remove
 # only the alias created by this invocation on every exit path.
@@ -156,26 +156,22 @@ printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/b
 for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
   [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
 done
-# live-build's syslinux stage may replace its generated binary/isolinux
-# directory. Restore the pinned, validated BIOS assets in the binary-hook
-# phase (after syslinux setup and before ISO assembly).
-cat > "$WORK/config/hooks/live/9999-aether-restore-isolinux.hook.binary" <<'HOOK'
-#!/bin/sh
-set -eu
-source_dir="config/bootloaders/isolinux"
-target_dir="binary/isolinux"
-[ -s "$source_dir/isolinux.bin" ] || { echo "AETHER: staged isolinux.bin is missing" >&2; exit 1; }
-[ -s "$source_dir/isolinux.cfg" ] || { echo "AETHER: staged isolinux.cfg is missing" >&2; exit 1; }
-mkdir -p "$target_dir"
-cp -a "$source_dir/." "$target_dir/"
-[ -s "$target_dir/isolinux.bin" ] || { echo "AETHER: BIOS bootloader restore failed" >&2; exit 1; }
-HOOK
-chmod 0755 "$WORK/config/hooks/live/9999-aether-restore-isolinux.hook.binary"
-CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
-mkdir -p "$CHROOT_ISOLINUX"
-cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
+# Binary local includes are merged into the medium by live-build after its
+# bootloader preparation and before ISO assembly. This is the supported stage
+# for authoritative custom boot files; post-build copies cannot change an ISO
+# that has already been mastered.
+BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"
+mkdir -p "$BINARY_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$BINARY_ISOLINUX/$asset" ]] || { echo "Binary include is missing BIOS boot asset: $asset" >&2; exit 5; }
+done
 
 lb build
+FINAL_ISOLINUX="$WORK/binary/isolinux"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$FINAL_ISOLINUX/$asset" ]] || { echo "Final binary tree is missing BIOS boot asset: $asset" >&2; exit 5; }
+done
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
