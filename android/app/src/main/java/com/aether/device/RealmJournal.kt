@@ -1,6 +1,5 @@
 package com.aether.device
 
-import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.ArrayDeque
 
