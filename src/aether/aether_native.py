@@ -1,7 +1,7 @@
 """Composition root for the additive AETHER native runtime."""
 from __future__ import annotations
 
-from .aether_core import Capability, Clock, ComputeMesh, Hydra, Lane
+from .aether_core import Capability, Clock, ComputeMesh, Hydra, Lane, done
 from .aether_capsule import CapsuleRuntime, DeterministicEcho, EchoAdapter, Fabric
 from .aether_cognition import Enclave, LatentBus, SelfProtocol, Studio
 
@@ -13,6 +13,10 @@ class AetherNativeRuntime:
         self.mesh = ComputeMesh(topology=topology, clock=self.clock)
         self.kernel = Hydra(self.mesh, self.clock)
         self.capsules = CapsuleRuntime(self.kernel)
+        def _status_probe(ctx):
+            ctx.log("built-in native status probe")
+            yield done({"ok": True, "probe": "status-probe"})
+        self.capsules.register_entrypoint("status-probe", _status_probe)
         self.echo = DeterministicEcho(self.clock)
         self.echo.bind_kernel(self.kernel)
         self.capsules.echo = self.echo
