@@ -51,7 +51,7 @@ function refresh(){
   deviceThermal=Math.max(0,Math.min(1,r.thermalStatus/6));
   deviceWorkers=r.workerCeiling/Math.max(1,p.logicalCores);\n  const realm=JSON.parse(AetherDevice.planAdaptiveRealm());
   document.getElementById('realmBackend').textContent=realm.accepted?realm.backend:'NOT ADMITTED';
-  document.getElementById('realmIsolation').textContent=realm.isolation+' · '+realm.workers+' workers · '+realm.admittedOperations.toLocaleString()+' ops';
+  document.getElementById('realmIsolation').textContent=realm.isolation+' · '+realm.workers+' workers · '+realm.admittedOperations.toLocaleString()+' ops · ECHO '+realm.journal.head.slice(0,12)+' · verified '+realm.journal.verified;
   document.getElementById('state').textContent='DEVICE ONLINE';
  }catch(e){document.getElementById('state').textContent='BRIDGE ERROR';document.getElementById('test').textContent=String(e)}
 }
