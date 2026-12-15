@@ -6,6 +6,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.CookieManager
+import java.io.ByteArrayInputStream
 import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : Activity() {
@@ -26,10 +28,16 @@ class MainActivity : Activity() {
             settings.setSupportMultipleWindows(false)
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.safeBrowsingEnabled = true
+            settings.blockNetworkLoads = true
+            CookieManager.getInstance().setAcceptCookie(false)
             addJavascriptInterface(DeviceBridge(this@MainActivity), "AetherDevice")
             webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                    assetLoader.shouldInterceptRequest(request.url)
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (request.url.host != "appassets.androidplatform.net") {
+                        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     request.url.host != "appassets.androidplatform.net"
