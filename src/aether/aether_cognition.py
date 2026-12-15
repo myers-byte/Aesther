@@ -85,13 +85,13 @@ class Model:
         self.losses = deque(maxlen=200)
 
     def infer(self, values, scope=None):
-        if not self.capability.allows(R_MODEL_LOAD, scope):
+        if not self.capability.allows(R_MODEL_LOAD, self.name):
             raise PermissionError("model.load capability required")
         self.calls += 1
         return self.network.forward(values)
 
     def train_step(self, x, y, lr=0.05, scope=None):
-        if not self.capability.allows(R_MODEL_TRAIN, scope):
+        if not self.capability.allows(R_MODEL_TRAIN, self.name):
             raise PermissionError("model.train capability required")
         loss = self.network.train(x, y, lr)
         self.losses.append(loss)
@@ -270,7 +270,7 @@ class SelfProtocol:
         self.key = signing_key or secrets.token_bytes(32)
 
     def fork(self, manifest, capability: Capability, target):
-        if not capability.allows(R_SELF_FORK):
+        if not capability.allows(R_SELF_FORK, "self"):
             raise PermissionError("self.fork capability required")
         if not isinstance(manifest, dict) or len(json.dumps(manifest, default=str)) > 65536:
             raise ValueError("fork manifest must be a bounded JSON object")
@@ -283,7 +283,7 @@ class SelfProtocol:
         return child
 
     def merge(self, current, incoming, capability: Capability):
-        if not capability.allows(R_SELF_MERGE):
+        if not capability.allows(R_SELF_MERGE, "self"):
             raise PermissionError("self.merge capability required")
         if not isinstance(incoming, dict) or incoming.get("schema") != "aether-fork/v1":
             raise ValueError("unsupported fork manifest")
