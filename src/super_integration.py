@@ -358,6 +358,7 @@ class SUPER:
         self.mode = "observer"
         self.soak_passed = False
         self._soak_completed_at = None
+        self._soak_started_at = None
         self._stop = False
         self.state_dir.mkdir(parents=True, exist_ok=True)
         (self.state_dir / "super.pid").write_text(str(os.getpid()), encoding="ascii")
@@ -378,6 +379,7 @@ class SUPER:
         if interval <= 0:
             raise ValueError("sample_interval must be positive")
         start = time.monotonic()
+        self._soak_started_at = start
         while not self._stop and time.monotonic() - start < soak_seconds:
             if os.environ.get("SUPER_KILL", "0") == "1":
                 return self.shutdown()
@@ -400,7 +402,8 @@ class SUPER:
 
     def arm(self):
         if (not self.soak_passed or self._soak_completed_at is None
-                or self._soak_completed_at - (self._soak_completed_at - REQUIRED_SOAK_SECONDS) < REQUIRED_SOAK_SECONDS):
+                or self._soak_started_at is None
+                or self._soak_completed_at - self._soak_started_at < REQUIRED_SOAK_SECONDS):
             raise PermissionError("ARM blocked: independently observed 24h soak has not passed")
         if self.isolation_verifier is None or self.isolation_verifier() is not True:
             raise PermissionError("ARM blocked: independent syscall/filesystem isolation proof absent")
