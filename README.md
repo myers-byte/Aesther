@@ -71,7 +71,8 @@ require validation.
 The additive Android ARM64 companion app lives in [android/README.md](android/README.md).
 It provides a local-only WebView/WebGL 2 control surface, JNI CPU feature detection,
 thermal/memory-aware cooperative worker limits, a bounded native AETHER capsule
-runner, and a read-only KVM-access probe. GitHub Actions builds and tests an ARM64
+runner, a read-only KVM-access probe, and the AETHER Adaptive Realm Fabric (ARF)
+for capability-gated backend negotiation and thermal-aware admission. GitHub Actions builds and tests an ARM64
 debug APK and uploads it as a workflow artifact.
 
 Android remains the trusted host kernel. This companion app is not a bootable
@@ -84,7 +85,7 @@ not a device-flashable Android replacement and not yet launched by the APK.
 The Control Center **Integration audit** and `GET /api/coverage` distinguish
 implemented, partial, hardware-gated and not-implemented features.
 
-- [Architecture](docs/ARCHITECTURE.md)
+- [Adaptive Realm Fabric](docs/ADAPTIVE-REALM-FABRIC.md)\n- [Architecture](docs/ARCHITECTURE.md)
 - [Unified hypervisor inventory contract](docs/HYPERVISOR-CONTRACT.md)
 - [Integration matrix](docs/INTEGRATION-MATRIX.md)
 - [Function catalogue](docs/FUNCTION-CATALOG.md)
