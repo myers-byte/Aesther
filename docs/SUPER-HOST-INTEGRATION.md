@@ -9,7 +9,7 @@ host services. The package only writes its own status file under
 
 ```sh
 export SUPER_STATE_DIR=/run/super
-PYTHONDONTWRITEBYTECODE=1 SUPER_SOAK_SECONDS=86400 python -B -m super_integration
+PYTHONPATH="$PWD/src" PYTHONDONTWRITEBYTECODE=1 SUPER_SOAK_SECONDS=86400 python -B -m super_integration
 ```
 
 The observer samples process RSS and CPU and requires an external filesystem
