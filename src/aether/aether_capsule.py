@@ -324,6 +324,7 @@ class DeterministicEcho:
         self.max_entries = max_entries
         self.entries = []
         self.head = "0" * 64
+        self.observer_error = None
 
     def record(self, kind, payload):
         if len(self.entries) >= self.max_entries:
@@ -336,8 +337,11 @@ class DeterministicEcho:
         entry = {**body, "digest": digest}
         self.entries.append(entry)
         self.head = digest
-        if self.adapter is not None:
-            self.adapter.record(self.clock.now(), kind, payload)
+        if self.adapter is not None and self.observer_error is None:
+            try:
+                self.adapter.record(self.clock.now(), kind, payload)
+            except Exception as error:
+                self.observer_error = type(error).__name__
         return digest
 
     def verify(self):
@@ -353,7 +357,8 @@ class DeterministicEcho:
                 raise ValueError("ECHO digest mismatch")
             previous = digest
         return {"entries": len(self.entries), "digest": previous,
-                "identical": previous == self.head}
+                "identical": previous == self.head,
+                "durable_observer_error": self.observer_error}
 
     def emit(self, event, payload=None):
         self.record("event.emit", {"event": event, "payload": payload})
