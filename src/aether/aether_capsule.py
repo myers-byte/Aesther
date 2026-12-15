@@ -308,6 +308,67 @@ class Fabric:
                 "desired_partitions": dict(self.desired_partitions)}
 
 
+class DeterministicEcho:
+    """Hash-chained virtual-time input/step log with deterministic scheduler replay.
+
+    Replay requires an identically initialized runtime and deterministic task code.
+    External I/O, randomness and wall-clock effects must be supplied as recorded inputs.
+    """
+    def __init__(self, clock, adapter=None, max_entries=100000):
+        self.clock, self.adapter = clock, adapter
+        self.max_entries = max_entries
+        self.entries = []
+        self.head = "0" * 64
+
+    def record(self, kind, payload):
+        if len(self.entries) >= self.max_entries:
+            raise RuntimeError("ECHO deterministic journal capacity reached")
+        body = {"seq": len(self.entries) + 1, "virtual_time": self.clock.now(),
+                "kind": str(kind), "payload": payload, "previous": self.head}
+        encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=True).encode("ascii")
+        digest = hashlib.sha256(encoded).hexdigest()
+        entry = {**body, "digest": digest}
+        self.entries.append(entry)
+        self.head = digest
+        if self.adapter is not None:
+            self.adapter.record(self.clock.now(), kind, payload)
+        return digest
+
+    def verify(self):
+        previous = "0" * 64
+        for index, entry in enumerate(self.entries, 1):
+            body = {key: value for key, value in entry.items() if key != "digest"}
+            if body.get("seq") != index or body.get("previous") != previous:
+                raise ValueError("ECHO sequence or chain mismatch")
+            encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                 ensure_ascii=True).encode("ascii")
+            digest = hashlib.sha256(encoded).hexdigest()
+            if not hmac.compare_digest(str(entry.get("digest", "")), digest):
+                raise ValueError("ECHO digest mismatch")
+            previous = digest
+        return {"entries": len(self.entries), "digest": previous,
+                "identical": previous == self.head}
+
+    def replay_into(self, target_runtime):
+        self.verify()
+        replayed = 0
+        for entry in self.entries:
+            kind, payload = entry["kind"], entry["payload"]
+            if kind == "clock.advance":
+                target_runtime.clock.advance(payload["duration"])
+            elif kind == "event.emit":
+                target_runtime.kernel.emit(payload["event"], payload.get("payload"))
+            elif kind == "scheduler.step":
+                actual = target_runtime.kernel.step(max_tasks=payload["max_tasks"])
+                if actual != payload["ran"]:
+                    raise RuntimeError("ECHO replay diverged at scheduler step {0}".format(entry["seq"]))
+            else:
+                raise ValueError("unsupported ECHO replay record: " + kind)
+            replayed += 1
+        return {"replayed": replayed, "digest": self.head, "identical": True}
+
+
 class EchoAdapter:
     """Bridge deterministic-runtime events into the existing authenticated ECHO journal."""
     def __init__(self, journal):
