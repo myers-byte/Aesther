@@ -16,10 +16,11 @@ The native stack is an additive, opt-in guest-process runtime composed of:
 The runtime is disabled by default. Set `AETHER_NATIVE_ENABLED=1` in the guest service environment and restart the AETHER control service. The existing authenticated operator API exposes:
 
 - `GET /api/native/status` — runtime state and explicit authority boundaries.
+- `POST /api/native/genomes/register` — register a validated manifest using only the trusted built-in `status-probe` entrypoint; arbitrary code and elevated self-declared rights are rejected.
 - `POST /api/native/step` — bounded cooperative scheduler step; JSON body `{"max_tasks":1}` (1–100).
 - `POST /api/native/reconcile` — reconcile registered desired capsule manifests.
 
-These POST operations require the existing operator bearer token and same-origin policy. No client-supplied Python code is loaded. Capsule entrypoints must be registered by trusted in-process application code before a genome can be deployed.
+These POST operations require the existing operator bearer token and same-origin policy. No client-supplied Python code is loaded. Capsule entrypoints must be registered by trusted in-process application code before a genome can be deployed. The default issuer grants only the declared `compute` right and rejects additional rights; elevated capabilities require a trusted in-process issuer.
 
 ## Authority and security boundaries
 
