@@ -9,7 +9,7 @@ host services. The package only writes its own status file under
 
 ```sh
 export SUPER_STATE_DIR=/run/super
-PYTHONDONTWRITEBYTECODE=1 python -B -c "from super_integration import SUPER; SUPER().boot_observer(soak_seconds=86400)"
+PYTHONDONTWRITEBYTECODE=1 SUPER_SOAK_SECONDS=86400 python -B -m super_integration
 ```
 
 The observer samples process RSS and CPU and requires an external filesystem
@@ -17,7 +17,7 @@ write-audit callback. Without that independent audit it fails closed. A
 process-local Python check cannot prove that every host filesystem write is
 confined to one directory.
 
-## Arm boundary
+## Per-step rollback and risk controls\n\n| Step | Rollback command | Risk (severity) | Mitigation |\n|---|---|---|---|\n| 0 Observer | `kill -TERM "$(cat /run/super/super.pid)"` then `rm -rf -- /run/super` | Medium: observer overhead or untracked writes | 128 MiB / 2% budgets; `-B`; external write auditor; fail closed. |\n| 1 Arm | Same owned-PID stop + state-directory removal | Critical: syscall escape from host process | ARM refuses unless independent syscall and filesystem isolation verifier passes. |\n| 2 Fork | Same owned-PID stop + state-directory removal | High: forged or broken lineage | Verify the full chain before fork; reject widened capability scope. |\n| 3 Time market | Same owned-PID stop + state-directory removal | Medium: quota/accounting abuse | TIME capability, virtual-only clock, deterministic journal. |\n| 4 Watchdog | `SUPER_KILL=1` at next supervisor poll, or owned-PID `SIGTERM`; then remove `/run/super` | High: SIGKILL/power loss can skip cleanup | Graceful signal + `atexit`; `/run` is volatile; explicit cleanup after abnormal exit. |\n\nThe PID file is written only inside `/run/super`. Verify the PID command line before signalling it; never signal PID 1 or a process not launched with `python -m super_integration`.\n\n## Arm boundary
 
 `arm()` requires a completed passing soak, an external write-audit callback,
 and an independent isolation verifier. No verifier is bundled: a normal Python
@@ -37,7 +37,7 @@ are fixtures, not host-isolation evidence. They do not substitute for a real
 ## Rollback
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 SUPER_KILL=1 python -B -c "from super_integration import SUPER; s=SUPER(); print(s.check_kill_switch())"
+PYTHONDONTWRITEBYTECODE=1 SUPER_KILL=1 python -B -m super_integration
 rm -rf -- /run/super
 ```
 
