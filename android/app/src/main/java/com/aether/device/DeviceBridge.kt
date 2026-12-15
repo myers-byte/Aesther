@@ -6,7 +6,8 @@ import android.os.Build
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
-class DeviceBridge(private val context: Context) {\n    private val realmJournal = RealmJournal()
+class DeviceBridge(private val context: Context) {
+    private val realmJournal = RealmJournal()
     @JavascriptInterface
     fun getDeviceProfile(): String {
         val memory = ActivityManager.MemoryInfo()
