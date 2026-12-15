@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean os-arm64
+.PHONY: help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -78,7 +78,7 @@ kubevirt-guest:
 kubevirt-verify:
 	bash scripts/kubevirt-verify.sh
 verify:
-	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
+	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py scripts/boot-test-buildroot-arm64.py
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
 clean:
