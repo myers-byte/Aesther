@@ -24,6 +24,7 @@ def test_device_dashboard_checks_webgl2_and_reports_real_renderer():
     assert "WEBGL_debug_renderer_info" in html
     assert "getParameter(gl.RENDERER)" in html
     assert "kvmDeviceAccessible" in html
+    assert "cpuTopology" in (ANDROID / "app/src/main/cpp/device_runtime.cpp").read_text()
     assert "runDeviceCapsule" in html
     assert "connect-src 'none'" in html
 
