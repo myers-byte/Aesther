@@ -48,6 +48,8 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"' in build
     assert 'lb build' in build
+    assert 'lb clean --binary' in build
+    assert 'lb binary' in build
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"' in build
     assert 'lb binary_iso' in build
