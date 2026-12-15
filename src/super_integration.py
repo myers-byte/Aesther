@@ -12,6 +12,8 @@ import hmac
 import json
 import os
 import resource
+import signal
+import sys
 import shutil
 import time
 import uuid
@@ -356,6 +358,7 @@ class SUPER:
         self.soak_passed = False
         self._stop = False
         self.state_dir.mkdir(parents=True, exist_ok=True)
+        (self.state_dir / "super.pid").write_text(str(os.getpid()), encoding="ascii")
         self._closed = False
         atexit.register(self.shutdown)
 
@@ -374,6 +377,8 @@ class SUPER:
             raise ValueError("sample_interval must be positive")
         start = time.monotonic()
         while not self._stop and time.monotonic() - start < soak_seconds:
+            if os.environ.get("SUPER_KILL", "0") == "1":
+                return self.shutdown()
             report = self.observer.sample()
             self._persist({"mode": "observer", "report": report})
             if report["violations"]:
@@ -417,3 +422,24 @@ class SUPER:
         if os.environ.get("SUPER_KILL", "0") == "1":
             return self.shutdown()
         return {"mode": self.mode, "state_dir_cleared": False}
+
+
+def main():
+    supervisor = SUPER()
+
+    def terminate(signum, _frame):
+        supervisor.shutdown()
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, terminate)
+    signal.signal(signal.SIGINT, terminate)
+    if os.environ.get("SUPER_KILL", "0") == "1":
+        supervisor.shutdown()
+        return 0
+    duration = int(os.environ.get("SUPER_SOAK_SECONDS", "86400"))
+    result = supervisor.boot_observer(soak_seconds=duration)
+    return 0 if result.get("soak_passed") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
