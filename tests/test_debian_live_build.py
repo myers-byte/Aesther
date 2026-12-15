@@ -47,8 +47,8 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'lb build' in build
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"' in build
-    assert 'lb binary_iso' in build
-    assert build.index('lb build') < build.index('FINAL_ISOLINUX=') < build.index('lb binary_iso')
+    assert 'lb binary_iso --force' in build
+    assert build.index('lb build') < build.index('FINAL_ISOLINUX=') < build.index('lb binary_iso --force')
     assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
 
