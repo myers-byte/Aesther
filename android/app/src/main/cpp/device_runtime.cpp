@@ -34,6 +34,7 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
 #endif
         << "\",\"pageSize\":" << page_size
         << ",\"onlineCpus\":" << online_cpus
+        << ",\"kvmDeviceAccessible\":" << (access("/dev/kvm", R_OK | W_OK) == 0 ? "true" : "false")
 #if defined(__aarch64__)
         << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false")
         << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false")
