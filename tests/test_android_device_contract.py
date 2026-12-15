@@ -28,7 +28,7 @@ def test_device_dashboard_checks_webgl2_and_reports_real_renderer():
 def test_native_runtime_does_not_claim_sve2_or_change_host_cpu_policy():
     cpp = (ANDROID / "app/src/main/cpp/device_runtime.cpp").read_text()
     policy = (ANDROID / "app/src/main/java/com/aether/device/WorkerPolicy.kt").read_text()
-    assert '"sve2":false' in cpp
+    assert chr(92) + '"sve2":false' in cpp
     assert "no-cpuset-no-root" in (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
     assert "thermal >= 4" in policy
     assert "setCpu" not in cpp
