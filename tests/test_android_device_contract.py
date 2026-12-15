@@ -75,6 +75,6 @@ def test_android_realm_lifecycle_is_hash_journaled():
     assert "fun verify(): Boolean" in journal
     assert "while (entries.size > capacity)" in journal
     assert 'realmJournal.record("realm.start"' in bridge
-    assert '"realm.completed" else "realm.failed"' not in bridge  # event is selected before recording
+    assert 'if (ok) "realm.completed" else "realm.failed"' in bridge
     assert "realmJournal.summary()" in bridge
     assert "realm.journal.head.slice(0,12)" in html
