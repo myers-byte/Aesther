@@ -11,7 +11,7 @@ import threading
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
-from .aether_core import Capability, Lane, R_ENCLAVE, R_MODEL_LOAD, R_MODEL_TRAIN, R_REALTIME, R_SELF_FORK, R_SELF_MERGE
+from .aether_core import Capability, Lane, R_ENCLAVE, R_MODEL_LOAD, R_MODEL_TRAIN, R_REALTIME, R_SELF_FORK, R_SELF_MERGE, sleep
 
 
 class TinyMLP:
@@ -174,7 +174,7 @@ class Agent:
             self.bus.publish("world", {"agent": self.name, "action": action,
                                        "virtual_time": ctx.now()})
             self.steps += 1
-            yield __import__("aether.aether_core", fromlist=["sleep"]).sleep(0.5)
+            yield sleep(0.5)
         return {"agent": self.name, "steps": self.steps}
 
 
