@@ -70,7 +70,11 @@ class Capability:
         requested = {x.value if isinstance(x, Right) else str(x) for x in rights}
         if not requested.issubset(self.rights):
             raise PermissionError("capability attenuation cannot add rights")
-        return Capability.mint(requested, scope)
+        child_scope = str(scope)
+        prefix = self.scope[:-1] if self.scope.endswith("*") else self.scope
+        if self.scope != "*" and child_scope != self.scope and not child_scope.startswith(prefix):
+            raise PermissionError("capability attenuation cannot broaden scope")
+        return Capability.mint(requested, child_scope)
 
 
 @dataclass
@@ -157,7 +161,7 @@ class Kernel:
             raise RuntimeError("realm budget exceeded")
         rid = f"realm-{self._next_realm:04d}"
         self._next_realm += 1
-        cap = issuer.derive(rights, scope or rid)
+        cap = issuer.derive(rights, scope or (rid + "/*"))
         realm = Realm(rid, cap, parent.id if parent else None)
         if parent:
             realm.provenance = list(parent.provenance) + [parent.state_hash()]
@@ -168,7 +172,7 @@ class Kernel:
     def alloc(self, realm, size, scope=None):
         if not isinstance(size, int) or size <= 0 or size > 16 * 1024 * 1024:
             raise ValueError("invalid allocation size")
-        scope = scope or realm.id
+        scope = scope or realm.capability.scope
         if not realm.capability.allows(Right.MEM, scope):
             raise PermissionError("uncapped allocation denied")
         if len(realm.memory) >= self.max_pages:
@@ -200,7 +204,9 @@ class Kernel:
             raise RuntimeError("realm budget exceeded")
         rid = f"realm-{self._next_realm:04d}"
         self._next_realm += 1
-        child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], rid)
+        parent_prefix = parent.capability.scope[:-1] if parent.capability.scope.endswith("*") else parent.capability.scope + "/"
+        child_scope = parent_prefix + "fork-" + rid + "/*"
+        child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], child_scope)
         child = Realm(rid, child_cap, parent.id,
                       provenance=list(parent.provenance) + [parent.state_hash()])
         self.realms[rid] = child
