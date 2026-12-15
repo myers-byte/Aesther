@@ -18,6 +18,7 @@ internal object RealmFabric {
     data class Evidence(
         val logicalCores: Int,
         val availableMemoryBytes: Long,
+        val totalMemoryBytes: Long,
         val thermalStatus: Int,
         val kvmAccessible: Boolean,
         val qemuPackaged: Boolean,
@@ -74,7 +75,7 @@ internal object RealmFabric {
         } ?: return rejected("No permitted execution backend is available; fallback is disabled or runtimes are absent.")
 
         val freeRatio = (evidence.availableMemoryBytes.toDouble() /
-            (evidence.availableMemoryBytes.coerceAtLeast(1L).toDouble() * 2.0)).coerceIn(0.0, 1.0)
+            evidence.totalMemoryBytes.coerceAtLeast(1L).toDouble()).coerceIn(0.0, 1.0)
         val workerBudget = WorkerPolicy.calculate(
             evidence.logicalCores, freeRatio, evidence.thermalStatus
         ).workers
