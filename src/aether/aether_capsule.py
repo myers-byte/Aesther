@@ -257,12 +257,14 @@ class Fabric:
     def declare(self, genome: Genome, partition: str | None = None):
         if genome.entry not in self.runtime.entrypoints:
             raise ValueError("entrypoint must be registered before declaration")
+        if partition is not None and partition not in self.partitions:
+            raise ValueError("unknown FABRIC partition")
+        if partition is not None and not self.partitions[partition].admits(genome):
+            raise ResourceError("FABRIC partition quota exceeded")
         previous = self.desired_partitions.pop(genome.name, None)
         if previous is not None:
             self.partitions[previous].release(self.desired[genome.name])
         if partition is not None:
-            if partition not in self.partitions:
-                raise ValueError("unknown FABRIC partition")
             self.partitions[partition].reserve(genome)
             self.desired_partitions[genome.name] = partition
         self.desired[genome.name] = genome
