@@ -28,10 +28,29 @@ jobs:
       - name: Validate dashboard JavaScript syntax
         run: |
           python - <<'PY'
-          import re
+          from html.parser import HTMLParser
           from pathlib import Path
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.scripts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.active = True
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      self.scripts.append("".join(self.parts))
+                      self.active = False
           html = Path("ui/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          parser = ScriptExtractor()
+          parser.feed(html)
+          scripts = [script for script in parser.scripts if script.strip()]
           if not scripts:
               raise SystemExit("dashboard inline script was not found")
           Path("/tmp/aether-dashboard.js").write_text("\n".join(scripts), encoding="utf-8")
