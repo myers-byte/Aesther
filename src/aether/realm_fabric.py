@@ -38,10 +38,11 @@ class AdaptiveRealmFabric:
         self._which = executable_lookup or shutil.which
         self.kvm_path = Path(kvm_path)
 
-    def observe(self, inventory=None, host=None, resources=None, guest_image_ready=False):
+    def observe(self, inventory=None, host=None, resources=None, guest_image_ready=False, backend_artifacts=None):
         inventory = inventory or {}
         host = host or {}
         resources = resources or {}
+        backend_artifacts = backend_artifacts or {}
         backends = {
             item.get("id"): item for item in inventory.get("backends", [])
             if isinstance(item, dict) and isinstance(item.get("id"), str)
@@ -56,8 +57,8 @@ class AdaptiveRealmFabric:
             )
         except OSError:
             pass
-        cloud = _which("cloud-hypervisor", self._which) and kvm
-        firecracker = _which("firecracker", self._which) and kvm
+        cloud = bool(backends.get("cloud-hypervisor", {}).get("available")) and kvm
+        firecracker = _which("firecracker", self._which) and kvm and bool(backend_artifacts.get("firecracker_guest_ready"))
         podman = _which("podman", self._which)
         docker = _which("docker", self._which)
         kata = _which("kata-runtime", self._which)
@@ -80,7 +81,7 @@ class AdaptiveRealmFabric:
         details = {
             "qemu": {"executable": qemu, "kvm_access": kvm, "guest_image_ready": bool(guest_image_ready)},
             "cloud_hypervisor": {"executable": _which("cloud-hypervisor", self._which), "kvm_access": kvm},
-            "firecracker": {"executable": _which("firecracker", self._which), "kvm_access": kvm},
+            "firecracker": {"executable": _which("firecracker", self._which), "kvm_access": kvm, "guest_artifacts_ready": bool(backend_artifacts.get("firecracker_guest_ready"))},
             "oci": {"podman_cli": podman, "docker_cli": docker, "daemon_or_service_probed": False},
             "kata": {"runtime": kata, "oci_cli": podman or docker},
             "gvisor": {"runtime": gvisor, "oci_cli": podman or docker},
