@@ -67,7 +67,13 @@ a claim that an Android process can control or host all Linux backends.
    throttling, crash recovery and battery impact on the physical device.
 6. Only then advertise a microVM backend as available.
 
-## Host-side integration\n\nThe Linux control plane exposes `GET /api/realm-fabric`. It combines the existing read-only hypervisor inventory, host telemetry, cgroup-v2 evidence and the configured VM disk path. It reports candidate backends for QEMU/KVM, QEMU/TCG, Cloud Hypervisor, Firecracker, KubeVirt, Kata, gVisor, OCI and Wasmtime. A CLI binary alone is only a candidate signal; the OCI daemon/service is deliberately not probed. Plans are marked `candidate_only` and `execution=not_started`. This endpoint never creates, starts, stops, adopts or migrates a guest.\n\nThe Android Kotlin policy is a separate device-side implementation of the same capability-first idea. It selects only the native capsule on the current APK because QEMU, OCI and WASM binaries are not packaged. Both paths preserve each backend's existing lifecycle authority.\n\n## Validation
+## Host-side integration
+
+The Linux control plane exposes `GET /api/realm-fabric`. It combines the existing read-only hypervisor inventory, host telemetry, cgroup-v2 evidence and the configured VM disk path. It reports candidate backends for QEMU/KVM, QEMU/TCG, Cloud Hypervisor, Firecracker, KubeVirt, Kata, gVisor, OCI and Wasmtime. A CLI binary alone is only a candidate signal; the OCI daemon/service is deliberately not probed. Plans are marked `candidate_only` and `execution=not_started`. This endpoint never creates, starts, stops, adopts or migrates a guest.
+
+The Android Kotlin policy is a separate device-side implementation of the same capability-first idea. It selects only the native capsule on the current APK because QEMU, OCI and WASM binaries are not packaged. Both paths preserve each backend's existing lifecycle authority.
+
+## Validation
 
 - `RealmFabricTest.kt`: backend negotiation, KVM prerequisites, TCG fallback,
   runtime preference, thermal throttling, low-memory denial and invalid IDs.
