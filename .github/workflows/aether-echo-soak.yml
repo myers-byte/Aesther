@@ -32,6 +32,7 @@ jobs:
         env:
           PYTHONPATH: src
           AETHER_ENABLED: "1"
+          AETHER_NATIVE_ENABLED: "1"
           AETHER_ECHO_SHADOW: "1"
           AETHER_API_HOST: 127.0.0.1
           AETHER_API_PORT: "18787"
