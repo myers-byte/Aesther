@@ -236,27 +236,45 @@ class ProvenanceChain:
         return digest
 
     def verify(self, realm_id):
+        """Verify every provenance node by recomputing its content hash and links."""
         head = self.heads.get(realm_id)
         if head is None:
             return False
         seen = set()
-        while head:
-            if head in seen or head not in self.nodes:
+        while head is not None:
+            if head in seen:
                 return False
             seen.add(head)
-            parent = self.nodes[head]["parent"]
-            if parent is not None and parent not in self.nodes:
+            body = self.nodes.get(head)
+            if not isinstance(body, dict):
+                return False
+            if set(body) != {"realm", "parent", "kind"}:
+                return False
+            if not isinstance(body["realm"], str) or not body["realm"]:
+                return False
+            if not isinstance(body["kind"], str) or not body["kind"]:
+                return False
+            parent = body["parent"]
+            if parent is not None and (not isinstance(parent, str) or len(parent) != 64):
+                return False
+            digest = hashlib.sha256(_canonical(body)).hexdigest()
+            if not hmac.compare_digest(digest, head):
                 return False
             head = parent
         return True
 
     def common_ancestor(self, a, b):
+        # Never traverse an unverified or dangling chain.
+        if not self.verify(a) or not self.verify(b):
+            return None
+
         def ancestors(rid):
             result, head = [], self.heads.get(rid)
-            while head:
+            while head is not None:
                 result.append(head)
                 head = self.nodes[head]["parent"]
             return result
+
         bset = set(ancestors(b))
         return next((h for h in ancestors(a) if h in bset), None)
 
