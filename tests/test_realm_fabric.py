@@ -34,7 +34,7 @@ def test_hardware_accelerated_backends_precede_tcg_fallback():
     observed = evidence(**{"qemu-tcg": True, "cloud-hypervisor": True, "firecracker": True})
     plan = fabric.plan(observed, isolation="microvm", allow_fallback=False)
     assert plan["backend"] == "cloud-hypervisor"
-    assert plan["isolation_boundary"] == "hardware_virtualized" or plan["isolation_boundary"] == "hardware_virtual_machine"
+    assert plan["isolation_boundary"] == "hardware_virtual_machine"
     assert plan["execution"] == "not_started"
 
 
