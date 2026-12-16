@@ -517,9 +517,17 @@ class Handler(BaseHTTPRequestHandler):
                 disk = Path(disk_value) if isinstance(disk_value, str) and disk_value else Path()
                 guest_image_ready = bool(disk.is_file())
                 fabric = AdaptiveRealmFabric()
+                firecracker_kernel = os.environ.get("AETHER_FIRECRACKER_KERNEL", "")
+                firecracker_rootfs = os.environ.get("AETHER_FIRECRACKER_ROOTFS", "")
+                firecracker_guest_ready = bool(
+                    firecracker_kernel and firecracker_rootfs
+                    and Path(firecracker_kernel).is_file()
+                    and Path(firecracker_rootfs).is_file()
+                )
                 observed = fabric.observe(
                     inventory=inventory, host=host, resources=resources,
                     guest_image_ready=guest_image_ready,
+                    backend_artifacts={"firecracker_guest_ready": firecracker_guest_ready},
                 )
                 return self.send_json(200, {
                     "observation": observed,
