@@ -78,3 +78,13 @@ def test_invalid_isolation_is_rejected():
         pass
     else:
         raise AssertionError("invalid isolation was accepted")
+
+
+def test_api_exposes_fabric_as_observation_only():
+    from pathlib import Path
+    api = Path(__file__).resolve().parents[1] / "src/aether/api.py"
+    source = api.read_text()
+    assert 'if path=="/api/realm-fabric":' in source
+    assert "fabric.observe(" in source
+    assert "fabric.plan(observed" in source
+    assert '"host_mutation": False' in source
