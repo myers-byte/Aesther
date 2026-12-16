@@ -67,11 +67,14 @@ class AetherNativeRuntime:
                         "hardware_attestation": False},
             "self_protocol": {"mode": "signed_data_manifest_only",
                               "executable_clone": False},
-            "echo": self.echo.verify(),\n            "audit_entries": len(self._audit_events),
+            "echo": self.echo.verify(),
+            "audit_entries": len(self._audit_events),
         }
 
     def step(self, max_tasks=1):
-        ran = self.kernel.step(max_tasks=max_tasks)\n        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})\n        return ran
+        ran = self.kernel.step(max_tasks=max_tasks)
+        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})
+        return ran
 
     def close(self):
         for task_id in list(self.kernel.tasks):
