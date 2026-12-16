@@ -117,6 +117,7 @@ def main():
     timeout = max(60, min(int(os.environ.get("AETHER_BOOT_TIMEOUT", "300")), 900))
     with tempfile.TemporaryDirectory(prefix="aether-iso-boot-") as temp:
         serial_log = Path(temp) / "serial.log"
+        qemu_stderr = Path(temp) / "qemu.stderr.log"
         agent_socket = Path(temp) / "qga.sock"
         command = [
             qemu,
@@ -130,8 +131,8 @@ def main():
             "-serial", f"file:{serial_log}",
             "-monitor", "none",
             "-chardev", f"socket,path={agent_socket},server=on,wait=off,id=qga0",
-            "-device", "virtio-serial-pci",
-            "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
+            "-device", "virtio-serial-pci,id=aether-virtio-serial",
+            "-device", "virtserialport,bus=aether-virtio-serial.0,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none",
             "-no-reboot",
         ]
@@ -139,14 +140,14 @@ def main():
             command,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
+            stderr=qemu_stderr.open("wb"),
         )
         try:
             deadline = time.monotonic() + timeout
             guest_info = None
             while time.monotonic() < deadline:
                 if process.poll() is not None:
-                    error = process.stderr.read().decode(errors="replace")
+                    error = qemu_stderr.read_text(encoding="utf-8", errors="replace")[-6000:] if qemu_stderr.exists() else ""
                     tail = serial_log.read_text(encoding="utf-8", errors="replace")[-6000:] if serial_log.exists() else ""
                     raise RuntimeError(
                         f"QEMU exited before guest-agent startup ({process.returncode}). "
@@ -159,9 +160,10 @@ def main():
                     time.sleep(2)
             if guest_info is None:
                 tail = serial_log.read_text(encoding="utf-8", errors="replace")[-8000:] if serial_log.exists() else ""
+                error = qemu_stderr.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_stderr.exists() else ""
                 raise TimeoutError(
                     f"AetherOS QEMU Guest Agent did not start within {timeout}s. "
-                    f"Last serial output:\\n{tail}"
+                    f"QEMU stderr:\\n{error}\\nLast serial output:\\n{tail}"
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
             print("PASS: AetherOS desktop guest booted with {0}; LightDM, Control Center API and Firefox verified from inside the guest; QGA version {1}.".format(args.accel.upper(), guest_info["version"]))
