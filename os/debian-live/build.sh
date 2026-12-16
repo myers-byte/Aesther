@@ -179,7 +179,7 @@ find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/image
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>/dev/null || true)"
   [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
 done
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
