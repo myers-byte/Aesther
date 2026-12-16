@@ -48,7 +48,7 @@ def wait_for_guest_agent(socket_path, timeout):
                 client.connect(str(socket_path))
                 responses = []
                 for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
                     response = _read_qga_response(client, timeout=5)
                     if "error" in response or "return" not in response:
                         raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
