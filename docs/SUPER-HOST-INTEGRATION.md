@@ -42,7 +42,7 @@ are fixtures, not host-isolation evidence. They do not substitute for a real
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 SUPER_KILL=1 python -B -m super_integration
-rm -rf -- /run/super
+PYTHONDONTWRITEBYTECODE=1 python -B scripts/super-rollback.py
 ```
 
 The command removes only SUPER's state directory. Use `-B` to prevent Python bytecode cache writes outside the state directory. The `atexit` cleanup handles normal interpreter exit; SIGKILL, power loss, or kernel failure cannot run cleanup, so remove the volatile directory at the next controlled start. It does not uninstall Python
