@@ -54,9 +54,9 @@ def qga_request(socket_path, command, arguments=None, timeout=5):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(socket_path))
-        client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
         buffer = b""
-        while b"\\n" not in buffer:
+        while b"\n" not in buffer:
             chunk = client.recv(65536)
             if not chunk:
                 raise RuntimeError("guest-agent closed the channel")
