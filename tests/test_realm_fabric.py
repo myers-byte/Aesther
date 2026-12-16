@@ -97,3 +97,25 @@ def test_api_exposes_fabric_as_observation_only():
     assert "fabric.observe(" in source
     assert "fabric.plan(observed" in source
     assert '"host_mutation": False' in source
+
+
+def test_firecracker_requires_kernel_and_rootfs_artifacts():
+    fabric = AdaptiveRealmFabric(
+        executable_lookup=lambda name: "/usr/bin/firecracker" if name == "firecracker" else None,
+        kvm_path="/dev/nonexistent-super-test-kvm",
+    )
+    observed = fabric.observe(backend_artifacts={"firecracker_guest_ready": False})
+    assert observed["candidates"]["firecracker"] is False
+    assert observed["details"]["firecracker"]["guest_artifacts_ready"] is False
+
+
+def test_cloud_hypervisor_requires_its_own_preflight_evidence():
+    fabric = AdaptiveRealmFabric(
+        executable_lookup=lambda name: "/usr/bin/cloud-hypervisor" if name == "cloud-hypervisor" else None,
+        kvm_path="/dev/nonexistent-super-test-kvm",
+    )
+    observed = fabric.observe(
+        inventory={"backends": [{"id": "cloud-hypervisor", "available": False}]},
+        guest_image_ready=True,
+    )
+    assert observed["candidates"]["cloud-hypervisor"] is False
