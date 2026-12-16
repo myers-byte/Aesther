@@ -116,6 +116,8 @@ def main():
                 if proc.poll() is not None:
                     break
                 time.sleep(.5)
+            # AETHER service readiness is the explicit boot marker. Network
+            # Name Resolution is optional in this isolated -nic none test.
             if not success:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed. Serial tail:\n" + tail)
