@@ -11,12 +11,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', error => failures.push(error.message));
 
-  const unauthorizedHealth = page.waitForResponse(response =>
-    response.url().endsWith('/api/health') && response.status() === 401
+  const publicHealth = page.waitForResponse(response =>
+    response.url().endsWith('/api/health') && response.status() === 200
   );
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
-  await unauthorizedHealth;
+  await publicHealth;
 
   // Every navigation item must resolve to a real section.
   const navLinks = page.locator('nav.nav a[href^="#"]');
