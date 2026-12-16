@@ -95,7 +95,7 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
+            "-accel", "tcg", " -cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
