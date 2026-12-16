@@ -69,7 +69,7 @@ a claim that an Android process can control or host all Linux backends.
 
 ## Host-side integration
 
-The Linux control plane exposes `GET /api/realm-fabric`. It combines the existing read-only hypervisor inventory, host telemetry, cgroup-v2 evidence and the configured VM disk path. It reports candidate backends for QEMU/KVM, QEMU/TCG, Cloud Hypervisor, Firecracker, KubeVirt, Kata, gVisor, OCI and Wasmtime. A CLI binary alone is only a candidate signal; the OCI daemon/service is deliberately not probed. Plans are marked `candidate_only` and `execution=not_started`. This endpoint never creates, starts, stops, adopts or migrates a guest.
+The Linux control plane exposes `GET /api/realm-fabric`. It combines the existing read-only hypervisor inventory, host telemetry, cgroup-v2 evidence and the configured VM disk path. It reports candidate backends for QEMU/KVM, QEMU/TCG, Cloud Hypervisor, Firecracker (only with explicit kernel + rootfs artifacts), KubeVirt, Kata, gVisor, OCI and Wasmtime. Cloud Hypervisor must pass its existing adapter preflight; a generic QEMU disk is not treated as a Cloud Hypervisor or Firecracker boot image. A CLI binary alone is only a candidate signal; the OCI daemon/service is deliberately not probed. Plans are marked `candidate_only` and `execution=not_started`. This endpoint never creates, starts, stops, adopts or migrates a guest.
 
 The Android Kotlin policy is a separate device-side implementation of the same capability-first idea. It selects only the native capsule on the current APK because QEMU, OCI and WASM binaries are not packaged. Both paths preserve each backend's existing lifecycle authority.
 
