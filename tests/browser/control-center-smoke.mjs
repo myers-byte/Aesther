@@ -11,12 +11,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on('pageerror', error => failures.push(error.message));
 
-  const publicHealth = page.waitForResponse(response =>
-    response.url().endsWith('/api/health') && response.status() === 200
+  // Health may be public (standalone profile) or bearer-protected (container profile).
+  // The API contract test separately verifies that protected deployments reject anonymous access.
+  const healthResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/health') && [200, 401].includes(response.status())
   );
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
-  await publicHealth;
+  const observedHealth = await healthResponse;
+  if (![200, 401].includes(observedHealth.status())) throw new Error('health endpoint returned an unexpected status');
 
   // Every navigation item must resolve to a real section.
   const navLinks = page.locator('nav.nav a[href^="#"]');
