@@ -17,7 +17,8 @@ class AetherNativeRuntime:
             ctx.log("built-in native status probe")
             yield done({"ok": True, "probe": "status-probe"})
         self.capsules.register_entrypoint("status-probe", _status_probe)
-        self.echo = DeterministicEcho(self.clock)
+        adapter = EchoAdapter(echo_journal) if echo_journal is not None else None
+        self.echo = DeterministicEcho(self.clock, adapter=adapter)
         self.echo.bind_kernel(self.kernel)
         self.capsules.echo = self.echo
         self.fabric = Fabric(self.capsules)
@@ -27,7 +28,6 @@ class AetherNativeRuntime:
         self._audit = audit or self._record_audit
         self.enclave = Enclave(self._audit)
         self.self_protocol = SelfProtocol(self._audit)
-        self.echo = EchoAdapter(echo_journal) if echo_journal is not None else None
 
     def _record_audit(self, event, fields):
         self._audit_events.append({"time": self.clock.now(), "event": event,
@@ -39,6 +39,7 @@ class AetherNativeRuntime:
 
     def attach_echo_journal(self, journal):
         self.echo.adapter = EchoAdapter(journal)
+        self.echo.observer_error = None
 
     def emit(self, event, payload=None):
         return self.echo.emit(event, payload)
