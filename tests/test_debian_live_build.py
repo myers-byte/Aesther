@@ -40,7 +40,7 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl' in build
     # live-build can recreate binary/isolinux after configured hooks run.
     # Stage the canonical source after lb build and remaster the final ISO.
     assert "lb build" in build
