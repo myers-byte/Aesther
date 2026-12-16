@@ -13,6 +13,30 @@ from pathlib import Path
 READY_MARKERS = ("AETHER_DESKTOP_UI_READY",)
 
 
+def _read_qga_response(client, timeout=10):
+    """Read a QGA reply, ignoring the protocol greeting sent on connect."""
+    deadline = time.monotonic() + timeout
+    buffer = b""
+    while time.monotonic() < deadline:
+        if b"\\n" in buffer:
+            line, buffer = buffer.split(b"\\n", 1)
+            if not line.strip():
+                continue
+            response = json.loads(line.decode("utf-8"))
+            if isinstance(response, dict) and ("return" in response or "error" in response):
+                return response
+            # QGA emits a QMP-style greeting before processing the first command.
+            continue
+        client.settimeout(max(0.1, deadline - time.monotonic()))
+        chunk = client.recv(65536)
+        if not chunk:
+            raise RuntimeError("guest-agent closed the channel")
+        buffer += chunk
+        if len(buffer) > 1024 * 1024:
+            raise RuntimeError("guest-agent response exceeded 1 MiB")
+    raise TimeoutError("timed out waiting for QGA command response")
+
+
 def wait_for_guest_agent(socket_path, timeout):
     """Require a real QGA ping and guest-info response from the booted ISO."""
     deadline = time.monotonic() + max(10, min(int(timeout), 180))
@@ -24,24 +48,16 @@ def wait_for_guest_agent(socket_path, timeout):
                 client.connect(str(socket_path))
                 responses = []
                 for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
-                    buffer = b""
-                    while b"\n" not in buffer:
-                        chunk = client.recv(65536)
-                        if not chunk:
-                            raise RuntimeError("guest-agent closed the channel")
-                        buffer += chunk
-                        if len(buffer) > 1024 * 1024:
-                            raise RuntimeError("guest-agent response exceeded 1 MiB")
-                    response = json.loads(buffer.splitlines()[0].decode("utf-8"))
-                    if not isinstance(response, dict) or "error" in response or "return" not in response:
+                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+                    response = _read_qga_response(client, timeout=5)
+                    if "error" in response or "return" not in response:
                         raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
                     responses.append(response["return"])
                 info = responses[1]
                 if not isinstance(info, dict) or not isinstance(info.get("version"), str):
                     raise RuntimeError("guest-info response did not include a version")
                 return info
-        except (OSError, ValueError, RuntimeError) as error:
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
             last_error = str(error)
             time.sleep(0.5)
     raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
@@ -55,15 +71,7 @@ def qga_request(socket_path, command, arguments=None, timeout=5):
         client.settimeout(timeout)
         client.connect(str(socket_path))
         client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
-        buffer = b""
-        while b"\n" not in buffer:
-            chunk = client.recv(65536)
-            if not chunk:
-                raise RuntimeError("guest-agent closed the channel")
-            buffer += chunk
-            if len(buffer) > 1024 * 1024:
-                raise RuntimeError("guest-agent response exceeded 1 MiB")
-        response = json.loads(buffer.splitlines()[0].decode("utf-8"))
+        response = _read_qga_response(client, timeout=timeout)
         if not isinstance(response, dict) or "error" in response or "return" not in response:
             raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
         return response["return"]
