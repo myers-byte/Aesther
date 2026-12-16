@@ -34,6 +34,7 @@ from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
 from .libvirt_probe import LibvirtProbe
 from .hypervisors import HypervisorInventory
+from .realm_fabric import AdaptiveRealmFabric
 from .cloud_hypervisor import CloudHypervisorManager,CloudHypervisorError
 from .workers import JobRunner
 from .aether_native import AetherNativeRuntime
@@ -505,6 +506,34 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200,self.libvirt.snapshot())
         if path=="/api/hypervisors":
             return self.send_json(200,self.hypervisors.snapshot())
+        if path=="/api/realm-fabric":
+            # Read-only planning only. Existing backend owners retain lifecycle authority.
+            try:
+                inventory = self.hypervisors.snapshot()
+                host = snapshot()
+                resources = resource_snapshot()
+                vm_state = self.vm.status()
+                disk = Path(vm_state.get("disk", "")) if isinstance(vm_state, dict) else Path()
+                guest_image_ready = bool(disk.is_file())
+                fabric = AdaptiveRealmFabric()
+                observed = fabric.observe(
+                    inventory=inventory, host=host, resources=resources,
+                    guest_image_ready=guest_image_ready,
+                )
+                return self.send_json(200, {
+                    "observation": observed,
+                    "plans": {
+                        isolation: fabric.plan(observed, isolation=isolation, allow_fallback=False)
+                        for isolation in ("microvm", "container", "wasm", "capsule", "any")
+                    },
+                })
+            except Exception as error:
+                return self.send_json(503, {
+                    "schema": "aether.realm.fabric.v1",
+                    "status": "observation_unavailable",
+                    "host_mutation": False,
+                    "reason": str(error)[:240],
+                })
         if path=="/api/cloud-hypervisor":
             return self.send_json(200,self.cloud_hypervisor.status())
         if path=="/api/cloud-hypervisor/preflight":
