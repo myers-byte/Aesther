@@ -162,8 +162,10 @@ done
 cat > "$WORK/config/hooks/live/9999-aether-restore-isolinux.hook.binary" <<'HOOK'
 #!/bin/sh
 set -eu
-source_dir="config/bootloaders/isolinux"
-target_dir="binary/isolinux"
+# live-build executes binary hooks with the build tree's binary/
+# directory as its working directory.
+source_dir="../config/bootloaders/isolinux"
+target_dir="isolinux"
 [ -s "$source_dir/isolinux.bin" ] || { echo "AETHER: staged isolinux.bin is missing" >&2; exit 1; }
 [ -s "$source_dir/isolinux.cfg" ] || { echo "AETHER: staged isolinux.cfg is missing" >&2; exit 1; }
 mkdir -p "$target_dir"
