@@ -85,7 +85,8 @@ not a device-flashable Android replacement and not yet launched by the APK.
 The Control Center **Integration audit** and `GET /api/coverage` distinguish
 implemented, partial, hardware-gated and not-implemented features.
 
-- [Adaptive Realm Fabric](docs/ADAPTIVE-REALM-FABRIC.md)\n- [Architecture](docs/ARCHITECTURE.md)
+- [Adaptive Realm Fabric](docs/ADAPTIVE-REALM-FABRIC.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Unified hypervisor inventory contract](docs/HYPERVISOR-CONTRACT.md)
 - [Integration matrix](docs/INTEGRATION-MATRIX.md)
 - [Function catalogue](docs/FUNCTION-CATALOG.md)
