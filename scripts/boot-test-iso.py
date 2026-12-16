@@ -18,14 +18,14 @@ def _read_qga_response(client, timeout=10):
     deadline = time.monotonic() + timeout
     buffer = b""
     while time.monotonic() < deadline:
-        if b"\\n" in buffer:
-            line, buffer = buffer.split(b"\\n", 1)
+        if b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
             if not line.strip():
                 continue
             response = json.loads(line.decode("utf-8"))
             if isinstance(response, dict) and ("return" in response or "error" in response):
                 return response
-            # QGA emits a QMP-style greeting before processing the first command.
+            # Ignore the QGA protocol greeting before the command response.
             continue
         client.settimeout(max(0.1, deadline - time.monotonic()))
         chunk = client.recv(65536)
