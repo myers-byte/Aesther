@@ -141,3 +141,27 @@ def test_constructor_refuses_to_claim_nonempty_unowned_state_directory(tmp_path)
     with pytest.raises(RuntimeError, match="not empty"):
         SUPER(state_dir=state, write_audit=lambda: True)
     assert foreign.read_text(encoding="utf-8") == "preserve me"
+
+
+
+def test_provenance_verification_rejects_mutated_node_and_common_ancestor(tmp_path):
+    s, r1 = _armed_test_runtime(tmp_path)
+    child = s.realms.fork(r1)
+    assert s.chain.verify(r1.id)
+    assert s.chain.verify(child.id)
+    shared = s.chain.common_ancestor(r1.id, child.id)
+    assert shared == s.chain.heads[r1.id]
+
+    child_head = s.chain.heads[child.id]
+    s.chain.nodes[child_head]["kind"] = "tampered"
+    assert s.chain.verify(child.id) is False
+    assert s.chain.common_ancestor(r1.id, child.id) is None
+    s.shutdown()
+
+
+def test_provenance_verification_rejects_missing_parent(tmp_path):
+    s, r1 = _armed_test_runtime(tmp_path)
+    head = s.chain.heads[r1.id]
+    s.chain.nodes[head]["parent"] = "f" * 64
+    assert s.chain.verify(r1.id) is False
+    s.shutdown()
