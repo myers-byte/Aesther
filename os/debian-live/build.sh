@@ -15,6 +15,11 @@ mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/ar
 # condition and enable the agent explicitly. The virtio device dependency in
 # the vendor unit still prevents startup until the host presents the QGA port.
 mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
+# Enable the packaged guest agent under systemd even when live-build resets
+# generated enablement during its later binary stage. The drop-in clears only
+# the package's KVM-only condition; the device dependency remains enforced.
+mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
+ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
 [Unit]
 ConditionVirtualization=
