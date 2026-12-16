@@ -32,7 +32,7 @@ jobs:
       - name: Install Buildroot and QEMU dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
       - name: Build ARM64 AetherOS guest
-        run: ./scripts/build-os-arm64.sh
+        run: bash ./scripts/build-os-arm64.sh
       - name: Boot ARM64 guest under QEMU TCG and verify services
         run: python3 scripts/boot-test-buildroot-arm64.py --timeout 360
       - name: Upload ARM64 guest image
