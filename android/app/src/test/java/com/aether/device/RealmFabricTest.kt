@@ -49,7 +49,12 @@ class RealmFabricTest {
         assertEquals(RealmFabric.Backend.KVM_MICROVM, ready.backend)
     }
 
-    @Test fun genericQemuBuildCannotClaimHardwareAcceleration() {\n        val plan = RealmFabric.plan(RealmFabric.Request(), evidence(kvm = true, qemu = true, guest = true))\n        assertEquals(RealmFabric.Backend.TCG_MICROVM, plan.backend)\n    }\n\n    @Test fun qemuWithoutKvmUsesTcgOnlyWhenGuestImageExists() {
+    @Test fun genericQemuBuildCannotClaimHardwareAcceleration() {
+        val plan = RealmFabric.plan(RealmFabric.Request(), evidence(kvm = true, qemu = true, guest = true))
+        assertEquals(RealmFabric.Backend.TCG_MICROVM, plan.backend)
+    }
+
+    @Test fun qemuWithoutKvmUsesTcgOnlyWhenGuestImageExists() {
         val plan = RealmFabric.plan(
             RealmFabric.Request(), evidence(qemu = true, guest = true)
         )
