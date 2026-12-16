@@ -17,7 +17,8 @@ class AetherNativeRuntime:
             ctx.log("built-in native status probe")
             yield done({"ok": True, "probe": "status-probe"})
         self.capsules.register_entrypoint("status-probe", _status_probe)
-        self.echo = DeterministicEcho(self.clock)
+        adapter = EchoAdapter(echo_journal) if echo_journal is not None else None
+        self.echo = DeterministicEcho(self.clock, adapter=adapter)
         self.echo.bind_kernel(self.kernel)
         self.capsules.echo = self.echo
         self.fabric = Fabric(self.capsules)
@@ -27,7 +28,6 @@ class AetherNativeRuntime:
         self._audit = audit or self._record_audit
         self.enclave = Enclave(self._audit)
         self.self_protocol = SelfProtocol(self._audit)
-        self.echo = EchoAdapter(echo_journal) if echo_journal is not None else None
 
     def _record_audit(self, event, fields):
         self._audit_events.append({"time": self.clock.now(), "event": event,
@@ -39,6 +39,7 @@ class AetherNativeRuntime:
 
     def attach_echo_journal(self, journal):
         self.echo.adapter = EchoAdapter(journal)
+        self.echo.observer_error = None
 
     def emit(self, event, payload=None):
         return self.echo.emit(event, payload)
@@ -67,11 +68,14 @@ class AetherNativeRuntime:
                         "hardware_attestation": False},
             "self_protocol": {"mode": "signed_data_manifest_only",
                               "executable_clone": False},
-            "echo": self.echo.verify(),\n            "audit_entries": len(self._audit_events),
+            "echo": self.echo.verify(),
+            "audit_entries": len(self._audit_events),
         }
 
     def step(self, max_tasks=1):
-        ran = self.kernel.step(max_tasks=max_tasks)\n        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})\n        return ran
+        ran = self.kernel.step(max_tasks=max_tasks)
+        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})
+        return ran
 
     def close(self):
         for task_id in list(self.kernel.tasks):
