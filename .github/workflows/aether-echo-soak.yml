@@ -4,8 +4,11 @@ on:
     paths:
       - "src/aether/api.py"
       - "src/aether/mini/**"
+      - "src/aether/aether_native.py"
+      - "src/aether/aether_capsule.py"
       - "scripts/aether_echo_soak.py"
       - "tests/test_aether_echo.py"
+      - "tests/test_aether_native.py"
       - ".github/workflows/aether-echo-soak.yml"
 permissions:
   contents: read
