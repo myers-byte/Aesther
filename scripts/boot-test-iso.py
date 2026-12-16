@@ -47,6 +47,49 @@ def wait_for_guest_agent(socket_path, timeout):
     raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
 
 
+def qga_request(socket_path, command, arguments=None, timeout=5):
+    payload = {"execute": command}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(socket_path))
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")
+        buffer = b""
+        while b"\\n" not in buffer:
+            chunk = client.recv(65536)
+            if not chunk:
+                raise RuntimeError("guest-agent closed the channel")
+            buffer += chunk
+            if len(buffer) > 1024 * 1024:
+                raise RuntimeError("guest-agent response exceeded 1 MiB")
+        response = json.loads(buffer.splitlines()[0].decode("utf-8"))
+        if not isinstance(response, dict) or "error" in response or "return" not in response:
+            raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
+        return response["return"]
+
+
+def verify_desktop_runtime(socket_path, timeout=180):
+    """Verify the actual graphical session and API from inside the running guest."""
+    result = qga_request(socket_path, "guest-exec", {
+        "path": "/bin/sh",
+        "arg": ["-lc", "systemctl is-active --quiet lightdm && curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null && (pgrep -x firefox-esr >/dev/null || pgrep -x firefox >/dev/null)"],
+        "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("guest-exec did not return a process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(socket_path, "guest-exec-status", {"pid": pid})
+        if status.get("exited") is True:
+            if status.get("exitcode") != 0:
+                raise RuntimeError("desktop runtime verification failed: " + str(status.get("err-data", "")))
+            return
+        time.sleep(1)
+    raise TimeoutError("desktop runtime verification command did not finish")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Boot-test the AetherOS desktop ISO with QEMU TCG or KVM")
     parser.add_argument("iso", help="path to the AetherOS desktop ISO")
@@ -92,31 +135,28 @@ def main():
         )
         try:
             deadline = time.monotonic() + timeout
-            last_size = 0
-            output = ""
+            guest_info = None
             while time.monotonic() < deadline:
-                if serial_log.exists():
-                    output = serial_log.read_text(encoding="utf-8", errors="replace")
-                    for marker in READY_MARKERS:
-                        if marker in output:
-                            guest_info = wait_for_guest_agent(agent_socket, min(timeout, 180))
-                            print("PASS: AetherOS desktop UI booted with {0}; Control Center API and Firefox launched; QGA guest-ping/guest-info succeeded (version {1}).".format(args.accel.upper(), guest_info["version"]))
-                            return
-                    if serial_log.stat().st_size != last_size:
-                        last_size = serial_log.stat().st_size
                 if process.poll() is not None:
                     error = process.stderr.read().decode(errors="replace")
-                    tail = output[-6000:] if serial_log.exists() else ""
+                    tail = serial_log.read_text(encoding="utf-8", errors="replace")[-6000:] if serial_log.exists() else ""
                     raise RuntimeError(
-                        f"QEMU exited before graphical startup ({process.returncode}). "
+                        f"QEMU exited before guest-agent startup ({process.returncode}). "
                         f"stderr={error[-3000:]} serial={tail}"
                     )
-                time.sleep(2)
-            tail = serial_log.read_text(encoding="utf-8", errors="replace")[-8000:] if serial_log.exists() else ""
-            raise TimeoutError(
-                f"AetherOS did not reach graphical startup within {timeout}s. "
-                f"Last serial output:\n{tail}"
-            )
+                try:
+                    guest_info = wait_for_guest_agent(agent_socket, min(10, timeout))
+                    break
+                except TimeoutError:
+                    time.sleep(2)
+            if guest_info is None:
+                tail = serial_log.read_text(encoding="utf-8", errors="replace")[-8000:] if serial_log.exists() else ""
+                raise TimeoutError(
+                    f"AetherOS QEMU Guest Agent did not start within {timeout}s. "
+                    f"Last serial output:\\n{tail}"
+                )
+            verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
+            print("PASS: AetherOS desktop guest booted with {0}; LightDM, Control Center API and Firefox verified from inside the guest; QGA version {1}.".format(args.accel.upper(), guest_info["version"]))
         finally:
             if process.poll() is None:
                 process.terminate()
