@@ -89,3 +89,7 @@ def test_debian_live_enables_qemu_guest_agent_under_tcg():
     assert "qemu-guest-agent.service.d/10-aether-tcg.conf" in build
     assert 'multi-user.target.wants/qemu-guest-agent.service' in build
     assert 'ln -sfn /lib/systemd/system/qemu-guest-agent.service' in build
+    # lb config may regenerate config/includes.chroot, so the final-image
+    # QGA override and enablement link must be staged after it.
+    assert build.index("lb config --ignore-system-defaults") < build.index("Stage QGA enablement after lb config")
+    assert build.index("Stage QGA enablement after lb config") < build.index("lb build")
