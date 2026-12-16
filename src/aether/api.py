@@ -513,7 +513,8 @@ class Handler(BaseHTTPRequestHandler):
                 host = snapshot()
                 resources = resource_snapshot()
                 vm_state = self.vm.status()
-                disk = Path(vm_state.get("disk", "")) if isinstance(vm_state, dict) else Path()
+                disk_value = vm_state.get("disk") if isinstance(vm_state, dict) else None
+                disk = Path(disk_value) if isinstance(disk_value, str) and disk_value else Path()
                 guest_image_ready = bool(disk.is_file())
                 fabric = AdaptiveRealmFabric()
                 observed = fabric.observe(
