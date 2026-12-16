@@ -12,10 +12,10 @@ CONTRACT = "aether.realm.fabric.v1"
 
 _BACKEND_ORDER = (
     ("qemu-kvm", "microvm", "hardware_virtual_machine"),
-    ("qemu-tcg", "microvm", "software_virtual_machine"),
     ("cloud-hypervisor", "microvm", "hardware_virtual_machine"),
     ("firecracker", "microvm", "hardware_virtual_machine"),
     ("kubevirt", "microvm", "cluster_virtual_machine"),
+    ("qemu-tcg", "microvm", "software_virtual_machine"),
     ("kata", "container", "hardware_virtualized_container"),
     ("gvisor", "container", "userspace_kernel_sandbox"),
     ("oci", "container", "kernel_container"),
@@ -113,7 +113,7 @@ class AdaptiveRealmFabric:
         if not isinstance(allow_fallback, bool):
             raise ValueError("allow_fallback must be boolean")
         allowed = {
-            "microvm": ("qemu-kvm", "qemu-tcg", "cloud-hypervisor", "firecracker", "kubevirt"),
+            "microvm": ("qemu-kvm", "cloud-hypervisor", "firecracker", "kubevirt", "qemu-tcg"),
             "container": ("kata", "gvisor", "oci"),
             "wasm": ("wasmtime",),
             "capsule": ("native-capsule",),
