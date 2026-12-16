@@ -46,8 +46,8 @@ def _read_qga_response(client, timeout=10):
     deadline = time.monotonic() + timeout
     buffer = b""
     while time.monotonic() < deadline:
-        if b"\\n" in buffer:
-            line, buffer = buffer.split(b"\\n", 1)
+        if b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
             if not line.strip():
                 continue
             response = json.loads(line.decode("utf-8"))
@@ -71,7 +71,7 @@ def qga_request(socket_path, command, arguments=None, timeout=5):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(socket_path))
-        client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
         response = _read_qga_response(client, timeout=timeout)
     if "error" in response or "return" not in response:
         raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
@@ -135,7 +135,7 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max,-vmx,-svm", "-m, "1024", "-smp", "2", "-kernel",
+            "-accel", "tcg", "-cpu", "max,+constant_tsc,-vmx,-svm", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
@@ -163,8 +163,8 @@ def main():
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
                 raise SystemExit(
-                    "AetherOS TCG boot/service acceptance failed (QEMU exit status: {0}).\\n"
-                    "QEMU diagnostic tail:\\n{1}\\nGuest serial log tail:\\n{2}".format(
+                    "AetherOS TCG boot/service acceptance failed (QEMU exit status: {0}).\n"
+                    "QEMU diagnostic tail:\n{1}\nGuest serial log tail:\n{2}".format(
                         process.poll(), qemu_tail, tail
                     )
                 )
