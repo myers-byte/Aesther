@@ -124,7 +124,7 @@ class AdaptiveRealmFabric:
         selected = next((name for name in allowed if evidence.get("candidates", {}).get(name)), None)
         return {
             "schema": CONTRACT,
-            "status": "planned" if selected else "not_admitted",
+            "status": "candidate_only" if selected else "not_admitted",
             "backend": selected,
             "isolation": next((kind for name, kind, _ in _BACKEND_ORDER if name == selected), "none"),
             "isolation_boundary": next((boundary for name, _, boundary in _BACKEND_ORDER if name == selected), "none"),
