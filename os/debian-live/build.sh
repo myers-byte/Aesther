@@ -10,16 +10,6 @@ command -v isohybrid >/dev/null || { echo "Install syslinux-utils; isohybrid is 
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
 mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
-# Debian's qemu-guest-agent unit is commonly conditioned on KVM. The CI
-# acceptance VM deliberately uses QEMU TCG, so clear only that virtualization
-# condition and enable the agent explicitly. The virtio device dependency in
-# the vendor unit still prevents startup until the host presents the QGA port.
-mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
-cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
-[Unit]
-ConditionVirtualization=
-UNIT
-ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 # live-build invokes the legacy "rsvg" command on the host. Create a temporary
 # compatibility alias only when no existing command is available, and remove
 # only the alias created by this invocation on every exit path.
@@ -126,6 +116,15 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
+# Stage QGA enablement after lb config, which can regenerate config/includes.chroot.
+# Keep the vendor device dependency, but clear any virtualization condition so
+# the same image can run under both KVM and TCG.
+mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
+cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
+[Unit]
+ConditionVirtualization=
+UNIT
+ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 # The legacy syslinux helper invokes "rsvg" during package installation.
 # librsvg2-bin provides rsvg-convert, so stage the compatibility alias in the
 # pre-package chroot and retain it in the final image after lb config reset.
