@@ -30,6 +30,29 @@ def verify_assets(rootfs):
     if missing:
         raise SystemExit("ARM64 rootfs missing: " + ", ".join(missing))
 
+def _read_qga_response(client, timeout=10):
+    """Ignore the QGA greeting and return the next command response."""
+    deadline = time.monotonic() + timeout
+    buffer = b""
+    while time.monotonic() < deadline:
+        if b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
+            if not line.strip():
+                continue
+            response = json.loads(line.decode("utf-8"))
+            if isinstance(response, dict) and ("return" in response or "error" in response):
+                return response
+            continue
+        client.settimeout(max(.1, deadline - time.monotonic()))
+        chunk = client.recv(65536)
+        if not chunk:
+            raise RuntimeError("QGA closed channel")
+        buffer += chunk
+        if len(buffer) > 1024 * 1024:
+            raise RuntimeError("QGA response exceeded 1 MiB")
+    raise TimeoutError("timed out waiting for QGA response")
+
+
 def wait_qga(path, timeout):
     deadline = time.monotonic() + timeout
     last = "socket unavailable"
@@ -41,20 +64,14 @@ def wait_qga(path, timeout):
                 values = []
                 for command in ("guest-ping", "guest-info"):
                     client.sendall(json.dumps({"execute": command}).encode() + b"\r\n")
-                    buf = b""
-                    while b"\n" not in buf:
-                        chunk = client.recv(65536)
-                        if not chunk:
-                            raise RuntimeError("QGA closed channel")
-                        buf += chunk
-                    response = json.loads(buf.splitlines()[0])
+                    response = _read_qga_response(client, timeout=5)
                     if "error" in response or "return" not in response:
-                        raise RuntimeError("QGA rejected " + command)
+                        raise RuntimeError("QGA rejected " + command + ": " + str(response))
                     values.append(response["return"])
-                if not isinstance(values[1].get("version"), str):
+                if not isinstance(values[1], dict) or not isinstance(values[1].get("version"), str):
                     raise RuntimeError("guest-info lacks version")
                 return values[1]
-        except (OSError, ValueError, RuntimeError) as error:
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
             last = str(error)
             time.sleep(.5)
     raise TimeoutError("ARM64 QGA handshake failed: " + last)
