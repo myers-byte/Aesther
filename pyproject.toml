@@ -10,6 +10,7 @@ dependencies = ["nats-py>=2.9,<3"]
 dev = ["pytest>=8"]
 [tool.setuptools]
 package-dir = {"" = "src"}
+py-modules = ["super_integration"]
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.pytest.ini_options]
