@@ -29,6 +29,15 @@ def test_microvm_prefers_kvm_then_tcg_and_never_starts_a_guest(tmp_path):
     assert plan["lifecycle_dispatch"] is False
 
 
+def test_hardware_accelerated_backends_precede_tcg_fallback():
+    fabric = AdaptiveRealmFabric(executable_lookup=lambda _: None)
+    observed = evidence(**{"qemu-tcg": True, "cloud-hypervisor": True, "firecracker": True})
+    plan = fabric.plan(observed, isolation="microvm", allow_fallback=False)
+    assert plan["backend"] == "cloud-hypervisor"
+    assert plan["isolation_boundary"] == "hardware_virtualized" or plan["isolation_boundary"] == "hardware_virtual_machine"
+    assert plan["execution"] == "not_started"
+
+
 def test_tcg_is_selected_only_when_guest_image_and_qemu_are_observed(tmp_path):
     lookup = lambda name: "/usr/bin/qemu" if name == "qemu-system-x86_64" else None
     fabric = AdaptiveRealmFabric(executable_lookup=lookup, kvm_path=tmp_path / "absent-kvm")
