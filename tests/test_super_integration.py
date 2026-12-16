@@ -117,3 +117,27 @@ def test_arm_fails_closed_without_soak_and_isolation_verifier(tmp_path):
     s.soak_passed = True
     with pytest.raises(PermissionError, match="isolation"):
         s.arm()
+
+
+
+def test_shutdown_preserves_unowned_files_inside_state_directory(tmp_path):
+    state = tmp_path / "super"
+    s = SUPER(state_dir=state, write_audit=lambda: True,
+              budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
+    foreign = state / "operator-owned.txt"
+    foreign.write_text("preserve me", encoding="utf-8")
+    result = s.shutdown()
+    assert result["state_dir_cleared"] is False
+    assert foreign.read_text(encoding="utf-8") == "preserve me"
+    assert not (state / "super.pid").exists()
+    assert not (state / ".super-owner").exists()
+
+
+def test_constructor_refuses_to_claim_nonempty_unowned_state_directory(tmp_path):
+    state = tmp_path / "preexisting"
+    state.mkdir()
+    foreign = state / "do-not-delete.txt"
+    foreign.write_text("preserve me", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="not empty"):
+        SUPER(state_dir=state, write_audit=lambda: True)
+    assert foreign.read_text(encoding="utf-8") == "preserve me"
