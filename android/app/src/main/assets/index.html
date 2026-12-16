@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#101827"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>AETHER Device OS</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,Roboto,system-ui;background:#0b1220;color:#e5edf8}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1b3554 0,#0b1220 48%);min-height:100vh}.wrap{max-width:900px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.mark{font-weight:800;letter-spacing:.18em;color:#8ce4ff}.muted{color:#94a9c1;font-size:13px}.pill{border:1px solid #2b5573;border-radius:30px;padding:7px 11px;font-size:12px}.hero{padding:22px 0 12px}.hero h1{font-size:clamp(30px,7vw,52px);line-height:1;margin:10px 0}.hero p{color:#a9bad0;max-width:620px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{background:#121e30;border:1px solid #263a53;border-radius:17px;padding:15px;min-width:0}.card h2{font-size:14px;color:#8ce4ff;margin:0 0 12px}.value{font-size:21px;font-weight:750;overflow-wrap:anywhere}.small{font-size:12px;color:#9cb0c6;margin-top:5px}.wide{grid-column:1/-1}canvas{width:100%;height:220px;display:block;border-radius:12px;background:#091321}.actions{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}button{background:#143c56;color:#dff7ff;border:1px solid #2d7898;padding:11px 14px;border-radius:11px;font-weight:650}button:active{transform:scale(.98)}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#a9c6dc;font-size:12px}@media(max-width:540px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.wrap{padding:15px}}
+</style></head><body><main class="wrap">
+<header class="top"><div class="mark">AETHER / DEVICE</div><div class="pill" id="state">INITIALISING</div></header>
+<section class="hero"><div class="muted">ARM64 DEVICE RUNTIME · WEBGL VISUAL CONTROL PLANE</div><h1>One device.<br>One coherent system.</h1><p>A local-first AETHER control surface. Native CPU diagnostics, adaptive workload ceilings and a GPU-rendered live system view. Android remains the trusted host kernel.</p></section>
+<section class="grid">
+<article class="card"><h2>PROCESSOR</h2><div class="value" id="cpu">Detecting…</div><div class="small" id="features">Native feature probe</div></article>
+<article class="card"><h2>MEMORY</h2><div class="value" id="memory">—</div><div class="small" id="memorySub">Available / total</div></article>
+<article class="card"><h2>WEBGL GPU PATH</h2><div class="value" id="gpu">Testing…</div><div class="small" id="gpuSub">WebGL 2 context probe</div></article>
+<article class="card"><h2>ADAPTIVE WORKERS</h2><div class="value" id="workers">—</div><div class="small" id="policy">Cooperative limits</div></article>
+<article class="card wide"><h2>LIVE COMPUTE FIELD · WEBGL 2</h2><canvas id="viz"></canvas><div class="small" id="renderInfo">GPU rendering diagnostics</div></article>
+<article class="card wide"><h2>DEVICE SELF-TEST</h2><div class="actions"><button onclick="refresh()">Refresh telemetry</button><button onclick="selfTest()">Run native CPU test</button><button onclick="runCapsule()">Run capped AETHER capsule</button></div><pre id="test">Ready.</pre></article>
+</section></main>
+<script>
+let gl,program,start=performance.now();
+function initGL(){
+ const c=document.getElementById('viz');
+ gl=c.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+ if(!gl){document.getElementById('gpu').textContent='WebGL 2 unavailable';document.getElementById('gpuSub').textContent='GPU path not verified';return}
+ const ext=gl.getExtension('WEBGL_debug_renderer_info');
+ const vendor=ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):gl.getParameter(gl.VENDOR);
+ const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+ document.getElementById('gpu').textContent='WebGL 2 active';
+ document.getElementById('gpuSub').textContent='Context created · '+gl.getParameter(gl.VERSION);
+ document.getElementById('renderInfo').textContent='Vendor: '+vendor+' · Renderer: '+renderer+' · Max texture: '+gl.getParameter(gl.MAX_TEXTURE_SIZE);
+ const vs='#version 300 es\nin vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+ const fs='#version 300 es\nprecision highp float; in vec2 uv; uniform float t; out vec4 color; void main(){vec2 q=uv-.5;float a=atan(q.y,q.x);float r=length(q);float v=.5+.5*cos(18.*r-3.*a-t*1.7);float ring=1.0-smoothstep(0.0,.012,abs(r-(.19+.035*sin(a*4.+t))));vec3 col=mix(vec3(.025,.12,.22),vec3(.12,.72,.9),v*.35+ring*.7);color=vec4(col,1.);}';
+ function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+ program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const loc=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+ function draw(now){const dpr=Math.min(devicePixelRatio||1,2),w=Math.floor(c.clientWidth*dpr),h=Math.floor(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.useProgram(program);gl.uniform1f(gl.getUniformLocation(program,'t'),(now-start)/1000);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(draw)}
+ requestAnimationFrame(draw);
+}
+function refresh(){
+ try{
+  const p=JSON.parse(AetherDevice.getDeviceProfile()),r=JSON.parse(AetherDevice.runtimePolicy());
+  document.getElementById('cpu').textContent=p.model+' · '+p.logicalCores+' threads';
+  document.getElementById('features').textContent=p.native.architecture+' · NEON '+p.native.neon+' · FP16 '+p.native.fp16+' · DotProd '+p.native.dotprod+' · SVE2 '+p.native.sve2+' · KVM app access '+p.native.kvmDeviceAccessible+' · per-core max kHz '+p.native.cpuTopology.map(c=>c.maxFreqKHz).join('/');
+  document.getElementById('memory').textContent=(p.availableMemoryBytes/1073741824).toFixed(2)+' / '+(p.totalMemoryBytes/1073741824).toFixed(1)+' GB';
+  document.getElementById('memorySub').textContent=p.lowMemory?'Android low-memory condition':'Available / total';
+  document.getElementById('workers').textContent=r.workerCeiling+' workers max';
+  document.getElementById('policy').textContent=r.policy+' · thermal '+r.thermalStatus;
+  document.getElementById('state').textContent='DEVICE ONLINE';
+ }catch(e){document.getElementById('state').textContent='BRIDGE ERROR';document.getElementById('test').textContent=String(e)}
+}
+function selfTest(){try{document.getElementById('test').textContent=JSON.stringify(JSON.parse(AetherDevice.runCpuSelfTest()),null,2)}catch(e){document.getElementById('test').textContent=String(e)}}
+function runCapsule(){try{document.getElementById("test").textContent=JSON.stringify(JSON.parse(AetherDevice.runDeviceCapsule()),null,2)}catch(e){document.getElementById("test").textContent=String(e)}}
+initGL();refresh();setInterval(refresh,5000);
+</script></body></html>

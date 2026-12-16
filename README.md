@@ -66,6 +66,19 @@ have passed. The Linux 6.12.y PREEMPT_RT kernel fragment is configured in the
 Buildroot defconfig; the final merged kernel config and booted RT behavior still
 require validation.
 
+## Android device runtime
+
+The additive Android ARM64 companion app lives in [android/README.md](android/README.md).
+It provides a local-only WebView/WebGL 2 control surface, JNI CPU feature detection,
+thermal/memory-aware cooperative worker limits, a bounded native AETHER capsule
+runner, and a read-only KVM-access probe. GitHub Actions builds and tests an ARM64
+debug APK and uploads it as a workflow artifact.
+
+Android remains the trusted host kernel. This companion app is not a bootable
+replacement OS or a Linux hypervisor. The separate ARM64 Buildroot guest target
+can be built and TCG-boot-tested with `make os-arm64`; it is an ARM64 guest image,
+not a device-flashable Android replacement and not yet launched by the APK.
+
 ## Evidence and registries
 
 The Control Center **Integration audit** and `GET /api/coverage` distinguish

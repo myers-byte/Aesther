@@ -1,0 +1,38 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ANDROID = ROOT / "android"
+
+
+def test_android_app_is_arm64_native_and_uses_local_only_webview():
+    gradle = (ANDROID / "app/build.gradle.kts").read_text()
+    manifest = (ANDROID / "app/src/main/AndroidManifest.xml").read_text()
+    activity = (ANDROID / "app/src/main/java/com/aether/device/MainActivity.kt").read_text()
+    assert '"arm64-v8a"' in gradle
+    assert 'android:hardwareAccelerated="true"' in manifest
+    assert 'android:usesCleartextTraffic="false"' in manifest
+    assert "settings.blockNetworkLoads = true" in activity
+    assert "settings.allowFileAccess = false" in activity
+    assert "settings.allowContentAccess = false" in activity
+    proguard = (ANDROID / "app/proguard-rules.pro").read_text()
+    assert "com.aether.device.NativeDevice" in proguard
+
+
+def test_device_dashboard_checks_webgl2_and_reports_real_renderer():
+    html = (ANDROID / "app/src/main/assets/index.html").read_text()
+    assert "getContext('webgl2'" in html
+    assert "WEBGL_debug_renderer_info" in html
+    assert "getParameter(gl.RENDERER)" in html
+    assert "kvmDeviceAccessible" in html
+    assert "cpuTopology" in (ANDROID / "app/src/main/cpp/device_runtime.cpp").read_text()
+    assert "runDeviceCapsule" in html
+    assert "connect-src 'none'" in html
+
+
+def test_native_runtime_does_not_claim_sve2_or_change_host_cpu_policy():
+    cpp = (ANDROID / "app/src/main/cpp/device_runtime.cpp").read_text()
+    policy = (ANDROID / "app/src/main/java/com/aether/device/WorkerPolicy.kt").read_text()
+    assert "kHwcap2Sve2" in cpp and "AT_HWCAP2" in cpp
+    assert "no-cpuset-no-root" in (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
+    assert "thermal >= 4" in policy
+    assert "setCpu" not in cpp
