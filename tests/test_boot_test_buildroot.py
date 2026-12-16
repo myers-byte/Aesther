@@ -54,15 +54,6 @@ def test_tcg_boot_does_not_autoload_nested_kvm_modules():
 def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     iso = (SCRIPT.parents[0] / "boot-test-iso.py").read_text(encoding="utf-8")
     arm = (SCRIPT.parents[0] / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
-    assert 'b"\\\\r\\\\n"' not in iso
-    assert "Ignore the QGA greeting" in arm
-    assert '_read_qga_response(client, timeout=5)' in arm
-    assert 'b"\\\\r\\\\n"' not in arm
-
-
-def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
-    iso = (SCRIPT.parents[0] / "boot-test-iso.py").read_text(encoding="utf-8")
-    arm = (SCRIPT.parents[0] / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
     assert 'b"\\r\\n"' in iso
     assert "Ignore the QGA greeting" in arm
     assert "_read_qga_response(client, timeout=5)" in arm
