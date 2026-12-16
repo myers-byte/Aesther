@@ -81,3 +81,11 @@ def test_debian_live_build_includes_isohybrid_in_chroot():
     root = Path(__file__).resolve().parents[1]
     packages = (root / "os/debian-live/aetheros.list.chroot").read_text(encoding="utf-8")
     assert "syslinux-utils" in packages.splitlines()
+
+def test_debian_live_enables_qemu_guest_agent_under_tcg():
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
+    assert "ConditionVirtualization=" in build
+    assert "qemu-guest-agent.service.d/10-aether-tcg.conf" in build
+    assert 'multi-user.target.wants/qemu-guest-agent.service' in build
+    assert 'ln -sfn /lib/systemd/system/qemu-guest-agent.service' in build
