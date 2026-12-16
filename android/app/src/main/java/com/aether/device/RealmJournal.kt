@@ -82,6 +82,6 @@ internal class RealmJournal(private val capacity: Int = 128) {
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val GENESIS = "0".repeat(64)
+        private const val GENESIS = "0000000000000000000000000000000000000000000000000000000000000000"
     }
 }
