@@ -79,3 +79,11 @@ def test_android_realm_lifecycle_is_hash_journaled():
     assert 'if (ok) "realm.completed" else "realm.failed"' in bridge
     assert "realmJournal.summary()" in bridge
     assert "realm.journal.head.slice(0,12)" in html
+
+
+def test_adaptive_realm_webview_script_has_valid_line_boundaries():
+    html = (ANDROID / "app/src/main/assets/index.html").read_text()
+    assert "deviceWorkers=r.workerCeiling/Math.max(1,p.logicalCores);\\n  const realm=" not in html
+    assert "deviceWorkers=r.workerCeiling/Math.max(1,p.logicalCores);\n  const realm=" in html
+    assert "function planRealm()" in html
+    assert "function runRealm()" in html
