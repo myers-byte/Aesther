@@ -36,6 +36,8 @@ from .libvirt_probe import LibvirtProbe
 from .hypervisors import HypervisorInventory
 from .cloud_hypervisor import CloudHypervisorManager,CloudHypervisorError
 from .workers import JobRunner
+from .aether_native import AetherNativeRuntime
+from .aether_capsule import Genome
 
 
 def _is_loopback_client(address):
@@ -390,6 +392,7 @@ class Handler(BaseHTTPRequestHandler):
     libvirt=None
     cloud_hypervisor=None
     hypervisors=None
+    native=None
 
     def log_message(self,fmt,*args):
         print("aether-api:",fmt%args)
@@ -488,6 +491,10 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path=="/api/native/status":
+            if self.native is None:
+                return self.send_json(200,{"enabled":False,"reason":"set AETHER_NATIVE_ENABLED=1 to enable the guest-local native runtime"})
+            return self.send_json(200,self.native.status())
         if path=="/api/diagnostics":
             return self.send_json(200,_diagnostic_snapshot(
                 self.store,self.runtime,self.runner,self.vm,self.kubevirt,self.bus,self.ai))
@@ -583,7 +590,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/api/native/step","/api/native/reconcile","/api/native/genomes/register","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -614,6 +621,28 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
+            if path in {"/api/native/step","/api/native/reconcile","/api/native/genomes/register"}:
+                if self.native is None:
+                    return self.send_json(503,{"error":"native runtime is disabled; set AETHER_NATIVE_ENABLED=1"})
+                if path=="/api/native/genomes/register":
+                    genome=Genome.from_dict(data.get("genome",data))
+                    if genome.entry!="status-probe":
+                        return self.send_json(400,{"error":"only the trusted built-in status-probe entrypoint is exposed through the operator API"})
+                    self.native.capsules.register(genome)
+                    self.native.fabric.declare(genome)
+                    result={"registered":True,"name":genome.name,"digest":genome.digest(),"entry":genome.entry}
+                    self.store.audit("authenticated_operator","native_genome_registered",genome.name,{"digest":genome.digest()})
+                    return self.send_json(201,result)
+                if path=="/api/native/step":
+                    count=data.get("max_tasks",1)
+                    if type(count) is not int or not 1 <= count <= 100:
+                        return self.send_json(400,{"error":"max_tasks must be an integer from 1 to 100"})
+                    ran=self.native.step(max_tasks=count)
+                    result={"ok":True,"tasks_stepped":ran,"status":self.native.status()}
+                else:
+                    result=self.native.reconcile()
+                self.store.audit("authenticated_operator","native_runtime_operation",path,{"result":result})
+                return self.send_json(200,result)
             if path=="/api/placement/plan":
                 result=plan_placement(data)
                 self.store.audit("authenticated_operator","placement_plan_generated","cpu",{"feasible":result.get("feasible"),"selected_cpu_ids":result.get("selected_cpu_ids",[])})
@@ -798,6 +827,8 @@ def main():
     except Exception as error:
         print("WARNING: Cloud Hypervisor startup reconciliation failed: {0}".format(error),flush=True)
     Handler.hypervisors=HypervisorInventory(Handler.vmfleet,Handler.libvirt,Handler.kubevirt,Handler.cloud_hypervisor)
+    Handler.native = AetherNativeRuntime(audit=lambda event, fields:
+        Handler.store.audit("aether_native", event, "native", fields)) if os.environ.get("AETHER_NATIVE_ENABLED") == "1" else None
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
@@ -807,7 +838,10 @@ def main():
     if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
         from .mini.echo import EchoHTTPServer, EchoJournal
         journal_path = os.environ.get("AETHER_ECHO_JOURNAL", str(DATA_DIR / "aether-echo-shadow.jsonl"))
-        server = EchoHTTPServer((API_HOST, API_PORT), Handler, journal=EchoJournal(journal_path))
+        echo_journal = EchoJournal(journal_path)
+        server = EchoHTTPServer((API_HOST, API_PORT), Handler, journal=echo_journal)
+        if Handler.native is not None:
+            Handler.native.attach_echo_journal(echo_journal)
     else:
         server = ThreadingHTTPServer((API_HOST, API_PORT), Handler)
     _systemd_notify("READY=1\nSTATUS=AETHER control plane and worker loops started")
