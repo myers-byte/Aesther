@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aether-echo-soak-${{ github.event.pull_request.number || github.ref }}
+  group: aether-echo-soak-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   echo-one-hour:
