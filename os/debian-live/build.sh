@@ -184,12 +184,16 @@ done
 rm -f "$WORK/binary.hybrid.iso"
 lb binary_iso --force
 mkdir -p "$ROOT/build/images"
-find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
+HYBRID_ISO="$WORK/binary.hybrid.iso"
+[[ -s "$HYBRID_ISO" ]] || { echo "live-build did not produce binary.hybrid.iso" >&2; exit 6; }
+cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>/dev/null || true)"
-  [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
+  # xorriso emits -exec lsdl listings on stderr; capture both streams and
+  # require the exact asset filename rather than accepting any diagnostics.
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1 || true)"
+  grep -Fq "$asset" <<<"$ISO_ENTRY" || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
 done
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
