@@ -380,7 +380,7 @@ class SUPER:
         atexit.register(self.shutdown)
 
     def _persist(self, payload):
-        if self._closed or not self._owner_marker.is_file():
+        if self._closed or self._owner_marker.is_symlink() or not self._owner_marker.is_file():
             raise RuntimeError("SUPER no longer owns its state directory")
         if self._owner_marker.read_text(encoding="ascii") != self._owner_token:
             raise RuntimeError("SUPER state ownership marker changed")
@@ -440,7 +440,7 @@ class SUPER:
     def shutdown(self):
         self._stop = True
         self.mode = "halted"
-        if not self._closed and not self.state_dir.is_symlink() and self._owner_marker.is_file():
+        if not self._closed and not self.state_dir.is_symlink() and not self._owner_marker.is_symlink() and self._owner_marker.is_file():
             try:
                 owns_state = self._owner_marker.read_text(encoding="ascii") == self._owner_token
             except OSError:
