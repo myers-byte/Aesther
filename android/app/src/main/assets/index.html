@@ -16,9 +16,11 @@
 <article class="card wide"><h2>DEVICE SELF-TEST &amp; REALM CONTROL</h2><div class="actions"><button onclick="refresh()">Refresh telemetry</button><button onclick="selfTest()">Run native CPU test</button><button onclick="runCapsule()">Run capped AETHER capsule</button><button onclick="planRealm()">Inspect realm admission</button><button onclick="runRealm()">Run adaptive realm</button></div><pre id="test">Ready.</pre></article>
 </section></main>
 <script>
-let gl,program,start=performance.now(),devicePressure=0,deviceThermal=0,deviceWorkers=1;
+let gl,program,start=performance.now(),devicePressure=0,deviceThermal=0,deviceWorkers=1,glLost=false;
 function initGL(){
  const c=document.getElementById('viz');
+ c.addEventListener('webglcontextlost',e=>{e.preventDefault();glLost=true;document.getElementById('gpu').textContent='WebGL context lost';document.getElementById('renderInfo').textContent='GPU visualisation suspended; native device controls remain available.'});
+ c.addEventListener('webglcontextrestored',()=>{glLost=false;try{initGL()}catch(e){document.getElementById('renderInfo').textContent='WebGL restore failed: '+String(e)}});
  gl=c.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
  if(!gl){document.getElementById('gpu').textContent='WebGL 2 unavailable';document.getElementById('gpuSub').textContent='GPU path not verified';return}
  const ext=gl.getExtension('WEBGL_debug_renderer_info');
@@ -35,7 +37,7 @@ function initGL(){
  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const loc=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
  const timeLoc=gl.getUniformLocation(program,'t'),pressureLoc=gl.getUniformLocation(program,'pressure'),thermalLoc=gl.getUniformLocation(program,'thermal'),workersLoc=gl.getUniformLocation(program,'workers');
- function draw(now){const dpr=Math.min(devicePixelRatio||1,2),w=Math.floor(c.clientWidth*dpr),h=Math.floor(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.useProgram(program);gl.uniform1f(timeLoc,(now-start)/1000);gl.uniform1f(pressureLoc,devicePressure);gl.uniform1f(thermalLoc,deviceThermal);gl.uniform1f(workersLoc,deviceWorkers);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(draw)}
+ function draw(now){if(glLost)return;const dpr=Math.min(devicePixelRatio||1,2),w=Math.floor(c.clientWidth*dpr),h=Math.floor(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);gl.useProgram(program);gl.uniform1f(timeLoc,(now-start)/1000);gl.uniform1f(pressureLoc,devicePressure);gl.uniform1f(thermalLoc,deviceThermal);gl.uniform1f(workersLoc,deviceWorkers);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);requestAnimationFrame(draw)}
  requestAnimationFrame(draw);
 }
 function refresh(){
@@ -60,5 +62,5 @@ function selfTest(){try{document.getElementById('test').textContent=JSON.stringi
 function runCapsule(){try{document.getElementById("test").textContent=JSON.stringify(JSON.parse(AetherDevice.runDeviceCapsule()),null,2)}catch(e){document.getElementById("test").textContent=String(e)}}
 function planRealm(){try{document.getElementById('test').textContent=JSON.stringify(JSON.parse(AetherDevice.planAdaptiveRealm()),null,2)}catch(e){document.getElementById('test').textContent=String(e)}}
 function runRealm(){try{document.getElementById('test').textContent=JSON.stringify(JSON.parse(AetherDevice.runAdaptiveRealm()),null,2);refresh()}catch(e){document.getElementById('test').textContent=String(e)}}
-initGL();refresh();setInterval(refresh,5000);
+try{initGL()}catch(e){document.getElementById('gpu').textContent='WebGL renderer error';document.getElementById('renderInfo').textContent=String(e)}refresh();setInterval(refresh,5000);
 </script></body></html>
