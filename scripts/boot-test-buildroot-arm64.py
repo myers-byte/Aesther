@@ -76,6 +76,43 @@ def wait_qga(path, timeout):
             time.sleep(.5)
     raise TimeoutError("ARM64 QGA handshake failed: " + last)
 
+def qga_request(path, command, arguments=None, timeout=5):
+    payload = {"execute": command}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(path))
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")
+        response = _read_qga_response(client, timeout=timeout)
+    if "error" in response or "return" not in response:
+        raise RuntimeError("QGA rejected " + command + ": " + str(response))
+    return response["return"]
+
+
+def verify_control_api(socket_path, timeout=60):
+    """Require a live in-guest HTTP health response, not just a boot banner."""
+    command = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=4).read()"
+    result = qga_request(socket_path, "guest-exec", {
+        "path": "/usr/bin/python3",
+        "arg": ["-c", command],
+        "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("QGA guest-exec did not return a process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(socket_path, "guest-exec-status", {"pid": pid})
+        if status.get("exited") is True:
+            if status.get("exitcode") != 0:
+                detail = status.get("err-data") or status.get("out-data") or ""
+                raise RuntimeError("AETHER API health probe failed: " + str(detail))
+            return
+        time.sleep(0.5)
+    raise TimeoutError("AETHER API health probe did not finish")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kernel", default="build/buildroot-arm64/output/images/Image")
@@ -120,7 +157,8 @@ def main():
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed. Serial tail:\n" + tail)
             info = wait_qga(qga, min(args.timeout, 240))
-            print("PASS: ARM64 guest booted, AETHER control service announced, QGA guest-ping/guest-info succeeded (" + info["version"] + ").")
+            verify_control_api(qga, timeout=min(args.timeout, 120))
+            print("PASS: ARM64 guest booted; AETHER API health, QGA guest-ping and guest-info succeeded (" + info["version"] + ").")
         finally:
             if proc.poll() is None:
                 proc.terminate()
