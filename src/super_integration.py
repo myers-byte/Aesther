@@ -14,7 +14,6 @@ import os
 import resource
 import signal
 import sys
-import shutil
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -347,7 +346,12 @@ class Observer:
 class SUPER:
     """Observer-first coordinator. ARM is unavailable without external isolation proof."""
     def __init__(self, budget=None, state_dir=None, write_audit=None, isolation_verifier=None):
-        self.state_dir = Path(state_dir or os.environ.get("SUPER_STATE_DIR", STATE_DIR))
+        self.state_dir = Path(state_dir or os.environ.get("SUPER_STATE_DIR", STATE_DIR)).expanduser()
+        if self.state_dir.is_symlink():
+            raise RuntimeError("SUPER state directory must not be a symlink")
+        self.state_dir = self.state_dir.absolute()
+        if self.state_dir == Path(self.state_dir.anchor):
+            raise RuntimeError("SUPER state directory cannot be a filesystem root")
         self.budget = budget or Budget()
         self.observer = Observer(self.budget, write_audit)
         self.kernel = Kernel()
@@ -360,15 +364,28 @@ class SUPER:
         self._soak_completed_at = None
         self._soak_started_at = None
         self._stop = False
-        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        state_stat = self.state_dir.stat()
+        if not self.state_dir.is_dir() or state_stat.st_uid != os.geteuid() or state_stat.st_mode & 0o022:
+            raise RuntimeError("SUPER state directory must be owned by this user and not group/world writable")
+        self._owner_token = uuid.uuid4().hex
+        self._owner_marker = self.state_dir / ".super-owner"
+        if any(self.state_dir.iterdir()):
+            raise RuntimeError("SUPER state directory is not empty; refusing to claim or delete existing data")
+        fd = os.open(self._owner_marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as marker:
+            marker.write(self._owner_token)
         (self.state_dir / "super.pid").write_text(str(os.getpid()), encoding="ascii")
         self._closed = False
         atexit.register(self.shutdown)
 
     def _persist(self, payload):
-        self.state_dir.mkdir(parents=True, exist_ok=True)
+        if self._closed or not self._owner_marker.is_file():
+            raise RuntimeError("SUPER no longer owns its state directory")
+        if self._owner_marker.read_text(encoding="ascii") != self._owner_token:
+            raise RuntimeError("SUPER state ownership marker changed")
         target = self.state_dir / "status.json"
-        temp = self.state_dir / ".status.tmp"
+        temp = self.state_dir / (".status." + self._owner_token + ".tmp")
         temp.write_bytes(_canonical(payload))
         os.replace(temp, target)
 
@@ -423,8 +440,26 @@ class SUPER:
     def shutdown(self):
         self._stop = True
         self.mode = "halted"
-        if not self._closed and self.state_dir.exists():
-            shutil.rmtree(self.state_dir)
+        if not self._closed and not self.state_dir.is_symlink() and self._owner_marker.is_file():
+            try:
+                owns_state = self._owner_marker.read_text(encoding="ascii") == self._owner_token
+            except OSError:
+                owns_state = False
+            if owns_state:
+                for name in ("super.pid", "status.json",
+                             ".status." + self._owner_token + ".tmp"):
+                    candidate = self.state_dir / name
+                    try:
+                        if candidate.is_file() and not candidate.is_symlink():
+                            candidate.unlink()
+                    except FileNotFoundError:
+                        pass
+                self._owner_marker.unlink(missing_ok=True)
+                try:
+                    self.state_dir.rmdir()
+                except OSError:
+                    # Preserve any file not created by this SUPER instance.
+                    pass
         self._closed = True
         return {"mode": self.mode, "state_dir_cleared": not self.state_dir.exists()}
 
