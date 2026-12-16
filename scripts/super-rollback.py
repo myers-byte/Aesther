@@ -2,14 +2,32 @@
 """Safely stop only the SUPER process recorded in its own state directory."""
 import os
 import select
-import shutil
 import signal
 from pathlib import Path
 
 state = Path(os.environ.get("SUPER_STATE_DIR", "/run/super"))
 pidfile = state / "super.pid"
+owner = state / ".super-owner"
+
+
+def cleanup_owned_state():
+    if state.is_symlink() or owner.is_symlink() or not owner.is_file():
+        return
+    if pidfile.is_symlink():
+        raise SystemExit("refusing rollback: SUPER PID file is a symlink")
+    for candidate in (pidfile, state / "status.json", *state.glob(".status.*.tmp")):
+        if candidate.is_file() and not candidate.is_symlink():
+            candidate.unlink()
+    owner.unlink(missing_ok=True)
+    try:
+        state.rmdir()
+    except OSError:
+        # Unknown files are not SUPER-owned; leave them untouched.
+        pass
+
+
 if not pidfile.exists():
-    shutil.rmtree(state, ignore_errors=True)
+    cleanup_owned_state()
     raise SystemExit(0)
 
 try:
@@ -24,7 +42,7 @@ if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
 try:
     pidfd = os.pidfd_open(pid)
 except ProcessLookupError:
-    shutil.rmtree(state, ignore_errors=True)
+    cleanup_owned_state()
     raise SystemExit(0)
 
 try:
@@ -39,5 +57,5 @@ try:
 finally:
     os.close(pidfd)
 
-shutil.rmtree(state, ignore_errors=False)
-print("SUPER stopped; state directory removed")
+cleanup_owned_state()
+print("SUPER stopped; owned state files cleaned; unrelated files preserved")
