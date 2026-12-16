@@ -7,6 +7,7 @@ on:
       - "scripts/build-os-arm64.sh"
       - "scripts/boot-test-buildroot-arm64.py"
       - "tests/test_boot_test_buildroot.py"
+      - "tests/test_boot_test_buildroot_arm64.py"
       - ".github/workflows/ci.yml"
       - "src/aether/**"
       - "ui/**"
