@@ -42,6 +42,11 @@ def test_arm64_acceptance_fails_when_control_api_health_fails(monkeypatch):
         raise AssertionError("ARM64 acceptance must reject an unhealthy API")
 
 
+def test_arm64_rootfs_requires_both_operator_surfaces():
+    assert "/usr/share/aether/index.html" in BOOT_TEST.ASSETS
+    assert "/usr/share/aether/stochastica/index.html" in BOOT_TEST.ASSETS
+
+
 def test_arm64_acceptance_does_not_accept_serial_banner_alone():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "verify_control_api(qga" in source
