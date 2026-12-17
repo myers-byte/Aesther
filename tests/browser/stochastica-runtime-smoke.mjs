@@ -46,7 +46,7 @@ try {
   if (errors.length) throw new Error(`browser page errors: ${errors.join(' | ')}`);
   await page.locator('[data-view="engineering"]').click();
   const engineering = page.frameLocator('iframe[title="STOCHASTICA Engineering Control"]');
-  if (await engineering.locator('#perm').isVisible().catch(() => false)) await engineering.locator('#pmClose').click();
+  if (await engineering.locator('#perm').isVisible().catch(() => false)) await engineering.locator('#pmClose').evaluate(el => el.click());
   await engineering.locator('nav[role="tablist"] button').nth(28).waitFor({ timeout: 10000 });
   const engineeringTabs = await engineering.locator('nav[role="tablist"] button').count();
   if (engineeringTabs !== 29) throw new Error(`integrated v19 engineering workspace expected 29 tabs, found ${engineeringTabs}`);
