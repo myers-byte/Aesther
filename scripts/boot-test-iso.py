@@ -107,11 +107,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix="aether-iso-boot-") as temp:
         serial_log = Path(temp) / "serial.log"
         qemu_stderr = Path(temp) / "qemu.stderr.log"
+        bios_debug = Path(temp) / "bios.debug.log"
         agent_socket = Path(temp) / "qga.sock"
         command = [
-            qemu, "-machine", "q35,accel={0}".format(args.accel),
-            "-cpu", "max", "-m", "4096", "-smp", "2", "-cdrom", str(iso),
-            "-boot", "order=d", "-display", "none", "-serial", "file:{0}".format(serial_log),
+            qemu, "-machine", "pc,accel={0}".format(args.accel),
+            "-cpu", "qemu64", "-m", "4096", "-smp", "2",
+            "-drive", "file={0},media=cdrom,if=ide,readonly=on".format(iso),
+            "-boot", "order=d,strict=on", "-display", "none",
+            "-serial", "file:{0}".format(serial_log),
+            "-chardev", "file,id=biosdebug,path={0}".format(bios_debug),
+            "-device", "isa-debugcon,iobase=0x402,chardev=biosdebug",
             "-monitor", "none",
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci,id=aether-virtio-serial",
@@ -140,6 +145,7 @@ def main():
                 diagnostics_path.flush()
                 error = qemu_stderr.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_stderr.exists() else ""
                 serial = serial_log.read_text(encoding="utf-8", errors="replace")[-12000:] if serial_log.exists() else ""
+                bios = bios_debug.read_text(encoding="utf-8", errors="replace")[-12000:] if bios_debug.exists() else ""
                 raise RuntimeError(
                     "AetherOS desktop QGA did not start (QEMU exit={0}; last QGA error={1}).\n"
                     "QEMU diagnostics:\n{2}\nGuest serial:\n{3}".format(process.poll(), last_error, error, serial)
