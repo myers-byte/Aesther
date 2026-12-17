@@ -16,6 +16,10 @@ def test_rootfs_asset_check_requires_all_release_assets(tmp_path, monkeypatch):
     calls = []
 
     def fake_run(command, **kwargs):
+        assert len(command) == 4
+        assert command[0] == "/usr/sbin/debugfs"
+        assert command[1] == "-R"
+        assert command[-1] == str(tmp_path)
         calls.append(command[2])
         return SimpleNamespace(returncode=0, stdout="Inode: 12 Type: regular", stderr="")
 
@@ -44,11 +48,12 @@ def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypa
         BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
 
 
-def test_tcg_boot_exposes_invariant_tsc_without_nested_virtualization():
+def test_tcg_boot_uses_qemu_supported_cpu_without_exposing_nested_virtualization():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"-cpu", "max,+invtsc,-vmx,-svm"' in source
+    assert '"-accel", "tcg", "-cpu", "max"' in source
+    assert '"-cpu", "max,+invtsc' not in source
     assert '"-m", "1024"' in source
     assert '" -cpu"' not in source
     assert '"-m, "' not in source
