@@ -16,6 +16,7 @@ def test_compose_hardening_requires_nats_token_and_isolates_ollama():
         "--auth", "${NATS_TOKEN:?set NATS_TOKEN in .env}"
     ]
     assert hardening["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:?set NATS_TOKEN in .env}"
+    assert hardening["services"]["control-center"]["environment"]["AETHER_OPERATOR_TOKEN"] == "${AETHER_OPERATOR_TOKEN:?set AETHER_OPERATOR_TOKEN in .env}"
     for service in ("agent-orchestrator", "cpu-worker", "gpu-worker"):
         assert hardening["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:?set NATS_TOKEN in .env}"
     assert hardening["services"]["ollama"]["networks"] == ["ai-backend"]
