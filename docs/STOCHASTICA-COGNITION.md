@@ -2,7 +2,7 @@
 
 STOCHASTICA COGNITION adds a native trainable temporal readout to the existing 32-state AETHER/STOCHASTICA reservoir. It learns next-interval dynamics from measured host scheduler timing and bounded browser feature observations. It has persisted weights, recursive-least-squares updates, an RMSE diagnostic and a reproducible weight fingerprint.
 
-It is not a general-purpose language model, does not establish consciousness or AGI, and does not learn language weights from random noise. Natural-language chat is provided by the existing explicitly configured local Ollama runtime. The reservoir model contributes measured temporal context to the local model prompt. Chat uses a bounded two-pass meta-cognitive review by default: a first local generation followed by one evidence/contradiction audit and revision. The review can be disabled in the UI; no unbounded recursion, cloud endpoint, tool execution or host actuation is exposed.
+It is not a general-purpose language model, does not establish consciousness or AGI, and does not learn language weights from random noise. Natural-language chat is provided by the existing explicitly configured local Ollama runtime. The reservoir model contributes measured temporal context to the local model prompt. Chat uses a bounded two-pass meta-cognitive review by default: a first local generation followed by one evidence/contradiction audit and revision. The review can be disabled in the UI; the response reports combined token usage and the number of inference passes. No unbounded recursion, cloud endpoint, tool execution or host actuation is exposed.
 
 ## Data path
 
