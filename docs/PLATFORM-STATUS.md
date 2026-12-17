@@ -43,7 +43,7 @@ This file reports repository evidence, not a declaration that every technology i
 - GPU worker supports an opt-in NVIDIA CUDA/cuDNN container with Docker device reservation; actual CUDA execution requires a compatible host driver and inference acceptance.
 - VFIO GPU passthrough requires a suitable GPU, IOMMU grouping, safe host configuration and guest driver validation.
 - PREEMPT_RT latency requires cyclictest/oslat evidence on target hardware; config presence is not a real-time guarantee.
-- TPM measured boot, Secure Boot, dm-verity, LUKS and transactional OS updates are not complete.
+- TPM measured boot, Secure Boot, dm-verity and LUKS are not complete. A new transactional OSTree staging helper now records the booted deployment, verifies the staged deployment, and supports fail-closed rollback both before and after booting an update; this is source/test coverage, not proof of a configured production OSTree remote, signed commit policy, bootloader health policy or successful reboot on a target host.
 - eBPF sample has no production loader or adaptive scheduler.
 - NATS JetStream task publishing and result retrieval are connected to the agent, CPU and GPU worker subjects; SQLite remains the local control-plane queue, while cross-backend retries/dead-letter orchestration remain incomplete.
 - Ollama CPU service has a token-protected local prompt/status API and dashboard panel; model pull and quality/performance benchmark validation remain operator tasks.
