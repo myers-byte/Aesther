@@ -61,7 +61,7 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
         async def publish_invalid_task():
             from nats.aio.client import Client as NATS
             nc = NATS()
-            await nc.connect(servers=[nats_url])
+            await nc.connect(servers=[nats_url], **nats_auth_options())
             try:
                 await nc.jetstream().publish(
                     "aether.cpu.tasks",
