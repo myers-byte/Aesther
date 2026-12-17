@@ -2,7 +2,7 @@ name: AetherOS desktop ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "integration/closure-iteration-1"]
     paths:
       - "os/debian-live/**"
       - "scripts/start-desktop.sh"
