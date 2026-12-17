@@ -3,20 +3,14 @@ from __future__ import annotations
 import hashlib, json, math, os, threading
 from pathlib import Path
 from typing import Any
-
 class StochasticaCognition:
     STATE_SIZE=32
     FORGETTING=0.995
     INITIAL_COVARIANCE=1000.0
     def __init__(self,weights_path:str|Path|None=None):
-        self.path=Path(weights_path) if weights_path else None
-        self._lock=threading.RLock()
-        self.weights=[0.0]*33
-        self.covariance=[[self.INITIAL_COVARIANCE if i==j else 0.0 for j in range(33)] for i in range(33)]
-        self.training_samples=0
-        self.rmse:float|None=None
-        self.last_prediction:float|None=None
-        self._load()
+        self.path=Path(weights_path) if weights_path else None;self._lock=threading.RLock()
+        self.weights=[0.0]*33;self.covariance=[[self.INITIAL_COVARIANCE if i==j else 0.0 for j in range(33)] for i in range(33)]
+        self.training_samples=0;self.last_sample_id=0;self.rmse:float|None=None;self.last_prediction:float|None=None;self._load()
     def _load(self):
         if not self.path or not self.path.is_file():return
         try:
@@ -26,13 +20,13 @@ class StochasticaCognition:
             if not all(isinstance(x,(int,float)) and math.isfinite(x) for x in w):return
             if not all(isinstance(x,(int,float)) and math.isfinite(x) for row in p for x in row):return
             self.weights=[float(x) for x in w];self.covariance=[[float(x) for x in row] for row in p]
-            self.training_samples=max(0,int(d.get("training_samples",0)))
+            self.training_samples=max(0,int(d.get("training_samples",0)));self.last_sample_id=max(0,int(d.get("last_sample_id",0)))
             rmse=d.get("rmse");self.rmse=float(rmse) if isinstance(rmse,(int,float)) and math.isfinite(rmse) else None
         except (OSError,ValueError,TypeError,json.JSONDecodeError):return
     def _persist(self):
         if not self.path:return
         self.path.parent.mkdir(parents=True,exist_ok=True)
-        payload={"schema":"stochastica.cognition.weights.v1","algorithm":"32-state ESN temporal readout with recursive least squares","weights":self.weights,"covariance":self.covariance,"training_samples":self.training_samples,"rmse":self.rmse}
+        payload={"schema":"stochastica.cognition.weights.v1","algorithm":"32-state ESN temporal readout with recursive least squares","weights":self.weights,"covariance":self.covariance,"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse}
         tmp=self.path.with_suffix(self.path.suffix+".tmp");fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
         with os.fdopen(fd,"w",encoding="utf-8") as f:
             json.dump(payload,f,separators=(",",":"),allow_nan=False);f.flush();os.fsync(f.fileno())
@@ -50,28 +44,35 @@ class StochasticaCognition:
         clean=[]
         for item in samples[-4096:]:
             if not isinstance(item,dict):continue
-            x=self._vector(item);y=item.get("temporal_target")
+            x=self._vector(item);y=item.get("temporal_target");sid=item.get("sample_id")
             if x is None or isinstance(y,bool) or not isinstance(y,(int,float)) or not math.isfinite(y) or not 0<=y<=1:continue
-            clean.append((x,float(y)))
-        if len(clean)<10:raise ValueError("at least 10 valid measured reservoir samples are required before training")
-        errors=[]
+            if isinstance(sid,bool) or not isinstance(sid,int) or sid<1:continue
+            clean.append((sid,x,float(y)))
+        clean.sort(key=lambda row:row[0])
         with self._lock:
-            for i in range(len(clean)-1):
-                x,y=clean[i][0],clean[i+1][1];p=self.covariance
-                px=[sum(p[a][b]*x[b] for b in range(33)) for a in range(33)]
+            new=[row for row in clean if row[0]>self.last_sample_id];previous=[row for row in clean if row[0]<=self.last_sample_id]
+            if self.last_sample_id==0 and len(new)<10:raise ValueError("at least 10 valid measured reservoir samples are required before initial training")
+            if not new:raise ValueError("no new measured reservoir samples since the previous training update")
+            pairs=[]
+            if previous:pairs.append((previous[-1][1],new[0][2]))
+            pairs.extend((new[i][1],new[i+1][2]) for i in range(len(new)-1))
+            if not pairs:raise ValueError("not enough new samples to form a temporal training pair")
+            errors=[]
+            for x,target in pairs:
+                p=self.covariance;px=[sum(p[a][b]*x[b] for b in range(33)) for a in range(33)]
                 den=self.FORGETTING+sum(x[a]*px[a] for a in range(33))
                 if not math.isfinite(den) or den<=1e-12:continue
-                gain=[v/den for v in px];pred=sum(self.weights[a]*x[a] for a in range(33));err=y-pred
+                gain=[v/den for v in px];pred=sum(self.weights[a]*x[a] for a in range(33));err=target-pred
                 errors.append(err*err);self.weights=[self.weights[a]+gain[a]*err for a in range(33)]
                 xp=[sum(x[b]*p[b][a] for b in range(33)) for a in range(33)]
                 self.covariance=[[(p[a][b]-gain[a]*xp[b])/self.FORGETTING for b in range(33)] for a in range(33)]
                 self.training_samples+=1
             if not errors:raise ValueError("no numerically stable training pairs were available")
-            self.rmse=math.sqrt(sum(errors)/len(errors));self._persist();return self.status()
+            self.last_sample_id=max(row[0] for row in new);self.rmse=math.sqrt(sum(errors)/len(errors));self._persist();return self.status()
     def status(self,cpu_count:int|None=None)->dict[str,Any]:
         with self._lock:
             digest=hashlib.sha256(json.dumps(self.weights,separators=(",",":")).encode()).hexdigest()
-            return {"name":"STOCHASTICA-ESN-32","algorithm":"32-state deterministic nonlinear reservoir + trained RLS temporal readout","state_size":32,"weights":self.weights[:],"weights_sha256":digest,"weight_norm":math.sqrt(sum(v*v for v in self.weights)),"training_samples":self.training_samples,"rmse":self.rmse,"predicted_interval_ms":self.last_prediction,"cpu_count":max(1,int(cpu_count or os.cpu_count() or 1)),"sensor_entropy_credit_bits":0,"language_generation":"configured local Ollama model; separate from reservoir readout"}
+            return {"name":"STOCHASTICA-ESN-32","algorithm":"32-state deterministic nonlinear reservoir + trained RLS temporal readout","state_size":32,"weights":self.weights[:],"weights_sha256":digest,"weight_norm":math.sqrt(sum(v*v for v in self.weights)),"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse,"predicted_interval_ms":self.last_prediction,"cpu_count":max(1,int(cpu_count or os.cpu_count() or 1)),"sensor_entropy_credit_bits":0,"language_generation":"configured local Ollama model; separate from reservoir readout"}
     def predict_interval_ms(self,state:list[float])->float|None:
         x=self._vector({"reservoir_state":state})
         if x is None:return None
