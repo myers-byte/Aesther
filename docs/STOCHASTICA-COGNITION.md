@@ -2,13 +2,13 @@
 
 STOCHASTICA COGNITION adds a native trainable temporal readout to the existing 32-state AETHER/STOCHASTICA reservoir. It learns next-interval dynamics from measured host scheduler timing and bounded browser feature observations. It has persisted weights, recursive-least-squares updates, an RMSE diagnostic and a reproducible weight fingerprint.
 
-It is not a general-purpose language model, does not establish consciousness or AGI, and does not learn language weights from random noise. Natural-language chat is provided by the existing explicitly configured local Ollama runtime. The reservoir model contributes measured temporal context to the local model prompt; no cloud endpoint, tool execution or host actuation is exposed.
+It is not a general-purpose language model, does not establish consciousness or AGI, and does not learn language weights from random noise. Natural-language chat is provided by the existing explicitly configured local Ollama runtime. The reservoir model contributes measured temporal context to the local model prompt. Chat uses a bounded two-pass meta-cognitive review by default: a first local generation followed by one evidence/contradiction audit and revision. The review can be disabled in the UI; no unbounded recursion, cloud endpoint, tool execution or host actuation is exposed.
 
 ## Data path
 
 1. STOCHASTICA v19 captures clock, compute, microphone, motion, touch, camera and magnetometer feature bytes under explicit device permission.
 2. The browser bridge sends bounded feature batches to the same-origin /stochastica/features endpoint. Every record has entropy_credit_bits = 0.
-3. The existing AETHER runtime updates its single 32-state nonlinear reservoir and measured monotonic-time model. It stores a bounded 4,096-sample learning window. Training is incremental: monotonically increasing sample IDs prevent already-trained windows from being replayed on every update.
+3. The existing AETHER runtime updates its single 32-state nonlinear reservoir and measured monotonic-time model. It stores a bounded 4,096-sample learning window. Training is incremental: monotonically increasing sample IDs prevent already-trained windows from being replayed on every update. Model maturity is reported as UNTRAINED, WARMING or TRAINED_UNQUALIFIED; no accuracy qualification is inferred from sample count alone.
 4. The cognition trainer learns a 33-weight (bias + 32 reservoir states) temporal readout with recursive least squares. Weights and covariance are persisted in the AETHER data directory with owner-only file permissions.
 5. The local language model receives a bounded telemetry summary and user message. CPU thread count, context window, temperature and top-p are validated and passed to Ollama.
 
