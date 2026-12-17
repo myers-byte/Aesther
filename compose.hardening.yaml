@@ -1,0 +1,29 @@
+# Compose hardening overlay. Keep secrets in an untracked .env file.
+# Generate NATS_TOKEN with: python3 -c 'import secrets; print(secrets.token_hex(32))'
+services:
+  nats:
+    command: ["--jetstream", "--store_dir=/data", "--auth", "${NATS_TOKEN:?set NATS_TOKEN in .env}"]
+  control-center:
+    environment:
+      AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+    networks: [default, ai-backend]
+  agent-orchestrator:
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+  cpu-worker:
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+  gpu-worker:
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+  # Ollama has no native API auth; isolate it from every service except Control Center.
+  ollama:
+    ports: []
+    networks: [ai-backend]
+networks:
+  ai-backend:
+    internal: true
