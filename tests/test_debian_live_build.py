@@ -87,6 +87,8 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     assert 'kvm.is_char_device()' in boot
     assert '"q35,accel={0}".format(args.accel)' in boot
     assert '"-boot", "order=d"' in boot
+    assert '"guest_errors"' in boot
+    assert "QEMU guest-error log" in boot
 
 
 def test_debian_live_build_includes_isohybrid_in_chroot():
