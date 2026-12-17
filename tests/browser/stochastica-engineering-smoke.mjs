@@ -14,8 +14,9 @@ try{
  if(duplicates.length)throw new Error('duplicate DOM ids: '+duplicates.join(','));
  const safe=await page.evaluate(()=>({zero:Object.values(SRC).every(s=>s.credit===0),fortuna:window.STOCHASTICA_FORTUNA.getStatus()}));
  if(!safe.zero)throw new Error('a browser source has non-zero entropy credit');
- if((safe.fortuna.sourceBits['os-csprng-seed']||0)<256)throw new Error('Fortuna was not seeded from the OS CSPRNG path');
  await page.waitForFunction(()=>window.STOCHASTICA_FORTUNA.getStatus().seeded,undefined,{timeout:15000});
+ const fortuna=await page.evaluate(()=>window.STOCHASTICA_FORTUNA.getStatus());
+ if((fortuna.sourceBits['os-csprng-seed']||0)<256)throw new Error('Fortuna was not seeded from the OS CSPRNG path');
  await page.waitForFunction(async()=>{const s=await(await fetch('/stochastica/runtime-status',{cache:'no-store'})).json();return(s.reservoir?.browser_feature_events||0)>0},undefined,{timeout:20000});
  await page.locator('nav button[data-t="cognition"]').click();
  await page.waitForFunction(()=>document.querySelector('#cogModel')?.textContent!=='LOADING',undefined,{timeout:10000});
