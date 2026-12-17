@@ -26,7 +26,7 @@ class StochasticaCognition:
     def _persist(self):
         if not self.path:return
         self.path.parent.mkdir(parents=True,exist_ok=True)
-        payload={"schema":"stochastica.cognition.weights.v1","algorithm":"32-state ESN temporal readout with recursive least squares","weights":self.weights,"covariance":self.covariance,"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse}
+        payload={"schema":"stochastica.cognition.weights.v1","algorithm":"32-state ESN temporal readout with recursive least squares","weights":self.weights,"covariance":self.covariance,"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse,"qualification_state":("UNTRAINED" if self.training_samples==0 else "WARMING" if self.training_samples<100 else "TRAINED_UNQUALIFIED"),"learning_protocol":"incremental RLS with sample-ID replay guard"}
         tmp=self.path.with_suffix(self.path.suffix+".tmp");fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
         with os.fdopen(fd,"w",encoding="utf-8") as f:
             json.dump(payload,f,separators=(",",":"),allow_nan=False);f.flush();os.fsync(f.fileno())
