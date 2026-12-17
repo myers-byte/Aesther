@@ -147,8 +147,7 @@ services:
     profiles: [observability]
 
   ollama:
-    image: ollama/ollama:latest
-    ports: ["127.0.0.1:11434:11434"]
+    image: ollama/ollama:0.40.22
     volumes: [ollama-models:/root/.ollama]
     profiles: [ai-cpu]
 
