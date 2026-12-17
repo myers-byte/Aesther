@@ -10,6 +10,11 @@ from pathlib import Path
 MAX_MESSAGE = 16 * 1024
 
 
+def nats_auth_options():
+    token = os.getenv("NATS_TOKEN")
+    return {"token": token} if token else {}
+
+
 def host_status(_args):
     return {"architecture": platform.machine(), "platform": platform.platform(),
             "cpu_count": os.cpu_count(), "kvm_visible": Path("/dev/kvm").exists()}
