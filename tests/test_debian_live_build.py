@@ -50,6 +50,9 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"' in build
     assert "lb binary_iso --force" in build
+    assert 'isohybrid -h 255 -s 63 "$HYBRID_ISO"' in build
+    assert 'xorriso -indev "$HYBRID_ISO" -report_el_torito plain' in build
+    assert "El Torito image [0-9]+.*BIOS" in build
     assert build.index("lb build") < build.index("FINAL_ISOLINUX=") < build.index("lb binary_iso --force")
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
 
