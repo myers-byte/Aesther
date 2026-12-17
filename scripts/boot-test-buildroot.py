@@ -96,6 +96,7 @@ def main():
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
             # TCG cannot expose invariant TSC to the guest. This harness must
+            # Keep software boot acceptance separate from physical KVM/RT qualification.
             # receive the separate non-RT, KVM-disabled CI kernel; the production
             # PREEMPT_RT/KVM kernel is preserved and qualified on real KVM hosts.
             "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
