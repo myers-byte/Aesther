@@ -36,8 +36,31 @@ make compose-observability
 - AI: optional Ollama CPU runtime with an authenticated dashboard prompt endpoint; download a model explicitly after start.
 - Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
-Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
+Services bind published ports to loopback. Do not expose NATS, Ollama or
 dashboards publicly without a separate authenticated/TLS deployment design.
+
+## Compose security hardening
+
+Copy the example and set two independent 256-bit secrets. Generate each with
+the Python command below; never reuse the same value and never commit .env.
+
+```bash
+cp .env.example .env
+python3 -c 'import secrets; print(secrets.token_hex(32))'
+# Paste first value into NATS_TOKEN.
+# Run again and paste the second value into AETHER_OPERATOR_TOKEN.
+docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
+docker compose -f compose.yaml -f compose.hardening.yaml --profile agents --profile workers up -d --build
+```
+
+NATS authentication is passed through the Python NATS client's dedicated
+token argument, not URL userinfo. The server retains its HTTP monitoring
+listener for the existing healthcheck. The Control Center, agent orchestrator
+and CPU worker all use the same NATS token. Redis was removed because no
+service consumes it. Ollama has no native API authentication; its host port
+is removed and it is attached to an internal network shared only with the
+Control Center. The hardened Compose overlay refuses to start without both
+NATS_TOKEN and AETHER_OPERATOR_TOKEN. Local .env files are git-ignored.
 
 ## VM, gaming and hardware
 
