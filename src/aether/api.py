@@ -724,6 +724,7 @@ class Handler(BaseHTTPRequestHandler):
                 options={"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)}
                 generated=self.ai.generate(prompt,options=options)
                 answer=generated.get("response","")
+                token_count=generated.get("eval_count") or 0
                 reflection_passes=1
                 if reflect:
                     review_prompt=("You are the bounded meta-cognitive verification pass for STOCHASTICA COGNITION Ω. "
@@ -732,8 +733,9 @@ class Handler(BaseHTTPRequestHandler):
                         "Do not expose private chain-of-thought.\n\nREQUEST CONTEXT:\n"+prompt[:3200]+"\n\nDRAFT TO REVIEW:\n"+answer[:3500])
                     reviewed=self.ai.generate(review_prompt,options=options)
                     answer=reviewed.get("response",answer)
+                    token_count += reviewed.get("eval_count") or 0
                     reflection_passes=2
-                return self.send_json(200,{"ok":True,"model":generated.get("model"),"response":answer,"eval_count":generated.get("eval_count"),"reflection_passes":reflection_passes,"cognition":context,"cpu_parameters":options})
+                return self.send_json(200,{"ok":True,"model":generated.get("model"),"response":answer,"eval_count":token_count,"reflection_passes":reflection_passes,"cognition":context,"cpu_parameters":options})
             except ValueError as error:
                 return self.send_json(400,{"error":str(error)})
             except Exception as error:
