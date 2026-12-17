@@ -165,6 +165,18 @@ printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/b
 for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
   [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
 done
+# Headless and unattended boots must not stop at the default live-build menu.
+# The upstream ISOLINUX theme commonly ships with timeout 0 (wait forever).
+# Preserve its menu/default entry, but make it auto-select after five seconds.
+if grep -Eq '^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  sed -E -i 's/^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)/timeout 50/' "$BOOTLOADER_SOURCE/isolinux.cfg"
+elif ! grep -Eq '^[[:space:]]*timeout[[:space:]]+[1-9][0-9]*([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  printf '\ntimeout 50\n' >> "$BOOTLOADER_SOURCE/isolinux.cfg"
+fi
+grep -Eq '^[[:space:]]*timeout[[:space:]]+50([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg" || {
+  echo "ISOLINUX must have a finite five-second boot timeout" >&2
+  exit 4
+}
 # live-build can recreate the binary tree during cleanup. Restore the
 # validated BIOS files after the full build, then explicitly remaster the ISO.
 CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
