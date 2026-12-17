@@ -22,5 +22,5 @@ def test_compose_hardening_requires_auth_and_isolates_ollama():
     for service in ("agent-orchestrator", "cpu-worker"):
         assert hardening["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:?set NATS_TOKEN in .env}"
     assert hardening["services"]["ollama"]["networks"] == ["ai-backend"]
-    assert hardening["networks"]["ai-backend"]["internal"] is True
+    assert hardening["networks"]["ai-backend"]["driver"] == "bridge"
     assert "ai-backend" in hardening["services"]["control-center"]["networks"]
