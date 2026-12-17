@@ -13,15 +13,18 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "ports" not in base["services"]["ollama"]
     assert base["services"]["ollama"]["image"] != "ollama/ollama:latest"
 
-    # NATS must never start without token authentication, including when an
-    # operator uses docker compose directly instead of the optional overlay.
-    command = base["services"]["nats"]["command"]
-    assert "--auth" in command
-    assert "--http_port=8222" in command
-    assert command[-1] == "${NATS_TOKEN:?set NATS_TOKEN in .env}"
+    # NATS must fail closed at container start even when the optional overlay
+    # is omitted. The $$ escape defers token expansion to the container shell,
+    # so unrelated Compose profiles can still be rendered without a token.
+    nats = base["services"]["nats"]
+    assert nats["entrypoint"] == ["/bin/sh", "-ec"]
+    command = nats["command"][0]
+    assert 'test -n "$$NATS_TOKEN"' in command
+    assert '--auth "$$NATS_TOKEN"' in command
+    assert nats["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:-}"
     assert base["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:-}"
     for service in ("agent-orchestrator", "cpu-worker"):
-        assert base["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:?set NATS_TOKEN in .env}"
+        assert base["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:-}"
 
     # The overlay must not duplicate auth settings or silently replace them.
     assert "nats" not in hardening["services"]
