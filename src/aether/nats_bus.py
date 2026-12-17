@@ -23,6 +23,10 @@ class JetStreamBus:
     def __init__(self, url=None):
         self.url = url or os.environ.get("AETHER_NATS_URL", "nats://127.0.0.1:4222")
 
+    def _auth_options(self):
+        token = os.environ.get("AETHER_NATS_TOKEN")
+        return {"token": token} if token else {}
+
     def _tls_options(self):
         ca_file = os.environ.get("AETHER_NATS_CA_FILE")
         return {"tls": ssl.create_default_context(cafile=ca_file)} if ca_file else {}
