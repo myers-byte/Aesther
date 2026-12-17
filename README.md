@@ -58,8 +58,8 @@ token argument, not URL userinfo. The server retains its HTTP monitoring
 listener for the existing healthcheck. The Control Center, agent orchestrator
 and CPU worker all use the same NATS token. Redis was removed because no
 service consumes it. Ollama has no native API authentication; its host port
-is removed and it is attached to an internal network shared only with the
-Control Center. The hardened Compose overlay refuses to start without both
+is removed and it is attached to a dedicated Compose bridge shared only
+with the Control Center; outbound access remains available for model downloads. The hardened Compose overlay refuses to start without both
 NATS_TOKEN and AETHER_OPERATOR_TOKEN. Local .env files are git-ignored.
 
 ## VM, gaming and hardware
