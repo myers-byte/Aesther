@@ -12,6 +12,11 @@ import pytest
 from aether.nats_bus import JetStreamBus
 
 
+def nats_auth_options():
+    token = os.environ.get("NATS_TOKEN")
+    return {"token": token} if token else {}
+
+
 @pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
 def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
     root = Path(__file__).resolve().parents[1]
