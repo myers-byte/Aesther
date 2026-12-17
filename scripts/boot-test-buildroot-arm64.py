@@ -146,19 +146,19 @@ def main():
                                 stderr=subprocess.STDOUT, start_new_session=True)
         try:
             deadline = time.monotonic() + max(30, min(args.timeout, 600))
-            success = False
-            while time.monotonic() < deadline:
-                if log.exists() and "AETHER control plane at http://127.0.0.1:8787" in log.read_text(errors="replace"):
-                    success = True
+            last_error = "QGA socket has not appeared"
+            info = None
+            while time.monotonic() < deadline and proc.poll() is None:
+                try:
+                    info = wait_qga(qga, timeout=min(10, max(2, int(deadline - time.monotonic()))))
+                    verify_control_api(qga, timeout=min(args.timeout, 120))
                     break
-                if proc.poll() is not None:
-                    break
-                time.sleep(.5)
-            if not success:
+                except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+                    last_error = str(error)
+                    time.sleep(.5)
+            if info is None:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed. Serial tail:\n" + tail)
-            info = wait_qga(qga, min(args.timeout, 240))
-            verify_control_api(qga, timeout=min(args.timeout, 120))
+                raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed: " + last_error + ". Serial tail:\\n" + tail)
             print("PASS: ARM64 guest booted; AETHER API health, QGA guest-ping and guest-info succeeded (" + info["version"] + ").")
         finally:
             if proc.poll() is None:

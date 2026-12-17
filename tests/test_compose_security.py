@@ -30,7 +30,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "nats" not in hardening["services"]
     assert "NATS_TOKEN" not in hardening["services"]["control-center"].get("environment", {})
     for service in ("agent-orchestrator", "cpu-worker"):
-        assert "NATS_TOKEN" not in hardening["services"][service].get("environment", {})
+        assert "NATS_TOKEN" not in hardening["services"].get(service, {}).get("environment", {})
     assert hardening["services"]["ollama"]["networks"] == ["ai-backend"]
     assert hardening["networks"]["ai-backend"]["driver"] == "bridge"
     assert "ai-backend" in hardening["services"]["control-center"]["networks"]

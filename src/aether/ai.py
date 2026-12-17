@@ -45,7 +45,7 @@ class OllamaClient:
                 "model_configured":bool(self.model),"model_available":self.model in models if self.model else False,
                 "models":models,"runtime":"ollama-local"}
 
-    def generate(self,prompt):
+    def generate(self,prompt,options=None):
         if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>8000:
             raise AIError("Prompt must contain 1–8000 characters",400)
         if not self.model:
@@ -53,7 +53,11 @@ class OllamaClient:
         status=self.status()
         if self.model not in status["models"]:
             raise AIError("Configured model is not downloaded; pull it with ollama pull "+self.model,409)
-        result=self._request("/api/generate",{"model":self.model,"prompt":prompt,"stream":False},timeout=180)
+        payload={"model":self.model,"prompt":prompt,"stream":False}
+        if options is not None:
+            if not isinstance(options,dict): raise AIError("Inference options must be an object",400)
+            payload["options"]=options
+        result=self._request("/api/generate",payload,timeout=180)
         return {"model":self.model,"response":result.get("response",""),
                 "done":bool(result.get("done",False)),
                 "total_duration":result.get("total_duration"),
