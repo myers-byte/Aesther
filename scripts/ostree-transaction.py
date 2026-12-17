@@ -128,19 +128,39 @@ def rollback():
         fcntl.flock(lock, fcntl.LOCK_EX)
         transaction = read_state()
         current_list, current_booted = deployments()
-        if current_booted["checksum"] != transaction["previous_checksum"]:
-            raise TransactionError("booted deployment changed; refusing automatic rollback")
-        run("ostree", "admin", "deploy", transaction["previous_checksum"])
-        after, booted = deployments()
-        if booted["checksum"] != transaction["previous_checksum"]:
-            raise TransactionError("booted deployment changed unexpectedly during rollback staging")
-        if not any(item.get("checksum") == transaction["previous_checksum"]
+        booted_checksum = current_booted["checksum"]
+        if booted_checksum == transaction["previous_checksum"]:
+            staged_indices = [str(index) for index, item in enumerate(current_list)
+                              if item.get("checksum") == transaction["staged_checksum"]
+                              and item.get("booted") is not True]
+            if not staged_indices:
+                raise TransactionError("staged update is absent; refusing rollback mutation")
+            run("ostree", "admin", "undeploy", staged_indices[0])
+            after, verified_booted = deployments()
+            if verified_booted["checksum"] != transaction["previous_checksum"]:
+                raise TransactionError("booted deployment changed during rollback")
+            if any(item.get("checksum") == transaction["staged_checksum"]
                    and item.get("booted") is not True for item in after):
-            raise TransactionError("previous deployment was not staged for next boot")
-        transaction["status"] = "rollback_staged"
-        write_state(transaction)
-        print(json.dumps({"status": "rollback_staged",
-                          "next_boot": transaction["previous_checksum"]}, sort_keys=True))
+                raise TransactionError("staged update remains after undeploy")
+            transaction["status"] = "rolled_back_before_reboot"
+            write_state(transaction)
+            print(json.dumps({"status": transaction["status"],
+                              "booted": transaction["previous_checksum"]}, sort_keys=True))
+            return
+        if booted_checksum == transaction["staged_checksum"]:
+            run("ostree", "admin", "deploy", transaction["previous_checksum"])
+            after, verified_booted = deployments()
+            if verified_booted["checksum"] != transaction["staged_checksum"]:
+                raise TransactionError("booted deployment changed unexpectedly during rollback staging")
+            if not any(item.get("checksum") == transaction["previous_checksum"]
+                       and item.get("booted") is not True for item in after):
+                raise TransactionError("previous deployment was not staged for next boot")
+            transaction["status"] = "rollback_staged"
+            write_state(transaction)
+            print(json.dumps({"status": "rollback_staged",
+                              "next_boot": transaction["previous_checksum"]}, sort_keys=True))
+            return
+        raise TransactionError("booted deployment matches neither recorded version; refusing rollback")
 
 
 def status():
