@@ -23,4 +23,4 @@ services:
     networks: [ai-backend]
 networks:
   ai-backend:
-    internal: true
+    driver: bridge
