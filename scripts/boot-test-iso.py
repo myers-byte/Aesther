@@ -86,6 +86,29 @@ def verify_desktop_runtime(socket_path, timeout=180):
     raise TimeoutError("desktop runtime verification command did not finish")
 
 
+
+def wait_for_desktop_marker(serial_log, timeout=30):
+    """Require the guest's systemd desktop acceptance service to emit its marker."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            output = serial_log.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            output = ""
+        if "AETHER_DESKTOP_UI_READY" in output:
+            return
+        time.sleep(0.5)
+    tail = ""
+    try:
+        tail = serial_log.read_text(encoding="utf-8", errors="replace")[-4000:]
+    except OSError:
+        pass
+    raise TimeoutError(
+        "AETHER_DESKTOP_UI_READY marker was not emitted by the guest desktop service. "
+        "Guest serial output:\\n" + tail
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="Boot-test the AetherOS desktop ISO with QEMU TCG or KVM")
     parser.add_argument("iso", help="path to the AetherOS desktop ISO")
@@ -143,6 +166,7 @@ def main():
                     "QEMU diagnostics:\n{2}\nGuest serial:\n{3}".format(process.poll(), last_error, error, serial)
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
+            wait_for_desktop_marker(serial_log, timeout=min(timeout, 30))
             print("PASS: desktop ISO booted; QGA, LightDM, AETHER API and Firefox acceptance succeeded (QGA {0}).".format(guest_info["version"]))
         finally:
             diagnostics_path.close()
