@@ -97,7 +97,7 @@ def handle(task):
 async def run():
     from nats.aio.client import Client as NATS
     nc = NATS()
-    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"))
+    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), **nats_auth_options())
     js = nc.jetstream()
     try:
         await js.stream_info("AETHER_GPU")
