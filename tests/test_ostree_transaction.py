@@ -38,10 +38,11 @@ def test_stage_records_previous_and_verified_staged_deployment(tmp_path, monkeyp
 
 def test_stage_refuses_existing_transaction_without_mutation(tmp_path, monkeypatch):
     state = tmp_path / "transaction.json"
-    state.write_text("{}")
+    state.write_text(json.dumps({"previous_checksum": "old", "target": "stable:release",
+                                "staged_checksum": "new", "status": "staged"}))
     monkeypatch.setattr(ostree, "STATE", state)
     monkeypatch.setattr(ostree.os, "geteuid", lambda: 0)
-    with pytest.raises(ostree.TransactionError, match="already exists"):
+    with pytest.raises(ostree.TransactionError, match="transaction is still active"):
         ostree.stage("stable", "release")
     
 
@@ -100,3 +101,32 @@ def test_rollback_refuses_unrecognized_booted_deployment(tmp_path, monkeypatch):
     with pytest.raises(ostree.TransactionError, match="neither recorded version"):
         ostree.rollback()
     assert calls == []
+
+
+
+@pytest.mark.parametrize("terminal_status", ["rolled_back_before_reboot", "rollback_staged"])
+def test_stage_allows_new_update_after_verified_rollback(tmp_path, monkeypatch, terminal_status):
+    state = tmp_path / "transaction.json"
+    monkeypatch.setattr(ostree, "STATE", state)
+    ostree.write_state({"previous_checksum": "old", "target": "stable:release",
+                        "staged_checksum": "new", "status": terminal_status})
+    monkeypatch.setattr(ostree.os, "geteuid", lambda: 0)
+    calls = []
+    monkeypatch.setattr(ostree, "run", lambda *args: calls.append(args) or "")
+    snapshots = iter([
+        ([{"checksum": "old", "booted": True}], {"checksum": "old", "booted": True}),
+        ([{"checksum": "next", "booted": False},
+          {"checksum": "old", "booted": True}], {"checksum": "old", "booted": True}),
+    ])
+    monkeypatch.setattr(ostree, "deployments", lambda: next(snapshots))
+
+    ostree.stage("stable", "next-release")
+
+    saved = json.loads(state.read_text())
+    assert saved["status"] == "staged"
+    assert saved["previous_checksum"] == "old"
+    assert saved["staged_checksum"] == "next"
+    assert calls == [
+        ("ostree", "pull", "stable", "next-release"),
+        ("ostree", "admin", "deploy", "stable:next-release"),
+    ]
