@@ -40,7 +40,7 @@ async def run():
     nc = NATS()
     ca_file = os.getenv("NATS_CA_FILE")
     tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
-    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
+    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls, **nats_auth_options())
     js = nc.jetstream()
     try:
         await js.stream_info("AETHER_CPU")
