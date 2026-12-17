@@ -14,6 +14,11 @@ MAX_OUTPUT_ELEMENTS = 4096
 MAX_RESULT_BYTES = 16 * 1024
 
 
+def nats_auth_options():
+    token = os.getenv("NATS_TOKEN")
+    return {"token": token} if token else {}
+
+
 def resolve_model(name):
     if not isinstance(name, str) or not name or Path(name).is_absolute():
         raise ValueError("model must be a relative path under /models")
