@@ -275,9 +275,9 @@ IF scene==B THEN disarm</textarea>
 </section>
 <section id="t-harvest">
  <div class="grid">
-  <div class="g"><div class="t">FORTUNA credited*</div><div class="v" id="fCred">0 bits</div></div>
+  <div class="g"><div class="t">OS-CSPRNG seed credit*</div><div class="v" id="fCred">0 bits</div></div>
   <div class="g"><div class="t">Reseed count</div><div class="v" id="fReseed">0</div></div>
-  <div class="g"><div class="t">Pool rate*</div><div class="v" id="fRate">0 b/s</div></div>
+  <div class="g"><div class="t">OS seed rate*</div><div class="v" id="fRate">0 b/s</div></div>
   <div class="g"><div class="t">Reseed age</div><div class="v" id="fAge">—</div></div>
  </div>
  <div class="grid"><div class="g"><div class="t">bytes out</div><div class="v" id="xOut">0</div></div><div class="g"><div class="t">tab role</div><div class="v" id="xRole">—</div></div><div class="g"><div class="t">assessment ms</div><div class="v" id="xEms">—</div></div></div>
@@ -1483,7 +1483,7 @@ class FortunaService {
   reseed() {
     return this.lock(() => {
       const next = this.reseedCount + 1, sel = this.selected(next), bits = sel.reduce((n, i) => n + this.pools[i].bits, 0);
-      if (bits < 256) throw new Error(`Reseed blocked: ${bits.toFixed(0)} / 256 provisional bits in selected pools.`);
+      if (bits < 256) throw new Error(`Reseed blocked: ${bits.toFixed(0)} / 256 OS-CSPRNG credited bits in selected pools.`);
       const enc = new TextEncoder(), parts = [enc.encode('STOCHASTICA-FORTUNA-SHA3-v1'), this.key || new Uint8Array(32), u64(next)];
       for (const i of sel) { const p = this.pools[i]; parts.push(Uint8Array.of(i), u64(p.bytes), ...p.chunks.map(c => c.data)); }
       const material = catBytes(...parts), key = sha3_256(material); material.fill(0);
@@ -2504,7 +2504,7 @@ function renderHarvester() {
   $f('fCred').textContent = bits.toFixed(0) + ' bits'; $f('fReseed').textContent = String(F.reseedCount);
   $f('fRate').textContent = S.credEma.toFixed(0) + ' b/s*';
   $f('fAge').textContent = F.lastReseed ? ((performance.now() - F.lastReseed) / 1000).toFixed(1) + ' s' : '—';
-  if (performance.now() > fStatusHold) $f('fStatus').textContent = `${F.started ? 'SEEDED' : 'NOT SEEDED'} · ${bits.toFixed(0)} provisional bits pending in pools · ${F.totalCredited} credited in total · events ${F.totalEvents} · reseeds ${F.reseedCount}\nNext reseed #${F.reseedCount + 1} draws pools ${F.selected().join(', ')}.\nCredits are provisional estimates; this is not a validated SP 800-90B source.`;
+  if (performance.now() > fStatusHold) $f('fStatus').textContent = `${F.started ? 'SEEDED' : 'NOT SEEDED'} · ${bits.toFixed(0)} OS-CSPRNG credited bits pending in pools · ${F.totalCredited} credited in total · events ${F.totalEvents} · reseeds ${F.reseedCount}\nNext reseed #${F.reseedCount + 1} draws pools ${F.selected().join(', ')}.\nSensor credit is zero; OS-CSPRNG is authoritative. This is not a validated SP 800-90B source.`;
   const table = $f('fEstimatorRows');
   if (table) {
     if (!estimatorNodes) estimatorNodes = Object.keys(SRC).map(k => { const tr = table.insertRow(); const c = Array.from({ length: 7 }, () => tr.insertCell()); c[0].textContent = k; return c; });
