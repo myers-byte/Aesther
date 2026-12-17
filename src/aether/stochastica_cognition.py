@@ -72,7 +72,7 @@ class StochasticaCognition:
     def status(self,cpu_count:int|None=None)->dict[str,Any]:
         with self._lock:
             digest=hashlib.sha256(json.dumps(self.weights,separators=(",",":")).encode()).hexdigest()
-            return {"name":"STOCHASTICA-ESN-32","algorithm":"32-state deterministic nonlinear reservoir + trained RLS temporal readout","state_size":32,"weights":self.weights[:],"weights_sha256":digest,"weight_norm":math.sqrt(sum(v*v for v in self.weights)),"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse,"predicted_interval_ms":self.last_prediction,"cpu_count":max(1,int(cpu_count or os.cpu_count() or 1)),"sensor_entropy_credit_bits":0,"language_generation":"configured local Ollama model; separate from reservoir readout"}
+            return {"name":"STOCHASTICA-ESN-32","algorithm":"32-state deterministic nonlinear reservoir + trained RLS temporal readout","state_size":32,"weights":self.weights[:],"weights_sha256":digest,"weight_norm":math.sqrt(sum(v*v for v in self.weights)),"training_samples":self.training_samples,"last_sample_id":self.last_sample_id,"rmse":self.rmse,"predicted_interval_ms":self.last_prediction,"cpu_count":max(1,int(cpu_count or os.cpu_count() or 1)),"sensor_entropy_credit_bits":0,"qualification_state":("UNTRAINED" if self.training_samples==0 else "WARMING" if self.training_samples<100 else "TRAINED_UNQUALIFIED"),"learning_protocol":"incremental RLS with sample-ID replay guard","language_generation":"configured local Ollama model; separate from reservoir readout"}
     def predict_interval_ms(self,state:list[float])->float|None:
         x=self._vector({"reservoir_state":state})
         if x is None:return None
