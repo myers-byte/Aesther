@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the Buildroot image under QEMU TCG and verify its AETHER control plane assets."""
+"""Boot the Buildroot userspace with a TCG-compatible kernel and verify AETHER/QGA."""
 import argparse
 import json
 import socket
@@ -95,10 +95,10 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            # PREEMPT_RT requires a stable virtual TSC. Explicitly expose it
-            # to TCG; guest KVM modules remain blacklisted for this software
-            # emulation acceptance test (not a KVM acceleration test).
-            "-accel", "tcg", "-cpu", "max,+invtsc", "-m", "1024", "-smp", "2", "-kernel",
+            # TCG cannot expose invariant TSC to the guest. This harness must
+            # receive the separate non-RT, KVM-disabled CI kernel; the production
+            # PREEMPT_RT/KVM kernel is preserved and qualified on real KVM hosts.
+            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
