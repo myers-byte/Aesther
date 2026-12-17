@@ -1,0 +1,26 @@
+# Compose hardening overlay. Secrets belong in the untracked .env file.
+# Generate each secret independently with: python3 -c 'import secrets; print(secrets.token_hex(32))'
+services:
+  nats:
+    # Preserve the monitoring port used by the Compose healthcheck.
+    command: ["--jetstream", "--store_dir=/data", "--http_port=8222", "--auth", "${NATS_TOKEN:?set NATS_TOKEN in .env}"]
+  control-center:
+    environment:
+      AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+      AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:?set AETHER_OPERATOR_TOKEN in .env}
+    networks: [default, ai-backend]
+  agent-orchestrator:
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+  cpu-worker:
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+  # Ollama exposes no native auth; isolate its API to the Control Center only.
+  ollama:
+    networks: [ai-backend]
+networks:
+  ai-backend:
+    internal: true
