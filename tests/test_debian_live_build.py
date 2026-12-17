@@ -74,7 +74,10 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
     assert 'choices=("tcg", "kvm")' in boot
     assert 'kvm.is_char_device()' in boot
-    assert '"q35,accel={0}".format(args.accel)' in boot
+    assert '"pc,accel={0}".format(args.accel)' in boot
+    assert 'media=cdrom,if=ide,readonly=on' in boot
+    assert 'isa-debugcon,iobase=0x402,chardev=biosdebug' in boot
+    assert 'qemu64' in boot
 
 
 def test_debian_live_build_includes_isohybrid_in_chroot():
