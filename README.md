@@ -22,7 +22,8 @@ Open http://127.0.0.1:8787. In another terminal run `make host-check`,
 
 ```bash
 cp .env.example .env
-# Set GRAFANA_ADMIN_PASSWORD and AETHER_OPERATOR_TOKEN before starting Compose.
+# Set GRAFANA_ADMIN_PASSWORD, AETHER_OPERATOR_TOKEN and AETHER_NATS_AUTH_TOKEN before starting Compose.
+# Generate the NATS value with: python3 -c 'import secrets; print("aether-" + secrets.token_urlsafe(48))'
 make compose-up
 make compose-agents
 make compose-workers
@@ -36,8 +37,11 @@ make compose-observability
 - AI: optional Ollama CPU runtime with an authenticated dashboard prompt endpoint; download a model explicitly after start.
 - Observability: Prometheus, Grafana, Loki, Tempo and OTLP Collector.
 
-Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
-dashboards publicly without a separate authenticated/TLS deployment design.
+Published service ports bind to loopback. Docker Compose NATS requires a per-deployment
+random authentication secret for every client; its traffic is local-network-only and is
+not TLS-encrypted. Do not expose NATS, Redis, Ollama or dashboards publicly. Use the
+Kubernetes deployment's authenticated TLS path or a separately reviewed TLS design for
+any cross-host NATS connection.
 
 ## VM, gaming and hardware
 
