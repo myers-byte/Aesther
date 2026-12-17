@@ -683,15 +683,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.store.audit("stochastica_cognition","train","temporal-readout",{"training_samples":model["training_samples"],"weights_sha256":model["weights_sha256"]})
                     return self.send_json(200,{"ok":True,"model":model})
                 message=data.get("message")
-                if not isinstance(message,str) or not message.strip() or len(message)>4000:
+                if not isinstance(message,str) or not message.strip() or len(message)>2000:
                     return self.send_json(400,{"error":"message must contain 1..4000 characters"})
                 history=data.get("history",[])
                 if not isinstance(history,list) or len(history)>8:
                     return self.send_json(400,{"error":"history must contain at most 8 messages"})
                 history_lines=[]
                 for item in history:
-                    if not isinstance(item,dict) or item.get("role") not in {"user","assistant"} or not isinstance(item.get("content"),str) or not item["content"].strip() or len(item["content"])>1000:
-                        return self.send_json(400,{"error":"each history item must have role user/assistant and 1..1000 characters"})
+                    if not isinstance(item,dict) or item.get("role") not in {"user","assistant"} or not isinstance(item.get("content"),str) or not item["content"].strip() or len(item["content"])>500:
+                        return self.send_json(400,{"error":"each history item must have role user/assistant and 1..500 characters"})
                     history_lines.append(item["role"].upper()+": "+item["content"])
                 conversation="\n".join(history_lines)
                 cpu_count=max(1,os.cpu_count() or 1)
