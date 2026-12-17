@@ -40,7 +40,11 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data", "--http_port=8222", "--auth", "${NATS_TOKEN:?set NATS_TOKEN in .env}"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
+    environment:
+      NATS_TOKEN: ${NATS_TOKEN:-}
     cpus: ${AETHER_NATS_CPU_LIMIT:-1}
     mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
     pids_limit: 128
@@ -61,7 +65,7 @@ services:
       dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
-      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+      NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
@@ -82,6 +86,7 @@ services:
       dockerfile: workers/cpu/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_MODEL_ROOT: /models
       AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
