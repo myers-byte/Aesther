@@ -6,6 +6,11 @@ import os
 import ssl
 
 
+def nats_auth_options():
+    token = os.getenv("NATS_TOKEN")
+    return {"token": token} if token else {}
+
+
 def handle(task):
     if not isinstance(task, dict):
         raise ValueError("task must be an object")
