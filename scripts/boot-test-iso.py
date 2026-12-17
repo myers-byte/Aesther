@@ -135,8 +135,8 @@ def main():
             "-device", "isa-debugcon,iobase=0x402,chardev=biosdebug",
             "-monitor", "none",
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
-            "-device", "virtio-serial-pci,id=aether-virtio-serial",
-            "-device", "virtserialport,bus=aether-virtio-serial.0,chardev=qga0,name=org.qemu.guest_agent.0",
+            "-device", "virtio-serial-pci,id=aether-virtio-serial,max_ports=16",
+            "-device", "virtserialport,bus=aether-virtio-serial.0,nr=1,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none", "-no-reboot",
         ]
         diagnostics_path = qemu_stderr.open("wb")
