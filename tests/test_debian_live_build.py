@@ -46,6 +46,11 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert "timeout 50" in build
+    assert "DEFAULT aetheros" in build
+    assert "KERNEL /live/vmlinuz" in build
+    assert "INITRD /live/initrd.img" in build
+    assert "SERIAL 0 115200" in build
+    assert "-report_el_torito plain" in build
     assert "finite five-second boot timeout" in build
     assert "timeout[[:space:]]+0" in build
 
@@ -87,7 +92,7 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     assert '"pc,accel={0}".format(args.accel)' in boot
     assert 'media=cdrom,if=ide,readonly=on' in boot
     assert 'isa-debugcon,iobase=0x402,chardev=biosdebug' in boot
-    assert '"max"' in boot
+    assert '"qemu64"' in boot
 
 
 def test_debian_live_build_includes_isohybrid_in_chroot():
