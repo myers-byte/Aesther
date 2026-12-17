@@ -122,7 +122,19 @@ lb config --ignore-system-defaults --mode debian --distribution bookworm --archi
 mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
 cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
 [Unit]
+# Debian's vendor unit is commonly conditioned on KVM. Clear that condition
+# so the same guest agent is started under both KVM and software TCG.
 ConditionVirtualization=
+# Keep the device condition, and order startup after udev has created the port.
+After=systemd-udev-settle.service
+
+[Service]
+# Pin the virtio-serial transport explicitly instead of inheriting a
+# distribution-specific ExecStart or transport autodetection default.
+ExecStart=
+ExecStart=/usr/sbin/qemu-ga --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0
+Restart=always
+RestartSec=1
 UNIT
 ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 # The legacy syslinux helper invokes "rsvg" during package installation.
