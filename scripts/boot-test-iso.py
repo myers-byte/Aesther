@@ -105,6 +105,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="aether-iso-boot-") as temp:
         serial_log = Path(temp) / "serial.log"
         qemu_stderr = Path(temp) / "qemu.stderr.log"
+        qemu_debug = Path(temp) / "qemu.debug.log"
         agent_socket = Path(temp) / "qga.sock"
         command = [
             qemu, "-machine", "q35,accel={0}".format(args.accel),
@@ -114,7 +115,7 @@ def main():
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci,id=aether-virtio-serial",
             "-device", "virtserialport,bus=aether-virtio-serial.0,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-nic", "none", "-no-reboot",
+            "-nic", "none", "-d", "guest_errors", "-D", str(qemu_debug), "-no-reboot",
         ]
         diagnostics_path = qemu_stderr.open("wb")
         process = subprocess.Popen(
@@ -138,9 +139,10 @@ def main():
                 diagnostics_path.flush()
                 error = qemu_stderr.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_stderr.exists() else ""
                 serial = serial_log.read_text(encoding="utf-8", errors="replace")[-12000:] if serial_log.exists() else ""
+                guest_errors = qemu_debug.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_debug.exists() else "(no QEMU guest-error log)"
                 raise RuntimeError(
                     "AetherOS desktop QGA did not start (QEMU exit={0}; last QGA error={1}).\n"
-                    "QEMU diagnostics:\n{2}\nGuest serial:\n{3}".format(process.poll(), last_error, error, serial)
+                    "QEMU diagnostics:\\n{2}\\nQEMU guest-error log:\\n{3}\\nGuest serial:\\n{4}".format(process.poll(), last_error, error, guest_errors, serial)
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
             print("PASS: desktop ISO booted; QGA, LightDM, AETHER API and Firefox acceptance succeeded (QGA {0}).".format(guest_info["version"]))
