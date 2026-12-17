@@ -468,7 +468,10 @@ class Handler(BaseHTTPRequestHandler):
                 language=self.ai.status() if self.ai is not None else {"available":False,"model_configured":False}
             except Exception as error:
                 language={"available":False,"model_configured":bool(getattr(self.ai,"model","")),"error":str(error)}
-            return self.send_json(200,{"model":self.cognition.status(),"language_runtime":language,"runtime":runtime_state,"available_training_samples":len(self.runtime.learning_samples())})
+            samples=self.runtime.learning_samples()
+            model_status=self.cognition.status()
+            pending=sum(1 for item in samples if item["sample_id"]>model_status["last_sample_id"])
+            return self.send_json(200,{"model":model_status,"language_runtime":language,"runtime":runtime_state,"available_training_samples":len(samples),"new_training_samples":pending})
         if path=="/stochastica/runtime-status":
             loopback_published=os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER")=="1"
             explicitly_public=os.environ.get("AETHER_STOCHASTICA_STATUS_PUBLIC")=="1"
