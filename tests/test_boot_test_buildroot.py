@@ -16,6 +16,10 @@ def test_rootfs_asset_check_requires_all_release_assets(tmp_path, monkeypatch):
     calls = []
 
     def fake_run(command, **kwargs):
+        assert len(command) == 4
+        assert command[0] == "/usr/sbin/debugfs"
+        assert command[1] == "-R"
+        assert command[-1] == str(tmp_path)
         calls.append(command[2])
         return SimpleNamespace(returncode=0, stdout="Inode: 12 Type: regular", stderr="")
 
