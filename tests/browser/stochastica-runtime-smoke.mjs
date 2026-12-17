@@ -48,7 +48,7 @@ try {
   const engineering = page.frameLocator('iframe[title="STOCHASTICA Engineering Control"]');
   await engineering.locator('nav[role="tablist"] button').nth(11).waitFor({ timeout: 10000 });
   const engineeringTabs = await engineering.locator('nav[role="tablist"] button').count();
-  if (engineeringTabs !== 12) throw new Error(`integrated engineering workspace expected 12 tabs, found ${engineeringTabs}`);
+  if (engineeringTabs !== 29) throw new Error(`integrated v19 engineering workspace expected 29 tabs, found ${engineeringTabs}`);
   await engineering.locator('nav[role="tablist"] button[data-t="harvest"]').click();
   const harvestTheme = await engineering.locator('#t-harvest').evaluate(el => getComputedStyle(el).backgroundColor);
   if (harvestTheme !== 'rgb(243, 246, 248)') throw new Error(`Harvester light theme mismatch: ${harvestTheme}`);
