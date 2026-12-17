@@ -153,6 +153,15 @@ else
 fi
 install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
 install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
+# The upstream Debian Live ISOLINUX theme defaults to timeout 0, which waits
+# forever for keyboard input. Headless QEMU cannot press Enter; select the
+# configured default live entry automatically after five seconds.
+if grep -Eq '^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  sed -i -E 's/^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)/timeout 50/' "$BOOTLOADER_SOURCE/isolinux.cfg"
+elif ! grep -Eq '^[[:space:]]*timeout[[:space:]]+[1-9][0-9]*([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  echo "Unsupported ISOLINUX theme: expected a zero or positive boot timeout" >&2
+  exit 4
+fi
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
