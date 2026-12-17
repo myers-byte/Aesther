@@ -177,8 +177,22 @@ find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/image
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
-  [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
+  # xorriso -find uses its default "echo" action; "-print" is not a
+  # supported find action and can make a valid ISO look as if assets are absent.
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null || true)"
+  [[ "$ISO_ENTRY" == *"/$asset"* ]] || {
+    echo "Desktop ISO is missing BIOS boot asset: $asset" >&2
+    echo "xorriso returned: ${ISO_ENTRY:-<no matching ISO path>}" >&2
+    exit 6
+  }
 done
+# File presence alone is insufficient: require a readable El Torito BIOS
+# boot catalog that points at the expected ISOLINUX image.
+ELTORITO_REPORT="$(xorriso -indev "$ISO_PATH" -report_el_torito plain 2>&1)"
+printf '%s\\n' "$ELTORITO_REPORT" | grep -Fq "/isolinux/isolinux.bin" || {
+  echo "Desktop ISO El Torito catalog does not reference /isolinux/isolinux.bin" >&2
+  printf '%s\\n' "$ELTORITO_REPORT" >&2
+  exit 7
+}
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
