@@ -66,6 +66,7 @@ jobs:
         env:
           GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
           NATS_TOKEN: ci-test-nats-token-not-for-deployment
+          AETHER_OPERATOR_TOKEN: ci-test-operator-token-not-for-deployment
           KVM_GID: "999"
         run: |
           docker compose config --quiet
