@@ -48,8 +48,9 @@ def test_tcg_boot_uses_constant_tsc_without_exposing_nested_virtualization():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"-cpu", "max,+constant_tsc,-vmx,-svm"' in source
+    assert '"-cpu", "max,+invtsc,-vmx,-svm"' in source
     assert '"-m", "1024"' in source
+    assert '"-cpu", "max,+invtsc,-vmx,-svm"' in source
     assert '" -cpu"' not in source
     assert '"-m, "' not in source
 
