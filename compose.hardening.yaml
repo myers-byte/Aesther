@@ -7,6 +7,7 @@ services:
     environment:
       AETHER_NATS_URL: nats://nats:4222
       AETHER_NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
+      AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:?set AETHER_OPERATOR_TOKEN in .env}
     networks: [default, ai-backend]
   agent-orchestrator:
     environment:
