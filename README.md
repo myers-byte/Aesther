@@ -40,6 +40,31 @@ make compose-observability
 Services bind published ports to loopback. Do not expose NATS, Redis, Ollama or
 dashboards publicly without a separate authenticated/TLS deployment design.
 
+## Compose security hardening
+
+For the authenticated Compose task plane, create a private, untracked .env
+file and set a 256-bit NATS token:
+
+```bash
+cp .env.example .env
+python3 -c 'import secrets; print(secrets.token_hex(32))'
+# Paste the generated value into NATS_TOKEN in .env.
+# Also set AETHER_OPERATOR_TOKEN to a separate generated value.
+docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
+docker compose -f compose.yaml -f compose.hardening.yaml --profile agents --profile workers up -d --build
+```
+
+The hardening overlay configures NATS token authentication and passes the token
+through the Python NATS client's dedicated token argument (not URL userinfo).
+It covers the Control Center, agent orchestrator, CPU worker and GPU worker.
+Redis was removed from Compose because no repository service consumes it.
+
+Ollama does not provide native API authentication in this deployment. Its
+published host port is disabled and its API is isolated on an internal Compose
+network shared only with the Control Center. Do not attach untrusted containers
+to that network. The Control Center requires a non-empty AETHER_OPERATOR_TOKEN
+for operator actions. Never commit the local .env file.
+
 ## Kubernetes-native deployment
 
 A separate self-hosted Kubernetes plane is available for K3s. The repository
