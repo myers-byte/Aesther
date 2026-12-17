@@ -81,13 +81,6 @@ services:
     restart: unless-stopped
     profiles: [workers-gpu]
 
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
-    ports: ["127.0.0.1:6379:6379"]
-    volumes: [redis-data:/data]
-    profiles: [workers]
-
   prometheus:
     image: prom/prometheus:v3.1.0
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
