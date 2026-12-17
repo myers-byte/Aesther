@@ -40,7 +40,12 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
+    # xorriso -find defaults to printing matched ISO paths; -print is not
+    # a valid action. Also require the El Torito catalog to reference ISOLINUX.
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null' in build
+    assert '-report_el_torito plain' in build
+    assert 'grep -Fq "/isolinux/isolinux.bin"' in build
+    assert '-find / -name "$asset" -print' not in build
     # Use live-build's binary-local-includes stage so BIOS assets are present
     # in the binary tree before the ISO is mastered. Post-build copies cannot
     # repair an ISO that has already been assembled.
