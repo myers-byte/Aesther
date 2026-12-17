@@ -14,7 +14,7 @@ def test_train_persist_reload_and_incremental_weights(tmp_path):
  try:m2.train(samples())
  except ValueError as e:assert "no new measured" in str(e)
  else:raise AssertionError("duplicate samples trained twice")
- updated=m2.train(samples(81,5));assert updated["training_samples"]==84
+ updated=m2.train(samples(1,85));assert updated["training_samples"]==84
 
 def test_reject_short_and_malformed_samples():
  m=StochasticaCognition()
