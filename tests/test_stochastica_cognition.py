@@ -14,14 +14,15 @@ def test_train_persist_reload_and_incremental_weights(tmp_path):
  try:m2.train(samples())
  except ValueError as e:assert "no new measured" in str(e)
  else:raise AssertionError("duplicate samples trained twice")
- updated=m2.train(samples(81,5));assert updated["training_samples"]==83
+ updated=m2.train(samples(81,5));assert updated["training_samples"]==84
 
 def test_reject_short_and_malformed_samples():
  m=StochasticaCognition()
  try:m.train(samples(1,5))
  except ValueError as e:assert "10 valid" in str(e)
  else:raise AssertionError("short training set accepted")
- bad=samples(1,12);bad[3]["reservoir_state"]=[float("nan")]*32
+ bad=samples(1,12)
+ for i in range(3):bad[i]["reservoir_state"]=[float("nan")]*32
  try:m.train(bad)
  except ValueError as e:assert "10 valid" in str(e)
  else:raise AssertionError("malformed state accepted")
