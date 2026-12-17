@@ -48,7 +48,8 @@ def test_tcg_boot_uses_supported_cpu_profile_without_nested_virtualization():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"-cpu", "max,-vmx,-svm"' in source
+    assert '"-cpu", "qemu64"' in source
+    assert '"-machine", "pc"' in source
     assert '"-m", "1024"' in source
     assert '" -cpu"' not in source
     assert '"-m, "' not in source
