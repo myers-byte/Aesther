@@ -165,6 +165,18 @@ else
 fi
 install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
 install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
+# Deterministic unattended ISOLINUX entry; avoid the upstream interactive menu.
+cat > "$BOOTLOADER_SOURCE/isolinux.cfg" <<'ISOLINUX'
+DEFAULT aetheros
+PROMPT 0
+TIMEOUT 50
+SERIAL 0 115200
+CONSOLE 0
+LABEL aetheros
+  KERNEL /live/vmlinuz
+  INITRD /live/initrd.img
+  APPEND boot=live components persistence username=aether hostname=aetheros console=tty0 console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=7
+ISOLINUX
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
@@ -215,5 +227,8 @@ for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
   ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>/dev/null || true)"
   [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
 done
+BOOT_REPORT="$(xorriso -indev "$ISO_PATH" -report_el_torito plain 2>&1)"
+printf '%s\\n' "$BOOT_REPORT"
+grep -Fq 'isolinux.bin' <<<"$BOOT_REPORT" || { echo "Desktop ISO has no El Torito BIOS boot entry for isolinux.bin" >&2; exit 6; }
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
