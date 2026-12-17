@@ -127,7 +127,7 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         command = [
             qemu, "-machine", "pc,accel={0}".format(args.accel),
-            "-cpu", "qemu64", "-m", "4096", "-smp", "2",
+            "-cpu", "max", "-m", "4096", "-smp", "2",
             "-drive", "file={0},media=cdrom,if=ide,readonly=on".format(iso),
             "-boot", "order=d,strict=on", "-display", "none",
             "-serial", "file:{0}".format(serial_log),
