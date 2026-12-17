@@ -27,3 +27,15 @@ def test_prediction_bounds_and_zero_sensor_entropy_credit():
  v=m.predict_interval_ms(samples()[0]["reservoir_state"])
  assert v is not None and 0<=v<=1000
  assert m.status()["sensor_entropy_credit_bits"]==0
+
+
+def test_api_exposes_local_only_cognition_routes_and_cpu_controls():
+    from pathlib import Path
+    api = Path(__file__).resolve().parents[1] / "src/aether/api.py"
+    source = api.read_text(encoding="utf-8")
+    assert '/stochastica/cognition/status' in source
+    assert '/stochastica/cognition/train' in source
+    assert '/stochastica/cognition/chat' in source
+    assert '_stochastica_local_only' in source
+    assert 'num_thread' in source and 'num_ctx' in source
+    assert 'sensor_entropy_credit_bits' in source
