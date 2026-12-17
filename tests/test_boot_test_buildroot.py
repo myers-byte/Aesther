@@ -49,4 +49,16 @@ def test_tcg_boot_does_not_autoload_nested_kvm_modules():
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "earlycon=uart,io,0x3f8,115200" in source
-    assert '"max,+invtsc"' in source
+    assert '"-accel", "tcg", "-cpu", "max"' in source
+    assert '"+invtsc"' not in source
+
+
+def test_tcg_kernel_builder_preserves_release_rt_kvm_kernel():
+    root = Path(__file__).resolve().parents[1]
+    builder = (root / "scripts/build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    assert 'cp "$CONFIG" "$IMAGE_DIR/linux-rt.config"' in builder
+    assert "grep -qx 'CONFIG_PREEMPT_RT=y'" in builder
+    assert "grep -qx 'CONFIG_KVM=m'" in builder
+    assert '--disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD' in builder
+    assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
+    assert 'production RT/KVM bzImage remains unchanged' in builder
