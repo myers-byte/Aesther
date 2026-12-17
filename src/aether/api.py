@@ -1,5 +1,6 @@
 import hmac
 import json
+import math
 import mimetypes
 import os
 import ssl
@@ -29,6 +30,7 @@ from .cpu_features import snapshot as cpu_features
 from .placement import plan_placement
 from .security import is_loopback,require_bind
 from .stochastica_runtime import StochasticaRuntime,verify_harvester_signature
+from .stochastica_cognition import StochasticaCognition
 from .vm import VMManager,VMError
 from .vmfleet import VMFleet,VMFleetError
 from .kubevirt import KubeVirtClient,KubeVirtError
@@ -388,6 +390,7 @@ class Handler(BaseHTTPRequestHandler):
     ai=None
     bus=None
     runtime=None
+    cognition=None
     runner=None
     kubevirt=None
     libvirt=None
@@ -425,6 +428,9 @@ class Handler(BaseHTTPRequestHandler):
             return parsed.scheme in {"http","https"} and parsed.hostname==request_host.hostname and parsed.port==request_host.port
         except ValueError: return False
 
+    def _stochastica_local_only(self):
+        return is_loopback(API_HOST) or os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER") == "1"
+
     def _authorized_operator(self):
         expected=os.environ.get("AETHER_OPERATOR_TOKEN","")
         if not expected:
@@ -452,6 +458,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         path=urlparse(self.path).path
+        if path=="/stochastica/cognition/status":
+            if not self._stochastica_local_only():
+                return self.send_json(403,{"error":"STOCHASTICA cognition is available only through the loopback control plane"})
+            runtime_state=self.runtime.status()
+            reservoir=(runtime_state.get("reservoir") or {}).get("state",[])
+            self.cognition.predict_interval_ms(reservoir)
+            try:
+                language=self.ai.status() if self.ai is not None else {"available":False,"model_configured":False}
+            except Exception as error:
+                language={"available":False,"model_configured":bool(getattr(self.ai,"model","")),"error":str(error)}
+            return self.send_json(200,{"model":self.cognition.status(),"language_runtime":language,"runtime":runtime_state,"available_training_samples":len(self.runtime.learning_samples())})
         if path=="/stochastica/runtime-status":
             loopback_published=os.environ.get("AETHER_LOOPBACK_PUBLISHED_CONTAINER")=="1"
             explicitly_public=os.environ.get("AETHER_STOCHASTICA_STATUS_PUBLIC")=="1"
@@ -628,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
         # External hardware has no browser Origin; its separate HMAC gate authenticates it.
         if path!="/stochastica/energy-sample" and not self._same_origin():
             return self.send_json(403,{"error":"cross-origin operation rejected"})
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/api/native/step","/api/native/reconcile","/api/native/genomes/register","/stochastica/energy-sample","/stochastica/features"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan","/api/kubevirt/start","/api/kubevirt/stop","/api/kubevirt/migrate","/api/diagnostics/repair","/api/cloud-hypervisor/start","/api/cloud-hypervisor/pause","/api/cloud-hypervisor/resume","/api/cloud-hypervisor/stop","/api/cloud-hypervisor/reconcile","/api/native/step","/api/native/reconcile","/api/native/genomes/register","/stochastica/energy-sample","/stochastica/features","/stochastica/cognition/train","/stochastica/cognition/chat"} or path.startswith("/api/vm/") or path.startswith("/api/vms/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if path=="/stochastica/features":
             if not self.headers.get("Origin"):
@@ -656,6 +673,47 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(202,{"accepted":True,"record":record})
             except ValueError as error:
                 return self.send_json(400,{"error":str(error)})
+        if path in {"/stochastica/cognition/train","/stochastica/cognition/chat"}:
+            if not self._stochastica_local_only():
+                return self.send_json(403,{"error":"STOCHASTICA cognition is available only through the loopback control plane"})
+            try:
+                data=self._read_json()
+                if path=="/stochastica/cognition/train":
+                    model=self.cognition.train(self.runtime.learning_samples())
+                    self.store.audit("stochastica_cognition","train","temporal-readout",{"training_samples":model["training_samples"],"weights_sha256":model["weights_sha256"]})
+                    return self.send_json(200,{"ok":True,"model":model})
+                message=data.get("message")
+                if not isinstance(message,str) or not message.strip() or len(message)>4000:
+                    return self.send_json(400,{"error":"message must contain 1..4000 characters"})
+                cpu_count=max(1,os.cpu_count() or 1)
+                threads=data.get("cpu_threads",min(2,cpu_count))
+                ctx=data.get("num_ctx",2048)
+                temperature=data.get("temperature",0.2)
+                top_p=data.get("top_p",0.9)
+                if isinstance(threads,bool) or not isinstance(threads,int) or not 1<=threads<=min(64,cpu_count):
+                    return self.send_json(400,{"error":"cpu_threads must be an integer within the available CPU count"})
+                if isinstance(ctx,bool) or not isinstance(ctx,int) or not 512<=ctx<=8192:
+                    return self.send_json(400,{"error":"num_ctx must be an integer from 512 to 8192"})
+                if isinstance(temperature,bool) or not isinstance(temperature,(int,float)) or not math.isfinite(temperature) or not 0<=temperature<=1.5:
+                    return self.send_json(400,{"error":"temperature must be a finite number from 0 to 1.5"})
+                if isinstance(top_p,bool) or not isinstance(top_p,(int,float)) or not math.isfinite(top_p) or not 0.1<=top_p<=1:
+                    return self.send_json(400,{"error":"top_p must be a finite number from 0.1 to 1"})
+                runtime_state=self.runtime.status()
+                reservoir=runtime_state.get("reservoir") or {}
+                self.cognition.predict_interval_ms(reservoir.get("state",[]))
+                model=self.cognition.status(cpu_count)
+                context={"model":model["name"],"trained_samples":model["training_samples"],"readout_rmse":model["rmse"],"weight_sha256":model["weights_sha256"],"predicted_interval_ms":model["predicted_interval_ms"],"reservoir_steps":reservoir.get("steps",0),"browser_feature_events":reservoir.get("browser_feature_events",0),"temporal_method":(runtime_state.get("temporal_model") or {}).get("method"),"sensor_entropy_credit_bits":0}
+                prompt=("You are STOCHASTICA COGNITION Ω, a local research assistant embedded in a measured reservoir-computing system. "
+                    "Use runtime context as measured telemetry, not as proof of consciousness, general intelligence, physical entropy, or energy harvesting. "
+                    "The native ESN readout predicts temporal dynamics; it is not itself a language model. Be explicit about uncertainty. "
+                    "Do not claim sensor noise trains language weights or that random seeds create intelligence. No tools or host actions are available.\n\n"
+                    "STOCHASTICA CONTEXT: "+json.dumps(context,separators=(",",":"))+"\n\nUSER: "+message)
+                generated=self.ai.generate(prompt,options={"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)})
+                return self.send_json(200,{"ok":True,"model":generated.get("model"),"response":generated.get("response",""),"eval_count":generated.get("eval_count"),"cognition":context,"cpu_parameters":{"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)}})
+            except ValueError as error:
+                return self.send_json(400,{"error":str(error)})
+            except Exception as error:
+                return self.send_json(int(getattr(error,"status",503)),{"error":str(error)})
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
@@ -870,6 +928,7 @@ def main():
     calibration_ids={value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS","").split(",") if value.strip()}
     Handler.runtime=StochasticaRuntime(period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S","0.1")),calibration_ids=calibration_ids)
     Handler.runtime.start()
+    Handler.cognition=StochasticaCognition(DATA_DIR / "stochastica-cognition.json")
     runner=JobRunner(Handler.store,workers=int(os.environ.get("AETHER_WORKERS","1")))
     Handler.runner=runner
     runner.start()
