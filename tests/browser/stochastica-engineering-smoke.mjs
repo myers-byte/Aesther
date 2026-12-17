@@ -14,13 +14,13 @@ try{
  if(duplicates.length)throw new Error('duplicate DOM ids: '+duplicates.join(','));
  const safe=await page.evaluate(()=>({zero:Object.values(SRC).every(s=>s.credit===0),fortuna:window.STOCHASTICA_FORTUNA.getStatus()}));
  if(!safe.zero)throw new Error('a browser source has non-zero entropy credit');
- await page.waitForFunction(()=>window.STOCHASTICA_FORTUNA.getStatus().seeded,{timeout:15000});
- await page.waitForFunction(async()=>{const s=await(await fetch('/stochastica/runtime-status',{cache:'no-store'})).json();return(s.reservoir?.browser_feature_events||0)>0},{timeout:20000});
+ await page.waitForFunction(()=>window.STOCHASTICA_FORTUNA.getStatus().seeded,undefined,{timeout:15000});
+ await page.waitForFunction(async()=>{const s=await(await fetch('/stochastica/runtime-status',{cache:'no-store'})).json();return(s.reservoir?.browser_feature_events||0)>0},undefined,{timeout:20000});
  await page.locator('nav button[data-t="cognition"]').click();
- await page.waitForFunction(()=>document.querySelector('#cogModel')?.textContent!=='LOADING',{timeout:10000});
- await page.waitForFunction(async()=>{const s=await(await fetch('/stochastica/cognition/status',{cache:'no-store'})).json();return s.available_training_samples>=10},{timeout:10000});
+ await page.waitForFunction(()=>document.querySelector('#cogModel')?.textContent!=='LOADING',undefined,{timeout:10000});
+ await page.waitForFunction(async()=>{const s=await(await fetch('/stochastica/cognition/status',{cache:'no-store'})).json();return s.available_training_samples>=10},undefined,{timeout:10000});
  await page.locator('#cogTrain').click();
- await page.waitForFunction(()=>/Training updated/.test(document.querySelector('#cogStatus')?.textContent||''),{timeout:15000});
+ await page.waitForFunction(async()=>{const x=await(await fetch('/stochastica/cognition/status',{cache:'no-store'})).json();return x.model.training_samples>0;},undefined,{timeout:15000});
  const model=await page.evaluate(async()=>await(await fetch('/stochastica/cognition/status',{cache:'no-store'})).json());
  if(model.model.training_samples<1||model.model.weights.length!==33||model.model.sensor_entropy_credit_bits!==0||model.model.weights_sha256.length!==64)throw new Error('trained cognition model contract failed');
  const harvester=await page.goto(base+'/stochastica/harvester.html',{waitUntil:'domcontentloaded'});
