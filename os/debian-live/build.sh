@@ -183,19 +183,19 @@ done
 # Reassemble the hybrid ISO after final staging; do not trust a stale stage marker.
 rm -f "$WORK/binary.hybrid.iso"
 lb binary_iso --force
+HYBRID_ISO="$WORK/binary.hybrid.iso"
+[[ -s "$HYBRID_ISO" ]] || { echo "live-build did not produce binary.hybrid.iso" >&2; exit 6; }
 # The default 64-head/32-sector isohybrid geometry overflows the legacy
 # 1024-cylinder BIOS address range for this desktop image. Reapply the
 # hybrid MBR with 255/63 geometry so large BIOS-bootable ISOs remain addressable.
 isohybrid -h 255 -s 63 "$HYBRID_ISO"
 EL_TORITO_REPORT="$(xorriso -indev "$HYBRID_ISO" -report_el_torito plain 2>&1)"
-printf '%s\\n' "$EL_TORITO_REPORT"
+printf '%s\n' "$EL_TORITO_REPORT"
 grep -Eq 'El Torito image [0-9]+.*BIOS' <<<"$EL_TORITO_REPORT" || {
   echo "Desktop ISO has no BIOS El Torito boot entry" >&2
   exit 6
 }
 mkdir -p "$ROOT/build/images"
-HYBRID_ISO="$WORK/binary.hybrid.iso"
-[[ -s "$HYBRID_ISO" ]] || { echo "live-build did not produce binary.hybrid.iso" >&2; exit 6; }
 cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
