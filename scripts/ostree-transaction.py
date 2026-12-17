@@ -93,16 +93,25 @@ def stage(remote, ref):
         raise TransactionError("stage requires root")
     if not TOKEN.fullmatch(remote) or not TOKEN.fullmatch(ref):
         raise TransactionError("remote/ref contains unsupported characters")
-    if STATE.exists():
-        raise TransactionError("an OSTree transaction already exists; inspect or rollback it first")
     lock_path = STATE.with_suffix(".lock")
     lock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock_path.open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if STATE.exists():
-            raise TransactionError("an OSTree transaction already exists")
         before, booted = deployments()
         previous = booted["checksum"]
+        if STATE.exists():
+            existing = read_state()
+            state_status = existing.get("status")
+            if state_status == "rolled_back_before_reboot" and previous == existing["previous_checksum"]:
+                pass
+            elif state_status == "rollback_staged" and previous == existing["previous_checksum"]:
+                existing["status"] = "rollback_completed"
+                write_state(existing)
+            else:
+                raise TransactionError(
+                    "an OSTree transaction is still active or has an unexpected booted deployment; "
+                    "inspect status or complete rollback first"
+                )
         run("ostree", "pull", remote, ref)
         run("ostree", "admin", "deploy", remote + ":" + ref)
         after, current = deployments()
