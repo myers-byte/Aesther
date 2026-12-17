@@ -2,7 +2,7 @@ name: AetherOS image build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "integration/closure-iteration-1"]
     paths:
       - "os/**"
       - "src/aether/**"
