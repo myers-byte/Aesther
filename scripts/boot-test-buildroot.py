@@ -135,7 +135,7 @@ def main():
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max,+constant_tsc,-vmx,-svm", "-m", "1024", "-smp", "2", "-kernel",
+            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
             "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
@@ -150,6 +150,7 @@ def main():
                 stderr=subprocess.STDOUT, start_new_session=True,
             )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
+        last_error = "guest-agent socket has not appeared"
         try:
             while time.monotonic() < deadline and process.poll() is None:
                 try:
@@ -157,15 +158,16 @@ def main():
                     verify_control_api(agent_socket, timeout=min(60, args.timeout))
                     print("PASS: Buildroot kernel booted; QGA guest-ping/guest-info and the in-guest AETHER HTTP health probe succeeded (version {0}).".format(guest_info["version"]))
                     break
-                except (OSError, ValueError, RuntimeError, TimeoutError):
+                except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+                    last_error = str(error)
                     time.sleep(1)
             else:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
                 raise SystemExit(
                     "AetherOS TCG boot/service acceptance failed (QEMU exit status: {0}).\n"
-                    "QEMU diagnostic tail:\n{1}\nGuest serial log tail:\n{2}".format(
-                        process.poll(), qemu_tail, tail
+                    "Last QGA error: {1}\nQEMU diagnostic tail:\n{2}\nGuest serial log tail:\n{3}".format(
+                        process.poll(), last_error, qemu_tail, tail
                     )
                 )
         finally:

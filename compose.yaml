@@ -19,7 +19,7 @@ services:
       AETHER_ROOTFS: /aetheros-images/rootfs.ext4
       AETHER_OLLAMA_URL: http://ollama:11434
       AETHER_OLLAMA_MODEL: ${AETHER_OLLAMA_MODEL:-}
-      AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_URL: "nats://aether:${AETHER_NATS_AUTH_TOKEN:?Set AETHER_NATS_AUTH_TOKEN in .env}@nats:4222"
       AETHER_ALLOWED_HOSTS: localhost,127.0.0.1,control-center
       AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
       AETHER_HARVESTER_HMAC_KEY: ${AETHER_HARVESTER_HMAC_KEY:-}
@@ -39,12 +39,16 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    command: ["--config", "/etc/nats/nats.conf"]
     cpus: ${AETHER_NATS_CPU_LIMIT:-1}
     mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
     pids_limit: 128
     ports: ["127.0.0.1:4222:4222"]
-    volumes: [nats-data:/data]
+    environment:
+      NATS_AUTH_TOKEN: ${AETHER_NATS_AUTH_TOKEN:?Set AETHER_NATS_AUTH_TOKEN in .env}
+    volumes:
+      - nats-data:/data
+      - ./security/nats/nats.conf:/etc/nats/nats.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
       interval: 5s
@@ -59,7 +63,7 @@ services:
       context: .
       dockerfile: agents/Dockerfile
     environment:
-      NATS_URL: nats://nats:4222
+      NATS_URL: "nats://aether:${AETHER_NATS_AUTH_TOKEN:?Set AETHER_NATS_AUTH_TOKEN in .env}@nats:4222"
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
@@ -79,7 +83,7 @@ services:
       context: .
       dockerfile: workers/cpu/Dockerfile
     environment:
-      NATS_URL: nats://nats:4222
+      NATS_URL: "nats://aether:${AETHER_NATS_AUTH_TOKEN:?Set AETHER_NATS_AUTH_TOKEN in .env}@nats:4222"
       AETHER_MODEL_ROOT: /models
       AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}

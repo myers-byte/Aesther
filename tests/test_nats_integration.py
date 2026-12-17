@@ -7,9 +7,35 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from aether.nats_bus import JetStreamBus
+
+
+@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
+def test_nats_rejects_unauthenticated_and_invalid_credentials():
+    """The integration server must reject both missing and incorrect credentials."""
+    parsed = urlsplit(os.environ["AETHER_NATS_URL"])
+    bare_url = "{0}://{1}:{2}".format(parsed.scheme, parsed.hostname, parsed.port or 4222)
+
+    async def verify_rejection(token=None):
+        from nats.aio.client import Client as NATS
+        nc = NATS()
+        options = {"servers": [bare_url], "connect_timeout": 2,
+                   "max_reconnect_attempts": 0, "allow_reconnect": False}
+        if token is not None:
+            options["token"] = token
+        try:
+            with pytest.raises(Exception):
+                await nc.connect(**options)
+        finally:
+            if nc.is_connected:
+                await nc.close()
+
+    assert JetStreamBus(os.environ["AETHER_NATS_URL"]).status()["available"]
+    asyncio.run(verify_rejection())
+    asyncio.run(verify_rejection("definitely-not-the-configured-token"))
 
 
 @pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
