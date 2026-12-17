@@ -18,7 +18,7 @@ def test_debian_live_build_preinstalls_python_runtime_offline_at_first_boot():
     assert "import aether.api, nats" in build
 
 
-def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker():
+def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     root = Path(__file__).resolve().parents[1]
     start = (root / "scripts/start-desktop.sh").read_text(encoding="utf-8")
     boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
@@ -31,7 +31,12 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert "desktop-acceptance-marker.sh" in build
     assert "autologin-user=aether" in build
     assert "user-session=xfce" in build
-    assert "AETHER_DESKTOP_UI_READY" in boot
+    # The ISO boot test now verifies the live desktop/API/browser through QGA;
+    # a serial marker alone is not accepted as proof of a running desktop.
+    assert "verify_desktop_runtime" in boot
+    assert "systemctl is-active --quiet lightdm" in boot
+    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
+    assert "pgrep -x firefox-esr" in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
