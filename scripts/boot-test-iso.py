@@ -10,9 +10,6 @@ import tempfile
 import time
 from pathlib import Path
 
-READY_MARKERS = ("AETHER_DESKTOP_UI_READY",)
-
-
 def _read_qga_response(client, timeout=10):
     """Read a QGA reply, ignoring the protocol greeting sent on connect."""
     deadline = time.monotonic() + timeout
@@ -148,7 +145,7 @@ def main():
                 bios = bios_debug.read_text(encoding="utf-8", errors="replace")[-12000:] if bios_debug.exists() else ""
                 raise RuntimeError(
                     "AetherOS desktop QGA did not start (QEMU exit={0}; last QGA error={1}).\n"
-                    "QEMU diagnostics:\n{2}\nGuest serial:\n{3}".format(process.poll(), last_error, error, serial)
+                    "QEMU diagnostics:\n{2}\nBIOS debug:\n{3}\nGuest serial:\n{4}".format(process.poll(), last_error, error, bios, serial)
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
             print("PASS: desktop ISO booted; QGA, LightDM, AETHER API and Firefox acceptance succeeded (QGA {0}).".format(guest_info["version"]))
