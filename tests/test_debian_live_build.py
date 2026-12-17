@@ -43,6 +43,9 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     root = Path(__file__).resolve().parents[1]
     build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
+    assert "timeout 50" in build
+    assert "headless QEMU cannot press Enter" in build
+    assert "Unsupported ISOLINUX theme" in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
     assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1' in build
