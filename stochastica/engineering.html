@@ -1613,7 +1613,7 @@ async function verifyLedger() { const keyObj = {}; let ok = 0, bad = [], chain =
   return { ok, n: LED.recs.length, chain, bad, keys: Object.keys(keyObj).length }; }
 
 /* ---------- entropy engine ---------- */
-/* mem/evt/wrk are harvest sources; os (WebCrypto) and host (server sysfs telemetry) are mixed but never credited; rsv is deterministic */
+/* Every browser/physical source is zero-credit. Fortuna's separate seed input is OS-CSPRNG-authoritative. */
 const NOCREDIT = new Set(['clk', 'imu', 'mic', 'tch', 'cam', 'mag', 'rsv', 'mem', 'evt', 'wrk', 'os', 'host']);
 const SRC = {}; ['clk', 'imu', 'mic', 'tch', 'cam', 'mag', 'rsv', 'mem', 'evt', 'wrk', 'os', 'host'].forEach(k => SRC[k] = { ring: new C.Ring(4096), hp: new C.Health90B(1), h: 0, last: 0, status: 'OFF', credit: NOCREDIT.has(k) ? 0 : 1, credited: 0, samples: 0, ensemble: null, quarantined: false, quarantineReason: '', qUntil: 0 });
 let rateEma = 0, chaos = { imu: 0, mic: 0, replay: 0 };
