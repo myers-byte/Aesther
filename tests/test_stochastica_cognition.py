@@ -32,9 +32,19 @@ def test_prediction_bounds_and_zero_sensor_entropy_credit():
  v=m.predict_interval_ms(samples()[0]["reservoir_state"])
  assert v is not None and 0<=v<=1000
  assert m.status()["sensor_entropy_credit_bits"]==0
+ assert m.status()["qualification_state"]=="WARMING"
 
 def test_api_exposes_local_only_cognition_routes_and_cpu_controls():
  from pathlib import Path
  api=Path(__file__).resolve().parents[1]/"src/aether/api.py";source=api.read_text(encoding="utf-8")
  assert "/stochastica/cognition/status" in source and "/stochastica/cognition/train" in source and "/stochastica/cognition/chat" in source
  assert "_stochastica_local_only" in source and "num_thread" in source and "num_ctx" in source
+
+
+def test_meta_cognitive_chat_is_bounded_and_explicit():
+ from pathlib import Path
+ api=Path(__file__).resolve().parents[1]/"src/aether/api.py"
+ source=api.read_text(encoding="utf-8")
+ assert "reflect=data.get" in source
+ assert "reflection_passes=2" in source
+ assert "bounded evidence-first meta-cognitive cycle" in source
