@@ -97,21 +97,23 @@ def stage(remote, ref):
     lock_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock_path.open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        existing = read_state() if STATE.exists() else None
+        if existing is not None and existing.get("status") not in (
+            "rolled_back_before_reboot", "rollback_staged"
+        ):
+            raise TransactionError(
+                "an OSTree transaction is still active; inspect status or rollback it first"
+            )
         before, booted = deployments()
         previous = booted["checksum"]
-        if STATE.exists():
-            existing = read_state()
-            state_status = existing.get("status")
-            if state_status == "rolled_back_before_reboot" and previous == existing["previous_checksum"]:
-                pass
-            elif state_status == "rollback_staged" and previous == existing["previous_checksum"]:
+        if existing is not None:
+            if previous != existing["previous_checksum"]:
+                raise TransactionError(
+                    "rollback is not complete on the booted deployment; refusing a new update"
+                )
+            if existing.get("status") == "rollback_staged":
                 existing["status"] = "rollback_completed"
                 write_state(existing)
-            else:
-                raise TransactionError(
-                    "an OSTree transaction is still active or has an unexpected booted deployment; "
-                    "inspect status or complete rollback first"
-                )
         run("ostree", "pull", remote, ref)
         run("ostree", "admin", "deploy", remote + ":" + ref)
         after, current = deployments()
