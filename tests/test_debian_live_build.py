@@ -55,7 +55,7 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
     assert 'lb clean --binary' not in build
     assert 'lb binary_iso' not in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -print' in build
+    assert '-find / -name "$asset" -print' not in build
     assert 'HOST_ISOLINUX="/root/isolinux"' not in build
 
 def test_legacy_rsvg_alias_exists_before_package_install_and_in_final_image():
