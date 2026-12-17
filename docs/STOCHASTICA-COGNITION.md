@@ -28,3 +28,8 @@ Cognition endpoints are available only when the control plane binds to loopback 
 ## Qualification
 
 Software tests cover model training, persistence/reload, malformed samples, prediction bounds, API route boundaries and browser feature ingestion. Actual device sensor behavior, physical harvesting, independent entropy assessment, target-device performance and local LLM quality remain separate qualification tasks.
+
+
+## Enabling local language generation
+
+Set AETHER_OLLAMA_MODEL in the deployment environment to the exact model name reported by Ollama, then pull that model into the configured local Ollama service (for example, with docker compose exec ollama ollama pull YOUR_MODEL). Restart the control center after changing the environment. The chat panel reports NOT CONFIGURED or MODEL MISSING until this is complete; the temporal reservoir model and its trained weights work independently of Ollama.
