@@ -51,16 +51,16 @@ gaming-vm:
 rt-bench:
 	sudo bash scripts/rt-hardware-test.sh
 compose-config:
-	docker compose config --quiet
+	docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
 compose-up:
 	docker compose up -d --build control-center
 
 compose-agents:
-	docker compose --profile agents up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile agents up -d --build
 compose-ai:
-	docker compose --profile ai-cpu up -d
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d
 compose-workers:
-	docker compose --profile workers up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile workers up -d --build
 compose-observability:
 	docker compose --profile observability up -d
 compose-down:
