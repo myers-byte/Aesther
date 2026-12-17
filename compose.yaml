@@ -137,7 +137,6 @@ services:
 volumes:
   aether-state:
   nats-data:
-  redis-data:
   prometheus-data:
   grafana-data:
   loki-data:
