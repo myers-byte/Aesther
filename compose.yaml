@@ -20,6 +20,7 @@ services:
       AETHER_OLLAMA_URL: http://ollama:11434
       AETHER_OLLAMA_MODEL: ${AETHER_OLLAMA_MODEL:-}
       AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_ALLOWED_HOSTS: localhost,127.0.0.1,control-center
       AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
       AETHER_HARVESTER_HMAC_KEY: ${AETHER_HARVESTER_HMAC_KEY:-}
@@ -39,7 +40,7 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    command: ["--jetstream", "--store_dir=/data", "--http_port=8222", "--auth", "${NATS_TOKEN:?set NATS_TOKEN in .env}"]
     cpus: ${AETHER_NATS_CPU_LIMIT:-1}
     mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
     pids_limit: 128
@@ -60,6 +61,7 @@ services:
       dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:?set NATS_TOKEN in .env}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
