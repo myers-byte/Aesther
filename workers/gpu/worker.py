@@ -17,6 +17,11 @@ PREFERENCE = {
 }
 
 
+def nats_auth_options():
+    token = os.getenv("NATS_TOKEN")
+    return {"token": token} if token else {}
+
+
 def select_provider(mode, available):
     mode = mode.lower()
     if mode not in PREFERENCE:
