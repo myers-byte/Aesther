@@ -46,7 +46,7 @@ class JetStreamBus:
         nc = NATS()
         try:
             await nc.connect(servers=[self.url], connect_timeout=2,
-                             max_reconnect_attempts=0, allow_reconnect=False, **self._tls_options())
+                             max_reconnect_attempts=0, allow_reconnect=False, **self._tls_options(), **self._auth_options())
         except Exception as error:
             raise BusError("NATS connection failed: {0}".format(error))
         return nc
