@@ -176,6 +176,7 @@ mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
+# Validate the mastered ISO itself; a populated live-build staging tree is not sufficient.
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
   # xorriso -find uses its default "echo" action; "-print" is not a
   # supported find action and can make a valid ISO look as if assets are absent.
