@@ -290,7 +290,7 @@ IF scene==B THEN disarm</textarea>
   <p class="hint">Each source event enters P0 and a subset of higher pools. Reseed selection follows the power-of-two schedule. Pool buffers and credited estimates are volatile and are never restored from storage.</p>
   <canvas id="fPoolRing" style="height:310px;max-height:360px"></canvas><div id="fPools" class="pool-grid" aria-live="polite"></div>
   <div class="row"><button class="act q" id="fReseedNow">Force reseed (if threshold met)</button><button class="act q" id="fSelfTest">Run harvester self-test</button></div>
-  <pre id="fStatus">Not seeded. No output is available until the minimum provisional threshold is met.</pre>
+  <pre id="fStatus">Waiting for the OS-CSPRNG-authoritative seed. Sensor features remain zero-credit.</pre>
  </div>
  <div class="card"><h2>Estimator ensemble and source health</h2>
   <p class="hint">RCT/APT are continuous health checks. MCV is a conservative screening estimate with a safety haircut; other diagnostics are health indicators, not six independent SP 800-90B estimators. No certification claim is made.</p>
@@ -302,7 +302,7 @@ IF scene==B THEN disarm</textarea>
   <div class="row"><button class="act" id="fOut32">Fortuna 32 B</button><button class="act" id="fOut256">Fortuna 256 B</button><button class="act" id="fOut1k">Fortuna 1 KB</button><button class="act q" id="fOut4k">Fortuna 4 KB</button><button class="act q" id="fOut16k">Fortuna 16 KB</button></div>
   <div class="row"><label class="ck"><input type="checkbox" id="fShowHex"> also show the bytes as hex</label></div><pre id="fOutput">Output locked — waiting for a successful Fortuna reseed.</pre>
  </div>
- <div class="card"><h2>Live entropy / reseed forecast</h2><p class="hint">Rolling projection from observed provisional-credit changes and the next reseed's selected pools. This forecasts the current software estimate; it is not a calibrated entropy-quality prediction.</p><div id="fHarvestForecast">Waiting for source observations…</div><canvas id="fHarvestForecastChart" style="height:110px"></canvas><div class="row"><button class="act q" id="fForecastRefresh">Refresh forecast</button></div></div>
+ <div class="card"><h2>Live entropy / reseed forecast</h2><p class="hint">Rolling projection from OS-CSPRNG seed-input changes and the next reseed's selected pools. This is seed scheduling telemetry, not a calibrated entropy-quality prediction.</p><div id="fHarvestForecast">Waiting for source observations…</div><canvas id="fHarvestForecastChart" style="height:110px"></canvas><div class="row"><button class="act q" id="fForecastRefresh">Refresh forecast</button></div></div>
  <div class="card"><h2>15 integrated security and runtime technologies</h2>
   <div id="fTech" class="out"></div>
  </div>
@@ -432,7 +432,7 @@ Symbol duration: 120 ms. Output amplitude is capped at 0.06. RX attempts to deco
 <section id="t-power"><div class="card"><h1>Power & Thermal Observatory</h1><p class="hint">Read-only aggregation of host telemetry where exposed. Unsupported values stay unavailable; no synthetic sensor readings.</p><canvas id="pwChart" class="tall"></canvas><pre id="pwOut">Host telemetry not exposed by this browser context.</pre></div><div class="card"><h2>Measurement boundary</h2><p>Browser APIs generally cannot read device battery current, CPU rail power, PMIC noise, or SoC temperature. Use an instrumented Android service / external meter and record calibration, sampling interval and uncertainty.</p></div></section>
 <section id="t-causal"><div class="card"><h1>Causal Reservoir Compute</h1><p class="hint">A transparent causal feature pipeline for measured inputs. It does not claim physical energy creation or autonomous intelligence.</p><div class="row"><button class="act" id="caStart">Start causal feature monitor</button><button class="act q" id="caStop">Stop</button></div><canvas id="caChart" class="tall"></canvas><pre id="caOut">Waiting for shared telemetry. No new sensor stream is created.</pre></div><div class="card"><h2>Pipeline</h2><p>Observed source → timestamp alignment → rolling features → reservoir input → prediction → residual / drift monitor → manifest. Source identity and timestamps are retained at each stage.</p></div></section>
 <section id="t-manifest"><div class="card"><h1>Harvest-to-Computation Manifest</h1><p class="hint">Makes explicit what was observed, conditioned, credited, mixed, transformed and consumed by computation.</p><canvas id="mfChart" class="tall"></canvas><pre id="mfOut">No manifest observations yet.</pre><div class="row"><button class="act q" id="mfExport">Export manifest JSON</button></div></div></section>
-<section id="t-provenance"><div class="card"><h1>Source Provenance & Integrity</h1><p class="hint">Evidence records distinguish raw acquisition, diagnostic health, provisional entropy estimate, conditioning, Fortuna mixing and downstream consumption.</p><pre id="prOut">Provenance observer initializing…</pre><canvas id="prChart" class="tall"></canvas><div class="row"><button class="act q" id="prExport">Export provenance snapshot</button></div></div>
+<section id="t-provenance"><div class="card"><h1>Source Provenance & Integrity</h1><p class="hint">Evidence records distinguish raw acquisition, diagnostic health, zero-credit sensor mixing, OS-CSPRNG seed input, Fortuna conditioning and downstream consumption.</p><pre id="prOut">Provenance observer initializing…</pre><canvas id="prChart" class="tall"></canvas><div class="row"><button class="act q" id="prExport">Export provenance snapshot</button></div></div>
  <div class="card"><h2>Sensor provenance & trust boundary</h2><p class="hint">Inventory of browser capabilities and permission state. A capability is not proof of a live sensor, calibrated sample, independent entropy, or trusted hardware.</p><div class="row"><button class="act" id="prScan">Scan browser capabilities</button><button class="act q" id="prCapExport">Export capability JSON</button></div><pre id="prCapOut">Run a capability scan.</pre></div>
  <div class="card"><h2>Acquisition evidence</h2><p class="hint">Feature channel published by the Harvester diagnostics panel (press a source button there). This page observes events; it does not start a second sensor acquisition path.</p><div class="grid"><div class="g"><div class="t">Feature events observed</div><div class="v" id="prCount">0</div></div><div class="g"><div class="t">Last source</div><div class="v" id="prSource">—</div></div><div class="g"><div class="t">Last event age</div><div class="v" id="prAge">—</div></div><div class="g"><div class="t">Entropy credit here</div><div class="v">0 bits</div></div></div><pre id="prEvents">Waiting for events on stochastica.harvest.v1…</pre></div>
  <div class="card"><h2>Cross-tab leader coordination</h2><p class="hint">Restored Web Locks + BroadcastChannel coordination. This elects one cooperating tab for coordination only; it does not create entropy, control the other tab's sensors, or persist leadership across browser shutdown.</p><div class="row"><button class="act" id="tfStart">Acquire leader lease</button><button class="act q" id="tfStop">Release lease</button></div><div class="grid"><div class="g"><div class="t">This tab role</div><div class="v" id="tfRole">—</div></div><div class="g"><div class="t">Peers observed</div><div class="v" id="tfPeers">0</div></div></div><pre id="tfStatus">Coordination idle.</pre></div>
@@ -1532,7 +1532,7 @@ const track = k => XS[k] || (XS[k] = { buf: new Uint8Array(4096), w: 0, n: 0, fr
   rls: new CORE.RLS(4, 0.98, 10), aci: new X.ACI(0.1, 0.02, 150), band: [], feats: [], iso: null, isoScore: null, q: 0, qWhy: '', events: 0, status: '', incons: false });
 /* last raw bytes of a source, oldest first */
 const rawWindow = (k, n) => { const x = XS[k]; if (!x) return new Uint8Array(0); n = Math.min(n, x.n); const o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = x.buf[(x.w - n + i + 4096) & 4095]; return o; };
-/* provisional credit banked in Fortuna: live pool credit plus the last 8 reseeds */
+/* OS-CSPRNG seed material banked in Fortuna: live pool seed bits plus the last 8 reseeds */
 const creditedBits = () => Math.round(F.reseedLog.slice(-8).reduce((a, r) => a + r.bits, 0) + F.pools.reduce((a, p) => a + p.bits, 0));
 /* read-only observers of the single ingestion path */
 const PUSH_TAPS = [];
@@ -2198,14 +2198,14 @@ async function vdfBeacon() {
 function chachaNeed() { if (!S.drbg) throw new Error('ChaCha20 DRBG waits for the first Fortuna seed (or press Seed / reseed).'); return S.drbg; }
 const hexBlock = b => X.hex(b).match(/.{1,64}/g).join('\n');
 const pickedSource = () => { const v = $('xSrcSel').value; if (v !== 'best') return v;
-  const b = Object.entries(XS).filter(([k, x]) => x.est && SRC[k] && SRC[k].credit && now() > x.q).sort((a, c) => c[1].est.min - a[1].est.min)[0]; if (!b) throw new Error('no assessed, creditable source yet'); return b[0]; };
+  const b = Object.entries(XS).filter(([k, x]) => x.est && SRC[k] && now() > x.q).sort((a, c) => c[1].est.min - a[1].est.min)[0]; if (!b) throw new Error('no assessed diagnostic source yet'); return b[0]; };
 const creditACI = new X.ACI(0.1, 0.01, 180); let obs = [], lastObservedRate = null;
 function capture() {
   const bits = F.pools.reduce((a, p) => a + p.bits, 0), r = { t: new Date().toISOString(), ms: now(), reseed: F.reseedCount, events: F.totalEvents, bytes: F.pools.reduce((a, p) => a + p.bytes, 0), bits, total: F.totalCredited, sources: Object.keys(F.sourceBits).length };
   if (obs.length) { const p = obs[obs.length - 1], rate = Math.max(0, (r.total - p.total) / Math.max(0.001, (r.ms - p.ms) / 1000)); creditACI.update(lastObservedRate ?? rate, rate); lastObservedRate = rate; }
   obs.push(r); if (obs.length > 240) obs.shift();
   for (const [id, v] of [['ocReseeds', r.reseed], ['ocEvents', r.events], ['ocBytes', r.bytes], ['ocSeeded', F.key ? 'YES' : 'LOCKED'], ['ocAge', F.lastReseed ? ((now() - F.lastReseed) / 1000).toFixed(1) + ' s' : '—'], ['ocSources', r.sources]]) out(id, v);
-  out('ocSnapshot', `${r.t}\nFortuna reseed #${r.reseed} · ${F.key ? 'seeded' : 'locked'} · events ${r.events} · total provisional credit ${F.totalCredited}\nPool bytes ${r.bytes} · contributing sources ${r.sources}\nLast reseed pools: ${F.lastSelected.join(', ') || 'none'}\n${Object.entries(F.sourceBits).map(([k, v]) => k + ': ' + v).join(' · ') || 'no credited sources yet'}\nSensor credit is zero; OS-CSPRNG is authoritative.`);
+  out('ocSnapshot', `${r.t}\nFortuna reseed #${r.reseed} · ${F.key ? 'seeded' : 'locked'} · events ${r.events} · total OS-CSPRNG seed credit ${F.totalCredited}\nPool bytes ${r.bytes} · contributing sources ${r.sources}\nLast reseed pools: ${F.lastSelected.join(', ') || 'none'}\n${Object.entries(F.sourceBits).map(([k, v]) => k + ': ' + v).join(' · ') || 'no credited sources yet'}\nSensor credit is zero; OS-CSPRNG is authoritative.`);
   const c = $('ocTrend'); if (!c || !c.offsetParent || obs.length < 2) return; const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight || 150; c.width = w * d; c.height = h * d; const g = c.getContext('2d'); g.scale(d, d);
   const max = Math.max(1, ...obs.map(x => x.total - obs[0].total)); g.strokeStyle = css('--acc'); g.lineWidth = 2; g.beginPath(); obs.forEach((x, i) => { const px = i / (obs.length - 1) * w, py = h - 6 - (x.total - obs[0].total) / max * (h - 12); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke();
 }
@@ -2298,7 +2298,7 @@ async function selfTests() {
   t('new sources registered in v6 SRC (mem, evt, wrk, os)', ['mem', 'evt', 'wrk', 'os'].every(k => SRC[k]));
   t('worker jitter source delivering', XS.wrk && XS.wrk.n > 0 ? true : WJ ? 'DEGRADED' : 'DEGRADED', XS.wrk ? XS.wrk.n + ' B' : 'no data yet');
   t('v6 sensors flow through 90B → Fortuna', S.assessed > 0 ? true : 'DEGRADED', S.assessed + ' assessments, last ' + S.lastEstMs.toFixed(0) + ' ms');
-  t('Fortuna seeded from harvested entropy', F.key ? true : 'DEGRADED', F.key ? `r=${F.reseedCount}, ${F.totalCredited} bits credited` : `gate ${Math.round(F.pools[0].bits)}/256 bits — let it run`);
+  t('Fortuna seeded from OS CSPRNG', F.key ? true : 'DEGRADED', F.key ? `r=${F.reseedCount}, ${F.totalCredited} bits credited` : `OS-CSPRNG seed gate ${Math.round(F.pools[0].bits)}/256 bits`);
   if (F.key) { let s = C.statSuite(await F.generate(4096)), stage = 1; if (!C.judge(s)) { s = C.statSuite(await F.generate(4096)); stage = 2; } t('Fortuna live output passes battery' + (stage > 1 ? ' (retest)' : ''), C.judge(s), `mono ${s.mono.toFixed(2)} runs ${s.runs.toFixed(2)} χ²p ${s.chiP.toFixed(2)}`); }
   { const before = MMRL.size; const rec = await seal('XGTEST', 'mmr-mirror'); await new Promise(r => setTimeout(r, 30));
     let ok = false; if (rec && rec.sha) { for (let i = MMRL.size - 1; i >= before; i--) { const pr = MMRL.proof(i); if (X.MMR.verify(MMRL.root(), X.unhex(rec.sha), pr)) { ok = true; break; } } }
@@ -2464,7 +2464,7 @@ $('qVerifyBundle').onclick=async()=>{
 const $f = id => document.getElementById(id), enc8 = s => new TextEncoder().encode(s);
 // Six complementary screening diagnostics. These are deliberately NOT represented as
 // a NIST SP 800-90B validated estimator implementation; only the existing MCV path
-// contributes provisional credit, with its existing haircut.
+// remains diagnostic only; all browser/physical source credit is forced to zero.
 function sixEstimatorScreen(input){
  const a=input instanceof Uint8Array?input:new Uint8Array(input),n=a.length;
  if(n<512)return {n,values:null,minimum:0,label:'need ≥512 samples'};
@@ -2529,8 +2529,8 @@ const tech=[
  '03 AES-256-CTR output generator',
  '04 Post-generation hidden-key rekey',
  '05 Power-of-two reseed scheduler',
- '06 256-bit provisional reseed threshold gate',
- '07 Per-source entropy routing and accounting',
+ '06 256-bit OS-CSPRNG seed threshold gate',
+ '07 Per-source mix-only routing and zero-credit accounting',
  '08 Continuous Repetition Count Test monitoring',
  '09 Continuous Adaptive Proportion Test monitoring',
  '10 MCV confidence-bound screening with 50% haircut',
