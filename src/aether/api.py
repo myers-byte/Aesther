@@ -699,6 +699,9 @@ class Handler(BaseHTTPRequestHandler):
                 ctx=data.get("num_ctx",2048)
                 temperature=data.get("temperature",0.2)
                 top_p=data.get("top_p",0.9)
+                reflect=data.get("reflect",True)
+                if not isinstance(reflect,bool):
+                    return self.send_json(400,{"error":"reflect must be a boolean"})
                 if isinstance(threads,bool) or not isinstance(threads,int) or not 1<=threads<=min(64,cpu_count):
                     return self.send_json(400,{"error":"cpu_threads must be an integer within the available CPU count"})
                 if isinstance(ctx,bool) or not isinstance(ctx,int) or not 512<=ctx<=8192:
@@ -715,10 +718,22 @@ class Handler(BaseHTTPRequestHandler):
                 prompt=("You are STOCHASTICA COGNITION Ω, a local research assistant embedded in a measured reservoir-computing system. "
                     "Use runtime context as measured telemetry, not as proof of consciousness, general intelligence, physical entropy, or energy harvesting. "
                     "The native ESN readout predicts temporal dynamics; it is not itself a language model. Be explicit about uncertainty. "
-                    "Do not claim sensor noise trains language weights or that random seeds create intelligence. No tools or host actions are available.\n\n"
+                    "Do not claim sensor noise trains language weights or that random seeds create intelligence. No tools or host actions are available. "
+                    "Apply a bounded evidence-first meta-cognitive cycle: identify observations, form a tentative explanation, challenge it against the telemetry and alternatives, then revise or abstain. Do not expose private chain-of-thought; provide only concise evidence and uncertainty.\n\n"
                     "STOCHASTICA CONTEXT: "+json.dumps(context,separators=(",",":"))+"\n\nRECENT CONVERSATION:\n"+conversation+"\n\nUSER: "+message)
-                generated=self.ai.generate(prompt,options={"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)})
-                return self.send_json(200,{"ok":True,"model":generated.get("model"),"response":generated.get("response",""),"eval_count":generated.get("eval_count"),"cognition":context,"cpu_parameters":{"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)}})
+                options={"num_thread":threads,"num_ctx":ctx,"temperature":float(temperature),"top_p":float(top_p)}
+                generated=self.ai.generate(prompt,options=options)
+                answer=generated.get("response","")
+                reflection_passes=1
+                if reflect:
+                    review_prompt=("You are the bounded meta-cognitive verification pass for STOCHASTICA COGNITION Ω. "
+                        "Audit the draft for unsupported claims, contradictions, confusion between OS-CSPRNG seed material and fresh entropy, "
+                        "mistaking reservoir prediction for language understanding, and overconfidence. Correct errors and produce the final answer only. "
+                        "Do not expose private chain-of-thought.\n\nREQUEST CONTEXT:\n"+prompt[:3200]+"\n\nDRAFT TO REVIEW:\n"+answer[:3500])
+                    reviewed=self.ai.generate(review_prompt,options=options)
+                    answer=reviewed.get("response",answer)
+                    reflection_passes=2
+                return self.send_json(200,{"ok":True,"model":generated.get("model"),"response":answer,"eval_count":generated.get("eval_count"),"reflection_passes":reflection_passes,"cognition":context,"cpu_parameters":options})
             except ValueError as error:
                 return self.send_json(400,{"error":str(error)})
             except Exception as error:
