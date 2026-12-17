@@ -31,7 +31,9 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert "desktop-acceptance-marker.sh" in build
     assert "autologin-user=aether" in build
     assert "user-session=xfce" in build
-    assert "AETHER_DESKTOP_UI_READY" in boot
+    assert "systemctl is-active --quiet lightdm" in boot
+    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
+    assert "pgrep -x firefox-esr" in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
