@@ -177,7 +177,7 @@ class StochasticaRuntime:
                 self._intervals.append(dt_ms)
                 self._rls_step(dt_ms, self._clock_model)
                 self._step_reservoir(features)
-                self._learning_samples.append({"at_epoch_s": time.time(), "reservoir_state": list(self._reservoir), "temporal_target": features[0]})
+                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": time.time(), "reservoir_state": list(self._reservoir), "temporal_target": features[0]})
                 self._features.append({
                     "at_epoch_s": time.time(), "values": features,
                     "reservoir_norm": math.sqrt(sum(v * v for v in self._reservoir)),
@@ -245,7 +245,7 @@ class StochasticaRuntime:
                 self._feature_sequences[(session_id, source)] = sequence
                 self._step_reservoir([value / 255.0])
                 target = min(1.0, max(0.0, (self._last_interval_ms or self.period_s * 1000.0) / 1000.0))
-                self._learning_samples.append({"at_epoch_s": wall_at / 1000.0, "reservoir_state": list(self._reservoir), "temporal_target": target})
+                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": wall_at / 1000.0, "reservoir_state": list(self._reservoir), "temporal_target": target})
                 self._browser_feature_events += 1
                 self._browser_feature_counts[source] = self._browser_feature_counts.get(source, 0) + 1
                 self._features.append({"at_epoch_s": wall_at / 1000.0, "source": source, "value": value, "session_id": session_id})
@@ -254,7 +254,7 @@ class StochasticaRuntime:
     def learning_samples(self) -> list[dict[str, Any]]:
         """Return bounded measured reservoir snapshots for native temporal training."""
         with self._lock:
-            return [{"at_epoch_s": x["at_epoch_s"], "reservoir_state": list(x["reservoir_state"]), "temporal_target": x["temporal_target"]} for x in self._learning_samples]
+            return [{"sample_id": x["sample_id"], "at_epoch_s": x["at_epoch_s"], "reservoir_state": list(x["reservoir_state"]), "temporal_target": x["temporal_target"]} for x in self._learning_samples]
 
     def ingest_energy_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
         required = ("source_id", "sequence", "observed_at_epoch_s", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
