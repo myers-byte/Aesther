@@ -125,6 +125,24 @@ def test_actions_fail_closed_without_operator_token(tmp_path, monkeypatch):
         stop_server(server, thread)
 
 
+
+
+def test_remote_api_reads_fail_closed_without_operator_token(tmp_path, monkeypatch):
+    import aether.api as api_module
+
+    monkeypatch.setattr(api_module, "API_HOST", "0.0.0.0")
+    monkeypatch.delenv("AETHER_OPERATOR_TOKEN", raising=False)
+    server, thread = run_server(tmp_path)
+    try:
+        request = Request(f"http://127.0.0.1:{server.server_port}/api/health")
+        try:
+            urlopen(request)
+            assert False, "remote API reads must fail closed without operator token"
+        except Exception as error:
+            assert getattr(error, "code", None) == 503
+    finally:
+        stop_server(server, thread)
+
 def test_actions_reject_invalid_operator_token(tmp_path, monkeypatch):
     monkeypatch.setenv("AETHER_OPERATOR_TOKEN", "expected-secret")
     server, thread = run_server(tmp_path)
