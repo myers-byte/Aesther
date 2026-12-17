@@ -1,0 +1,29 @@
+import json, math
+from aether.stochastica_cognition import StochasticaCognition
+
+def samples(n=80):
+ return [{"reservoir_state":[math.tanh(math.sin((i+1)*(j+1)*0.013)) for j in range(32)],"temporal_target":0.08+0.015*math.sin(i*0.1)} for i in range(n)]
+
+def test_train_persist_reload_and_fingerprint(tmp_path):
+ p=tmp_path/"cognition.json";m=StochasticaCognition(p);r=m.train(samples())
+ assert r["training_samples"]==79 and r["rmse"] is not None
+ assert len(r["weights"])==33 and len(r["weights_sha256"])==64
+ assert p.exists() and p.stat().st_mode & 0o077 == 0
+ assert json.loads(p.read_text())["schema"]=="stochastica.cognition.weights.v1"
+ m2=StochasticaCognition(p);assert m2.status()["weights"]==r["weights"]
+
+def test_reject_short_and_malformed_samples():
+ m=StochasticaCognition()
+ try:m.train(samples(5))
+ except ValueError as e:assert "10 valid" in str(e)
+ else:raise AssertionError("short training set accepted")
+ bad=samples(12);bad[3]["reservoir_state"]=[float("nan")]*32
+ try:m.train(bad)
+ except ValueError as e:assert "10 valid" in str(e)
+ else:raise AssertionError("malformed state accepted")
+
+def test_prediction_bounds_and_zero_sensor_entropy_credit():
+ m=StochasticaCognition();m.train(samples())
+ v=m.predict_interval_ms(samples()[0]["reservoir_state"])
+ assert v is not None and 0<=v<=1000
+ assert m.status()["sensor_entropy_credit_bits"]==0
