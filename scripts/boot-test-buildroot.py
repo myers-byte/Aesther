@@ -30,7 +30,7 @@ def verify_rootfs_assets(rootfs, required=False):
     missing = []
     for asset in ROOTFS_ASSETS:
         result = subprocess.run(
-            [debugfs, "-R", "stat " + asset], str(rootfs),
+            [debugfs, "-R", "stat " + asset, str(rootfs)],
             text=True, capture_output=True, check=False,
         )
         if result.returncode != 0 or "Inode:" not in result.stdout:
