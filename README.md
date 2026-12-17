@@ -49,7 +49,7 @@ file and set a 256-bit NATS token:
 cp .env.example .env
 python3 -c 'import secrets; print(secrets.token_hex(32))'
 # Paste the generated value into NATS_TOKEN in .env.
-# Also set AETHER_OPERATOR_TOKEN to a separate generated value.
+# Run the command again; paste its new value into AETHER_OPERATOR_TOKEN.
 docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
 docker compose -f compose.yaml -f compose.hardening.yaml --profile agents --profile workers up -d --build
 ```
