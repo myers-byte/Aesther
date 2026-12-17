@@ -65,9 +65,11 @@ jobs:
       - name: Validate container service definitions
         env:
           GRAFANA_ADMIN_PASSWORD: ci-test-only-not-for-deployment
+          NATS_TOKEN: ci-test-nats-token-not-for-deployment
           KVM_GID: "999"
         run: |
           docker compose config --quiet
+          docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
           docker compose -f compose.yaml -f compose.gpu-nvidia.yaml config --quiet
           docker compose -f compose.yaml -f compose.kvm.yaml config --quiet
           docker build --tag aether-control-ci .
