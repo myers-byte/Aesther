@@ -191,7 +191,7 @@ HYBRID_ISO="$WORK/binary.hybrid.iso"
 isohybrid -h 255 -s 63 "$HYBRID_ISO"
 EL_TORITO_REPORT="$(xorriso -indev "$HYBRID_ISO" -report_el_torito plain 2>&1)"
 printf '%s\n' "$EL_TORITO_REPORT"
-grep -Eq 'El Torito image [0-9]+.*BIOS' <<<"$EL_TORITO_REPORT" || {
+grep -Eq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' <<<"$EL_TORITO_REPORT" || {
   echo "Desktop ISO has no BIOS El Torito boot entry" >&2
   exit 6
 }
