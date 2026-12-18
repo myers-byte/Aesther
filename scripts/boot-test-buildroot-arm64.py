@@ -121,7 +121,8 @@ def verify_control_api(socket_path, timeout=120):
     """Wait for a real in-guest HTTP health response; do not trust boot banners."""
     command = (
         "import urllib.request; "
-        "urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=3).read()"
+        "opener = urllib.request.build_opener(urllib.request.ProxyHandler({})); "
+        "opener.open('http://127.0.0.1:8787/api/health', timeout=3).read()"
     )
     deadline = time.monotonic() + max(1, timeout)
     last_error = "health probe has not run"
