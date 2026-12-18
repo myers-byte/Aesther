@@ -34,9 +34,10 @@ def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     # The ISO boot test now verifies the live desktop/API/browser through QGA;
     # a serial marker alone is not accepted as proof of a running desktop.
     assert "verify_desktop_runtime" in boot
-    assert "systemctl is-active --quiet lightdm" in boot
-    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
-    assert "pgrep -x firefox-esr" in boot
+    assert '"is-active", "--quiet", "lightdm"' in boot
+    assert '"http://127.0.0.1:8787/api/health"' in boot
+    assert '"--connect-timeout", "2", "--max-time", "5"' in boot
+    assert '"-af", "[f]irefox"' in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
@@ -88,8 +89,8 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
     assert 'choices=("tcg", "kvm")' in boot
     assert 'kvm.is_char_device()' in boot
-    assert '"q35,accel={0}".format(args.accel)' in boot
-    assert '"-boot", "order=d"' in boot
+    assert '"pc,accel={0}".format(args.accel)' in boot
+    assert '"-boot", "order=d,strict=on"' in boot
     assert '"guest_errors"' in boot
     assert "QEMU guest-error log" in boot
 
