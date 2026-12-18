@@ -18,6 +18,14 @@ try {
   );
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'AetherOS Command' }).waitFor();
+  const cpuTopology = page.locator('#cpu-topology');
+  await cpuTopology.waitFor();
+  await cpuTopology.getByRole('heading', { name: 'Hardware-aware CPU topology & placement' }).waitFor();
+  await page.locator('#cpu-placement-workload').waitFor();
+  await page.locator('#cpu-placement-vcpus').waitFor();
+  await page.locator('#cpu-placement-memory').waitFor();
+  await page.locator('#cpu-placement-smt').waitFor();
+  await cpuTopology.getByRole('button', { name: 'Simulate placement' }).waitFor();
   const observedHealth = await healthResponse;
   if (![200, 401].includes(observedHealth.status())) throw new Error('health endpoint returned an unexpected status');
 
