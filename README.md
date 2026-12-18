@@ -3,8 +3,8 @@
 Capability-aware VM and AetherOS engineering platform. The existing Python
 control plane, SQLite allowlisted job queue, dashboard, QEMU launcher and
 Buildroot target are preserved and extended with bounded NATS services,
-multi-architecture QEMU launch, RT kernel configuration, meta-observation,
-gaming VM preflight, and supply-chain workflows.
+multi-architecture QEMU launch, read-only heterogeneous CPU topology discovery,
+RT kernel configuration, meta-observation, gaming VM preflight, and supply-chain workflows.
 
 ## Quick start
 
@@ -106,8 +106,13 @@ not a device-flashable Android replacement and not yet launched by the APK.
 ## Evidence and registries
 
 The Control Center **Integration audit** and `GET /api/coverage` distinguish
-implemented, partial, hardware-gated and not-implemented features.
+implemented, partial, hardware-gated and not-implemented features. The Control Center
+also exposes kernel-reported CPU topology at `GET /api/topology`, cross-core ISA
+evidence at `GET /api/cpu/features`, and authenticated simulation-only placement
+proposals at `POST /api/placement/plan`; these endpoints do not change host affinity
+or scheduler state.
 
+- [Next-generation architecture](docs/AETHER-NEXT-GEN-ARCHITECTURE.md)
 - [Adaptive Realm Fabric](docs/ADAPTIVE-REALM-FABRIC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Unified hypervisor inventory contract](docs/HYPERVISOR-CONTRACT.md)
