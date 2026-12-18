@@ -64,6 +64,8 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert '-find / -name "$asset" -print' not in build
     assert '[[ "$ISO_ENTRY" == *"/$asset"* ]]' in build
     assert 'HYBRID_ISO="$WORK/binary.hybrid.iso"' in build
+    assert 'if [[ ! -s "$HYBRID_ISO" && -s "$WORK/live-image-amd64.hybrid.iso" ]]; then' in build
+    assert 'cp -f "$WORK/live-image-amd64.hybrid.iso" "$HYBRID_ISO"' in build
     assert 'cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"' in build
     # live-build can recreate binary/isolinux after configured hooks run.
     # Stage the canonical source after lb build and remaster the final ISO.
