@@ -95,3 +95,22 @@ def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     assert 'b"\\\\r\\\\n"' not in arm
     assert "Ignore the QGA greeting" in arm
     assert "_read_qga_response(client, timeout=5)" in arm
+
+
+def test_tcg_kernel_builder_enables_builtin_boot_drivers_and_preserves_production_image():
+    builder = (SCRIPT.parents[0] / "build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    for option in (
+        "BLOCK", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
+        "VIRTIO_CONSOLE", "SERIAL_8250", "SERIAL_8250_CONSOLE", "EXT4_FS",
+    ):
+        assert f"--enable {option}" in builder
+        assert f"CONFIG_{option}=y" in builder
+    assert "--disable PREEMPT_RT --disable KVM" in builder
+    assert "bzImage.tcg" in builder
+    assert "RT_IMAGE_SHA_BEFORE" in builder and "RT_IMAGE_SHA_AFTER" in builder
+
+
+def test_os_workflow_builds_and_boots_the_separate_tcg_kernel():
+    workflow = (SCRIPT.parents[1] / ".github" / "workflows" / "os-build.yml").read_text(encoding="utf-8")
+    assert "bash scripts/build-tcg-test-kernel.sh" in workflow
+    assert "scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg" in workflow
