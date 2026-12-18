@@ -37,7 +37,7 @@ for _ in $(seq 1 180); do
   if systemctl is-active --quiet lightdm &&
      curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null 2>&1 &&
      (pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1); then
-    printf 'AETHER_DESKTOP_UI_READY\\n' > /dev/ttyS0
+    printf 'AETHER_DESKTOP_UI_READY\n' > /dev/ttyS0
     exit 0
   fi
   sleep 1
@@ -122,7 +122,16 @@ lb config --ignore-system-defaults --mode debian --distribution bookworm --archi
 mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
 cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
 [Unit]
+# Clear Debian's KVM-only condition and wait for udev to create the virtio port.
 ConditionVirtualization=
+After=systemd-udev-settle.service
+
+[Service]
+# Pin the transport and device path used by the QEMU acceptance harness.
+ExecStart=
+ExecStart=/usr/sbin/qemu-ga --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0
+Restart=always
+RestartSec=1
 UNIT
 ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 # The legacy syslinux helper invokes "rsvg" during package installation.
