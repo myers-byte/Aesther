@@ -53,24 +53,28 @@ def _read_qga_response(client, timeout=10):
     raise TimeoutError("timed out waiting for QGA response")
 
 
+def qga_request(path, command, timeout=5):
+    """Issue one QGA command on a fresh connection and validate its reply."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(path))
+        client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+        response = _read_qga_response(client, timeout=timeout)
+    if "error" in response or "return" not in response:
+        raise RuntimeError("QGA rejected " + command + ": " + str(response))
+    return response["return"]
+
+
 def wait_qga(path, timeout):
     deadline = time.monotonic() + timeout
     last = "socket unavailable"
     while time.monotonic() < deadline:
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.settimeout(1)
-                client.connect(str(path))
-                values = []
-                for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode() + b"\r\n")
-                    response = _read_qga_response(client, timeout=5)
-                    if "error" in response or "return" not in response:
-                        raise RuntimeError("QGA rejected " + command + ": " + str(response))
-                    values.append(response["return"])
-                if not isinstance(values[1], dict) or not isinstance(values[1].get("version"), str):
-                    raise RuntimeError("guest-info lacks version")
-                return values[1]
+            qga_request(path, "guest-ping", timeout=5)
+            info = qga_request(path, "guest-info", timeout=5)
+            if not isinstance(info, dict) or not isinstance(info.get("version"), str):
+                raise RuntimeError("guest-info lacks version")
+            return info
         except (OSError, ValueError, RuntimeError, TimeoutError) as error:
             last = str(error)
             time.sleep(.5)
