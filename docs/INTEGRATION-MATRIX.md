@@ -32,6 +32,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 
 - NoCloud guest provisioning is implemented as an optional read-only seed attachment; it does not install an operating system and requires a cloud-init-enabled guest.
 - ECHO Phase 1 is integrated but disabled by default. The independent HMAC seal and replay verifier are unit-tested; the one-hour live soak and latency assessment are release gates.
+- CPU topology and ISA discovery are read-only (`GET /api/topology`, `GET /api/cpu/features`); authenticated `POST /api/placement/plan` is simulation-only and never changes affinity, cgroups or scheduler state.
 
 ## Acceptance gates
 
