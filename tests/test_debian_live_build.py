@@ -34,9 +34,10 @@ def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     # The ISO boot test now verifies the live desktop/API/browser through QGA;
     # a serial marker alone is not accepted as proof of a running desktop.
     assert "verify_desktop_runtime" in boot
-    assert "systemctl is-active --quiet lightdm" in boot
-    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
-    assert "pgrep -x firefox-esr" in boot
+    assert '"is-active", "--quiet", "lightdm"' in boot
+    assert '"--fail", "--silent", "--show-error"' in boot
+    assert '"http://127.0.0.1:8787/api/health"' in boot
+    assert '"-x", "firefox-esr"' in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
