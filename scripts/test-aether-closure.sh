@@ -11,7 +11,7 @@ echo "== Shell syntax =="
 bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 
 echo "== Targeted boot/image regressions =="
-python3 -m pytest -q tests/test_boot_test_buildroot.py tests/test_boot_test_iso.py tests/test_debian_live_build.py tests/test_boot_test_buildroot_arm64.py tests/test_security.py
+python3 -m pytest -q tests/test_boot_test_buildroot.py tests/test_boot_test_iso.py tests/test_debian_live_build.py tests/test_boot_test_buildroot_arm64.py tests/test_security.py tests/test_ostree_transaction.py
 
 echo "== Kernel gate source invariants =="
 grep -Fq 'CONFIG_KVM=(m|y)' scripts/build-tcg-test-kernel.sh || {
