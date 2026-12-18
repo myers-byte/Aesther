@@ -122,7 +122,7 @@ def verify_desktop_runtime(socket_path, timeout=180):
     )
     _wait_guest_command(
         socket_path, "Firefox desktop process", "/usr/bin/pgrep",
-        ["-af", "[f]irefox"], deadline,
+        ["-x", "firefox-esr"], deadline,
     )
 
 
@@ -151,7 +151,11 @@ def build_qemu_command(qemu, iso, agent_socket, serial_log, qemu_debug, args, te
     if args.firmware == "uefi":
         code = Path(args.ovmf_code).resolve()
         vars_template = Path(args.ovmf_vars).resolve()
-        vars_copy = Path(temp_dir) / "OVMF_VARS_4M.fd"
+        vars_dir = Path(temp_dir) / "uefi-vars"
+        vars_dir.mkdir(parents=True, exist_ok=True)
+        vars_copy = vars_dir / "OVMF_VARS_4M.fd"
+        if vars_template == vars_copy:
+            vars_copy = vars_dir / "OVMF_VARS_4M.private.fd"
         shutil.copyfile(vars_template, vars_copy)
         firmware_args = [
             "-drive", "if=pflash,format=raw,unit=0,readonly=on,file={0}".format(code),
