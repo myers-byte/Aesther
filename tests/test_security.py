@@ -50,3 +50,17 @@ def test_untrusted_remote_bind_still_requires_tls(monkeypatch):
     monkeypatch.delenv("AETHER_TLS_KEY", raising=False)
     with pytest.raises(RuntimeError, match="TLS_CERT"):
         require_bind("0.0.0.0", "secret")
+
+
+def test_qemu_guest_flag_cannot_bypass_remote_bind_tls(monkeypatch):
+    monkeypatch.setenv("AETHER_QEMU_GUEST_TEST", "1")
+    monkeypatch.delenv("AETHER_ALLOW_REMOTE_BIND", raising=False)
+    monkeypatch.delenv("AETHER_LOOPBACK_PUBLISHED_CONTAINER", raising=False)
+    monkeypatch.delenv("AETHER_TLS_CERT", raising=False)
+    monkeypatch.delenv("AETHER_TLS_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="AETHER_ALLOW_REMOTE_BIND"):
+        require_bind("0.0.0.0", "secret")
+
+    monkeypatch.setenv("AETHER_ALLOW_REMOTE_BIND", "1")
+    with pytest.raises(RuntimeError, match="TLS_CERT"):
+        require_bind("0.0.0.0", "secret")
