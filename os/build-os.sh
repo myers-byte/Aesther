@@ -32,6 +32,19 @@ JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
 
+# The QEMU TCG acceptance harness cannot connect unless systemd starts the
+# guest agent. The overlay ships the unit but does not install an enablement
+# link, so enable it explicitly in the assembled target rootfs.
+TARGET_ROOT="$BUILDROOT/output/target"
+QGA_UNIT="$TARGET_ROOT/etc/systemd/system/qemu-guest-agent.service"
+QGA_BIN="$TARGET_ROOT/usr/bin/qemu-ga"
+[[ -s "$QGA_UNIT" ]] || fail "QEMU Guest Agent systemd unit is missing: $QGA_UNIT"
+[[ -x "$QGA_BIN" ]] || fail "QEMU Guest Agent executable is missing: $QGA_BIN"
+mkdir -p "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants"
+ln -sfn /etc/systemd/system/qemu-guest-agent.service \
+  "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
+[[ -L "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service" ]] || fail "QEMU Guest Agent was not enabled for multi-user.target"
+
 IMAGE_DIR="$BUILDROOT/output/images"
 mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)
 [[ "${#kernel_configs[@]}" -eq 1 ]] || fail "expected exactly one configured Linux kernel, found ${#kernel_configs[@]}"
