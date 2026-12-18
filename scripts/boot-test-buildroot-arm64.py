@@ -114,6 +114,27 @@ def verify_control_api(socket_path, timeout=60):
     raise TimeoutError("AETHER API health probe did not finish")
 
 
+def verify_systemd_resolved(socket_path, timeout=60):
+    """Require systemd-resolved to be active inside the ARM64 guest."""
+    result = qga_request(socket_path, "guest-exec", {
+        "path": "/usr/bin/systemctl",
+        "arg": ["is-active", "systemd-resolved"],
+        "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("QGA guest-exec did not return a systemd-resolved process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(socket_path, "guest-exec-status", {"pid": pid})
+        if status.get("exited") is True:
+            if status.get("exitcode") != 0:
+                detail = status.get("err-data") or status.get("out-data") or "systemd-resolved is not active"
+                raise RuntimeError("systemd-resolved service is not active: " + str(detail))
+            return
+        time.sleep(0.5)
+    raise TimeoutError("systemd-resolved service-state probe did not finish")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kernel", default="build/buildroot-arm64/output/images/Image")
@@ -152,6 +173,7 @@ def main():
                 try:
                     info = wait_qga(qga, timeout=min(10, max(2, int(deadline - time.monotonic()))))
                     verify_control_api(qga, timeout=min(args.timeout, 120))
+                    verify_systemd_resolved(qga, timeout=min(args.timeout, 60))
                     break
                 except (OSError, ValueError, RuntimeError, TimeoutError) as error:
                     last_error = str(error)
@@ -159,7 +181,7 @@ def main():
             if info is None:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
                 raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed: " + last_error + ". Serial tail:\\n" + tail)
-            print("PASS: ARM64 guest booted; AETHER API health, QGA guest-ping and guest-info succeeded (" + info["version"] + ").")
+            print("PASS: ARM64 guest booted; AETHER API health, systemd-resolved, QGA guest-ping and guest-info succeeded (" + info["version"] + ").")
         finally:
             if proc.poll() is None:
                 proc.terminate()
