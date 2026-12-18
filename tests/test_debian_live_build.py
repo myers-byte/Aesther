@@ -45,7 +45,7 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1' in build
     assert 'BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"' in build
     assert build.index('cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"') < build.index("lb build")
@@ -59,7 +59,7 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert build.index('timeout 50') < build.index("lb build")
     assert 'grep -Eq \'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI\'' in build
     assert 'grep -Fq "/boot/grub/efi.img"' in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "efi.img" 2>/dev/null' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "efi.img" -exec lsdl 2>&1' in build
     assert '-find / -name "$asset" -print' not in build
     assert '[[ "$ISO_ENTRY" == *"/$asset"* ]]' in build
     assert 'HYBRID_ISO="$WORK/binary.hybrid.iso"' in build
@@ -156,3 +156,14 @@ def test_debian_live_build_has_one_staging_pass_and_real_serial_newlines():
     assert 'printf \'AETHER_DESKTOP_UI_READY\\n\' > /dev/ttyS0' in build
     assert 'printf \'\\ntimeout 50\\n\'' in build
     assert '  "$BOOTLOADER_SOURCE/isolinux.cfg" || {' not in build
+
+
+def test_buildroot_image_enables_the_guest_agent_required_by_tcg_acceptance():
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "os/build-os.sh").read_text(encoding="utf-8")
+    unit = (root / "os/buildroot-external/board/aether/rootfs-overlay/etc/systemd/system/qemu-guest-agent.service").read_text(encoding="utf-8")
+    assert 'QGA_UNIT="$TARGET_ROOT/etc/systemd/system/qemu-guest-agent.service"' in build
+    assert 'QGA_BIN="$TARGET_ROOT/usr/bin/qemu-ga"' in build
+    assert 'ln -sfn /etc/systemd/system/qemu-guest-agent.service' in build
+    assert 'multi-user.target.wants/qemu-guest-agent.service' in build
+    assert "ExecStart=/usr/bin/qemu-ga" in unit
