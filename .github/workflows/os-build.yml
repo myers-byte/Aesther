@@ -2,6 +2,14 @@ name: AetherOS image build
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths:
+      - "os/**"
+      - "src/aether/**"
+      - "ui/**"
+      - "scripts/boot-test-buildroot.py"
+      - ".github/workflows/os-build.yml"
+  pull_request:
     paths:
       - "os/**"
       - "src/aether/**"
@@ -11,8 +19,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04

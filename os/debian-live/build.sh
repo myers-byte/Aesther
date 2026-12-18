@@ -65,27 +65,58 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
-# lb config may reset the live-build workspace and host bootloader staging.
-# Stage the host-side files only after configuration, immediately before build.
-# The Debian live-build binary syslinux stage also reads this host path.
-# Copy real files (not symlinks) here as well as into includes.chroot below.
-HOST_ISOLINUX="/root/isolinux"
-mkdir -p "$HOST_ISOLINUX"
-install -m 0644 "$ISOLINUX_BIN" "$HOST_ISOLINUX/isolinux.bin"
-install -m 0644 "$VESAMENU" "$HOST_ISOLINUX/vesamenu.c32"
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components username=aether hostname=aetheros console=ttyS0,115200n8"
+# Ubuntu's live-build 3.0~a57 package lacks the bundled isolinux theme.
+# Its lb_binary_syslinux helper prefers config/bootloaders/isolinux when
+# present, then copies that tree into chroot/root/isolinux before assembling
+# the binary image. Stage real files here (not only includes.chroot).
+BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"
+SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"
+SYSTEM_SYSLINUX_THEME="/usr/share/live/build/bootloaders/syslinux"
+mkdir -p "$BOOTLOADER_SOURCE"
+if [[ -d "$SYSTEM_ISOLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_ISOLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+elif [[ -d "$SYSTEM_SYSLINUX_THEME" ]]; then
+  cp -a "$SYSTEM_SYSLINUX_THEME/." "$BOOTLOADER_SOURCE/"
+  if [[ -s "$BOOTLOADER_SOURCE/syslinux.cfg" && ! -s "$BOOTLOADER_SOURCE/isolinux.cfg" ]]; then
+    cp "$BOOTLOADER_SOURCE/syslinux.cfg" "$BOOTLOADER_SOURCE/isolinux.cfg"
+  fi
+else
+  echo "No live-build ISOLINUX/SYSLINUX theme templates were installed" >&2
+  exit 4
+fi
+install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
+install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
-    install -m 0644 "$MODULE_PATH" "$HOST_ISOLINUX/$module"
+    install -m 0644 "$MODULE_PATH" "$BOOTLOADER_SOURCE/$module"
   fi
 done
-test -s "$HOST_ISOLINUX/isolinux.bin"
-test -s "$HOST_ISOLINUX/vesamenu.c32"
+# Debian mode's syslinux helper expects a bootlogo cpio archive even though
+# only Ubuntu mode generates it; an empty valid archive is a safe no-op.
+printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/bootlogo"
+test -s "$BOOTLOADER_SOURCE/isolinux.bin"
+test -s "$BOOTLOADER_SOURCE/vesamenu.c32"
+test -s "$BOOTLOADER_SOURCE/isolinux.cfg"
+test -s "$BOOTLOADER_SOURCE/live.cfg.in"
+test -s "$BOOTLOADER_SOURCE/stdmenu.cfg"
+test -s "$BOOTLOADER_SOURCE/menu.cfg"
+test -s "$BOOTLOADER_SOURCE/bootlogo"
 
-lb build
+lb bootstrap
+lb chroot
+lb binary
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
-sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
+ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
+  if [[ -z "$ISO_ENTRY" ]]; then
+    echo "Bootable desktop ISO is missing required BIOS boot asset: $asset" >&2
+    exit 6
+  fi
+done
+sha256sum "$ISO_PATH" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
