@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import pytest
-from aether.nats_bus import JetStreamBus
+from aether.nats_bus import BusError, JetStreamBus
 
 
 def nats_auth_options():
@@ -174,3 +174,30 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
         except subprocess.TimeoutExpired:
             worker.kill()
             worker.wait(timeout=5)
+
+
+def test_remote_nats_requires_authentication(monkeypatch):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    bus = JetStreamBus("nats://nats:4222")
+    with pytest.raises(BusError, match="required for non-loopback"):
+        bus._auth_options()
+
+
+@pytest.mark.parametrize("url", [
+    "nats://127.0.0.1:4222",
+    "nats://localhost:4222",
+    "nats://[::1]:4222",
+])
+def test_loopback_nats_allows_explicit_unauthenticated_development(monkeypatch, url):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    assert JetStreamBus(url)._auth_options() == {}
+
+
+def test_remote_nats_uses_configured_token(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-only-token")
+    assert JetStreamBus("nats://nats:4222")._auth_options() == {"token": "test-only-token"}
+
+
+def test_nats_url_without_hostname_is_rejected():
+    with pytest.raises(BusError, match="must contain a hostname"):
+        JetStreamBus("nats:///4222")._auth_options()
