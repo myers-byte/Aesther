@@ -108,7 +108,8 @@ def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
 def test_tcg_kernel_builder_isolated_and_preserves_production_rt_image():
     builder = (ROOT / "scripts" / "build-tcg-test-kernel.sh").read_text(encoding="utf-8")
     assert 'TCG_BUILD_DIR="$BUILDROOT/output/aether-tcg-kernel"' in builder
-    assert 'cp "$RT_CONFIG" "$TCG_BUILD_DIR/.config"' in builder
+    assert 'make -C "$KERNEL_DIR" ARCH=x86_64 mrproper' in builder
+    assert 'cp "$IMAGE_DIR/linux-rt.config" "$TCG_BUILD_DIR/.config"' in builder
     assert 'O="$TCG_BUILD_DIR"' in builder
     assert "grep -qx 'CONFIG_PREEMPT_RT=y'" in builder
     assert "grep -Eq '^CONFIG_KVM=(m|y)$'" in builder
