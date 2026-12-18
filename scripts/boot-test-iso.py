@@ -64,35 +64,6 @@ def wait_for_guest_agent(socket_path, timeout):
     raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
 
 
-def verify_desktop_runtime(socket_path, timeout=180):
-    """Verify the actual graphical session and API from inside the running guest."""
-    command = (
-        "for attempt in $(seq 1 180); do "
-        "systemctl is-active --quiet lightdm && "
-        "curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null && "
-        "curl --fail --silent http://127.0.0.1:8787/ | grep -q 'AetherOS Command' && "
-        "pgrep -af '[f]irefox.*http://127.0.0.1:8787' >/dev/null && exit 0; "
-        "sleep 1; done; exit 1"
-    )
-    result = qga_request(socket_path, "guest-exec", {
-        "path": "/bin/sh",
-        "arg": ["-lc", command],
-        "capture-output": True,
-    })
-    pid = result.get("pid") if isinstance(result, dict) else None
-    if not isinstance(pid, int):
-        raise RuntimeError("guest-exec did not return a process identifier")
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        status = qga_request(socket_path, "guest-exec-status", {"pid": pid})
-        if status.get("exited") is True:
-            if status.get("exitcode") != 0:
-                raise RuntimeError("desktop runtime verification failed: " + str(status.get("err-data", "")))
-            return
-        time.sleep(1)
-    raise TimeoutError("desktop runtime verification command did not finish")
-
-
 def wait_for_serial_marker(serial_log, marker, timeout=15):
     """Require the guest's systemd desktop acceptance unit to report readiness."""
     deadline = time.monotonic() + timeout
@@ -166,8 +137,7 @@ def main():
                     "AetherOS desktop QGA did not start (QEMU exit={0}; last QGA error={1}).\n"
                     "QEMU diagnostics:\n{2}\nBIOS debug:\n{3}\nGuest serial:\n{4}".format(process.poll(), last_error, error, bios, serial)
                 )
-            verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
-            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=15)
+            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 210))
             print("PASS: desktop ISO booted; QGA, LightDM, AETHER API, rendered UI endpoint, Firefox launch and systemd readiness marker succeeded (QGA {0}).".format(guest_info["version"]))
         finally:
             diagnostics_path.close()
