@@ -61,3 +61,37 @@ def test_systemd_resolved_is_built_for_both_guest_architectures():
         config = (root / "os" / "buildroot-external" / "configs" / name).read_text(encoding="utf-8")
         assert "BR2_PACKAGE_SYSTEMD=y" in config
         assert "BR2_PACKAGE_SYSTEMD_RESOLVED=y" in config
+
+
+def test_arm64_acceptance_requires_systemd_resolved_active(monkeypatch):
+    calls = []
+
+    def fake_request(path, command, arguments=None, timeout=5):
+        calls.append((command, arguments))
+        if command == "guest-exec":
+            return {"pid": 84}
+        if command == "guest-exec-status":
+            return {"exited": True, "exitcode": 0, "out-data": "active"}
+        raise AssertionError(command)
+
+    monkeypatch.setattr(BOOT_TEST, 'qga_request', fake_request)
+    BOOT_TEST.verify_systemd_resolved("/tmp/qga.sock")
+    assert calls[0][0] == "guest-exec"
+    assert calls[0][1]["path"] == "/usr/bin/systemctl"
+    assert calls[0][1]["arg"] == ["is-active", "systemd-resolved"]
+    assert calls[1] == ("guest-exec-status", {"pid": 84})
+
+
+def test_arm64_acceptance_rejects_inactive_systemd_resolved(monkeypatch):
+    def fake_request(path, command, arguments=None, timeout=5):
+        if command == "guest-exec":
+            return {"pid": 85}
+        return {"exited": True, "exitcode": 3, "out-data": "failed"}
+
+    monkeypatch.setattr(BOOT_TEST, 'qga_request', fake_request)
+    try:
+        BOOT_TEST.verify_systemd_resolved("/tmp/qga.sock")
+    except RuntimeError as error:
+        assert "systemd-resolved service is not active" in str(error)
+    else:
+        raise AssertionError("ARM64 acceptance must reject an inactive resolver")
