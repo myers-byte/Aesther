@@ -215,7 +215,17 @@ done
 rm -f "$WORK/binary.hybrid.iso"
 lb binary_iso --force
 HYBRID_ISO="$WORK/binary.hybrid.iso"
-[[ -s "$HYBRID_ISO" ]] || { echo "live-build did not produce binary.hybrid.iso" >&2; exit 6; }
+# Debian trixie's live-build names the generated image after the live-image
+# label (live-image-amd64.hybrid.iso), while older releases use
+# binary.hybrid.iso. Normalize the maintained output to one canonical path.
+if [[ ! -s "$HYBRID_ISO" && -s "$WORK/live-image-amd64.hybrid.iso" ]]; then
+  cp -f "$WORK/live-image-amd64.hybrid.iso" "$HYBRID_ISO"
+fi
+[[ -s "$HYBRID_ISO" ]] || {
+  echo "live-build did not produce a recognized hybrid ISO (binary.hybrid.iso or live-image-amd64.hybrid.iso)" >&2
+  find "$WORK" -maxdepth 2 -type f -name '*.iso' -printf '%p (%s bytes)\\n' >&2 || true
+  exit 6
+}
 # The default 64-head/32-sector isohybrid geometry overflows the legacy
 # 1024-cylinder BIOS address range for this desktop image. Reapply the
 # hybrid MBR with 255/63 geometry so large BIOS-bootable ISOs remain addressable.
