@@ -52,3 +52,12 @@ def test_arm64_acceptance_does_not_accept_serial_banner_alone():
     assert "verify_control_api(qga" in source
     assert "QGA guest-exec did not return a process identifier" in source
     assert "AETHER API health" in source
+
+
+
+def test_systemd_resolved_is_built_for_both_guest_architectures():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("aether_aarch64_defconfig", "aether_x86_64_defconfig"):
+        config = (root / "os" / "buildroot-external" / "configs" / name).read_text(encoding="utf-8")
+        assert "BR2_PACKAGE_SYSTEMD=y" in config
+        assert "BR2_PACKAGE_SYSTEMD_RESOLVED=y" in config
