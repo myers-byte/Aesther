@@ -31,10 +31,12 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert "desktop-acceptance-marker.sh" in build
     assert "autologin-user=aether" in build
     assert "user-session=xfce" in build
-    assert "systemctl is-active --quiet lightdm" in boot
-    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
-    assert "pgrep -af '[f]irefox.*http://127.0.0.1:8787'" in boot
+    assert "systemctl is-active --quiet lightdm" in build
+    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in build
+    assert "pgrep -x firefox-esr" in build
+    assert "AETHER_DESKTOP_UI_READY" in build
     assert "AETHER_DESKTOP_UI_READY" in boot
+    assert "verify_desktop_runtime" not in boot
     assert "AetherOS Command" in boot
     assert "wait_for_serial_marker" in boot
     assert "printf 'AETHER_DESKTOP_UI_READY\\n'" in build
