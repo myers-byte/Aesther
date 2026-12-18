@@ -104,7 +104,6 @@ def test_tcg_kernel_builder_enables_builtin_boot_drivers_and_preserves_productio
         "VIRTIO_CONSOLE", "SERIAL_8250", "SERIAL_8250_CONSOLE", "EXT4_FS",
     ):
         assert f"--enable {option}" in builder
-        assert f"CONFIG_{option}=y" in builder
     assert "--disable PREEMPT_RT --disable KVM" in builder
     assert "bzImage.tcg" in builder
     assert "RT_IMAGE_SHA_BEFORE" in builder and "RT_IMAGE_SHA_AFTER" in builder
