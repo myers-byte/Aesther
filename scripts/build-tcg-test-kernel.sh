@@ -21,7 +21,11 @@ grep -Eq '^CONFIG_KVM=(m|y)$' "$IMAGE_DIR/linux-rt.config" || fail "production k
 RT_IMAGE_SHA_BEFORE="$(sha256sum "$IMAGE_DIR/bzImage" | awk '{print $1}')"
 TCG_BUILD_DIR="$BUILDROOT/output/aether-tcg-kernel"
 mkdir -p "$TCG_BUILD_DIR"
-cp "$RT_CONFIG" "$TCG_BUILD_DIR/.config"
+# Buildroot leaves generated configuration/build products in its shared kernel
+# source directory. Clear only that source-tree state after preserving the
+# production .config and image; then build the acceptance kernel out-of-tree.
+make -C "$KERNEL_DIR" ARCH=x86_64 mrproper
+cp "$IMAGE_DIR/linux-rt.config" "$TCG_BUILD_DIR/.config"
 "$KERNEL_DIR/scripts/config" --file "$TCG_BUILD_DIR/.config" \
   --disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD \
   --enable BLOCK --enable PCI --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK \
