@@ -7,7 +7,8 @@ Target: ARM64 Android devices, initially the Snapdragon 4 Gen 1 / Redmi Note 12 
 - The app is a dedicated AETHER shell with an in-process JNI ARM64 runtime probe. It requires no root and changes no host settings.
 - WebView loads packaged local assets through WebViewAssetLoader; external navigation, file access, content access and mixed content are disabled.
 - WebGL 2 is exercised in a real canvas. The UI reports the renderer string and context version instead of assuming a GPU path is active.
-- Native code reports runtime CPU features (NEON, FP16, DotProd) and runs bounded foreground work. It does not pin cores or change CPU governors.\n- AETHER Adaptive Realm Fabric negotiates KVM/TCG/OCI/WASM only when each runtime and its required artifacts are actually present; otherwise it uses an explicitly labelled in-process native capsule. Thermal and available-memory evidence bounds worker admission.
+- Native code reports runtime CPU features (NEON, FP16, DotProd) and runs bounded foreground work. It does not pin cores or change CPU governors.
+- AETHER Adaptive Realm Fabric negotiates KVM/TCG/OCI/WASM only when each runtime and its required artifacts are actually present; otherwise it uses an explicitly labelled in-process native capsule. Thermal and available-memory evidence bounds worker admission.
 - Adaptive worker ceilings are advisory and based on available memory and Android thermal status. Android's scheduler retains authority.
 
 ## Build

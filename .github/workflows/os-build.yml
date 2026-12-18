@@ -8,6 +8,8 @@ on:
       - "src/aether/**"
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
+      - "tests/test_boot_test_buildroot.py"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/os-build.yml"
   pull_request:
     paths:

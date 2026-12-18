@@ -15,6 +15,7 @@ ASSETS = (
     "/etc/systemd/system/qemu-guest-agent.service",
     "/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service",
     "/usr/share/aether/index.html",
+    "/usr/share/aether/stochastica/index.html",
 )
 
 def verify_assets(rootfs):
@@ -30,34 +31,112 @@ def verify_assets(rootfs):
     if missing:
         raise SystemExit("ARM64 rootfs missing: " + ", ".join(missing))
 
+def _read_qga_response(client, timeout=10):
+    """Ignore the QGA greeting and return the next command response."""
+    deadline = time.monotonic() + timeout
+    buffer = b""
+    while time.monotonic() < deadline:
+        if b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
+            if not line.strip():
+                continue
+            response = json.loads(line.decode("utf-8"))
+            if isinstance(response, dict) and ("return" in response or "error" in response):
+                return response
+            continue
+        client.settimeout(max(.1, deadline - time.monotonic()))
+        chunk = client.recv(65536)
+        if not chunk:
+            raise RuntimeError("QGA closed channel")
+        buffer += chunk
+        if len(buffer) > 1024 * 1024:
+            raise RuntimeError("QGA response exceeded 1 MiB")
+    raise TimeoutError("timed out waiting for QGA response")
+
+
+def qga_request(path, command, timeout=5):
+    """Issue one QGA command on a fresh connection and validate its reply."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(path))
+        client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
+        response = _read_qga_response(client, timeout=timeout)
+    if "error" in response or "return" not in response:
+        raise RuntimeError("QGA rejected " + command + ": " + str(response))
+    return response["return"]
+
+
 def wait_qga(path, timeout):
     deadline = time.monotonic() + timeout
     last = "socket unavailable"
     while time.monotonic() < deadline:
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.settimeout(1)
-                client.connect(str(path))
-                values = []
-                for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode() + b"\r\n")
-                    buf = b""
-                    while b"\n" not in buf:
-                        chunk = client.recv(65536)
-                        if not chunk:
-                            raise RuntimeError("QGA closed channel")
-                        buf += chunk
-                    response = json.loads(buf.splitlines()[0])
-                    if "error" in response or "return" not in response:
-                        raise RuntimeError("QGA rejected " + command)
-                    values.append(response["return"])
-                if not isinstance(values[1].get("version"), str):
-                    raise RuntimeError("guest-info lacks version")
-                return values[1]
-        except (OSError, ValueError, RuntimeError) as error:
+            qga_request(path, "guest-ping", timeout=5)
+            info = qga_request(path, "guest-info", timeout=5)
+            if not isinstance(info, dict) or not isinstance(info.get("version"), str):
+                raise RuntimeError("guest-info lacks version")
+            return info
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
             last = str(error)
             time.sleep(.5)
     raise TimeoutError("ARM64 QGA handshake failed: " + last)
+
+def run_guest_command(socket_path, path, arguments, timeout=8):
+    """Execute a bounded guest command and return its exit status."""
+    result = qga_request(socket_path, "guest-exec", {
+        "path": path,
+        "arg": arguments,
+        "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("QGA guest-exec did not return a process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(
+            socket_path, "guest-exec-status", {"pid": pid},
+            timeout=max(1, min(5, deadline - time.monotonic())),
+        )
+        if status.get("exited") is True:
+            return status
+        time.sleep(0.25)
+    raise TimeoutError("QGA guest command did not finish: " + path)
+
+
+def _command_detail(status):
+    return str(status.get("err-data") or status.get("out-data") or
+               "exitcode={0}".format(status.get("exitcode")))
+
+
+def verify_control_api(socket_path, timeout=120):
+    """Wait for a real in-guest HTTP health response; do not trust boot banners."""
+    command = (
+        "import urllib.request; "
+        "urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=3).read()"
+    )
+    deadline = time.monotonic() + max(1, timeout)
+    last_error = "health probe has not run"
+    attempts = 0
+    while time.monotonic() < deadline:
+        attempts += 1
+        try:
+            status = run_guest_command(
+                socket_path, "/usr/bin/python3", ["-c", command],
+                timeout=max(2, min(8, deadline - time.monotonic())),
+            )
+            if status.get("exitcode") == 0:
+                return
+            last_error = _command_detail(status)
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+            last_error = str(error)
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(1, remaining))
+    raise TimeoutError(
+        "AETHER API health probe did not become ready after {0} attempts: {1}".format(
+            attempts, last_error
+        )
+    )
 
 def main():
     parser = argparse.ArgumentParser()
@@ -90,20 +169,21 @@ def main():
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            deadline = time.monotonic() + max(30, min(args.timeout, 600))
-            success = False
-            while time.monotonic() < deadline:
-                if log.exists() and "AETHER control plane at http://127.0.0.1:8787" in log.read_text(errors="replace"):
-                    success = True
+            deadline = time.monotonic() + min(args.timeout, 600)
+            info = None
+            last_error = "QGA socket has not appeared"
+            while time.monotonic() < deadline and proc.poll() is None:
+                try:
+                    info = wait_qga(qga, timeout=min(10, max(2, int(deadline - time.monotonic()))))
                     break
-                if proc.poll() is not None:
-                    break
-                time.sleep(.5)
-            if not success:
-                tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS ARM64 TCG boot/service acceptance failed. Serial tail:\n" + tail)
-            info = wait_qga(qga, min(args.timeout, 240))
-            print("PASS: ARM64 guest booted, AETHER control service announced, QGA guest-ping/guest-info succeeded (" + info["version"] + ").")
+                except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+                    last_error = str(error)
+                    time.sleep(.5)
+            if info is None:
+                serial = log.read_text(encoding="utf-8", errors="replace")[-12000:] if log.exists() else "(no serial output)"
+                raise RuntimeError("AetherOS ARM64 QGA did not become ready: " + last_error + "\nSerial tail:\n" + serial)
+            verify_control_api(qga, timeout=min(180, args.timeout))
+            print("PASS: ARM64 guest booted; QGA guest-ping/guest-info and live AETHER API health succeeded (" + info["version"] + ").")
         finally:
             if proc.poll() is None:
                 proc.terminate()

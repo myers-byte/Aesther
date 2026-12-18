@@ -1,0 +1,76 @@
+name: AETHER Control Center browser acceptance
+on:
+  pull_request:
+    paths:
+      - "ui/**"
+      - "src/aether/**"
+      - "tests/browser/control-center-smoke.mjs"
+      - "pyproject.toml"
+      - ".github/workflows/aether-ui-acceptance.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ui/**"
+      - "src/aether/**"
+      - "tests/browser/control-center-smoke.mjs"
+      - "pyproject.toml"
+      - ".github/workflows/aether-ui-acceptance.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aether-ui-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  control-center:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install AETHER control plane
+        run: python -m pip install .
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Start isolated loopback control plane
+        env:
+          AETHER_OPERATOR_TOKEN: ci-control-center-acceptance-token
+          AETHER_DATA_DIR: ${{ runner.temp }}/aether-ui-data
+          AETHER_API_HOST: 127.0.0.1
+          AETHER_API_PORT: "8787"
+          PYTHONPATH: src
+        run: |
+          mkdir -p "$AETHER_DATA_DIR"
+          python -m aether.api >"$RUNNER_TEMP/aether-ui-api.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/aether-ui-api.pid"
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8787/ >/dev/null; then exit 0; fi
+            if ! kill -0 "$(cat "$RUNNER_TEMP/aether-ui-api.pid")" 2>/dev/null; then
+              cat "$RUNNER_TEMP/aether-ui-api.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/aether-ui-api.log"
+          exit 1
+      - name: Run desktop and mobile browser acceptance
+        env:
+          AETHER_BASE_URL: http://127.0.0.1:8787
+          AETHER_OPERATOR_TOKEN: ci-control-center-acceptance-token
+        run: node tests/browser/control-center-smoke.mjs
+      - name: Stop control plane
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/aether-ui-api.pid" ]]; then
+            kill -TERM "$(cat "$RUNNER_TEMP/aether-ui-api.pid")" 2>/dev/null || true
+          fi
+      - name: Preserve control-plane diagnostics
+        if: failure()
+        run: cat "$RUNNER_TEMP/aether-ui-api.log" || true

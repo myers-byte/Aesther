@@ -44,6 +44,17 @@ grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
   fail "PREEMPT_RT was requested but not selected by Kconfig"
 }
 
+# These drivers must be built into the kernel (not modules): the root
+# filesystem is mounted directly from QEMU's virtio block device before
+# userspace or an initramfs can load modules.
+for required_option in CONFIG_VIRTIO=y CONFIG_VIRTIO_PCI=y CONFIG_VIRTIO_BLK=y CONFIG_EXT4_FS=y CONFIG_SERIAL_8250=y CONFIG_SERIAL_8250_CONSOLE=y; do
+  if ! grep -qx "$required_option" "$KERNEL_CONFIG"; then
+    echo "Missing required built-in boot option: $required_option" >&2
+    grep -E '^(CONFIG_VIRTIO|CONFIG_VIRTIO_PCI|CONFIG_VIRTIO_BLK|CONFIG_EXT4_FS|CONFIG_SERIAL_8250|CONFIG_SERIAL_8250_CONSOLE)=|^# (CONFIG_VIRTIO|CONFIG_VIRTIO_PCI|CONFIG_VIRTIO_BLK|CONFIG_EXT4_FS|CONFIG_SERIAL_8250|CONFIG_SERIAL_8250_CONSOLE) is not set' "$KERNEL_CONFIG" >&2 || true
+    fail "final kernel config cannot guarantee virtio rootfs and serial boot"
+  fi
+done
+
 for image in bzImage rootfs.ext4; do
   [[ -s "$IMAGE_DIR/$image" ]] || fail "required image artifact is missing: $IMAGE_DIR/$image"
 done

@@ -44,8 +44,48 @@ def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypa
         BOOT_TEST.verify_rootfs_assets(tmp_path, required=True)
 
 
-def test_tcg_boot_does_not_autoload_nested_kvm_modules():
+def test_tcg_boot_uses_supported_cpu_profile_without_nested_virtualization():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"max,+constant_tsc"' in source
+    assert '"-cpu", "qemu64"' in source
+    assert '"-machine", "pc"' in source
+    assert '"-m", "1024"' in source
+    assert '" -cpu"' not in source
+    assert '"-m, "' not in source
+
+
+def test_qga_framing_uses_real_newline_delimiters():
+    class FakeSocket:
+        def __init__(self):
+            self.sent = b""
+        def settimeout(self, timeout):
+            pass
+        def connect(self, path):
+            pass
+        def sendall(self, data):
+            self.sent += data
+        def recv(self, size):
+            return b'{"return": {}}\r\n'
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    fake = FakeSocket()
+    original_socket = BOOT_TEST.socket.socket
+    try:
+        BOOT_TEST.socket.socket = lambda *args, **kwargs: fake
+        assert BOOT_TEST.qga_request("/tmp/qga.sock", "guest-ping") == {}
+    finally:
+        BOOT_TEST.socket.socket = original_socket
+    assert fake.sent.endswith(b"\r\n")
+
+
+def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
+    iso = (SCRIPT.parents[0] / "boot-test-iso.py").read_text(encoding="utf-8")
+    arm = (SCRIPT.parents[0] / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
+    assert 'b"\\r\\n"' in iso
+    assert 'b"\\r\\n"' in arm
+    assert "Ignore the QGA greeting" in arm
+    assert " _read_qga_response(client, timeout=timeout)" in arm

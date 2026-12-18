@@ -17,6 +17,7 @@ def test_buildroot_aetheros_builds_and_enables_guest_agent_service():
     assert '"/usr/bin/qemu-ga"' in boot_test
     assert '"/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"' in boot_test
 
+
 def test_both_image_boot_acceptance_scripts_require_live_guest_agent_handshake():
     root = Path(__file__).resolve().parents[1]
     scripts = [
@@ -25,7 +26,9 @@ def test_both_image_boot_acceptance_scripts_require_live_guest_agent_handshake()
     ]
     for path in scripts:
         source = path.read_text(encoding="utf-8")
-        assert "guest-ping" in source
-        assert "guest-info" in source
-        assert "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0" in source
+        assert '"guest-ping"' in source
+        assert '"guest-info"' in source
+        assert "virtserialport," in source
+        assert "chardev=qga0" in source
+        assert "name=org.qemu.guest_agent.0" in source
         assert "QEMU Guest Agent handshake failed" in source

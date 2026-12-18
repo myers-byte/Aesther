@@ -5,9 +5,7 @@ Wants=network.target
 StartLimitIntervalSec=0
 [Service]
 EnvironmentFile=-/etc/aether/aether.env
-Type=notify
-NotifyAccess=main
-WatchdogSec=30s
+Type=simple
 TimeoutStartSec=60s
 ExecStart=/usr/bin/aether-control
 Restart=on-failure

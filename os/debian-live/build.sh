@@ -37,7 +37,7 @@ for _ in $(seq 1 180); do
   if systemctl is-active --quiet lightdm &&
      curl --fail --silent http://127.0.0.1:8787/api/health >/dev/null 2>&1 &&
      (pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1); then
-    printf 'AETHER_DESKTOP_UI_READY\\n' > /dev/ttyS0
+    printf 'AETHER_DESKTOP_UI_READY\n' > /dev/ttyS0
     exit 0
   fi
   sleep 1
@@ -115,7 +115,28 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=7"
+# Stage QGA enablement after lb config, which can regenerate config/includes.chroot.
+# Keep the vendor device dependency, but clear any virtualization condition so
+# the same image can run under both KVM and TCG.
+mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
+cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
+[Unit]
+# Debian's vendor unit is commonly conditioned on KVM. Clear that condition
+# so the same guest agent is started under both KVM and software TCG.
+ConditionVirtualization=
+# Keep the device condition, and order startup after udev has created the port.
+After=systemd-udev-settle.service
+
+[Service]
+# Pin the virtio-serial transport explicitly instead of inheriting a
+# distribution-specific ExecStart or transport autodetection default.
+ExecStart=
+ExecStart=/usr/sbin/qemu-ga --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0
+Restart=always
+RestartSec=1
+UNIT
+ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 # The legacy syslinux helper invokes "rsvg" during package installation.
 # librsvg2-bin provides rsvg-convert, so stage the compatibility alias in the
 # pre-package chroot and retain it in the final image after lb config reset.
@@ -144,6 +165,18 @@ else
 fi
 install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
 install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
+# Deterministic unattended ISOLINUX entry; avoid the upstream interactive menu.
+cat > "$BOOTLOADER_SOURCE/isolinux.cfg" <<'ISOLINUX'
+DEFAULT aetheros
+PROMPT 0
+TIMEOUT 50
+SERIAL 0 115200
+CONSOLE 0
+LABEL aetheros
+  KERNEL /live/vmlinuz
+  INITRD /live/initrd.img
+  APPEND boot=live components persistence username=aether hostname=aetheros console=tty0 console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=7
+ISOLINUX
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
@@ -156,33 +189,46 @@ printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/b
 for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
   [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
 done
-# live-build's syslinux stage may replace its generated binary/isolinux
-# directory. Restore the pinned, validated BIOS assets in the binary-hook
-# phase (after syslinux setup and before ISO assembly).
-cat > "$WORK/config/hooks/live/9999-aether-restore-isolinux.hook.binary" <<'HOOK'
-#!/bin/sh
-set -eu
-source_dir="config/bootloaders/isolinux"
-target_dir="binary/isolinux"
-[ -s "$source_dir/isolinux.bin" ] || { echo "AETHER: staged isolinux.bin is missing" >&2; exit 1; }
-[ -s "$source_dir/isolinux.cfg" ] || { echo "AETHER: staged isolinux.cfg is missing" >&2; exit 1; }
-mkdir -p "$target_dir"
-cp -a "$source_dir/." "$target_dir/"
-[ -s "$target_dir/isolinux.bin" ] || { echo "AETHER: BIOS bootloader restore failed" >&2; exit 1; }
-HOOK
-chmod 0755 "$WORK/config/hooks/live/9999-aether-restore-isolinux.hook.binary"
+# Headless and unattended boots must not stop at the default live-build menu.
+# The upstream ISOLINUX theme commonly ships with timeout 0 (wait forever).
+# Preserve its menu/default entry, but make it auto-select after five seconds.
+if grep -Eq '^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  sed -E -i 's/^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)/timeout 50/' "$BOOTLOADER_SOURCE/isolinux.cfg"
+elif ! grep -Eq '^[[:space:]]*timeout[[:space:]]+[1-9][0-9]*([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  printf '\ntimeout 50\n' >> "$BOOTLOADER_SOURCE/isolinux.cfg"
+fi
+grep -Eq '^[[:space:]]*timeout[[:space:]]+50([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg" || {
+  echo "ISOLINUX must have a finite five-second boot timeout" >&2
+  exit 4
+}
+# live-build can recreate the binary tree during cleanup. Restore the
+# validated BIOS files after the full build, then explicitly remaster the ISO.
 CHROOT_ISOLINUX="$WORK/config/includes.chroot_before_packages/root/isolinux"
 mkdir -p "$CHROOT_ISOLINUX"
 cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
 
 lb build
+# The completed live-build stage may have replaced binary/isolinux. Restore
+# the canonical, validated files into the exact tree used by binary_iso.
+FINAL_ISOLINUX="$WORK/binary/isolinux"
+mkdir -p "$FINAL_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$FINAL_ISOLINUX/$asset" ]] || { echo "Final ISO staging is missing BIOS boot asset: $asset" >&2; exit 5; }
+done
+# Reassemble the hybrid ISO after final staging; do not trust a stale stage marker.
+rm -f "$WORK/binary.hybrid.iso"
+lb binary_iso --force
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -print 2>/dev/null || true)"
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>/dev/null || true)"
   [[ -n "$ISO_ENTRY" ]] || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
 done
+BOOT_REPORT="$(xorriso -indev "$ISO_PATH" -report_el_torito plain 2>&1)"
+printf '%s\\n' "$BOOT_REPORT"
+grep -Fq 'isolinux.bin' <<<"$BOOT_REPORT" || { echo "Desktop ISO has no El Torito BIOS boot entry for isolinux.bin" >&2; exit 6; }
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"

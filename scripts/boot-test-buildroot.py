@@ -41,38 +41,78 @@ def verify_rootfs_assets(rootfs, required=False):
     return True
 
 
+def _read_qga_response(client, timeout=10):
+    """Read one QGA response while safely ignoring its connection greeting."""
+    deadline = time.monotonic() + timeout
+    buffer = b""
+    while time.monotonic() < deadline:
+        if b"\n" in buffer:
+            line, buffer = buffer.split(b"\n", 1)
+            if not line.strip():
+                continue
+            response = json.loads(line.decode("utf-8"))
+            if isinstance(response, dict) and ("return" in response or "error" in response):
+                return response
+            continue
+        client.settimeout(max(0.1, deadline - time.monotonic()))
+        chunk = client.recv(65536)
+        if not chunk:
+            raise RuntimeError("guest-agent closed the channel")
+        buffer += chunk
+        if len(buffer) > 1024 * 1024:
+            raise RuntimeError("guest-agent response exceeded 1 MiB")
+    raise TimeoutError("timed out waiting for QGA response")
+
+
+def qga_request(socket_path, command, arguments=None, timeout=5):
+    payload = {"execute": command}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(socket_path))
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
+        response = _read_qga_response(client, timeout=timeout)
+    if "error" in response or "return" not in response:
+        raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
+    return response["return"]
+
+
 def wait_for_guest_agent(socket_path, timeout):
     """Require a real QGA ping and guest-info response from the booted image."""
     deadline = time.monotonic() + max(10, min(int(timeout), 180))
     last_error = "guest-agent socket has not appeared"
     while time.monotonic() < deadline:
         try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.settimeout(1.0)
-                client.connect(str(socket_path))
-                responses = []
-                for command in ("guest-ping", "guest-info"):
-                    client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
-                    buffer = b""
-                    while b"\n" not in buffer:
-                        chunk = client.recv(65536)
-                        if not chunk:
-                            raise RuntimeError("guest-agent closed the channel")
-                        buffer += chunk
-                        if len(buffer) > 1024 * 1024:
-                            raise RuntimeError("guest-agent response exceeded 1 MiB")
-                    response = json.loads(buffer.splitlines()[0].decode("utf-8"))
-                    if not isinstance(response, dict) or "error" in response or "return" not in response:
-                        raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
-                    responses.append(response["return"])
-                info = responses[1]
-                if not isinstance(info, dict) or not isinstance(info.get("version"), str):
-                    raise RuntimeError("guest-info response did not include a version")
-                return info
-        except (OSError, ValueError, RuntimeError) as error:
+            qga_request(socket_path, "guest-ping", timeout=5)
+            info = qga_request(socket_path, "guest-info", timeout=5)
+            if not isinstance(info, dict) or not isinstance(info.get("version"), str):
+                raise RuntimeError("guest-info response did not include a version")
+            return info
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
             last_error = str(error)
             time.sleep(0.5)
     raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
+
+
+def verify_control_api(socket_path, timeout=60):
+    """Probe the live AETHER HTTP health endpoint from inside the guest via QGA."""
+    command = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=4).read()"
+    result = qga_request(socket_path, "guest-exec", {
+        "path": "/usr/bin/python3", "arg": ["-c", command], "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("guest-exec did not return a process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(socket_path, "guest-exec-status", {"pid": pid})
+        if status.get("exited") is True:
+            if status.get("exitcode") != 0:
+                raise RuntimeError("AETHER API health probe failed: " + str(status.get("err-data", "")))
+            return
+        time.sleep(0.5)
+    raise TimeoutError("AETHER API health probe did not finish")
 
 
 def main():
@@ -91,37 +131,43 @@ def main():
         parser.error("qemu-system-x86_64 is required for the TCG boot test")
     with tempfile.TemporaryDirectory(prefix="aether-boot-") as temp:
         log = Path(temp) / "serial.log"
+        qemu_log = Path(temp) / "qemu.stderr.log"
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
-            qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
+            qemu, "-name", "aether-buildroot-boot-test", "-machine", "pc",
+            "-accel", "tcg", "-cpu", "qemu64", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
-            "root=/dev/vda rootwait rw console=ttyS0 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
+            "root=/dev/vda rootwait rw console=tty0 console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 earlyprintk=serial,ttyS0,115200n8 ignore_loglevel loglevel=7 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
             "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
             "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
             "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
             "-monitor", "none", "-no-reboot",
         ]
-        process = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT, start_new_session=True,
-        )
+        with qemu_log.open("w", encoding="utf-8") as diagnostics:
+            process = subprocess.Popen(
+                cmd, stdin=subprocess.DEVNULL, stdout=diagnostics,
+                stderr=subprocess.STDOUT, start_new_session=True,
+            )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
-        success = False
         try:
-            while time.monotonic() < deadline:
-                if log.exists() and "AETHER control plane at http://127.0.0.1:8787" in log.read_text(errors="replace"):
-                    success = True
+            while time.monotonic() < deadline and process.poll() is None:
+                try:
+                    guest_info = wait_for_guest_agent(agent_socket, min(15, args.timeout))
+                    verify_control_api(agent_socket, timeout=min(60, args.timeout))
+                    print("PASS: Buildroot kernel booted; QGA guest-ping/guest-info and the in-guest AETHER HTTP health probe succeeded (version {0}).".format(guest_info["version"]))
                     break
-                if process.poll() is not None:
-                    break
-                time.sleep(.5)
-            if not success:
+                except (OSError, ValueError, RuntimeError, TimeoutError):
+                    time.sleep(1)
+            else:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS TCG boot/service acceptance failed. Serial log tail:\n" + tail)
-            guest_info = wait_for_guest_agent(agent_socket, min(args.timeout, 180))
-            print("PASS: Buildroot kernel booted, AETHER control service announced its API, and QGA guest-ping/guest-info succeeded (version {0}).".format(guest_info["version"]))
+                qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                raise SystemExit(
+                    "AetherOS TCG boot/service acceptance failed (QEMU exit status: {0}).\n"
+                    "QEMU diagnostic tail:\n{1}\nGuest serial log tail:\n{2}".format(
+                        process.poll(), qemu_tail, tail
+                    )
+                )
         finally:
             if process.poll() is None:
                 process.terminate()
