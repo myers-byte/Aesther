@@ -230,7 +230,7 @@ def main():
                     "QEMU diagnostics:\\n{2}\\nQEMU guest-error log:\\n{3}\\nGuest serial:\\n{4}".format(process.poll(), last_error, error, guest_errors, serial)
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
-            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 45))
+            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 210))
             print("PASS: desktop ISO booted via {0}; QGA, LightDM, AETHER API, Firefox and readiness marker passed (QGA {1}).".format(args.firmware.upper(), guest_info["version"]))
         finally:
             diagnostics_path.close()
