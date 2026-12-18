@@ -20,11 +20,6 @@ def require_bind(host, operator_token=None):
         return
     if not operator_token:
         raise RuntimeError("Non-loopback bind requires AETHER_OPERATOR_TOKEN")
-    # This exception is scoped to the isolated Buildroot guest image used by
-    # automated QEMU acceptance. It never enables a general remote-bind mode.
-    # API operations remain bearer-token protected.
-    if os.environ.get("AETHER_QEMU_GUEST_TEST") == "1":
-        return
     if os.environ.get("AETHER_ALLOW_REMOTE_BIND") != "1":
         raise RuntimeError(
             "Non-loopback bind requires AETHER_ALLOW_REMOTE_BIND=1 and AETHER_OPERATOR_TOKEN"
