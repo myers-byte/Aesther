@@ -44,3 +44,13 @@ def test_guest_command_waits_for_qga_exit_and_reports_return_code(monkeypatch):
     assert calls[0][0] == "guest-exec"
     assert calls[1][0] == "guest-exec-status"
     assert calls[1][1] == {"pid": 42}
+
+
+def test_qemu_tcg_boot_uses_portable_machine_and_explicit_virtio_guest_agent():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert '"pc,accel={0}"' in source
+    assert '"qemu64"' in source
+    assert '"media=cdrom,if=ide,readonly=on"' in source
+    assert '"order=d,strict=on"' in source
+    assert '"virtio-serial-pci,id=aether-virtio-serial,max_ports=16"' in source
+    assert '"virtserialport,bus=aether-virtio-serial.0,nr=1' in source
