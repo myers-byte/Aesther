@@ -59,7 +59,7 @@ def qga_request(path, command, timeout=5):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(path))
-        client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\\r\\n")
+        client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
         response = _read_qga_response(client, timeout=timeout)
     if "error" in response or "return" not in response:
         raise RuntimeError("QGA rejected " + command + ": " + str(response))
@@ -181,7 +181,7 @@ def main():
                     time.sleep(.5)
             if info is None:
                 serial = log.read_text(encoding="utf-8", errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise RuntimeError("AetherOS ARM64 QGA did not become ready: " + last_error + "\\nSerial tail:\\n" + serial)
+                raise RuntimeError("AetherOS ARM64 QGA did not become ready: " + last_error + "\nSerial tail:\n" + serial)
             verify_control_api(qga, timeout=min(180, args.timeout))
             print("PASS: ARM64 guest booted; QGA guest-ping/guest-info and live AETHER API health succeeded (" + info["version"] + ").")
         finally:
