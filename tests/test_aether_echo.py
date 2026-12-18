@@ -110,3 +110,12 @@ def test_observer_failure_is_sealed_as_failed_and_cannot_pass_gate(tmp_path):
     server.server_close()
     with pytest.raises(ValueError, match="authenticated seal"):
         EchoJournal.verify(path)
+
+
+def test_authenticated_journal_requires_hmac_key_before_file_creation(tmp_path, monkeypatch):
+    monkeypatch.delenv("AETHER_ECHO_HMAC_KEY", raising=False)
+    path = tmp_path / "unconfigured.jsonl"
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        EchoJournal(path)
+    assert not path.exists()
+    assert not Path(str(path) + ".seal").exists()
