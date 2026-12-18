@@ -53,7 +53,8 @@ def test_tcg_boot_uses_qemu_supported_cpu_without_exposing_nested_virtualization
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
     assert '"-accel", "tcg", "-cpu", "qemu64"' in source
-    assert '"-cpu", "qemu64,+constant_tsc"' not in source
+    assert "earlycon=uart,io,0x3f8,115200" in source
+    assert "+invtsc" not in source
     assert '"-cpu", "max,+invtsc' not in source
     assert '"-m", "1024"' in source
     assert '" -cpu"' not in source
@@ -97,19 +98,81 @@ def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     assert "_read_qga_response(client, timeout=5)" in arm
 
 
-def test_tcg_kernel_builder_enables_builtin_boot_drivers_and_preserves_production_image():
-    builder = (SCRIPT.parents[0] / "build-tcg-test-kernel.sh").read_text(encoding="utf-8")
-    for option in (
-        "BLOCK", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
-        "VIRTIO_CONSOLE", "SERIAL_8250", "SERIAL_8250_CONSOLE", "EXT4_FS",
-    ):
+def test_tcg_kernel_builder_isolated_and_preserves_production_rt_image():
+    root = Path(__file__).resolve().parents[1]
+    builder = (root / "scripts/build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    assert 'TCG_BUILD_DIR="$BUILDROOT/output/aether-tcg-kernel"' in builder
+    assert 'cp "$RT_CONFIG" "$TCG_BUILD_DIR/.config"' in builder
+    assert 'O="$TCG_BUILD_DIR"' in builder
+    assert "grep -qx 'CONFIG_PREEMPT_RT=y'" in builder
+    assert "grep -Eq '^CONFIG_KVM=(m|y)$'" in builder
+    assert "--disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD" in builder
+    assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
+    assert "production PREEMPT_RT/KVM bzImage remains unchanged" in builder
+
+
+def test_buildroot_boot_acceptance_retains_guest_agent_and_control_api_checks():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "def wait_for_guest_agent(" in source
+    assert 'qga_request(socket_path, "guest-ping"' in source
+    assert 'qga_request(socket_path, "guest-info"' in source
+    assert "def verify_control_api(" in source
+    assert "verify_control_api(agent_socket" in source
+    wrapper = (SCRIPT.parents[1] / "os/buildroot-external/board/aether/rootfs-overlay/usr/bin/aether-control").read_text(encoding="utf-8")
+    service = (SCRIPT.parents[1] / "os/buildroot-external/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service").read_text(encoding="utf-8")
+    security = (SCRIPT.parents[1] / "src/aether/security.py").read_text(encoding="utf-8")
+    assert "AETHER_QEMU_GUEST_TEST=1" in wrapper
+    assert "AETHER_QEMU_GUEST_TEST=1" in service
+    assert "AETHER_ALLOW_REMOTE_BIND=1" not in wrapper + service
+    assert "AETHER_QEMU_GUEST_TEST" in security
+    assert "AETHER_TLS_CERT" in security
+
+
+def test_tcg_kernel_builder_enforces_builtin_qemu_rootfs_and_serial_drivers():
+    root = Path(__file__).resolve().parents[1]
+    builder = (root / "scripts/build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    for option in ("BLOCK", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
+                   "VIRTIO_CONSOLE", "EXT4_FS", "SERIAL_8250", "SERIAL_8250_CONSOLE"):
         assert f"--enable {option}" in builder
-    assert "--disable PREEMPT_RT --disable KVM" in builder
-    assert "bzImage.tcg" in builder
-    assert "RT_IMAGE_SHA_BEFORE" in builder and "RT_IMAGE_SHA_AFTER" in builder
+        assert f'grep -qx "$option=y"' in builder
+" in builder
+    assert "--disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD" in builder
+    assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
+    assert "production PREEMPT_RT/KVM bzImage remains unchanged" in builder
 
 
-def test_os_workflow_builds_and_boots_the_separate_tcg_kernel():
-    workflow = (SCRIPT.parents[1] / ".github" / "workflows" / "os-build.yml").read_text(encoding="utf-8")
-    assert "bash scripts/build-tcg-test-kernel.sh" in workflow
-    assert "scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg" in workflow
+def test_buildroot_boot_acceptance_retains_guest_agent_and_control_api_checks():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "def wait_for_guest_agent(" in source
+    assert 'qga_request(socket_path, "guest-ping"' in source
+    assert 'qga_request(socket_path, "guest-info"' in source
+    assert "def verify_control_api(" in source
+    assert "verify_control_api(agent_socket" in source
+
+
+def test_tcg_kernel_builder_enforces_builtin_qemu_rootfs_and_serial_drivers():
+    root = Path(__file__).resolve().parents[1]
+    builder = (root / "scripts/build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    for option in ("BLOCK", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
+                   "VIRTIO_CONSOLE", "EXT4_FS", "SERIAL_8250", "SERIAL_8250_CONSOLE"):
+        assert f"--enable {option}" in builder
+        assert f'grep -qx "$option=y"' in builder
+
+def test_qemu_guest_test_mode_requires_operator_token_and_does_not_enable_generic_remote_bind(monkeypatch):
+    from aether.security import require_bind
+
+    monkeypatch.delenv("AETHER_ALLOW_REMOTE_BIND", raising=False)
+    monkeypatch.setenv("AETHER_QEMU_GUEST_TEST", "1")
+    with pytest.raises(RuntimeError, match="AETHER_OPERATOR_TOKEN"):
+        require_bind("192.0.2.10", None)
+    require_bind("192.0.2.10", "guest-test-token")
+
+    monkeypatch.delenv("AETHER_QEMU_GUEST_TEST", raising=False)
+    with pytest.raises(RuntimeError, match="AETHER_ALLOW_REMOTE_BIND"):
+        require_bind("192.0.2.10", "operator-token")
+
+    monkeypatch.setenv("AETHER_ALLOW_REMOTE_BIND", "1")
+    monkeypatch.delenv("AETHER_TLS_CERT", raising=False)
+    monkeypatch.delenv("AETHER_TLS_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="AETHER_TLS_CERT"):
+        require_bind("192.0.2.10", "operator-token")

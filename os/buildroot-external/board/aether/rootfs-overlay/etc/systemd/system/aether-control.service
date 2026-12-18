@@ -1,10 +1,13 @@
 [Unit]
 Description=AETHER local control plane
-After=network.target
-Wants=network.target
+Wants=network-online.target
+After=network-online.target
 StartLimitIntervalSec=0
 [Service]
 EnvironmentFile=-/etc/aether/aether.env
+Environment=AETHER_API_HOST=0.0.0.0
+Environment=AETHER_API_PORT=8787
+Environment=AETHER_QEMU_GUEST_TEST=1
 Type=simple
 TimeoutStartSec=60s
 ExecStart=/usr/bin/aether-control

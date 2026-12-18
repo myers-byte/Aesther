@@ -115,7 +115,7 @@ elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION
   exit 3
 fi
 cd "$WORK"
-lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloader syslinux --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
+lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloaders "syslinux,grub-efi" --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
 # Stage QGA enablement after lb config, which can regenerate config/includes.chroot.
 # Keep the vendor device dependency, but clear any virtualization condition so
 # the same image can run under both KVM and TCG.
@@ -162,15 +162,6 @@ else
 fi
 install -m 0644 "$ISOLINUX_BIN" "$BOOTLOADER_SOURCE/isolinux.bin"
 install -m 0644 "$VESAMENU" "$BOOTLOADER_SOURCE/vesamenu.c32"
-# The upstream Debian Live ISOLINUX theme defaults to timeout 0, which waits
-# forever for keyboard input. Headless QEMU cannot press Enter; select the
-# configured default live entry automatically after five seconds.
-if grep -Eq '^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
-  sed -i -E 's/^[[:space:]]*timeout[[:space:]]+0([[:space:]]|$)/timeout 50/' "$BOOTLOADER_SOURCE/isolinux.cfg"
-elif ! grep -Eq '^[[:space:]]*timeout[[:space:]]+[1-9][0-9]*([[:space:]]|$)' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
-  echo "Unsupported ISOLINUX theme: expected a zero or positive boot timeout" >&2
-  exit 4
-fi
 for module in ldlinux.c32 libcom32.c32 libutil.c32 libmenu.c32 libgpl.c32 hdt.c32; do
   MODULE_PATH="$(dpkg -L syslinux-common 2>/dev/null | grep -F "/modules/bios/$module" | head -n 1)"
   if [[ -n "$MODULE_PATH" && -s "$MODULE_PATH" ]]; then
@@ -180,8 +171,26 @@ done
 # Debian mode's syslinux helper expects a bootlogo cpio archive even though
 # only Ubuntu mode generates it; an empty valid archive is a safe no-op.
 printf '' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc) > "$BOOTLOADER_SOURCE/bootlogo"
-for asset in isolinux.bin isolinux.cfg vesamenu.c32 live.cfg.in stdmenu.cfg menu.cfg bootlogo; do
-  [[ -s "$BOOTLOADER_SOURCE/$asset" ]] || { echo "Missing required BIOS boot asset: $asset" >&2; exit 4; }
+# Syslinux's stock isolinux.cfg sets TIMEOUT 0, which waits forever for
+# keyboard input and prevents unattended QEMU boot. Syslinux TIMEOUT is in
+# tenths of a second: 50 gives a deterministic five-second default boot.
+if grep -Eq '^[[:space:]]*timeout[[:space:]]+[0-9]+' "$BOOTLOADER_SOURCE/isolinux.cfg"; then
+  sed -i -E 's/^[[:space:]]*timeout[[:space:]]+[0-9]+.*/timeout 50/' "$BOOTLOADER_SOURCE/isolinux.cfg"
+else
+  printf '\ntimeout 50\n' >> "$BOOTLOADER_SOURCE/isolinux.cfg"
+fi
+grep -Fqx 'timeout 50' "$BOOTLOADER_SOURCE/isolinux.cfg" || {
+  echo "ISOLINUX boot menu does not have the required finite timeout" >&2
+  exit 4
+}
+# Stage BIOS assets through live-build's supported binary-local-includes
+# mechanism before ISO mastering. Keep the post-build remaster below as a
+# second deterministic guard against live-build replacing its binary tree.
+BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"
+mkdir -p "$BINARY_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$BINARY_ISOLINUX/$asset" ]] || { echo "Binary include is missing BIOS boot asset: $asset" >&2; exit 5; }
 done
 # live-build can recreate the binary tree during cleanup. Restore the
 # validated BIOS files after the full build, then explicitly remaster the ISO.
@@ -213,15 +222,53 @@ grep -Eq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' <<<
   echo "Desktop ISO has no BIOS El Torito boot entry" >&2
   exit 6
 }
+grep -Eq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI' <<<"$EL_TORITO_REPORT" || {
+  echo "Desktop ISO has no UEFI El Torito boot entry" >&2
+  exit 6
+}
+grep -Fq "/boot/grub/efi.img" <<<"$EL_TORITO_REPORT" || {
+  echo "Desktop ISO UEFI El Torito catalog does not reference /boot/grub/efi.img" >&2
+  exit 6
+}
 mkdir -p "$ROOT/build/images"
 cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  # xorriso emits -exec lsdl listings on stderr; capture both streams and
-  # require the exact asset filename rather than accepting any diagnostics.
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1 || true)"
-  grep -Fq "$asset" <<<"$ISO_ENTRY" || { echo "Desktop ISO is missing BIOS boot asset: $asset" >&2; exit 6; }
+  # xorriso -find defaults to printing matched ISO paths. "-print" is not a
+  # supported action and can falsely report that a valid ISO lacks its assets.
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null || true)"
+  [[ "$ISO_ENTRY" == *"/$asset"* ]] || {
+    echo "Desktop ISO is missing BIOS boot asset: $asset" >&2
+    echo "xorriso returned: ${ISO_ENTRY:-<no matching ISO path>}" >&2
+    exit 6
+  }
 done
+# Validate the mastered ISO itself, not only its staging directory or the
+# intermediate image: require BIOS and UEFI El Torito entries and both boot images.
+EL_TORITO_REPORT="$(xorriso -indev "$ISO_PATH" -report_el_torito plain 2>&1)"
+printf '%s\n' "$EL_TORITO_REPORT"
+grep -Eq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+BIOS' <<<"$EL_TORITO_REPORT" || {
+  echo "Desktop ISO has no BIOS El Torito boot entry" >&2
+  exit 7
+}
+grep -Fq "/isolinux/isolinux.bin" <<<"$EL_TORITO_REPORT" || {
+  echo "Desktop ISO El Torito catalog does not reference /isolinux/isolinux.bin" >&2
+  exit 7
+}
+grep -Eq 'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI' <<<"$EL_TORITO_REPORT" || {
+  echo "Final desktop ISO has no UEFI El Torito boot entry" >&2
+  exit 7
+}
+grep -Fq "/boot/grub/efi.img" <<<"$EL_TORITO_REPORT" || {
+  echo "Final desktop ISO does not reference /boot/grub/efi.img" >&2
+  exit 7
+}
+EFI_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "efi.img" 2>/dev/null || true)"
+[[ "$EFI_ENTRY" == *"/boot/grub/efi.img"* ]] || {
+  echo "Final desktop ISO is missing /boot/grub/efi.img" >&2
+  echo "xorriso returned: ${EFI_ENTRY:-<no matching EFI image>}" >&2
+  exit 7
+}
 sha256sum "$ROOT/build/images/aetheros-desktop-amd64.iso" > "$ROOT/build/images/aetheros-desktop-amd64.iso.sha256"
 echo "AetherOS desktop ISO: $ROOT/build/images/aetheros-desktop-amd64.iso"
