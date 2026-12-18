@@ -25,6 +25,19 @@ class JetStreamBus:
 
     def _auth_options(self):
         token = os.environ.get("AETHER_NATS_TOKEN")
+        # Unauthenticated NATS is permitted only for explicit loopback development.
+        # A remote hostname is a service boundary and must fail closed.
+        from urllib.parse import urlsplit
+        hostname = urlsplit(self.url).hostname
+        if not hostname:
+            raise BusError("NATS URL must contain a hostname", 400)
+        try:
+            import ipaddress
+            is_loopback = ipaddress.ip_address(hostname).is_loopback
+        except ValueError:
+            is_loopback = hostname.lower() == "localhost"
+        if not is_loopback and not token:
+            raise BusError("AETHER_NATS_TOKEN is required for non-loopback NATS connections", 503)
         return {"token": token} if token else {}
 
     def _tls_options(self):
