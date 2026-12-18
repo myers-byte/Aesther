@@ -19,6 +19,7 @@ on:
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
       - "scripts/build-tcg-test-kernel.sh"
+      - "tests/test_boot_test_buildroot.py"
       - ".github/workflows/os-build.yml"
 permissions:
   contents: read
