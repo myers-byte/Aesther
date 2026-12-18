@@ -40,7 +40,7 @@ def test_desktop_autostart_waits_for_api_and_browser_and_emits_acceptance_marker
     assert '["is-active", "--quiet", "lightdm"]' in boot
     assert '"http://127.0.0.1:8787/api/health"' in boot
     assert '"-af", "[f]irefox"' in boot
-    assert "AetherOS Command" in boot
+    assert 'description="Boot-test the AetherOS desktop ISO with QEMU TCG or KVM"' in boot
     assert "wait_for_serial_marker" in boot
     assert "printf 'AETHER_DESKTOP_UI_READY\\n'" in build
 
