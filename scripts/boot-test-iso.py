@@ -64,6 +64,71 @@ def wait_for_guest_agent(socket_path, timeout):
     raise TimeoutError("QEMU Guest Agent handshake failed: " + last_error)
 
 
+
+def run_guest_command(socket_path, path, arguments, timeout=12):
+    """Run one bounded command inside the guest and return its QGA exit status."""
+    result = qga_request(socket_path, "guest-exec", {
+        "path": path,
+        "arg": arguments,
+        "capture-output": True,
+    })
+    pid = result.get("pid") if isinstance(result, dict) else None
+    if not isinstance(pid, int):
+        raise RuntimeError("guest-exec did not return a process identifier")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = qga_request(
+            socket_path, "guest-exec-status", {"pid": pid},
+            timeout=max(1, min(5, deadline - time.monotonic())),
+        )
+        if status.get("exited") is True:
+            return status
+        time.sleep(0.25)
+    raise TimeoutError("guest command did not finish within {0}s: {1}".format(timeout, path))
+
+
+def _guest_command_detail(status):
+    return str(status.get("err-data") or status.get("out-data") or
+               "exitcode={0}".format(status.get("exitcode")))
+
+
+def _wait_guest_command(socket_path, label, path, arguments, deadline):
+    """Retry a quick, isolated command until it succeeds or the shared deadline expires."""
+    last_error = "command has not succeeded"
+    while time.monotonic() < deadline:
+        try:
+            status = run_guest_command(
+                socket_path, path, arguments,
+                timeout=max(2, min(12, int(deadline - time.monotonic()))),
+            )
+            if status.get("exitcode") == 0:
+                return
+            last_error = _guest_command_detail(status)
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+            last_error = str(error)
+        time.sleep(1)
+    raise TimeoutError("{0} did not become ready: {1}".format(label, last_error))
+
+
+def verify_desktop_runtime(socket_path, timeout=180):
+    """Verify LightDM, the live API and Firefox through separate bounded QGA calls."""
+    deadline = time.monotonic() + timeout
+    _wait_guest_command(
+        socket_path, "LightDM", "/usr/bin/systemctl",
+        ["is-active", "--quiet", "lightdm"], deadline,
+    )
+    _wait_guest_command(
+        socket_path, "AETHER API health endpoint", "/usr/bin/timeout",
+        ["8s", "/usr/bin/curl", "--fail", "--silent", "--show-error",
+         "--connect-timeout", "2", "--max-time", "5",
+         "http://127.0.0.1:8787/api/health"], deadline,
+    )
+    _wait_guest_command(
+        socket_path, "Firefox desktop process", "/usr/bin/pgrep",
+        ["-af", "[f]irefox"], deadline,
+    )
+
+
 def wait_for_serial_marker(serial_log, marker, timeout=15):
     """Require the guest's systemd desktop acceptance unit to report readiness."""
     deadline = time.monotonic() + timeout
@@ -137,7 +202,8 @@ def main():
                     "AetherOS desktop QGA did not start (QEMU exit={0}; last QGA error={1}).\n"
                     "QEMU diagnostics:\n{2}\nBIOS debug:\n{3}\nGuest serial:\n{4}".format(process.poll(), last_error, error, bios, serial)
                 )
-            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 210))
+            verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
+            wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 45))
             print("PASS: desktop ISO booted; QGA, LightDM, AETHER API, rendered UI endpoint, Firefox launch and systemd readiness marker succeeded (QGA {0}).".format(guest_info["version"]))
         finally:
             diagnostics_path.close()
