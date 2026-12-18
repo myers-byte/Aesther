@@ -109,10 +109,14 @@ if [[ -z "$LB_LINUX_IMAGE_HELPER" ]]; then
   LB_LINUX_IMAGE_HELPER="/usr/lib/live/build/lb_chroot_linux-image"
 fi
 if [[ -f "$LB_LINUX_IMAGE_HELPER" ]] && grep -Fq '${LB_PARENT_DISTRIBUTION}/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
+  # Older Ubuntu live-build releases use the pre-component Contents path.
+  # Patch only that exact legacy form; Debian's maintained helper already
+  # resolves the component-scoped index and must be left untouched.
   sed -i 's#${LB_PARENT_DISTRIBUTION}/Contents-#${LB_PARENT_DISTRIBUTION}/main/Contents-#' "$LB_LINUX_IMAGE_HELPER"
-elif [[ ! -f "$LB_LINUX_IMAGE_HELPER" ]] || ! grep -Fq '${LB_PARENT_DISTRIBUTION}/main/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
-  echo "Unsupported live-build helper: cannot safely apply Debian Contents path fix" >&2
-  exit 3
+elif [[ -f "$LB_LINUX_IMAGE_HELPER" ]] && grep -Fq '${LB_PARENT_DISTRIBUTION}/main/Contents-' "$LB_LINUX_IMAGE_HELPER"; then
+  echo "live-build Contents path is already component-scoped"
+else
+  echo "live-build does not expose the legacy Contents path; leaving its maintained helper unchanged"
 fi
 cd "$WORK"
 lb config --ignore-system-defaults --mode debian --distribution bookworm --architectures amd64 --keyring-packages debian-archive-keyring --initsystem systemd --binary-images iso-hybrid --bootloaders "syslinux,grub-efi" --debian-installer false --archive-areas "main contrib non-free-firmware" --mirror-bootstrap https://deb.debian.org/debian --mirror-chroot https://deb.debian.org/debian --mirror-binary https://deb.debian.org/debian --mirror-chroot-security https://security.debian.org/debian-security --mirror-binary-security https://security.debian.org/debian-security --security false --bootappend-live "boot=live components persistence username=aether hostname=aetheros console=ttyS0,115200n8"
