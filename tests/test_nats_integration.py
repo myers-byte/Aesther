@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from aether.nats_bus import BusError, JetStreamBus
@@ -201,3 +202,34 @@ def test_remote_nats_uses_configured_token(monkeypatch):
 def test_nats_url_without_hostname_is_rejected():
     with pytest.raises(BusError, match="must contain a hostname"):
         JetStreamBus("nats:///4222")._auth_options()
+
+
+@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the authenticated NATS integration service")
+def test_nats_server_rejects_missing_and_invalid_tokens():
+    """The live JetStream server must enforce the configured token, not merely client-side policy."""
+    from nats.aio.client import Client as NATS
+
+    parsed = urlsplit(os.environ["AETHER_NATS_URL"])
+    bare_url = "{0}://{1}:{2}".format(parsed.scheme, parsed.hostname, parsed.port or 4222)
+
+    async def expect_rejection(token=None):
+        client = NATS()
+        options = {
+            "servers": [bare_url],
+            "connect_timeout": 2,
+            "max_reconnect_attempts": 0,
+            "allow_reconnect": False,
+        }
+        if token is not None:
+            options["token"] = token
+        try:
+            with pytest.raises(Exception):
+                await client.connect(**options)
+        finally:
+            if client.is_connected:
+                await client.close()
+
+    assert JetStreamBus(os.environ["AETHER_NATS_URL"]).status()["available"]
+    awaitable = expect_rejection()
+    asyncio.run(awaitable)
+    asyncio.run(expect_rejection("definitely-not-the-configured-token"))
