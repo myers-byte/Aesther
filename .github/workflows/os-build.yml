@@ -2,7 +2,7 @@ name: AetherOS image build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "integration/closure-verified-2026-12-17"]
     paths:
       - "os/**"
       - "src/aether/**"
@@ -36,7 +36,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
       - name: Build AetherOS production PREEMPT_RT/KVM image
         run: ./os/build-os.sh
-      - name: Build isolated TCG acceptance kernel without altering production image
+      - name: Build isolated TCG acceptance kernel (preserve production RT/KVM)
         run: bash scripts/build-tcg-test-kernel.sh
       - name: Boot AetherOS with QEMU TCG and verify control service
         run: python3 scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg --timeout 240 --require-assets

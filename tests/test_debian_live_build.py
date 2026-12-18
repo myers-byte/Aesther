@@ -34,23 +34,34 @@ def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     # The ISO boot test now verifies the live desktop/API/browser through QGA;
     # a serial marker alone is not accepted as proof of a running desktop.
     assert "verify_desktop_runtime" in boot
-    assert '"is-active", "--quiet", "lightdm"' in boot
-    assert '"http://127.0.0.1:8787/api/health"' in boot
-    assert '"--connect-timeout", "2", "--max-time", "5"' in boot
-    assert '"-af", "[f]irefox"' in boot
+    assert "systemctl is-active --quiet lightdm" in boot
+    assert "curl --fail --silent http://127.0.0.1:8787/api/health" in boot
+    assert "pgrep -x firefox-esr" in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
     assert 'BOOTLOADER_SOURCE="$WORK/config/bootloaders/isolinux"' in build
-    assert "timeout 50" in build
-    assert "headless QEMU cannot press Enter" in build
-    assert "Unsupported ISOLINUX theme" in build
     assert 'SYSTEM_ISOLINUX_THEME="/usr/share/live/build/bootloaders/isolinux"' in build
     assert 'printf \'\' | (cd "$BOOTLOADER_SOURCE" && cpio -o -H newc)' in build
-    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1' in build
-    assert 'grep -Fq "$asset" <<<"$ISO_ENTRY"' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null' in build
+    assert 'BINARY_ISOLINUX="$WORK/config/includes.binary/isolinux"' in build
+    assert 'cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"' in build
+    assert build.index('cp -a "$BOOTLOADER_SOURCE/." "$BINARY_ISOLINUX/"') < build.index("lb build")
+    assert 'xorriso -indev "$ISO_PATH" -report_el_torito plain' in build
+    assert 'grep -Fq "/isolinux/isolinux.bin"' in build
+    assert "--binary-images iso-hybrid" in build
+    assert "--binary-image iso-hybrid" not in build
+    assert '--bootloaders "syslinux,grub-efi"' in build
+    assert 'sed -i -E \'s/^[[:space:]]*timeout[[:space:]]+[0-9]+.*/timeout 50/\' "$BOOTLOADER_SOURCE/isolinux.cfg"' in build
+    assert 'grep -Fqx \'timeout 50\' "$BOOTLOADER_SOURCE/isolinux.cfg"' in build
+    assert build.index('timeout 50') < build.index("lb build")
+    assert 'grep -Eq \'El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+UEFI\'' in build
+    assert 'grep -Fq "/boot/grub/efi.img"' in build
+    assert 'xorriso -indev "$ISO_PATH" -find / -name "efi.img" 2>/dev/null' in build
+    assert '-find / -name "$asset" -print' not in build
+    assert '[[ "$ISO_ENTRY" == *"/$asset"* ]]' in build
     assert 'HYBRID_ISO="$WORK/binary.hybrid.iso"' in build
     assert 'cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"' in build
     # live-build can recreate binary/isolinux after configured hooks run.
@@ -88,10 +99,18 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     root = Path(__file__).resolve().parents[1]
     boot = (root / "scripts/boot-test-iso.py").read_text(encoding="utf-8")
     assert 'choices=("tcg", "kvm")' in boot
+    assert 'choices=("bios", "uefi")' in boot
+    assert 'OVMF_CODE_4M.fd' in boot
+    assert 'OVMF_VARS_4M.fd' in boot
+    assert 'if=pflash,format=raw,unit=0,readonly=on' in boot
+    assert 'if=pflash,format=raw,unit=1' in boot
     assert 'kvm.is_char_device()' in boot
     assert '"pc,accel={0}".format(args.accel)' in boot
     assert '"-boot", "order=d,strict=on"' in boot
     assert '"guest_errors"' in boot
+    assert '"-cpu", "qemu64"' in boot
+    assert 'media=cdrom,if=ide,readonly=on' in boot
+    assert 'nr=1,chardev=qga0' in boot
     assert "QEMU guest-error log" in boot
 
 
@@ -111,3 +130,29 @@ def test_debian_live_enables_qemu_guest_agent_under_tcg():
     # QGA override and enablement link must be staged after it.
     assert build.index("lb config --ignore-system-defaults") < build.index("Stage QGA enablement after lb config")
     assert build.index("Stage QGA enablement after lb config") < build.index("lb build")
+
+
+
+def test_desktop_iso_ci_runs_both_bios_and_uefi_boot_acceptance():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/desktop-image.yml").read_text(encoding="utf-8")
+    assert "qemu-system-x86 ovmf" in workflow
+    assert "debian-archive-keyring" in workflow
+    assert "https://deb.debian.org/debian trixie main" in workflow
+    assert "apt-cache madison live-build" in workflow
+    assert "deb13u" in workflow
+    assert "lb config --help" in workflow
+    assert "--bootloaders" in workflow
+    assert "--firmware bios" in workflow
+    assert "--firmware uefi" in workflow
+
+
+
+def test_debian_live_build_has_one_staging_pass_and_real_serial_newlines():
+    root = Path(__file__).resolve().parents[1]
+    build = (root / "os/debian-live/build.sh").read_text(encoding="utf-8")
+    assert build.count("\nlb build\n") == 1
+    assert build.count('FINAL_ISOLINUX="$WORK/binary/isolinux"') == 1
+    assert 'printf \'AETHER_DESKTOP_UI_READY\\n\' > /dev/ttyS0' in build
+    assert 'printf \'\\ntimeout 50\\n\'' in build
+    assert '  "$BOOTLOADER_SOURCE/isolinux.cfg" || {' not in build

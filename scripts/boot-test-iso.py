@@ -144,15 +144,47 @@ def wait_for_serial_marker(serial_log, marker, timeout=30):
         pass
     raise TimeoutError("desktop readiness marker was not emitted: {0}. Serial tail:\\n{1}".format(marker, tail))
 
+
+def build_qemu_command(qemu, iso, agent_socket, serial_log, qemu_debug, args, temp_dir):
+    """Build BIOS/UEFI commands; isolate writable UEFI variables for each boot."""
+    firmware_args = []
+    if args.firmware == "uefi":
+        code = Path(args.ovmf_code).resolve()
+        vars_template = Path(args.ovmf_vars).resolve()
+        vars_copy = Path(temp_dir) / "OVMF_VARS_4M.fd"
+        shutil.copyfile(vars_template, vars_copy)
+        firmware_args = [
+            "-drive", "if=pflash,format=raw,unit=0,readonly=on,file={0}".format(code),
+            "-drive", "if=pflash,format=raw,unit=1,file={0}".format(vars_copy),
+        ]
+    return [
+        qemu, "-machine", "pc,accel={0}".format(args.accel),
+        "-cpu", "qemu64", "-m", "4096", "-smp", "2",
+    ] + firmware_args + [
+        "-drive", "file={0},media=cdrom,if=ide,readonly=on".format(iso),
+        "-boot", "order=d,strict=on", "-display", "none",
+        "-serial", "file:{0}".format(serial_log), "-monitor", "none",
+        "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
+        "-device", "virtio-serial-pci,id=aether-virtio-serial,max_ports=16",
+        "-device", "virtserialport,bus=aether-virtio-serial.0,nr=1,chardev=qga0,name=org.qemu.guest_agent.0",
+        "-nic", "none", "-d", "guest_errors", "-D", str(qemu_debug), "-no-reboot",
+    ]
+
 def main():
     parser = argparse.ArgumentParser(description="Boot-test the AetherOS desktop ISO with QEMU TCG or KVM")
     parser.add_argument("iso", help="path to the AetherOS desktop ISO")
     parser.add_argument("--accel", choices=("tcg", "kvm"), default=os.environ.get("AETHER_ACCEL", "tcg"))
+    parser.add_argument("--firmware", choices=("bios", "uefi"), default="bios")
+    parser.add_argument("--ovmf-code", default="/usr/share/OVMF/OVMF_CODE_4M.fd")
+    parser.add_argument("--ovmf-vars", default="/usr/share/OVMF/OVMF_VARS_4M.fd")
     args = parser.parse_args()
     if args.accel == "kvm":
         kvm = Path("/dev/kvm")
         if not kvm.is_char_device() or not os.access(kvm, os.R_OK | os.W_OK):
             parser.error("KVM requested but /dev/kvm is unavailable or inaccessible")
+    if args.firmware == "uefi":
+        if not Path(args.ovmf_code).is_file() or not Path(args.ovmf_vars).is_file():
+            parser.error("UEFI mode requires matching OVMF_CODE_4M.fd and OVMF_VARS_4M.fd files")
     iso = Path(args.iso).resolve()
     if not iso.is_file() or iso.stat().st_size < 64 * 1024 * 1024:
         raise SystemExit(f"ISO is missing or implausibly small: {iso}")
@@ -165,16 +197,7 @@ def main():
         qemu_stderr = Path(temp) / "qemu.stderr.log"
         qemu_debug = Path(temp) / "qemu.debug.log"
         agent_socket = Path(temp) / "qga.sock"
-        command = [
-            qemu, "-machine", "pc,accel={0}".format(args.accel),
-            "-cpu", "qemu64", "-m", "4096", "-smp", "2", "-drive", "file={0},media=cdrom,if=ide,readonly=on".format(iso),
-            "-boot", "order=d,strict=on", "-display", "none", "-serial", "file:{0}".format(serial_log),
-            "-monitor", "none",
-            "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
-            "-device", "virtio-serial-pci,id=aether-virtio-serial,max_ports=16",
-            "-device", "virtserialport,bus=aether-virtio-serial.0,nr=1,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-nic", "none", "-d", "guest_errors", "-D", str(qemu_debug), "-no-reboot",
-        ]
+        command = build_qemu_command(qemu, iso, agent_socket, serial_log, qemu_debug, args, temp)
         diagnostics_path = qemu_stderr.open("wb")
         process = subprocess.Popen(
             command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -204,7 +227,7 @@ def main():
                 )
             verify_desktop_runtime(agent_socket, timeout=min(timeout, 180))
             wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY", timeout=min(timeout, 45))
-            print("PASS: desktop ISO booted; QGA, LightDM, AETHER API, Firefox and systemd readiness marker succeeded (QGA {0}).".format(guest_info["version"]))
+            print("PASS: desktop ISO booted via {0}; QGA, LightDM, AETHER API, Firefox and readiness marker passed (QGA {1}).".format(args.firmware.upper(), guest_info["version"]))
         finally:
             diagnostics_path.close()
             if process.poll() is None:

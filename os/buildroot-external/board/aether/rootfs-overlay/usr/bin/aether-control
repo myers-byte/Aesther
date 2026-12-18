@@ -7,6 +7,8 @@ export AETHER_STOCHASTICA_DIR=/usr/share/aether/stochastica
 export AETHER_DATA_DIR=/var/lib/aether
 export AETHER_BUILD_DIR=/var/lib/aether/build
 export AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2
+export AETHER_API_HOST=127.0.0.1
+export AETHER_API_PORT=8787
 TOKEN_FILE=/var/lib/aether/operator-token
 if [ ! -s "$TOKEN_FILE" ]; then
   umask 077

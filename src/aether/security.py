@@ -18,7 +18,9 @@ def require_loopback(host):
 def require_bind(host, operator_token=None):
     if is_loopback(host):
         return
-    if os.environ.get("AETHER_ALLOW_REMOTE_BIND") != "1" or not operator_token:
+    if not operator_token:
+        raise RuntimeError("Non-loopback bind requires AETHER_OPERATOR_TOKEN")
+    if os.environ.get("AETHER_ALLOW_REMOTE_BIND") != "1":
         raise RuntimeError(
             "Non-loopback bind requires AETHER_ALLOW_REMOTE_BIND=1 and AETHER_OPERATOR_TOKEN"
         )

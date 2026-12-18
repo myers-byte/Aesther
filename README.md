@@ -103,6 +103,44 @@ replacement OS or a Linux hypervisor. The separate ARM64 Buildroot guest target
 can be built and TCG-boot-tested with `make os-arm64`; it is an ARM64 guest image,
 not a device-flashable Android replacement and not yet launched by the APK.
 
+## STOCHASTICA Ω v19 — temporal cognition and engineering suite
+
+The default STOCHASTICA workspace is **v19**, integrated with the AETHER runtime.
+The v19 engineering workspace retains the existing Fortuna/harvester, Acoustic
+Mesh, temporal observatory and engineering panels while adding a native,
+trainable temporal readout over the shared 32-state AETHER reservoir.
+
+- **One feature-ingestion path:** browser/device feature batches are bounded and
+  sent to the same-origin `/stochastica/features` endpoint. Clock, compute,
+  microphone, motion, touch, camera and magnetometer observations are model
+  inputs; browser sensor data is assigned **zero cryptographic entropy credit**.
+- **Native temporal cognition:** a 32-state reservoir feeds a 33-parameter
+  (bias plus 32 states) recursive-least-squares readout. It learns bounded
+  next-interval timing targets, retains at most 4,096 samples, uses monotonic
+  sample IDs to prevent replay, and persists weights/covariance with owner-only
+  permissions. Status distinguishes `UNTRAINED`, `WARMING` and
+  `TRAINED_UNQUALIFIED`; sample count is not an accuracy claim.
+- **Local language interface:** optional natural-language chat uses only the
+  explicitly configured local Ollama model. CPU threads, context, temperature,
+  top-p and conversation history are bounded. An optional two-pass
+  evidence/contradiction review is bounded; it is not an unending recursive
+  process and does not expose tools, cloud inference or host actuation.
+- **Fortuna security boundary:** Fortuna remains a single shared harness.
+  Reseed credit comes from the operating-system CSPRNG only. Sensor/physical
+  samples may be mixed with zero credit and cannot satisfy a cryptographic
+  reseed threshold. No SP 800-90B, FIPS or physical-entropy certification is
+  claimed by this software integration.
+
+Local cognition routes are `GET /stochastica/cognition/status`,
+`POST /stochastica/cognition/train` and
+`POST /stochastica/cognition/chat`; they are loopback/approved local-profile
+only. See [STOCHASTICA cognition architecture](docs/STOCHASTICA-COGNITION.md)
+for data flow, controls, persistence and qualification boundaries.
+
+The v19 software/browser tests do not replace real sensor, independent entropy,
+physical harvesting, target-device performance or local-model quality
+qualification.
+
 ## Evidence and registries
 
 The Control Center **Integration audit** and `GET /api/coverage` distinguish
@@ -130,7 +168,7 @@ or scheduler state.
 
 Not yet complete: Cloud Hypervisor/Firecracker, SR-IOV/MIG/vGPU hardware management, production LLM agent
 planning and WASM tool sandboxing, transactional
-OSTree/RAUC updates, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
+production OSTree remote/signature and health-confirmed rollback policy, Secure Boot/UKI/dm-verity/LUKS provisioning, TPM quote
 verification, production telemetry dashboards and log pipelines, native
 Microsoft desktop applications, complete CAD/BIM/scientific workspace profiles,
 multi-architecture AetherOS images, and QEMU snapshot-replay digital-twin
