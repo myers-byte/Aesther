@@ -16,6 +16,9 @@ from .jobs import JobStore,JobQueueFull
 from .meta import MetaEngine
 from .nats_bus import JetStreamBus,BusError
 from .resources import snapshot as resource_snapshot
+from .topology import snapshot as cpu_topology
+from .placement import plan_placement
+from .cpu_features import snapshot as cpu_features
 from .security import is_loopback,require_bind
 from .vm import VMManager,VMError
 from .workers import JobRunner
@@ -135,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/host": return self.send_json(200,snapshot())
         if path=="/api/capabilities": return self.send_json(200,snapshot()["capabilities"])
         if path=="/api/resources": return self.send_json(200,resource_snapshot())
+        if path=="/api/topology": return self.send_json(200,cpu_topology())
+        if path=="/api/cpu/features": return self.send_json(200,cpu_features(allowed_cpu_ids=cpu_topology()["allowed_cpu_ids"]))
         if path=="/api/architecture": return self.send_json(200,registry())
         if path=="/api/coverage": return self.send_json(200,coverage())
         if path=="/api/jobs": return self.send_json(200,{"jobs":self.store.list()})
@@ -184,11 +189,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed_host(): return self.send_json(400,{"error":"host header is not allowlisted"})
         if not self._same_origin(): return self.send_json(403,{"error":"cross-origin operation rejected"})
         path=urlparse(self.path).path
-        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu"} or path.startswith("/api/vm/")
+        allowed=path in {"/api/jobs","/api/actions","/api/ai/generate","/api/bus/agent","/api/bus/cpu","/api/bus/gpu","/api/placement/plan"} or path.startswith("/api/vm/")
         if not allowed: return self.send_json(404,{"error":"not found"})
         if not self._authorized_operator(): return
         try:
             data=self._read_json()
+            if path=="/api/placement/plan":
+                result=plan_placement(data)
+                self.store.audit("authenticated_operator","placement_plan_generated","cpu",{"feasible":result.get("feasible"),"selected_cpu_ids":result.get("selected_cpu_ids",[])})
+                return self.send_json(200,result)
             if path=="/api/jobs":
                 result=self.store.submit(str(data.get("kind","")))
                 self.store.audit("authenticated_operator","job_requested",result["kind"],{"job_id":result["id"]})
