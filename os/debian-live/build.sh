@@ -235,9 +235,9 @@ cp -v "$HYBRID_ISO" "$ROOT/build/images/aetheros-desktop-amd64.iso"
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
 ISO_PATH="$ROOT/build/images/aetheros-desktop-amd64.iso"
 for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
-  # xorriso -find defaults to printing matched ISO paths. "-print" is not a
-  # supported action and can falsely report that a valid ISO lacks its assets.
-  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" 2>/dev/null || true)"
+  # Use xorriso's explicit long listing action; an implicit find action is
+  # version-sensitive and previously produced a false missing-asset failure.
+  ISO_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "$asset" -exec lsdl 2>&1 || true)"
   [[ "$ISO_ENTRY" == *"/$asset"* ]] || {
     echo "Desktop ISO is missing BIOS boot asset: $asset" >&2
     echo "xorriso returned: ${ISO_ENTRY:-<no matching ISO path>}" >&2
@@ -264,7 +264,7 @@ grep -Fq "/boot/grub/efi.img" <<<"$EL_TORITO_REPORT" || {
   echo "Final desktop ISO does not reference /boot/grub/efi.img" >&2
   exit 7
 }
-EFI_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "efi.img" 2>/dev/null || true)"
+EFI_ENTRY="$(xorriso -indev "$ISO_PATH" -find / -name "efi.img" -exec lsdl 2>&1 || true)"
 [[ "$EFI_ENTRY" == *"/boot/grub/efi.img"* ]] || {
   echo "Final desktop ISO is missing /boot/grub/efi.img" >&2
   echo "xorriso returned: ${EFI_ENTRY:-<no matching EFI image>}" >&2
