@@ -119,3 +119,9 @@ def test_debian_live_enables_qemu_guest_agent_under_tcg():
     # QGA override and enablement link must be staged after it.
     assert build.index("lb config --ignore-system-defaults") < build.index("Stage QGA enablement after lb config")
     assert build.index("Stage QGA enablement after lb config") < build.index("lb build")
+    assert "aether-control.service" in build
+    assert "StateDirectory=aether" in build
+    assert "ExecStart=/opt/aesther/.venv/bin/python -m aether.api" in build
+    assert "AETHER_API_HOST=127.0.0.1" in build
+    assert "multi-user.target.wants/aether-control.service" in build
+    assert build.index("Stage QGA enablement after lb config") < build.index("aether-control.service") < build.index("lb build")
