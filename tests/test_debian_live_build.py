@@ -76,6 +76,10 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     assert 'LIVE_BOOT_DIR="$WORK/binary/live"' in build
     assert 'EFI boot hand-off requires /live/vmlinuz' in build
     assert 'EFI boot hand-off requires /live/initrd.img' in build
+    assert 'GRUB_CONFIG="$WORK/binary/boot/grub/grub.cfg"' in build
+    assert 'set timeout_style=menu' in build
+    assert 'set timeout=5' in build
+    assert 'PASS: UEFI GRUB configuration has a finite five-second default boot timeout.' in build
     assert 'cp -f "$LIVE_BOOT_DIR/$LIVE_KERNEL" "$LIVE_BOOT_DIR/vmlinuz"' in build
     assert 'cp -f "$LIVE_BOOT_DIR/$LIVE_INITRD" "$LIVE_BOOT_DIR/initrd.img"' in build
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
