@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AETHER_WATCHDOG_EXIT_ON_FAILURE=1 AETHER_WATCHDOG_INTERVAL_S=5 AETHER_WATCHDOG_FAILURE_LIMIT=6 AETHER_HOST=0.0.0.0 AETHER_ALLOW_REMOTE_BIND=1 AETHER_PORT=8787 AETHER_DATA_DIR=/var/lib/aether AETHER_BUILD_DIR=/var/lib/aether/build AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2 AETHER_UI_FILE=/opt/aether/ui/index.html AETHER_STOCHASTICA_DIR=/opt/aether/stochastica
 RUN apt-get update && apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /opt/aether
