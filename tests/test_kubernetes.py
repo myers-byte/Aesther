@@ -126,7 +126,9 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert workers.count("name: aether-nats") == 2
     assert "nats://nats.aether-system.svc.cluster.local:4222" in control
     assert "AETHER_NATS_TOKEN" in control
-    assert "NATS_TOKEN" in workers
+    assert workers.count("name: NATS_TOKEN") == 2
+    assert workers.count("name: NATS_CA_FILE") == 2
+    assert "NATS_AUTH_TOKEN" not in workers
     assert "tls://aether:$(NATS_AUTH_TOKEN)@" not in workers
     assert "AETHER_NATS_CA_FILE" in control
     assert "NATS_CA_FILE" in workers
