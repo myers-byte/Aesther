@@ -12,7 +12,9 @@ MAX_MESSAGE = 16 * 1024
 
 def nats_auth_options():
     token = os.getenv("NATS_TOKEN")
-    return {"token": token} if token else {}
+    if not token:
+        raise RuntimeError("NATS_TOKEN is required for every agent connection")
+    return {"token": token}
 
 
 def host_status(_args):
