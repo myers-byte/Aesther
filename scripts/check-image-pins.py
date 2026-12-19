@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate immutable image references and print external images for scanning."""
+"""Validate immutable base/deployment images and list external images to scan."""
 from __future__ import annotations
 
 import argparse
@@ -17,8 +17,9 @@ def external_image(image: str) -> bool:
     return not (image == "scratch" or image.endswith(":local") or image.startswith("$"))
 
 
-def collect() -> tuple[set[str], list[str]]:
-    images: set[str] = set()
+def collect() -> tuple[set[str], set[str], list[str]]:
+    base_images: set[str] = set()
+    deployment_images: set[str] = set()
     errors: list[str] = []
 
     for path in DOCKERFILES:
@@ -26,10 +27,9 @@ def collect() -> tuple[set[str], list[str]]:
             line = raw.strip()
             if not line or line.startswith("#") or not line.upper().startswith("FROM "):
                 continue
-            fields = line.split()
-            image = fields[-1]
+            image = line.split()[-1]
             if external_image(image):
-                images.add(image)
+                base_images.add(image)
                 if not DIGEST.search(image):
                     errors.append(f"{path.relative_to(ROOT)}:{number}: unpinned base image {image}")
 
@@ -40,25 +40,28 @@ def collect() -> tuple[set[str], list[str]]:
                 continue
             image = line.split(":", 1)[1].strip().strip("'\\\"")
             if external_image(image):
-                images.add(image)
+                deployment_images.add(image)
                 if not DIGEST.search(image):
                     errors.append(f"{path.relative_to(ROOT)}:{number}: unpinned image {image}")
 
-    return images, errors
+    return base_images, deployment_images, errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--list", action="store_true", help="print pinned external images")
+    parser.add_argument("--list", action="store_true", help="print external deployment images for scanning")
     args = parser.parse_args()
-    images, errors = collect()
+    base_images, deployment_images, errors = collect()
     if errors:
-        print("\n".join(errors), file=sys.stderr)
+        print("\\n".join(errors), file=sys.stderr)
         return 1
     if args.list:
-        print("\n".join(sorted(images)))
+        print("\\n".join(sorted(deployment_images)))
     else:
-        print(f"validated {len(images)} immutable external image references")
+        print(
+            f"validated {len(base_images)} digest-pinned base images and "
+            f"{len(deployment_images)} external deployment images"
+        )
     return 0
 
 
