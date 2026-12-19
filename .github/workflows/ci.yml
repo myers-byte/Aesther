@@ -11,6 +11,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    env:
+      AETHER_NATS_AUTH_TOKEN: aether-ci-token-not-for-deployment
     steps:
       - uses: actions/checkout@v4
       - name: Check patch whitespace
