@@ -40,7 +40,7 @@ KERNEL_CONFIG="${kernel_configs[0]}"
 grep -qx 'CONFIG_EXPERT=y' "$KERNEL_CONFIG" || fail "final kernel .config does not contain CONFIG_EXPERT=y"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
   echo "Final kernel configuration did not enable PREEMPT_RT: $KERNEL_CONFIG" >&2
-  grep -E '^(CONFIG_EXPERT|CONFIG_PREEMPT|CONFIG_PREEMPT_RT)=|^# CONFIG_PREEMPT_RT' "$KERNEL_CONFIG" >&2 || true
+  grep -E '^(CONFIG_EXPERT|CONFIG_ARCH_SUPPORTS_RT|CONFIG_COMPILE_TEST|CONFIG_PREEMPT|CONFIG_PREEMPT_RT)=|^# CONFIG_(ARCH_SUPPORTS_RT|COMPILE_TEST|PREEMPT_RT)' "$KERNEL_CONFIG" >&2 || true
   fail "PREEMPT_RT was requested but not selected by Kconfig"
 }
 
