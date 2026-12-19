@@ -33,6 +33,20 @@ jobs:
           version: v0.68.2
       - name: Filesystem, dependency, and configuration scan
         run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
+      - name: Build application images for vulnerability scanning
+        run: |
+          docker build --pull -t aether-control:security-scan .
+          docker build --pull -t aether-agent:security-scan -f agents/Dockerfile .
+          docker build --pull -t aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
+      - name: Scan built application images
+        shell: bash
+        run: |
+          set -euo pipefail
+          for image in aether-control:security-scan aether-agent:security-scan aether-cpu-worker:security-scan; do
+            echo "::group::Trivy application image scan: $image"
+            trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"
+            echo "::endgroup::"
+          done
       - name: Scan every digest-pinned external image
         shell: bash
         run: |
