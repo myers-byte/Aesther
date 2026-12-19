@@ -39,7 +39,8 @@ def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     assert '"is-active", "--quiet", "lightdm"' in boot
     assert '"--fail", "--silent", "--show-error"' in boot
     assert '"http://127.0.0.1:8787/api/health"' in boot
-    assert '"-x", "firefox-esr"' in boot
+    assert "pgrep -x firefox-esr" in boot
+    assert "pgrep -x firefox" in boot
 
 def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_iso():
     from pathlib import Path
