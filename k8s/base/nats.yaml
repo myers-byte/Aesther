@@ -10,8 +10,7 @@ data:
       store_dir: /data
     }
     authorization {
-      user: aether
-      password: $NATS_AUTH_TOKEN
+      token: $NATS_AUTH_TOKEN
     }
     tls {
       cert_file: "/etc/nats/tls/tls.crt"
