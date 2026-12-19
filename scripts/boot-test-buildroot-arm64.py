@@ -66,7 +66,7 @@ def qga_request(path, command, arguments=None, timeout=5):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(path))
-        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")
         response = _read_qga_response(client, timeout=timeout)
     if not isinstance(response, dict) or "error" in response or "return" not in response:
         raise RuntimeError("QGA rejected " + command + ": " + str(response))
@@ -124,9 +124,9 @@ def verify_control_api(socket_path, timeout=120):
         "client = socket.socket(socket.AF_INET, socket.SOCK_STREAM); "
         "client.settimeout(3); "
         "client.connect(('127.0.0.1', 8787)); "
-        "client.sendall(b'GET /api/health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n'); "
+        "client.sendall(b'GET /api/health HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n'); "
         "response = client.recv(4096); client.close(); "
-        "assert b' 200 ' in response.split(b'\r\n', 1)[0], response"
+        "assert b' 200 ' in response.split(b'\\r\\n', 1)[0], response"
     )
     deadline = time.monotonic() + max(1, timeout)
     last_error = "health probe has not run"
