@@ -208,6 +208,24 @@ mkdir -p "$CHROOT_ISOLINUX"
 cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
 
 lb build
+# The stock live-build GRUB menu can retain an unattended timeout that leaves
+# OVMF at the GRUB hand-off instead of starting the default live entry. Apply
+# the timeout to the final generated GRUB configuration (not only the source
+# template), after live-build has generated it and before ISO mastering.
+GRUB_CONFIG="$WORK/binary/boot/grub/grub.cfg"
+if [[ ! -s "$GRUB_CONFIG" ]]; then
+  echo "UEFI boot hand-off requires the generated GRUB configuration: $GRUB_CONFIG" >&2
+  find "$WORK/binary/boot/grub" -maxdepth 2 -type f -printf '%p\\n' >&2 || true
+  exit 8
+fi
+cat >> "$GRUB_CONFIG" <<'GRUB_TIMEOUT'
+# AetherOS unattended UEFI acceptance: always boot the default live entry.
+set timeout_style=menu
+set timeout=5
+GRUB_TIMEOUT
+grep -Fqx 'set timeout_style=menu' "$GRUB_CONFIG"
+grep -Fqx 'set timeout=5' "$GRUB_CONFIG"
+echo "PASS: UEFI GRUB configuration has a finite five-second default boot timeout."
 # live-build's EFI stub searches the ISO for the exact path /live/vmlinuz.
 # Some live-build/kernel combinations retain only versioned kernel/initrd names,
 # which leaves GRUB at its prompt before Linux or QGA can ever start. Publish
