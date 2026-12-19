@@ -120,9 +120,13 @@ def _command_detail(status):
 def verify_control_api(socket_path, timeout=120):
     """Wait for a real in-guest HTTP health response; do not trust boot banners."""
     command = (
-        "import urllib.request; "
-        "opener = urllib.request.build_opener(urllib.request.ProxyHandler({})); "
-        "opener.open('http://127.0.0.1:8787/api/health', timeout=3).read()"
+        "import socket; "
+        "client = socket.socket(socket.AF_INET, socket.SOCK_STREAM); "
+        "client.settimeout(3); "
+        "client.connect(('127.0.0.1', 8787)); "
+        "client.sendall(b'GET /api/health HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n'); "
+        "response = client.recv(4096); client.close(); "
+        "assert b' 200 ' in response.split(b'\\r\\n', 1)[0], response"
     )
     deadline = time.monotonic() + max(1, timeout)
     last_error = "health probe has not run"
