@@ -114,7 +114,7 @@ def test_desktop_iso_acceptance_supports_tcg_and_real_kvm():
     assert '"pc,accel={0}".format(args.accel)' in boot
     assert '"-boot", "order=d,strict=on"' in boot
     assert '"guest_errors"' in boot
-    assert '"-cpu", "qemu64"' in boot
+    assert '"-cpu", "max"' in boot
     assert 'media=cdrom,if=ide,readonly=on' in boot
     assert 'nr=1,chardev=qga0' in boot
     assert "QEMU guest-error log" in boot
