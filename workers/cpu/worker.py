@@ -16,7 +16,9 @@ MAX_RESULT_BYTES = 16 * 1024
 
 def nats_auth_options():
     token = os.getenv("NATS_TOKEN")
-    return {"token": token} if token else {}
+    if not token:
+        raise RuntimeError("NATS_TOKEN is required for every CPU worker connection")
+    return {"token": token}
 
 
 def resolve_model(name):
