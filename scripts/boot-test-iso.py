@@ -164,7 +164,7 @@ def build_qemu_command(qemu, iso, agent_socket, serial_log, qemu_debug, args, te
         ]
     return [
         qemu, "-machine", "pc,accel={0}".format(args.accel),
-        "-cpu", "qemu64", "-m", "4096", "-smp", "2",
+        "-cpu", "max", "-m", "4096", "-smp", "2",
     ] + firmware_args + [
         "-drive", "file={0},media=cdrom,if=ide,readonly=on".format(iso),
         "-boot", "order=d,strict=on", "-display", "none",
