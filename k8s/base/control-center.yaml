@@ -63,13 +63,13 @@ spec:
               value: /var/lib/aether/build
             - name: AETHER_DISK
               value: /var/lib/aether/build/aether-guest.qcow2
-            - name: NATS_AUTH_TOKEN
+            - name: AETHER_NATS_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: aether-nats
                   key: token
             - name: AETHER_NATS_URL
-              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: nats://nats.aether-system.svc.cluster.local:4222
             - name: AETHER_NATS_CA_FILE
               value: /run/aether/nats-ca/ca.crt
             - name: AETHER_KUBEVIRT_NAMESPACE
