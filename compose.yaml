@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
 
   nats:
-    image: nats:2.10-alpine
+    image: nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
@@ -106,7 +106,7 @@ services:
     profiles: [workers]
 
   prometheus:
-    image: prom/prometheus:v3.1.0
+    image: prom/prometheus:v3.1.0@sha256:6559acbd5d770b15bb3c954629ce190ac3cbbdb2b7f1c30f0385c4e05104e218
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
     ports: ["127.0.0.1:9090:9090"]
     volumes:
@@ -115,7 +115,7 @@ services:
     profiles: [observability]
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:11.4.0@sha256:d8ea37798ccc41061a62ab080f2676dda6bf7815558499f901bdb0f533a456fb
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
@@ -127,14 +127,14 @@ services:
     profiles: [observability]
 
   loki:
-    image: grafana/loki:3.3.2
+    image: grafana/loki:3.3.2@sha256:8af2de1abbdd7aa92b27c9bcc96f0f4140c9096b507c77921ffddf1c6ad6c48f
     command: ["-config.file=/etc/loki/local-config.yaml"]
     ports: ["127.0.0.1:3100:3100"]
     volumes: [loki-data:/loki]
     profiles: [observability]
 
   tempo:
-    image: grafana/tempo:2.7.1
+    image: grafana/tempo:2.8.0@sha256:3cbb1b4eae79b158d25006d88abadb1f87ef98f8a902cd54c3bdffff78ea6cda
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     ports: ["127.0.0.1:3200:3200"]
     volumes:
@@ -143,7 +143,7 @@ services:
     profiles: [observability]
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.119.0
+    image: otel/opentelemetry-collector-contrib:0.121.0@sha256:789689988e379c58ac12b07718dbcf4b23c2214bd804173c1c77af346d381c15
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     ports:
       - "127.0.0.1:4317:4317"
@@ -154,7 +154,7 @@ services:
     profiles: [observability]
 
   ollama:
-    image: ollama/ollama:0.40.22
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     volumes: [ollama-models:/root/.ollama]
     profiles: [ai-cpu]
 
