@@ -95,7 +95,7 @@ def test_qga_framing_uses_real_newline_delimiters():
     assert fake.sent.endswith(b"\r\n")
 
 
-def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
+def test_qga_boot_testers_ignore_protocol_greeting_and_use_lf():
     iso = (SCRIPT.parent / "boot-test-iso.py").read_text(encoding="utf-8")
     arm = (SCRIPT.parent / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
     assert 'b"\\r\\n"' in iso
