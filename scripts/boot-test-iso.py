@@ -123,7 +123,7 @@ def verify_desktop_runtime(socket_path, timeout=180):
     # Debian may expose the running browser under either executable name.
     _wait_guest_command(
         socket_path, "Firefox desktop process", "/bin/sh",
-        ["-c", "pgrep -x firefox-esr >/dev/null || pgrep -x firefox >/dev/null"], deadline,
+        ["-c", "pgrep -f '[f]irefox' >/dev/null"], deadline,
     )
 
 
