@@ -35,7 +35,9 @@ def test_arm64_acceptance_requires_live_control_api_health(monkeypatch):
     BOOT_TEST.verify_control_api("/tmp/qga.sock", timeout=5)
     assert calls[0][0] == "guest-exec"
     assert calls[0][1]["path"] == "/usr/bin/python3"
-    assert "http://127.0.0.1:8787/api/health" in calls[0][1]["arg"][1]
+    assert "socket.AF_INET" in calls[0][1]["arg"][1]
+    assert "client.connect" in calls[0][1]["arg"][1]
+    assert "GET /api/health HTTP/1.0" in calls[0][1]["arg"][1]
     assert calls[1] == ("guest-exec-status", {"pid": 42})
 
 
