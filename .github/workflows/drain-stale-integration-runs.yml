@@ -1,0 +1,41 @@
+name: Drain superseded Aesther integration runs
+
+on:
+  push:
+    branches:
+      - ops/ci-queue-drain-20261219
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cancel-stale:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Cancel queued and running checks for obsolete PR commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: integration/stochastica-engineering-ui
+          PR_NUMBER: "46"
+        shell: bash
+        run: |
+          set -euo pipefail
+          keep_sha="$(gh api "/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.head.sha')"
+          echo "Keeping current PR #$PR_NUMBER head: $keep_sha"
+          cancelled=0
+          for status in queued in_progress; do
+            while IFS=$'\\t' read -r run_id head_sha run_name; do
+              [[ -n "$run_id" ]] || continue
+              if [[ "$head_sha" != "$keep_sha" ]]; then
+                echo "Canceling superseded $status run $run_id ($run_name) at $head_sha"
+                gh api --method POST "/repos/$GITHUB_REPOSITORY/actions/runs/$run_id/cancel" || true
+                cancelled=$((cancelled + 1))
+              fi
+            done < <(
+              gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/runs?branch=$TARGET_BRANCH&per_page=100&status=$status" \
+                --jq '.workflow_runs[] | [.id, .head_sha, .name] | @tsv'
+            )
+          done
+          echo "Cancellation requested for $cancelled superseded runs."
