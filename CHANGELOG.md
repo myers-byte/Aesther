@@ -22,6 +22,6 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - KVM, GPU/VFIO, Secure Boot, TPM measured boot, dm-verity, and physical-device behavior require validation on the target hardware. QEMU/TCG CI does not prove those hardware capabilities.
 
 ### Rollback
-- For source deployments, redeploy the previous verified Git tag and retain persistent Compose/Kubernetes data volumes.
-- For OSTree-managed guests, use the documented deployment rollback path and verify the prior deployment before removing it.
-- Do not delete persistent volumes or overwrite the previous bootable deployment during rollback.
+- For QCOW2 guests, stop the VM and use `make vm-snapshot-create NAME=before-upgrade`; verify the backup, then restore with `make vm-snapshot-restore NAME=before-upgrade`. See [the runbook](docs/RUNBOOK.md) for the confirmation and integrity checks.
+- `scripts/ostree-transaction.py` is an integration helper only. Production signed remotes and health-confirmed OSTree rollback are not complete and must not be treated as a production recovery guarantee.
+- Retain persistent Compose/Kubernetes data volumes. Do not delete volumes or overwrite the previous bootable deployment during rollback.
