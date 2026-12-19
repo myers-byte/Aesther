@@ -102,3 +102,4 @@ def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
         ).read_text(encoding="utf-8")
         assert "CONFIG_NET=y" in config
         assert "CONFIG_INET=y" in config
+        assert "CONFIG_IPV6=y" in config
