@@ -44,8 +44,6 @@ def test_stage_refuses_existing_transaction_without_mutation(tmp_path, monkeypat
     monkeypatch.setattr(ostree.os, "geteuid", lambda: 0)
     with pytest.raises(ostree.TransactionError, match="transaction is still active"):
         ostree.stage("stable", "release")
-    
-
 def test_rollback_before_reboot_undeploys_only_staged_update(tmp_path, monkeypatch):
     state = tmp_path / "transaction.json"
     monkeypatch.setattr(ostree, "STATE", state)
