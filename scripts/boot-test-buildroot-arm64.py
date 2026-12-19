@@ -54,12 +54,15 @@ def _read_qga_response(client, timeout=10):
     raise TimeoutError("timed out waiting for QGA response")
 
 
-def qga_request(path, command, timeout=5):
+def qga_request(path, command, arguments=None, timeout=5):
     """Issue one QGA command on a fresh connection and validate its reply."""
+    payload = {"execute": command}
+    if arguments is not None:
+        payload["arguments"] = arguments
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(path))
-        client.sendall(json.dumps({"execute": command}).encode("utf-8") + b"\r\n")
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
         response = _read_qga_response(client, timeout=timeout)
     if "error" in response or "return" not in response:
         raise RuntimeError("QGA rejected " + command + ": " + str(response))
