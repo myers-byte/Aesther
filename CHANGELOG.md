@@ -6,7 +6,7 @@ All notable changes to Aesther are documented here. Entries describe the integra
 
 ### Added
 - STOCHASTICA Ω v19 cognition engineering UI, temporal cognition runtime, browser acceptance coverage, and integration with the AETHER runtime.
-- AETHER-VM guest and fleet foundations for x86_64 and ARM64, QEMU/KVM with QEMU/TCG fallback, desktop ISO, KubeVirt/K3s deployment manifests, and operational documentation.
+- AETHER-VM guest and fleet foundations for x86_64 and ARM64, QEMU/KVM with QEMU/TCG fallback, an x86_64 Debian Live desktop ISO, and K3s/KubeVirt deployment manifests. The K3s base plane supports ARM64; the current KubeVirt guest profile is x86_64 only.
 - NATS JetStream orchestration with bounded task payloads, retries, persisted dead-letter streams, and explicit operator-approval boundaries.
 - Canonical `make verify` execution in CI, including Python compilation, shell syntax checks, and the complete test suite.
 - Immutable SHA-256 image references, dependency/secret/container scanning, and SPDX SBOM provenance workflow.
