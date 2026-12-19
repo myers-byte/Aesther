@@ -73,6 +73,11 @@ def test_debian_live_bootloader_uses_one_canonical_syslinux_source_and_checks_is
     # live-build can recreate binary/isolinux after configured hooks run.
     # Stage the canonical source after lb build and remaster the final ISO.
     assert "lb build" in build
+    assert 'LIVE_BOOT_DIR="$WORK/binary/live"' in build
+    assert 'EFI boot hand-off requires /live/vmlinuz' in build
+    assert 'EFI boot hand-off requires /live/initrd.img' in build
+    assert 'cp -f "$LIVE_BOOT_DIR/$LIVE_KERNEL" "$LIVE_BOOT_DIR/vmlinuz"' in build
+    assert 'cp -f "$LIVE_BOOT_DIR/$LIVE_INITRD" "$LIVE_BOOT_DIR/initrd.img"' in build
     assert 'FINAL_ISOLINUX="$WORK/binary/isolinux"' in build
     assert 'cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"' in build
     assert "lb binary_iso --force" in build
