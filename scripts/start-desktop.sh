@@ -34,7 +34,7 @@ BROWSER="$(command -v firefox-esr || command -v firefox || true)"
 "$BROWSER" --new-window "$API_URL" >>"$STATE_DIR/browser.log" 2>&1 &
 browser_ready=0
 for _ in $(seq 1 20); do
-  if pgrep -f '[f]irefox' >/dev/null 2>&1; then
+  if pgrep -x firefox-esr >/dev/null 2>&1 || pgrep -x firefox >/dev/null 2>&1; then
     browser_ready=1
     break
   fi
