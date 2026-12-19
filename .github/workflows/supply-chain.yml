@@ -5,13 +5,40 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pull-requests: read
   id-token: write
   attestations: write
 jobs:
-  sbom:
+  security-and-sbom:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate immutable container references
+        run: python scripts/check-image-pins.py
+      - name: Python dependency audit
+        run: |
+          python -m pip install --disable-pip-version-check pip-audit
+          pip-audit -r requirements.txt
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.4
+      - name: Filesystem, dependency, and configuration scan
+        run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
+      - name: Scan every digest-pinned external image
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r image; do
+            echo "::group::Trivy image scan: $image"
+            trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"
+            echo "::endgroup::"
+          done < <(python scripts/check-image-pins.py --list)
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@v0
         with:
