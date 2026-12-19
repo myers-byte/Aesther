@@ -119,9 +119,20 @@ test -s "$BOOTLOADER_SOURCE/stdmenu.cfg"
 test -s "$BOOTLOADER_SOURCE/menu.cfg"
 test -s "$BOOTLOADER_SOURCE/bootlogo"
 
-lb bootstrap
-lb chroot
-lb binary
+# Run the complete live-build pipeline first, then stage BIOS assets in the
+# final binary tree that xorriso will package. Earlier hooks can be removed
+# when live-build regenerates its binary directory.
+lb build
+FINAL_ISOLINUX="$WORK/binary/isolinux"
+mkdir -p "$FINAL_ISOLINUX"
+cp -a "$BOOTLOADER_SOURCE/." "$FINAL_ISOLINUX/"
+for asset in isolinux.bin isolinux.cfg vesamenu.c32; do
+  [[ -s "$FINAL_ISOLINUX/$asset" ]] || { echo "Final ISO staging is missing BIOS asset: $asset" >&2; exit 5; }
+done
+if [[ -f "$WORK/binary.hybrid.iso" ]]; then
+  rm -f "$WORK/binary.hybrid.iso"
+fi
+lb binary_iso --force
 mkdir -p "$ROOT/build/images"
 find "$WORK" -maxdepth 1 -type f -name '*.iso' -exec cp -v {} "$ROOT/build/images/aetheros-desktop-amd64.iso" \;
 test -s "$ROOT/build/images/aetheros-desktop-amd64.iso"
