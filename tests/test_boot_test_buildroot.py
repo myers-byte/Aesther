@@ -123,7 +123,7 @@ def test_tcg_kernel_builder_enforces_builtin_qemu_rootfs_and_serial_drivers():
     builder = (ROOT / "scripts" / "build-tcg-test-kernel.sh").read_text(encoding="utf-8")
     for option in (
         "BLOCK", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
-        "VIRTIO_CONSOLE", "EXT4_FS", "SERIAL_8250", "SERIAL_8250_CONSOLE",
+        "VIRTIO_CONSOLE", "EXT4_FS", "UNIX", "INOTIFY_USER", "SIGNALFD", "TIMERFD", "EPOLL", "SYSFS", "PROC_FS", "TMPFS", "DEVTMPFS", "DEVTMPFS_MOUNT", "SERIAL_8250", "SERIAL_8250_CONSOLE",
     ):
         assert f"--enable {option}" in builder
         assert f'grep -qx "$option=y"' in builder
