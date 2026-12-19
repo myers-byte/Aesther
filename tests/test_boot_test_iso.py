@@ -60,7 +60,8 @@ def test_guest_runtime_probes_are_bounded_and_independent():
     assert '"--connect-timeout", "2"' in source
     assert '"--max-time", "5"' in source
     assert '"/bin/sh"' in source
-    assert '["-x", "firefox-esr"]' in source
+    assert 'pgrep -x firefox-esr' in source
+    assert 'pgrep -x firefox' in source
     assert 'wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY"' in source
     assert 'timeout=min(timeout, 210)' in source
 
