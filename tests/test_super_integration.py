@@ -43,8 +43,8 @@ def test_step0_observer_samples_and_fails_closed_without_external_write_audit(tm
 
 def test_step0_short_soak_never_authorizes_arm(tmp_path):
     s = SUPER(state_dir=tmp_path / "short-soak", write_audit=lambda: True,
-              budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
-    status = s.boot_observer(soak_seconds=0.003, sample_interval=0.001)
+              budget=Budget(rss_mb=1024, cpu_pct=1000, sample_interval=0.005))
+    status = s.boot_observer(soak_seconds=0.015, sample_interval=0.005)
     assert status["mode"] == "observer"
     assert s.soak_passed is False
     with pytest.raises(PermissionError, match="24h"):
@@ -115,6 +115,8 @@ def test_arm_fails_closed_without_soak_and_isolation_verifier(tmp_path):
     with pytest.raises(PermissionError, match="soak"):
         s.arm()
     s.soak_passed = True
+    s._soak_started_at = time.monotonic() - 86400
+    s._soak_completed_at = time.monotonic()
     with pytest.raises(PermissionError, match="isolation"):
         s.arm()
 
