@@ -52,19 +52,23 @@ def main():
         parser.error("qemu-system-x86_64 is required for the TCG boot test")
     with tempfile.TemporaryDirectory(prefix="aether-boot-") as temp:
         log = Path(temp) / "serial.log"
+        qemu_log = Path(temp) / "qemu.stderr.log"
         cmd = [
             qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
+            # PREEMPT_RT requires a stable virtual TSC under TCG. Keep KVM guest
+            # modules disabled: this is software-emulation acceptance, not KVM.
+            "-accel", "tcg", "-cpu", "max,+constant_tsc", "-m", "1024", "-smp", "2", "-kernel",
             str(kernel.resolve()), "-append",
-            "root=/dev/vda rootwait rw console=ttyS0 loglevel=4",
+            "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
             "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
             "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
             "-monitor", "none", "-no-reboot",
         ]
-        process = subprocess.Popen(
-            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.STDOUT, start_new_session=True,
-        )
+        with qemu_log.open("w", encoding="utf-8") as qemu_stderr:
+            process = subprocess.Popen(
+                cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=qemu_stderr, start_new_session=True,
+            )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
         success = False
         try:
@@ -77,7 +81,12 @@ def main():
                 time.sleep(.5)
             if not success:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS TCG boot/service acceptance failed. Serial log tail:\n" + tail)
+                qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                raise SystemExit(
+                    "AetherOS TCG boot/service acceptance failed.\n"
+                    "QEMU diagnostics:\n" + qemu_tail + "\n"
+                    "Guest serial log tail:\n" + tail
+                )
             print("PASS: Buildroot kernel booted and AETHER control service announced its loopback API.")
         finally:
             if process.poll() is None:
