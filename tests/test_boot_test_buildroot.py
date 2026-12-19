@@ -53,7 +53,7 @@ def test_tcg_boot_uses_qemu_supported_cpu_without_exposing_nested_virtualization
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"-accel", "tcg", "-cpu", "qemu64"' in source
+    assert '"-accel", "tcg", "-cpu", "max"' in source
     assert "earlycon=uart,io,0x3f8,115200" in source
     assert "+invtsc" not in source
     assert '"-cpu", "max,+invtsc' not in source
