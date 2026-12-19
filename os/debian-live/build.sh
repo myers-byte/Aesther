@@ -137,6 +137,37 @@ Restart=always
 RestartSec=1
 UNIT
 ln -sfn /lib/systemd/system/qemu-guest-agent.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
+# Start the local control plane as a system service, independent of XFCE autostart.
+# The desktop session remains responsible only for launching the browser.
+cat > "$WORK/config/includes.chroot/etc/systemd/system/aether-control.service" <<'UNIT'
+[Unit]
+Description=AETHER local control plane
+After=local-fs.target network.target
+Wants=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aesther
+StateDirectory=aether
+StateDirectoryMode=0750
+UMask=0077
+Environment=AETHER_DATA_DIR=/var/lib/aether
+Environment=AETHER_DB=/var/lib/aether/jobs.sqlite3
+Environment=AETHER_BUILD_DIR=/var/lib/aether/build
+Environment=AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2
+Environment=AETHER_UI_FILE=/opt/aesther/ui/index.html
+Environment=AETHER_STOCHASTICA_DIR=/opt/aesther/stochastica
+Environment=AETHER_API_HOST=127.0.0.1
+Environment=AETHER_API_PORT=8787
+ExecStart=/opt/aesther/.venv/bin/python -m aether.api
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+ln -sfn /etc/systemd/system/aether-control.service "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants/aether-control.service"
 # The legacy syslinux helper invokes "rsvg" during package installation.
 # librsvg2-bin provides rsvg-convert, so stage the compatibility alias in the
 # pre-package chroot and retain it in the final image after lb config reset.
