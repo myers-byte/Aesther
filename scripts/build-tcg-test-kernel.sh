@@ -28,7 +28,7 @@ make -C "$KERNEL_DIR" ARCH=x86_64 mrproper
 cp "$IMAGE_DIR/linux-rt.config" "$TCG_BUILD_DIR/.config"
 "$KERNEL_DIR/scripts/config" --file "$TCG_BUILD_DIR/.config" \
   --disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD \
-  --enable BLOCK --enable PCI --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK \
+  --enable BLOCK --enable NET --enable PCI --enable VIRTIO --enable VIRTIO_PCI --enable VIRTIO_BLK \
   --enable VIRTIO_CONSOLE --enable EXT4_FS --enable UNIX --enable INOTIFY_USER --enable SIGNALFD --enable TIMERFD --enable EPOLL --enable SYSFS --enable PROC_FS --enable TMPFS --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable SERIAL_8250 --enable SERIAL_8250_CONSOLE
 make -C "$KERNEL_DIR" O="$TCG_BUILD_DIR" ARCH=x86_64 CROSS_COMPILE="$CROSS_COMPILE" olddefconfig
 grep -qx '# CONFIG_PREEMPT_RT is not set' "$TCG_BUILD_DIR/.config" || fail "TCG kernel unexpectedly retained PREEMPT_RT"
