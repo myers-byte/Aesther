@@ -6,6 +6,21 @@ if [[ $EUID -ne 0 ]]; then echo "Run with sudo: sudo bash os/debian-live/build.s
 command -v lb >/dev/null || { echo "Install live-build first (apt install live-build debootstrap squashfs-tools xorriso)" >&2; exit 127; }
 rm -rf "$WORK"
 mkdir -p "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart"
+# live-build still invokes the legacy "rsvg" CLI. Provide a narrow adapter
+# around librsvg2-bin's rsvg-convert on the host and in the image chroot.
+HOST_RSVG_ALIAS="/usr/local/bin/rsvg"
+HOST_RSVG_ALIAS_CREATED=0
+if ! command -v rsvg >/dev/null 2>&1; then
+  if [[ -e "$HOST_RSVG_ALIAS" || -L "$HOST_RSVG_ALIAS" ]]; then
+    echo "An existing /usr/local/bin/rsvg path is present; refusing to overwrite it" >&2
+    exit 5
+  fi
+  install -m 0755 "$ROOT/os/debian-live/rsvg-compat.sh" "$HOST_RSVG_ALIAS"
+  HOST_RSVG_ALIAS_CREATED=1
+  trap 'if [[ "$HOST_RSVG_ALIAS_CREATED" == "1" ]]; then rm -f "$HOST_RSVG_ALIAS"; fi' EXIT
+fi
+mkdir -p "$WORK/config/includes.chroot/usr/local/bin"
+install -m 0755 "$ROOT/os/debian-live/rsvg-compat.sh" "$WORK/config/includes.chroot/usr/local/bin/rsvg"
 cp "$ROOT/os/debian-live/aetheros.list.chroot" "$WORK/config/package-lists/aetheros.list.chroot"
 # Ubuntu 24.04's packaged live-build still emits the obsolete bookworm/updates
 # security suite. Disable that generated entry and install Debian's current
