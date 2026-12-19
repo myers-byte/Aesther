@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down clean
+.PHONY: ostree-stage ostree-rollback ostree-status help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify ostree-stage ostree-rollback ostree-status"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -13,6 +13,9 @@ vm-disk:
 	mkdir -p build && qemu-img create -f qcow2 build/aether-guest.qcow2 16G
 vm-run:
 	bash scripts/run-vm.sh
+cloud-init-seed:
+	@test -n "$(DIR)" || (echo 'Usage: make cloud-init-seed DIR=./cloud-init [OUTPUT=build/cloud-init/seed.iso]' >&2; exit 2)
+	@if [[ -n "$(OUTPUT)" ]]; then bash scripts/cloud-init-seed.sh "$(DIR)" "$(OUTPUT)"; else bash scripts/cloud-init-seed.sh "$(DIR)"; fi
 vm-multiarch:
 	bash scripts/run-multiarch-vm.sh
 vm-snapshot-list:
@@ -28,6 +31,9 @@ host-check:
 os:
 	./os/build-os.sh
 	$(PYTHON) scripts/boot-test-buildroot.py
+os-arm64:
+	./scripts/build-os-arm64.sh
+	$(PYTHON) scripts/boot-test-buildroot-arm64.py
 boot-test-buildroot:
 	$(PYTHON) scripts/boot-test-buildroot.py
 desktop-image:
@@ -45,22 +51,34 @@ gaming-vm:
 rt-bench:
 	sudo bash scripts/rt-hardware-test.sh
 compose-config:
-	docker compose config --quiet
+	docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
 compose-up:
 	docker compose up -d --build control-center
 
 compose-agents:
-	docker compose --profile agents up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile agents up -d --build
 compose-ai:
-	docker compose --profile ai-cpu up -d
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d
 compose-workers:
-	docker compose --profile workers up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile workers up -d --build
 compose-observability:
 	docker compose --profile observability up -d
 compose-down:
 	docker compose down
+k3s-bootstrap:
+	bash scripts/k3s-bootstrap.sh
+k8s-deploy:
+	bash scripts/k8s-deploy.sh
+virtctl-install:
+	bash scripts/install-virtctl.sh
+kubevirt-install:
+	bash scripts/kubevirt-install.sh
+kubevirt-guest:
+	bash scripts/kubevirt-guest.sh
+kubevirt-verify:
+	bash scripts/kubevirt-verify.sh
 verify:
-	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
+	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py scripts/boot-test-buildroot-arm64.py
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
 clean:
@@ -74,3 +92,11 @@ cgroup-run:
 	python scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
 model-verify:
 	python scripts/model_registry.py
+
+ostree-stage:
+	@test -n "$(REMOTE)" -a -n "$(REF)" || (echo 'Usage: make ostree-stage REMOTE=stable REF=aetheros/x86_64/stable' >&2; exit 2)
+	sudo $(PYTHON) scripts/ostree-transaction.py stage "$(REMOTE)" "$(REF)"
+ostree-rollback:
+	sudo $(PYTHON) scripts/ostree-transaction.py rollback
+ostree-status:
+	$(PYTHON) scripts/ostree-transaction.py status

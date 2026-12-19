@@ -20,8 +20,11 @@ services:
       AETHER_OLLAMA_URL: http://ollama:11434
       AETHER_OLLAMA_MODEL: ${AETHER_OLLAMA_MODEL:-}
       AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_ALLOWED_HOSTS: localhost,127.0.0.1,control-center
       AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
+      AETHER_HARVESTER_HMAC_KEY: ${AETHER_HARVESTER_HMAC_KEY:-}
+      STOCHASTICA_RUNTIME_PERIOD_S: ${STOCHASTICA_RUNTIME_PERIOD_S:-0.1}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
@@ -37,16 +40,39 @@ services:
 
   nats:
     image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
+    environment:
+      NATS_TOKEN: ${NATS_TOKEN:-}
+    cpus: ${AETHER_NATS_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     ports: ["127.0.0.1:4222:4222"]
     volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
     profiles: [agents, workers]
 
   agent-orchestrator:
-    build: ./agents
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
-    depends_on: [nats]
+      NATS_TOKEN: ${NATS_TOKEN:-}
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
+    depends_on:
+      nats:
+        condition: service_healthy
+    cpus: ${AETHER_AGENT_CPU_LIMIT:-1}
+    mem_limit: ${AETHER_AGENT_MEMORY_LIMIT:-1g}
+    pids_limit: 128
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -55,29 +81,28 @@ services:
     profiles: [agents]
 
   cpu-worker:
-    build: ./workers/cpu
+    build:
+      context: .
+      dockerfile: workers/cpu/Dockerfile
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:-}
+      AETHER_MODEL_ROOT: /models
+      AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
+      AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
+    depends_on:
+      nats:
+        condition: service_healthy
     cpus: ${AETHER_CPU_WORKER_LIMIT:-2}
     mem_limit: ${AETHER_CPU_WORKER_MEMORY_LIMIT:-2g}
     pids_limit: 128
-    environment:
-      NATS_URL: nats://nats:4222
-      AETHER_MODEL_ROOT: /models
-      AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
     volumes:
       - ./ai/models:/models:ro
-    depends_on: [nats]
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     restart: unless-stopped
-    profiles: [workers]
-
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
-    ports: ["127.0.0.1:6379:6379"]
-    volumes: [redis-data:/data]
     profiles: [workers]
 
   prometheus:
@@ -129,15 +154,13 @@ services:
     profiles: [observability]
 
   ollama:
-    image: ollama/ollama:latest
-    ports: ["127.0.0.1:11434:11434"]
+    image: ollama/ollama:0.40.22
     volumes: [ollama-models:/root/.ollama]
     profiles: [ai-cpu]
 
 volumes:
   aether-state:
   nats-data:
-  redis-data:
   prometheus-data:
   grafana-data:
   loki-data:

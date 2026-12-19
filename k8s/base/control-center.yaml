@@ -1,0 +1,172 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: control-center
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aether-control-center
+  ports:
+    - name: https
+      port: 8787
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-center
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aether-control-center
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aether-control-center
+    spec:
+      serviceAccountName: aether-control
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: control-center
+          image: aether-control:local
+          imagePullPolicy: Never
+          ports:
+            - name: https
+              containerPort: 8787
+          env:
+            - name: AETHER_HOST
+              value: "0.0.0.0"
+            - name: AETHER_ALLOW_REMOTE_BIND
+              value: "1"
+            - name: AETHER_PORT
+              value: "8787"
+            - name: AETHER_TLS_CERT
+              value: /run/aether/tls/tls.crt
+            - name: AETHER_TLS_KEY
+              value: /run/aether/tls/tls.key
+            - name: AETHER_DB
+              value: /var/lib/aether/jobs.sqlite3
+            - name: AETHER_DATA_DIR
+              value: /var/lib/aether
+            - name: AETHER_BUILD_DIR
+              value: /var/lib/aether/build
+            - name: AETHER_DISK
+              value: /var/lib/aether/build/aether-guest.qcow2
+            - name: NATS_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aether-nats
+                  key: token
+            - name: AETHER_NATS_URL
+              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+            - name: AETHER_NATS_CA_FILE
+              value: /run/aether/nats-ca/ca.crt
+            - name: AETHER_KUBEVIRT_NAMESPACE
+              value: aether-vms
+            - name: AETHER_KUBEVIRT_VM
+              value: aetheros-desktop
+            - name: AETHER_ALLOWED_HOSTS
+              value: control-center,control-center.aether-system.svc,control-center.aether-system.svc.cluster.local,localhost,127.0.0.1
+            - name: AETHER_OPERATOR_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aether-operator
+                  key: token
+          volumeMounts:
+            - name: kube-api-access
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+            - name: tls
+              mountPath: /run/aether/tls
+              readOnly: true
+            - name: nats-ca
+              mountPath: /run/aether/nats-ca
+              readOnly: true
+            - name: state
+              mountPath: /var/lib/aether
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /
+              port: https
+              httpHeaders:
+                - name: Host
+                  value: control-center
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /
+              port: https
+              httpHeaders:
+                - name: Host
+                  value: control-center
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "4"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: kube-api-access
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        apiVersion: v1
+                        fieldPath: metadata.namespace
+        - name: tls
+          secret:
+            secretName: aether-control-tls
+            defaultMode: 0440
+        - name: nats-ca
+          secret:
+            secretName: aether-nats-ca
+            defaultMode: 0444
+        - name: tmp
+          emptyDir: {}
+        - name: state
+          persistentVolumeClaim:
+            claimName: aether-state
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aether-state
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi

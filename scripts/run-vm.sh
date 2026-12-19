@@ -12,6 +12,13 @@ case "$REQUESTED" in
   tcg) ACCEL=tcg ;;
   *) echo "AETHER_ACCEL must be auto, kvm or tcg" >&2; exit 2 ;;
 esac
-exec qemu-system-x86_64 -name aether-cli -machine q35 -accel "$ACCEL" -m "$MEMORY" -smp "$CPUS" \
-  -drive "file=$DISK,if=virtio,format=qcow2" -nic user,model=virtio-net-pci \
-  -display none -serial mon:stdio -no-reboot
+QEMU_ARGS=(-name aether-cli -machine q35 -accel "$ACCEL" -m "$MEMORY" -smp "$CPUS"
+  -drive "file=$DISK,if=virtio,format=qcow2" -nic user,model=virtio-net-pci
+  -display none -serial mon:stdio -no-reboot)
+if [[ -n "${AETHER_CLOUD_INIT_DIR:-}" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+  SEED_ISO="${AETHER_CLOUD_INIT_OUTPUT:-$PWD/build/cloud-init/seed.iso}"
+  bash "$SCRIPT_DIR/cloud-init-seed.sh" "$AETHER_CLOUD_INIT_DIR" "$SEED_ISO"
+  QEMU_ARGS+=(-drive "file=$SEED_ISO,format=raw,if=virtio,readonly=on")
+fi
+exec qemu-system-x86_64 "${QEMU_ARGS[@]}"

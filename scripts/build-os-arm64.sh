@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILDROOT="$ROOT/build/buildroot-arm64"
+EXTERNAL="$ROOT/os/buildroot-external"
+BUILDROOT_VERSION="2025.02.1"
+fail() { echo "AetherOS ARM64 build gate: $*" >&2; exit 1; }
+[[ -s "$EXTERNAL/configs/aether_aarch64_defconfig" ]] || fail "missing ARM64 defconfig"
+[[ -s "$EXTERNAL/board/aether/linux-aarch64.config" ]] || fail "missing ARM64 kernel config"
+grep -qx 'CONFIG_ARM64=y' "$EXTERNAL/board/aether/linux-aarch64.config" || fail "ARM64 kernel architecture is not selected"
+grep -qx 'CONFIG_PREEMPT_RT=y' "$EXTERNAL/kernel/aether-rt.fragment" || fail "PREEMPT_RT fragment is missing"
+mkdir -p "$ROOT/build"
+if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
+  fail "existing ARM64 Buildroot directory is not a Git checkout; refusing to delete it"
+fi
+if [[ ! -d "$BUILDROOT/.git" ]]; then
+  git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"
+else
+  actual="$(git -C "$BUILDROOT" describe --tags --exact-match 2>/dev/null || true)"
+  [[ "$actual" == "$BUILDROOT_VERSION" ]] || fail "Buildroot checkout must be $BUILDROOT_VERSION (found ${actual:-unknown})"
+fi
+JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fail "AETHER_BUILD_JOBS must be a positive integer"
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_aarch64_defconfig
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
+IMAGE_DIR="$BUILDROOT/output/images"
+mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)
+[[ "${#configs[@]}" -eq 1 ]] || fail "expected one configured Linux kernel, found ${#configs[@]}"
+KCONFIG="${configs[0]}"
+grep -qx 'CONFIG_ARM64=y' "$KCONFIG" || fail "final kernel config is not ARM64"
+grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did not select PREEMPT_RT"
+[[ -s "$IMAGE_DIR/Image" ]] || fail "missing ARM64 Linux Image"
+[[ -s "$IMAGE_DIR/rootfs.ext4" ]] || fail "missing ARM64 rootfs.ext4"
+(
+  cd "$IMAGE_DIR"
+  sha256sum Image rootfs.ext4 > SHA256SUMS
+  sha256sum -c SHA256SUMS
+)
+echo "PASS: AetherOS ARM64 kernel and rootfs artifacts verified."
+echo "Kernel config: $KCONFIG"

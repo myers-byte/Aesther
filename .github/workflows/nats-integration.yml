@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 10
     env:
       AETHER_NATS_URL: nats://127.0.0.1:4222
+      NATS_TOKEN: ci-only-nats-token-not-for-deployment
+      AETHER_NATS_TOKEN: ci-only-nats-token-not-for-deployment
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,7 +20,7 @@ jobs:
           python-version: '3.12'
       - name: Start local JetStream
         run: |
-          docker run -d --name aether-nats -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js -m 8222
+          docker run -d --name aether-nats -p 4222:4222 -p 8222:8222 nats:2.10-alpine -js -m 8222 --auth "$NATS_TOKEN"
           for attempt in {1..30}; do
             if curl -fsS http://127.0.0.1:8222/healthz >/dev/null; then exit 0; fi
             sleep 1

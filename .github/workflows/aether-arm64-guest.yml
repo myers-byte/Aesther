@@ -1,0 +1,50 @@
+name: AetherOS ARM64 guest image
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "os/buildroot-external/**"
+      - "scripts/build-os-arm64.sh"
+      - "scripts/boot-test-buildroot-arm64.py"
+      - "tests/test_boot_test_buildroot.py"
+      - "tests/test_boot_test_buildroot_arm64.py"
+      - ".github/workflows/ci.yml"
+      - "src/aether/**"
+      - "ui/**"
+      - ".github/workflows/aether-arm64-guest.yml"
+  push:
+    branches: [main, integration/aether-native-stack, feat/aether-android-device-runtime]
+    paths:
+      - "os/buildroot-external/**"
+      - "scripts/build-os-arm64.sh"
+      - "scripts/boot-test-buildroot-arm64.py"
+      - "src/aether/**"
+      - "ui/**"
+      - ".github/workflows/aether-arm64-guest.yml"
+permissions:
+  contents: read
+concurrency:
+  group: aether-arm64-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  arm64-guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Buildroot and QEMU dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
+      - name: Build ARM64 AetherOS guest
+        run: bash ./scripts/build-os-arm64.sh
+      - name: Boot ARM64 guest under QEMU TCG and verify services
+        run: python3 scripts/boot-test-buildroot-arm64.py --timeout 360
+      - name: Upload ARM64 guest image
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetheros-arm64-guest
+          path: |
+            build/buildroot-arm64/output/images/Image
+            build/buildroot-arm64/output/images/rootfs.ext4
+            build/buildroot-arm64/output/images/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

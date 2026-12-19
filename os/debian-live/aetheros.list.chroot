@@ -12,6 +12,7 @@ wireplumber
 dbus-x11
 sudo
 qemu-system-x86
+qemu-guest-agent
 qemu-utils
 virt-manager
 python3
@@ -20,3 +21,7 @@ python3-pip
 git
 curl
 ca-certificates
+librsvg2-bin
+syslinux-utils
+live-boot
+live-config
