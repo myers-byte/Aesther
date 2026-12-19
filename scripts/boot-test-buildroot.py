@@ -124,7 +124,12 @@ def main():
                 time.sleep(.5)
             if not success:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                raise SystemExit("AetherOS TCG boot/service acceptance failed. Serial log tail:\n" + tail)
+                qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                raise SystemExit(
+                    "AetherOS TCG boot/service acceptance failed.\n"
+                    "QEMU diagnostics:\n" + qemu_tail + "\n"
+                    "Guest serial log tail:\n" + tail
+                )
             guest_info = wait_for_guest_agent(agent_socket, min(args.timeout, 180))
             print("PASS: Buildroot kernel booted, AETHER control service announced its API, and QGA guest-ping/guest-info succeeded (version {0}).".format(guest_info["version"]))
         finally:
