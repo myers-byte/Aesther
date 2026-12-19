@@ -124,9 +124,9 @@ def verify_control_api(socket_path, timeout=120):
         "client = socket.socket(socket.AF_INET, socket.SOCK_STREAM); "
         "client.settimeout(3); "
         "client.connect(('127.0.0.1', 8787)); "
-        "client.sendall(b'GET /api/health HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n'); "
+        "client.sendall(b'GET /api/health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n'); "
         "response = client.recv(4096); client.close(); "
-        "assert b' 200 ' in response.split(b'\\r\\n', 1)[0], response"
+        "assert b' 200 ' in response.split(b'\r\n', 1)[0], response"
     )
     deadline = time.monotonic() + max(1, timeout)
     last_error = "health probe has not run"
@@ -212,7 +212,7 @@ def main():
                     debug = qemu_debug.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_debug.exists() else "(no QEMU guest-error log)"
                     raise RuntimeError(
                         "AetherOS ARM64 guest-agent did not become ready (QEMU exit={0}; {1}). "
-                        "QEMU stderr:\\n{2}\\nQEMU guest-error log:\\n{3}\\nSerial tail:\\n{4}".format(
+                        "QEMU stderr:\n{2}\nQEMU guest-error log:\n{3}\nSerial tail:\n{4}".format(
                             proc.poll(), last_error, qemu_errors, debug, serial
                         )
                     )
