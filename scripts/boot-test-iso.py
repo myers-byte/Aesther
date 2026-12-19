@@ -120,9 +120,10 @@ def verify_desktop_runtime(socket_path, timeout=180):
          "--connect-timeout", "2", "--max-time", "5",
          "http://127.0.0.1:8787/api/health"], deadline,
     )
+    # Debian may expose the running browser under either executable name.
     _wait_guest_command(
-        socket_path, "Firefox desktop process", "/usr/bin/pgrep",
-        ["-x", "firefox-esr"], deadline,
+        socket_path, "Firefox desktop process", "/bin/sh",
+        ["-c", "pgrep -x firefox-esr >/dev/null || pgrep -x firefox >/dev/null"], deadline,
     )
 
 
