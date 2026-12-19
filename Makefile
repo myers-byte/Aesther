@@ -78,7 +78,7 @@ kubevirt-guest:
 kubevirt-verify:
 	bash scripts/kubevirt-verify.sh
 verify:
-	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py scripts/boot-test-buildroot-arm64.py
+	$(PYTHON) -m compileall -q src tests scripts workers agents
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
 clean:
