@@ -41,7 +41,7 @@ def qga_request(socket_path, command, arguments=None, timeout=5):
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
         client.settimeout(timeout)
         client.connect(str(socket_path))
-        client.sendall(json.dumps(payload).encode("utf-8") + b"\n")
+        client.sendall(json.dumps(payload).encode("utf-8") + b"\r\n")
         response = _read_qga_response(client, timeout=timeout)
     if not isinstance(response, dict) or "error" in response or "return" not in response:
         raise RuntimeError("guest-agent rejected " + command + ": " + str(response))
