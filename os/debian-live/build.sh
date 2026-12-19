@@ -208,6 +208,31 @@ mkdir -p "$CHROOT_ISOLINUX"
 cp -a "$BOOTLOADER_SOURCE/." "$CHROOT_ISOLINUX/"
 
 lb build
+# live-build's EFI stub searches the ISO for the exact path /live/vmlinuz.
+# Some live-build/kernel combinations retain only versioned kernel/initrd names,
+# which leaves GRUB at its prompt before Linux or QGA can ever start. Publish
+# deterministic aliases in the mastered ISO tree for the EFI hand-off.
+LIVE_BOOT_DIR="$WORK/binary/live"
+if [[ ! -s "$LIVE_BOOT_DIR/vmlinuz" ]]; then
+  LIVE_KERNEL="$(find "$LIVE_BOOT_DIR" -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\\n' | sort -V | head -n 1)"
+  [[ -n "$LIVE_KERNEL" && -s "$LIVE_BOOT_DIR/$LIVE_KERNEL" ]] || {
+    echo "EFI boot hand-off requires /live/vmlinuz or a versioned /live/vmlinuz-* kernel" >&2
+    find "$LIVE_BOOT_DIR" -maxdepth 1 -type f -printf '%f\\n' >&2 || true
+    exit 8
+  }
+  cp -f "$LIVE_BOOT_DIR/$LIVE_KERNEL" "$LIVE_BOOT_DIR/vmlinuz"
+fi
+if [[ ! -s "$LIVE_BOOT_DIR/initrd.img" ]]; then
+  LIVE_INITRD="$(find "$LIVE_BOOT_DIR" -maxdepth 1 -type f -name 'initrd.img-*' -printf '%f\\n' | sort -V | head -n 1)"
+  [[ -n "$LIVE_INITRD" && -s "$LIVE_BOOT_DIR/$LIVE_INITRD" ]] || {
+    echo "EFI boot hand-off requires /live/initrd.img or a versioned /live/initrd.img-* initrd" >&2
+    find "$LIVE_BOOT_DIR" -maxdepth 1 -type f -printf '%f\\n' >&2 || true
+    exit 8
+  }
+  cp -f "$LIVE_BOOT_DIR/$LIVE_INITRD" "$LIVE_BOOT_DIR/initrd.img"
+fi
+test -s "$LIVE_BOOT_DIR/vmlinuz"
+test -s "$LIVE_BOOT_DIR/initrd.img"
 # The completed live-build stage may have replaced binary/isolinux. Restore
 # the canonical, validated files into the exact tree used by binary_iso.
 FINAL_ISOLINUX="$WORK/binary/isolinux"
