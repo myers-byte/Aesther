@@ -61,4 +61,4 @@ def test_tcg_kernel_builder_preserves_release_rt_kvm_kernel():
     assert "grep -qx 'CONFIG_KVM=m'" in builder
     assert '--disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD' in builder
     assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
-    assert 'production RT/KVM bzImage remains unchanged' in builder
+    assert 'production PREEMPT_RT/KVM bzImage remains unchanged' in builder
