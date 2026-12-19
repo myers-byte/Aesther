@@ -17,7 +17,7 @@ def test_external_container_images_are_digest_pinned():
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "immutable external image references" in result.stdout
+    assert "digest-pinned base images" in result.stdout
 
 
 def test_image_scan_list_contains_only_immutable_references():
