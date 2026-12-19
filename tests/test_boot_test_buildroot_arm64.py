@@ -92,3 +92,12 @@ def test_systemd_resolved_is_built_for_both_guest_architectures():
         config = (root / "os" / "buildroot-external" / "configs" / name).read_text(encoding="utf-8")
         assert "BR2_PACKAGE_SYSTEMD=y" in config
         assert "BR2_PACKAGE_SYSTEMD_RESOLVED=y" in config
+
+def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("linux.config", "linux-aarch64.config"):
+        config = (
+            root / "os" / "buildroot-external" / "board" / "aether" / name
+        ).read_text(encoding="utf-8")
+        assert "CONFIG_NET=y" in config
+        assert "CONFIG_INET=y" in config
