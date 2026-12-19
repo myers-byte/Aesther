@@ -127,13 +127,17 @@ lb config --ignore-system-defaults --mode debian --distribution bookworm --archi
 mkdir -p "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d" "$WORK/config/includes.chroot/etc/systemd/system/multi-user.target.wants"
 cat > "$WORK/config/includes.chroot/etc/systemd/system/qemu-guest-agent.service.d/10-aether-tcg.conf" <<'UNIT'
 [Unit]
-# Clear Debian's KVM-only condition and wait for udev to create the virtio port.
+# Clear Debian's KVM-only condition; the same guest must work with QEMU TCG.
 ConditionVirtualization=
+Wants=systemd-udev-settle.service
 After=systemd-udev-settle.service
+# A late virtio-serial device must not exhaust systemd's restart-rate limit.
+StartLimitIntervalSec=0
 
 [Service]
-# Pin the transport and device path used by the QEMU acceptance harness.
+# Pin the transport and wait for udev to expose the exact host-connected port.
 ExecStart=
+ExecStartPre=/bin/sh -ec 'device=/dev/virtio-ports/org.qemu.guest_agent.0; for attempt in $(seq 1 60); do [ -c "$device" ] && exit 0; sleep 1; done; echo "QGA virtio-serial device did not appear: $device" >&2; exit 1'
 ExecStart=/usr/sbin/qemu-ga --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0
 Restart=always
 RestartSec=1
