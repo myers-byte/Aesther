@@ -97,7 +97,12 @@ def wait_for_guest_agent(socket_path, timeout):
 
 def verify_control_api(socket_path, timeout=60):
     """Probe the live AETHER HTTP health endpoint from inside the guest via QGA."""
-    command = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/health', timeout=4).read()"
+    command = (
+        "import socket; s = socket.create_connection(('127.0.0.1', 8787), timeout=4); "
+        "s.sendall(b'GET /api/health HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n'); "
+        "data = s.recv(4096); s.close(); "
+        "assert b' 200 ' in data.split(b'\\r\\n', 1)[0], data"
+    )
     result = qga_request(socket_path, "guest-exec", {
         "path": "/usr/bin/python3", "arg": ["-c", command], "capture-output": True,
     })
