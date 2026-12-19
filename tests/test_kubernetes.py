@@ -21,8 +21,9 @@ def test_control_center_is_internal_and_secret_backed():
     assert "secretKeyRef:" in content
     assert "name: aether-operator" in content
     assert "name: aether-nats" in content
-    assert "NATS_AUTH_TOKEN" in content
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in content
+    assert "AETHER_NATS_TOKEN" in content
+    assert "nats://nats.aether-system.svc.cluster.local:4222" in content
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" not in content
     assert "readOnlyRootFilesystem: true" in content
     assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
     assert "scheme: HTTPS" in content
@@ -117,13 +118,16 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     nats = read("k8s/base/nats.yaml")
     workers = read("k8s/base/workers.yaml")
     control = read("k8s/base/control-center.yaml")
-    assert "authorization {" in nats and "password: $NATS_AUTH_TOKEN" in nats
+    assert "authorization {" in nats and "token: $NATS_AUTH_TOKEN" in nats
     assert 'command: ["nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
     assert nats.count("name: aether-nats") == 1
     assert workers.count("name: aether-nats") == 2
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
+    assert "nats://nats.aether-system.svc.cluster.local:4222" in control
+    assert "AETHER_NATS_TOKEN" in control
+    assert "NATS_TOKEN" in workers
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" not in workers
     assert "AETHER_NATS_CA_FILE" in control
     assert "NATS_CA_FILE" in workers
     assert "ssl.create_default_context(cafile=ca_file)" in read("agents/orchestrator.py")
