@@ -32,6 +32,20 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+      - name: Restore ARM64 Buildroot source download cache
+        uses: actions/cache@v4
+        with:
+          path: build/buildroot-arm64/dl
+          key: buildroot-arm64-dl-${{ runner.os }}-${{ hashFiles('os/buildroot-external/**', 'scripts/build-os-arm64.sh') }}
+          restore-keys: |
+            buildroot-arm64-dl-${{ runner.os }}-
+      - name: Bound Buildroot source download stalls
+        run: |
+          cat > "$HOME/.wgetrc" <<'EOF'
+          timeout = 60
+          read-timeout = 60
+          tries = 5
+          EOF
       - name: Install Buildroot and QEMU dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
       - name: Build ARM64 AetherOS guest
