@@ -20,7 +20,6 @@ BR2_PACKAGE_QEMU_TARGET_RISCV64=y
 BR2_TARGET_GENERIC_HOSTNAME="aetheros"
 BR2_TARGET_GENERIC_ISSUE="AetherOS development image"
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_AETHER_PATH)/board/aether/rootfs-overlay"
-BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_AETHER_PATH)/board/aether/post-build.sh"
 BR2_TARGET_ROOTFS_EXT2=y
 BR2_TARGET_ROOTFS_EXT2_4=y
 # QEMU system and Linux-user binaries exceed Buildroot ext2 default (60 MiB).
