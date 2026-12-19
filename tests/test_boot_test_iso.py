@@ -21,9 +21,11 @@ def test_bios_command_uses_supported_ide_cdrom_and_qemu_cpu(tmp_path):
         tmp_path / "serial.log", tmp_path / "qemu.debug.log", args, tmp_path,
     )
     assert "pc,accel=tcg" in command
-    assert command[command.index("-cpu") + 1] == "qemu64"
+    assert command[command.index("-cpu") + 1] == "max"
     assert any("media=cdrom,if=ide,readonly=on" in item for item in command)
     assert command[command.index("-boot") + 1] == "order=d,strict=on"
+    assert "virtio-serial-pci,id=aether-virtio-serial,max_ports=16" in command
+    assert "virtserialport,bus=aether-virtio-serial.0,nr=1,chardev=qga0,name=org.qemu.guest_agent.0" in command
     assert not any("if=pflash" in item for item in command)
 
 
