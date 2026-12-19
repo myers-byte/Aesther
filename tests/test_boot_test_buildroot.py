@@ -92,14 +92,15 @@ def test_qga_framing_uses_real_newline_delimiters():
         assert BOOT.qga_request("/tmp/qga.sock", "guest-ping") == {}
     finally:
         BOOT.socket.socket = original_socket
-    assert fake.sent.endswith(b"\r\n")
+    assert fake.sent.endswith(b"\n")
+    assert not fake.sent.endswith(b"\r\n")
 
 
 def test_qga_boot_testers_ignore_protocol_greeting_and_use_lf():
     iso = (SCRIPT.parent / "boot-test-iso.py").read_text(encoding="utf-8")
     arm = (SCRIPT.parent / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
-    assert 'b"\\r\\n"' in iso
-    assert 'client.sendall(json.dumps(payload).encode("utf-8") + b"\\r\\n")' in arm
+    assert 'b"\\n"' in iso
+    assert 'client.sendall(json.dumps(payload).encode("utf-8") + b"\\n")' in arm
     assert 'b"\\\\r\\\\n"' not in arm
     assert "Ignore the QGA greeting" in arm
     assert "_read_qga_response(client, timeout=timeout)" in arm
