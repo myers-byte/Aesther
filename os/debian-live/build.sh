@@ -9,7 +9,7 @@ command -v lb >/dev/null || { echo "Install live-build first (apt install live-b
 command -v isohybrid >/dev/null || { echo "Install syslinux-utils; isohybrid is required for hybrid ISO assembly" >&2; exit 127; }
 command -v rsvg-convert >/dev/null || { echo "Install librsvg2-bin; rsvg-convert is required for SVG boot assets" >&2; exit 127; }
 rm -rf "$WORK"
-mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/skel/.config/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
+mkdir -p "$WORK/config/hooks/live" "$WORK/config/package-lists" "$WORK/config/archives" "$WORK/config/includes.chroot/opt/aesther" "$WORK/config/includes.chroot/etc/xdg/autostart" "$WORK/config/includes.chroot/usr/local/bin" "$WORK/config/hooks/normal" "$WORK/config/includes.chroot/opt/aesther/scripts" "$WORK/config/includes.chroot/etc/systemd/system/graphical.target.wants" "$WORK/config/includes.chroot/etc/lightdm/lightdm.conf.d"
 # live-build invokes the legacy "rsvg" command on the host. Create a temporary
 # compatibility alias only when no existing command is available, and remove
 # only the alias created by this invocation on every exit path.
@@ -93,11 +93,12 @@ if [[ -z "$VESAMENU" || ! -s "$VESAMENU" ]]; then
   echo "Required BIOS menu module vesamenu.c32 was not found; install syslinux-common" >&2
   exit 4
 fi
-cat > "$WORK/config/includes.chroot/etc/skel/.config/autostart/aether-control.desktop" <<'EOF'
+cat > "$WORK/config/includes.chroot/etc/xdg/autostart/aether-control.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=AetherOS Control Center
-Exec=xfce4-terminal --command=/opt/aesther/scripts/start-desktop.sh
+Exec=/opt/aesther/scripts/start-desktop.sh
+Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
 # Ubuntu's packaged live-build currently looks for Contents-amd64.gz at
