@@ -8,6 +8,14 @@
 - The API checks the Host header against `AETHER_ALLOWED_HOSTS`, validates request origins, and compares operator bearer tokens using constant-time comparison. If the operator token is absent, protected operator actions fail closed.
 - Do not publish the control API on `0.0.0.0` or a public interface without a private network boundary, TLS, a strong operator token, and an explicit review of the allowed-host configuration.
 
+
+## API and operator queue
+
+- Remote `/api/*` and `/metrics` GET requests require the operator Bearer token. Mutating requests enforce same-origin checks when an `Origin` header is present.
+- The SQLite job queue is bounded: 1,000 active jobs by default (hard maximum 10,000), 5,000 terminal records by default, and 10,000 audit events by default. The queue uses WAL mode and a bounded 10-second busy timeout.
+- Queue limits are configurable through `AETHER_MAX_ACTIVE_JOBS`, `AETHER_MAX_TERMINAL_JOBS`, and `AETHER_MAX_AUDIT_EVENTS`, subject to hard upper bounds. Queue overflow is rejected rather than silently dropping active work.
+- The API does not expose arbitrary shell execution. Queued privileged operations remain operator-controlled; queue acceptance is not proof that a host action has executed.
+
 ## Messaging and model services
 
 - NATS authentication is mandatory. Compose and Kubernetes deployments provide the NATS credential through a secret/environment variable; NATS client traffic uses TLS in the Kubernetes deployment.
