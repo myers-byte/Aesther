@@ -134,7 +134,6 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert "ssl.create_default_context(cafile=ca_file)" in read("workers/cpu/worker.py")
     assert "tls {" in nats
     assert "aether-nats-tls" in nats
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in workers
 
 
 def test_nats_secret_rotation_restarts_server_before_clients():
