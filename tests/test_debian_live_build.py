@@ -30,6 +30,8 @@ def test_desktop_autostart_and_qga_acceptance_verify_live_services():
     assert "AETHER_DESKTOP_UI_READY" in build
     assert "desktop-acceptance-marker.sh" in build
     assert "autologin-user=aether" in build
+    assert "/etc/xdg/autostart/aether-control.desktop" in build
+    assert "Exec=/opt/aesther/scripts/start-desktop.sh" in build
     assert "user-session=xfce" in build
     # The ISO boot test now verifies the live desktop/API/browser through QGA;
     # a serial marker alone is not accepted as proof of a running desktop.
