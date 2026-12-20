@@ -204,6 +204,26 @@ def test_nats_url_without_hostname_is_rejected():
         JetStreamBus("nats:///4222")._auth_options()
 
 
+@pytest.mark.parametrize("url", [
+    "http://localhost:4222",
+    "nats://localhost:not-a-port",
+    "nats://[invalid-ipv6]:4222",
+])
+def test_malformed_nats_endpoint_is_rejected(monkeypatch, url):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    with pytest.raises(BusError, match="valid hostname and port|scheme must be nats or tls"):
+        JetStreamBus(url)._auth_options()
+
+
+@pytest.mark.parametrize("url", [
+    "nats://localhost:0",
+    "nats://localhost:65536",
+])
+def test_nats_endpoint_rejects_out_of_range_port(url):
+    with pytest.raises(BusError, match="valid hostname and port|port must be between"):
+        JetStreamBus(url)._auth_options()
+
+
 @pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the authenticated NATS integration service")
 def test_nats_server_rejects_missing_and_invalid_tokens():
     """The live JetStream server must enforce the configured token, not merely client-side policy."""
