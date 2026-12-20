@@ -10,10 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILES = tuple(sorted(path for path in ROOT.rglob("Dockerfile") if ".git" not in path.parts))
-MANIFESTS = tuple(sorted(set(ROOT.glob("compose*.yaml")) | set((ROOT / "k8s").rglob("*.yaml")) | set(ROOT.glob("compose*.yml")) | set((ROOT / "k8s").rglob("*.yml"))))
+MANIFESTS = tuple(sorted(path for path in ROOT.rglob("*") if path.is_file() and path.suffix in {".yaml", ".yml"} and ".git" not in path.parts and ".github" not in path.parts))
 DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 DEVCONTAINER_LOCK = ROOT / ".devcontainer/devcontainer-lock.json"
-WORKFLOWS = tuple((ROOT / ".github/workflows").glob("*.yml"))
+WORKFLOWS = tuple(sorted(set((ROOT / ".github/workflows").glob("*.yml")) | set((ROOT / ".github/workflows").glob("*.yaml"))))
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
