@@ -1,0 +1,15 @@
+# Rebuild the stable Tempo v3.1.2 source with patched Go stdlib and
+# OpenTelemetry Collector zstd decoder dependencies.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+ARG TARGETARCH
+RUN apk add --no-cache git
+WORKDIR /src
+RUN git clone --depth 1 --branch v3.1.2 https://github.com/grafana/tempo.git .
+RUN go mod edit \
+      -require=golang.org/x/net@v0.64.0 \
+      -require=go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
+      -require=go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/tempo ./cmd/tempo
+
+FROM grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+COPY --from=build /out/tempo /tempo
