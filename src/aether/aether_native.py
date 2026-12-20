@@ -17,10 +17,9 @@ class AetherNativeRuntime:
             ctx.log("built-in native status probe")
             yield done({"ok": True, "probe": "status-probe"})
         self.capsules.register_entrypoint("status-probe", _status_probe)
-        self.echo = DeterministicEcho(self.clock)
+        adapter = EchoAdapter(echo_journal) if echo_journal is not None else None
+        self.echo = DeterministicEcho(self.clock, adapter=adapter)
         self.echo.bind_kernel(self.kernel)
-        if echo_journal is not None:
-            self.echo.adapter = EchoAdapter(echo_journal)
         self.capsules.echo = self.echo
         self.fabric = Fabric(self.capsules)
         self.bus = LatentBus(self.clock)

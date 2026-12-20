@@ -1,0 +1,8 @@
+title = "AETHER repository secret scanning"
+
+[[allowlists]]
+description = "Public BLAKE2s known-answer test vector used only as a cryptographic self-test fixture; this exact digest is not a credential."
+regexTarget = "match"
+regexes = [
+  '''13c88480a5d00d6c8c7ad2110d76a82d9b70f4fa6696d4e5dd42a066dcaf9920''',
+]

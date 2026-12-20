@@ -7,9 +7,15 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
-from aether.nats_bus import JetStreamBus
+from aether.nats_bus import BusError, JetStreamBus
+
+
+def nats_auth_options():
+    token = os.environ.get("NATS_TOKEN")
+    return {"token": token} if token else {}
 
 
 @pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the NATS integration service")
@@ -56,7 +62,7 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
         async def publish_invalid_task():
             from nats.aio.client import Client as NATS
             nc = NATS()
-            await nc.connect(servers=[nats_url])
+            await nc.connect(servers=[nats_url], **nats_auth_options())
             try:
                 await nc.jetstream().publish(
                     "aether.cpu.tasks",
@@ -111,7 +117,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
     async def publish_task(task):
         from nats.aio.client import Client as NATS
         nc = NATS()
-        await nc.connect(servers=[nats_url])
+        await nc.connect(servers=[nats_url], **nats_auth_options())
         try:
             await nc.jetstream().publish("aether.agent.tasks", json.dumps(task).encode())
         finally:
@@ -169,3 +175,84 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
         except subprocess.TimeoutExpired:
             worker.kill()
             worker.wait(timeout=5)
+
+
+def test_remote_nats_requires_authentication(monkeypatch):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    bus = JetStreamBus("nats://nats:4222")
+    with pytest.raises(BusError, match="required for all NATS connections"):
+        bus._auth_options()
+
+
+@pytest.mark.parametrize("url", [
+    "nats://127.0.0.1:4222",
+    "nats://localhost:4222",
+    "nats://[::1]:4222",
+])
+def test_loopback_nats_also_requires_explicit_token(monkeypatch, url):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required for all NATS connections"):
+        JetStreamBus(url)._auth_options()
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-loopback-token")
+    assert JetStreamBus(url)._auth_options() == {"token": "test-loopback-token"}
+
+
+def test_remote_nats_uses_configured_token(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-only-token")
+    assert JetStreamBus("nats://nats:4222")._auth_options() == {"token": "test-only-token"}
+
+
+def test_nats_url_without_hostname_is_rejected():
+    with pytest.raises(BusError, match="must contain a hostname"):
+        JetStreamBus("nats:///4222")._auth_options()
+
+
+@pytest.mark.parametrize("url", [
+    "http://localhost:4222",
+    "nats://localhost:not-a-port",
+    "nats://[invalid-ipv6]:4222",
+])
+def test_malformed_nats_endpoint_is_rejected(monkeypatch, url):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    with pytest.raises(BusError, match="valid hostname and port|scheme must be nats or tls"):
+        JetStreamBus(url)._auth_options()
+
+
+@pytest.mark.parametrize("url", [
+    "nats://localhost:0",
+    "nats://localhost:65536",
+])
+def test_nats_endpoint_rejects_out_of_range_port(url):
+    with pytest.raises(BusError, match="valid hostname and port|port must be between"):
+        JetStreamBus(url)._auth_options()
+
+
+@pytest.mark.skipif(not os.environ.get("AETHER_NATS_URL"), reason="requires the authenticated NATS integration service")
+def test_nats_server_rejects_missing_and_invalid_tokens():
+    """The live JetStream server must enforce the configured token, not merely client-side policy."""
+    from nats.aio.client import Client as NATS
+
+    parsed = urlsplit(os.environ["AETHER_NATS_URL"])
+    bare_url = "{0}://{1}:{2}".format(parsed.scheme, parsed.hostname, parsed.port or 4222)
+
+    async def expect_rejection(token=None):
+        client = NATS()
+        options = {
+            "servers": [bare_url],
+            "connect_timeout": 2,
+            "max_reconnect_attempts": 0,
+            "allow_reconnect": False,
+        }
+        if token is not None:
+            options["token"] = token
+        try:
+            with pytest.raises(Exception):
+                await client.connect(**options)
+        finally:
+            if client.is_connected:
+                await client.close()
+
+    assert JetStreamBus(os.environ["AETHER_NATS_URL"]).status()["available"]
+    awaitable = expect_rejection()
+    asyncio.run(awaitable)
+    asyncio.run(expect_rejection("definitely-not-the-configured-token"))

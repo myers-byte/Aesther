@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
+.PHONY: ostree-stage ostree-rollback ostree-status help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify"
+	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify ostree-stage ostree-rollback ostree-status"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -31,6 +31,9 @@ host-check:
 os:
 	./os/build-os.sh
 	$(PYTHON) scripts/boot-test-buildroot.py
+os-arm64:
+	./scripts/build-os-arm64.sh
+	$(PYTHON) scripts/boot-test-buildroot-arm64.py
 boot-test-buildroot:
 	$(PYTHON) scripts/boot-test-buildroot.py
 desktop-image:
@@ -48,16 +51,16 @@ gaming-vm:
 rt-bench:
 	sudo bash scripts/rt-hardware-test.sh
 compose-config:
-	docker compose config --quiet
+	docker compose -f compose.yaml -f compose.hardening.yaml config --quiet
 compose-up:
 	docker compose up -d --build control-center
 
 compose-agents:
-	docker compose --profile agents up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile agents up -d --build
 compose-ai:
-	docker compose --profile ai-cpu up -d
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d --build
 compose-workers:
-	docker compose --profile workers up -d --build
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile workers up -d --build
 compose-observability:
 	docker compose --profile observability up -d
 compose-down:
@@ -75,7 +78,7 @@ kubevirt-guest:
 kubevirt-verify:
 	bash scripts/kubevirt-verify.sh
 verify:
-	$(PYTHON) -m compileall -q src tests scripts/meta-agent.py scripts/boot-test-buildroot.py
+	$(PYTHON) -m compileall -q src tests scripts workers agents
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
 clean:
@@ -89,3 +92,11 @@ cgroup-run:
 	python scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
 model-verify:
 	python scripts/model_registry.py
+
+ostree-stage:
+	@test -n "$(REMOTE)" -a -n "$(REF)" || (echo 'Usage: make ostree-stage REMOTE=stable REF=aetheros/x86_64/stable' >&2; exit 2)
+	sudo $(PYTHON) scripts/ostree-transaction.py stage "$(REMOTE)" "$(REF)"
+ostree-rollback:
+	sudo $(PYTHON) scripts/ostree-transaction.py rollback
+ostree-status:
+	$(PYTHON) scripts/ostree-transaction.py status

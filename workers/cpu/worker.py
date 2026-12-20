@@ -14,6 +14,13 @@ MAX_OUTPUT_ELEMENTS = 4096
 MAX_RESULT_BYTES = 16 * 1024
 
 
+def nats_auth_options():
+    token = os.getenv("NATS_TOKEN")
+    if not token:
+        raise RuntimeError("NATS_TOKEN is required for every CPU worker connection")
+    return {"token": token}
+
+
 def resolve_model(name):
     if not isinstance(name, str) or not name or Path(name).is_absolute():
         raise ValueError("model must be a relative path under /models")
@@ -147,7 +154,7 @@ async def run():
     nc = NATS()
     ca_file = os.getenv("NATS_CA_FILE")
     tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
-    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls)
+    await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls, **nats_auth_options())
     js = nc.jetstream()
     await ensure_stream(js, "AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"])
     await ensure_stream(

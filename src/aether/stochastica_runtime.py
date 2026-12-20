@@ -109,6 +109,7 @@ class StochasticaRuntime:
         }
         self._intervals: deque[float] = deque(maxlen=512)
         self._features: deque[dict[str, Any]] = deque(maxlen=512)
+        self._learning_samples: deque[dict[str, Any]] = deque(maxlen=4096)
         self._reservoir = [0.0] * 32
         self._reservoir_steps = 0
         self._energy_samples: deque[dict[str, Any]] = deque(maxlen=4096)
@@ -176,6 +177,7 @@ class StochasticaRuntime:
                 self._intervals.append(dt_ms)
                 self._rls_step(dt_ms, self._clock_model)
                 self._step_reservoir(features)
+                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": time.time(), "reservoir_state": list(self._reservoir), "temporal_target": features[0]})
                 self._features.append({
                     "at_epoch_s": time.time(), "values": features,
                     "reservoir_norm": math.sqrt(sum(v * v for v in self._reservoir)),
@@ -209,7 +211,7 @@ class StochasticaRuntime:
             "clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer",
             "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current",
             "host_battery_capacity", "host_battery_power", "host_battery_energy",
-            "external_harvest_power", "external_harvest_energy",
+            "external_harvest_power", "external_harvest_energy", "fortuna_context", "compute_noise", "worker_jitter", "os_csprng_context", "deterministic_reservoir", "host_telemetry",
         }
         checked = []
         for event in events:
@@ -242,10 +244,17 @@ class StochasticaRuntime:
             for source, sequence, value, wall_at in checked:
                 self._feature_sequences[(session_id, source)] = sequence
                 self._step_reservoir([value / 255.0])
+                target = min(1.0, max(0.0, (self._last_interval_ms or self.period_s * 1000.0) / 1000.0))
+                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": wall_at / 1000.0, "reservoir_state": list(self._reservoir), "temporal_target": target})
                 self._browser_feature_events += 1
                 self._browser_feature_counts[source] = self._browser_feature_counts.get(source, 0) + 1
                 self._features.append({"at_epoch_s": wall_at / 1000.0, "source": source, "value": value, "session_id": session_id})
         return {"accepted": True, "events": len(checked), "reservoir_steps": self._reservoir_steps, "entropy_credit_bits": 0}
+
+    def learning_samples(self) -> list[dict[str, Any]]:
+        """Return bounded measured reservoir snapshots for native temporal training."""
+        with self._lock:
+            return [{"sample_id": x["sample_id"], "at_epoch_s": x["at_epoch_s"], "reservoir_state": list(x["reservoir_state"]), "temporal_target": x["temporal_target"]} for x in self._learning_samples]
 
     def ingest_energy_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
         required = ("source_id", "sequence", "observed_at_epoch_s", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
@@ -339,6 +348,7 @@ class StochasticaRuntime:
                     "browser_feature_counts": dict(self._browser_feature_counts),
                     "state_norm": math.sqrt(sum(v * v for v in self._reservoir)),
                     "state": list(self._reservoir), "entropy_credit_bits": 0,
+                    "learning_samples": len(self._learning_samples),
                 },
                 "host_sensors": sensors,
                 "energy_harvester": {

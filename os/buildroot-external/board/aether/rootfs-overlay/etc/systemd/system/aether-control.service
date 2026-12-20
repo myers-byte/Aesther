@@ -1,13 +1,11 @@
 [Unit]
 Description=AETHER local control plane
-After=network.target
-Wants=network.target
 StartLimitIntervalSec=0
 [Service]
 EnvironmentFile=-/etc/aether/aether.env
-Type=notify
-NotifyAccess=main
-WatchdogSec=30s
+Environment=AETHER_API_HOST=127.0.0.1
+Environment=AETHER_API_PORT=8787
+Type=simple
 TimeoutStartSec=60s
 ExecStart=/usr/bin/aether-control
 Restart=on-failure

@@ -40,6 +40,19 @@ def test_legacy_gpu_route_is_cpu_only_and_deprecated(monkeypatch):
     assert result["deprecated_gpu_route"] is True
 
 
+def test_nats_bus_uses_explicit_token_authentication(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-nats-token")
+    assert JetStreamBus()._auth_options() == {"token": "test-nats-token"}
+
+
+def test_nats_bus_requires_token_even_for_loopback(monkeypatch):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required"):
+        JetStreamBus("nats://127.0.0.1:4222")._auth_options()
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required"):
+        JetStreamBus("nats://nats:4222")._auth_options()
+
+
 def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
     monkeypatch.setenv("AETHER_NATS_CA_FILE", "/run/aether/nats-ca/ca.crt")
     monkeypatch.setattr("aether.nats_bus.ssl.create_default_context",

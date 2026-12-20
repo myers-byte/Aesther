@@ -18,7 +18,23 @@ grep -qx 'CONFIG_EXPERT=y' "$EXTERNAL/board/aether/linux.config" || fail "CONFIG
 
 mkdir -p "$ROOT/build"
 if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
-  fail "existing buildroot directory is not a Git checkout; move it aside manually; refusing to delete existing data"
+  # actions/cache restores the download cache before the source checkout exists,
+  # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
+  if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    mv "$BUILDROOT/dl" "$cached_dl"
+    rmdir "$BUILDROOT"
+    if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then
+      mkdir -p "$BUILDROOT"
+      mv "$cached_dl" "$BUILDROOT/dl"
+      fail "could not clone pinned Buildroot $BUILDROOT_VERSION; restored download cache"
+    fi
+    mkdir -p "$BUILDROOT/dl"
+    cp -a "$cached_dl"/. "$BUILDROOT/dl"/
+    rm -rf "$cached_dl"
+  else
+    fail "existing Buildroot directory contains data outside the download cache; refusing to delete it"
+  fi
 fi
 if [[ ! -d "$BUILDROOT/.git" ]]; then
   git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"
@@ -31,6 +47,19 @@ JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fail "AETHER_BUILD_JOBS must be a positive integer"
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
+
+# The QEMU TCG acceptance harness cannot connect unless systemd starts the
+# guest agent. The overlay ships the unit but does not install an enablement
+# link, so enable it explicitly in the assembled target rootfs.
+TARGET_ROOT="$BUILDROOT/output/target"
+QGA_UNIT="$TARGET_ROOT/etc/systemd/system/qemu-guest-agent.service"
+QGA_BIN="$TARGET_ROOT/usr/bin/qemu-ga"
+[[ -s "$QGA_UNIT" ]] || fail "QEMU Guest Agent systemd unit is missing: $QGA_UNIT"
+[[ -x "$QGA_BIN" ]] || fail "QEMU Guest Agent executable is missing: $QGA_BIN"
+mkdir -p "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants"
+ln -sfn /etc/systemd/system/qemu-guest-agent.service \
+  "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
+[[ -L "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service" ]] || fail "QEMU Guest Agent was not enabled for multi-user.target"
 
 IMAGE_DIR="$BUILDROOT/output/images"
 mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)

@@ -3,7 +3,7 @@ services:
   control-center:
     build: .
     init: true
-    cpus: ${AETHER_CONTROL_CPU_LIMIT:-4}
+    cpus: ${AETHER_CONTROL_CPU_LIMIT:-2}
     mem_limit: ${AETHER_CONTROL_MEMORY_LIMIT:-4g}
     pids_limit: 512
     environment:
@@ -20,6 +20,7 @@ services:
       AETHER_OLLAMA_URL: http://ollama:11434
       AETHER_OLLAMA_MODEL: ${AETHER_OLLAMA_MODEL:-}
       AETHER_NATS_URL: nats://nats:4222
+      AETHER_NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_ALLOWED_HOSTS: localhost,127.0.0.1,control-center
       AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:-}
       AETHER_HARVESTER_HMAC_KEY: ${AETHER_HARVESTER_HMAC_KEY:-}
@@ -38,8 +39,14 @@ services:
     restart: unless-stopped
 
   nats:
-    image: nats:2.10-alpine
-    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    build:
+      context: ./nats
+      dockerfile: Dockerfile
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
+    environment:
+      NATS_TOKEN: ${NATS_TOKEN:-}
     cpus: ${AETHER_NATS_CPU_LIMIT:-1}
     mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
     pids_limit: 128
@@ -60,6 +67,7 @@ services:
       dockerfile: agents/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
     depends_on:
       nats:
@@ -80,6 +88,7 @@ services:
       dockerfile: workers/cpu/Dockerfile
     environment:
       NATS_URL: nats://nats:4222
+      NATS_TOKEN: ${NATS_TOKEN:-}
       AETHER_MODEL_ROOT: /models
       AETHER_CPU_INTRA_OP_THREADS: ${AETHER_CPU_INTRA_OP_THREADS:-1}
       AETHER_MAX_DELIVERIES: ${AETHER_MAX_DELIVERIES:-5}
@@ -98,15 +107,10 @@ services:
     restart: unless-stopped
     profiles: [workers]
 
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
-    ports: ["127.0.0.1:6379:6379"]
-    volumes: [redis-data:/data]
-    profiles: [workers]
-
   prometheus:
-    image: prom/prometheus:v3.1.0
+    build:
+      context: ./prometheus
+      dockerfile: Dockerfile
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
     ports: ["127.0.0.1:9090:9090"]
     volumes:
@@ -115,7 +119,9 @@ services:
     profiles: [observability]
 
   grafana:
-    image: grafana/grafana:11.4.0
+    build:
+      context: ./grafana
+      dockerfile: Dockerfile
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
@@ -127,14 +133,18 @@ services:
     profiles: [observability]
 
   loki:
-    image: grafana/loki:3.3.2
+    build:
+      context: ./loki
+      dockerfile: Dockerfile
     command: ["-config.file=/etc/loki/local-config.yaml"]
     ports: ["127.0.0.1:3100:3100"]
     volumes: [loki-data:/loki]
     profiles: [observability]
 
   tempo:
-    image: grafana/tempo:2.7.1
+    build:
+      context: ./tempo
+      dockerfile: Dockerfile
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     ports: ["127.0.0.1:3200:3200"]
     volumes:
@@ -143,7 +153,7 @@ services:
     profiles: [observability]
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.119.0
+    image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     ports:
       - "127.0.0.1:4317:4317"
@@ -153,16 +163,29 @@ services:
     depends_on: [tempo]
     profiles: [observability]
 
+  ollama-data-init:
+    image: aether-ollama:local
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown -R 10001:10001 /data"]
+    volumes: [ollama-models:/data]
+    restart: "no"
+    profiles: [ai-cpu]
+
   ollama:
-    image: ollama/ollama:latest
-    ports: ["127.0.0.1:11434:11434"]
-    volumes: [ollama-models:/root/.ollama]
+    image: aether-ollama:local
+    build:
+      context: ./ollama
+      dockerfile: Dockerfile
+    depends_on:
+      ollama-data-init:
+        condition: service_completed_successfully
+    volumes: [ollama-models:/home/ollama/.ollama]
     profiles: [ai-cpu]
 
 volumes:
   aether-state:
   nats-data:
-  redis-data:
   prometheus-data:
   grafana-data:
   loki-data:

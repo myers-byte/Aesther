@@ -29,13 +29,13 @@ spec:
           image: aether-cpu-worker:local
           imagePullPolicy: Never
           env:
-            - name: NATS_AUTH_TOKEN
+            - name: NATS_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: aether-nats
                   key: token
             - name: NATS_URL
-              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: nats://nats.aether-system.svc.cluster.local:4222
             - name: NATS_CA_FILE
               value: /run/aether/nats-ca/ca.crt
           volumeMounts:
@@ -86,13 +86,13 @@ spec:
           image: aether-agent:local
           imagePullPolicy: Never
           env:
-            - name: NATS_AUTH_TOKEN
+            - name: NATS_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: aether-nats
                   key: token
             - name: NATS_URL
-              value: tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222
+              value: nats://nats.aether-system.svc.cluster.local:4222
             - name: NATS_CA_FILE
               value: /run/aether/nats-ca/ca.crt
           volumeMounts:

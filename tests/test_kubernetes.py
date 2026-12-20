@@ -21,8 +21,9 @@ def test_control_center_is_internal_and_secret_backed():
     assert "secretKeyRef:" in content
     assert "name: aether-operator" in content
     assert "name: aether-nats" in content
-    assert "NATS_AUTH_TOKEN" in content
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in content
+    assert "AETHER_NATS_TOKEN" in content
+    assert "nats://nats.aether-system.svc.cluster.local:4222" in content
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" not in content
     assert "readOnlyRootFilesystem: true" in content
     assert "AETHER_TLS_CERT" in content and "AETHER_TLS_KEY" in content
     assert "scheme: HTTPS" in content
@@ -31,10 +32,16 @@ def test_control_center_is_internal_and_secret_backed():
     assert "claimName: aether-state" in content
 
 
-def test_nats_jetstream_has_persistent_state():
+def test_nats_jetstream_has_persistent_state_and_uses_scanned_local_image():
     content = read("k8s/base/nats.yaml")
     assert "jetstream {" in content
-    assert "nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a" in content
+    assert "image: aether-nats:local" in content
+    assert "imagePullPolicy: Never" in content
+    dockerfile = read("nats/Dockerfile")
+    assert "FROM nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523" in dockerfile
+    assert "apk upgrade --no-cache" in dockerfile
+    assert "adduser -S -D -H -u 1000 -G nats nats" in dockerfile
+    assert "USER 1000:1000" in dockerfile
     assert "volumeClaimTemplates:" in content
     assert "storage: 8Gi" in content
     assert "clusterIP: None" in content
@@ -117,20 +124,35 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     nats = read("k8s/base/nats.yaml")
     workers = read("k8s/base/workers.yaml")
     control = read("k8s/base/control-center.yaml")
-    assert "authorization {" in nats and "password: $NATS_AUTH_TOKEN" in nats
+    docs = [item for item in yaml.safe_load_all(nats) if item]
+    config = next(item for item in docs if item["kind"] == "ConfigMap")
+    stateful = next(item for item in docs if item["kind"] == "StatefulSet")
+    pod = stateful["spec"]["template"]["spec"]
+    assert "include ../nats-auth/auth.conf" in config["data"]["nats.conf"]
+    assert "authorization {" not in config["data"]["nats.conf"]
+    init = next(item for item in pod["initContainers"] if item["name"] == "render-auth-config")
+    assert "token: $NATS_AUTH_TOKEN" in init["args"][0]
+    assert any(volume["name"] == "auth-config" and volume["emptyDir"].get("medium") == "Memory"
+               for volume in pod["volumes"])
+    assert any(mount["name"] == "auth-config" and mount["mountPath"] == "/etc/nats-auth"
+               and mount.get("readOnly") is True for mount in pod["containers"][0]["volumeMounts"])
     assert 'command: ["nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
     assert nats.count("name: aether-nats") == 1
     assert workers.count("name: aether-nats") == 2
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@nats.aether-system.svc.cluster.local:4222" in control
+    assert "nats://nats.aether-system.svc.cluster.local:4222" in control
+    assert "AETHER_NATS_TOKEN" in control
+    assert workers.count("name: NATS_TOKEN") == 2
+    assert workers.count("name: NATS_CA_FILE") == 2
+    assert "NATS_AUTH_TOKEN" not in workers
+    assert "tls://aether:$(NATS_AUTH_TOKEN)@" not in workers
     assert "AETHER_NATS_CA_FILE" in control
     assert "NATS_CA_FILE" in workers
     assert "ssl.create_default_context(cafile=ca_file)" in read("agents/orchestrator.py")
     assert "ssl.create_default_context(cafile=ca_file)" in read("workers/cpu/worker.py")
     assert "tls {" in nats
     assert "aether-nats-tls" in nats
-    assert "tls://aether:$(NATS_AUTH_TOKEN)@" in workers
 
 
 def test_nats_secret_rotation_restarts_server_before_clients():

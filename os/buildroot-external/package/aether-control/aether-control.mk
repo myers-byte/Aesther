@@ -4,6 +4,8 @@ AETHER_CONTROL_SITE_METHOD = local
 AETHER_CONTROL_DEPENDENCIES = python3
 define AETHER_CONTROL_INSTALL_TARGET_CMDS
 	$(INSTALL) -d $(TARGET_DIR)/usr/lib/aether
+	# Pre-create writable state paths before systemd applies ProtectSystem=strict.
+	$(INSTALL) -d -m 0750 $(TARGET_DIR)/var/lib/aether/build $(TARGET_DIR)/var/lib/aether/vms
 	cp -a $(AETHER_CONTROL_SITE)/../../src/aether $(TARGET_DIR)/usr/lib/aether/
 	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/../../ui/index.html $(TARGET_DIR)/usr/share/aether/index.html
 	cp -a $(AETHER_CONTROL_SITE)/../../stochastica $(TARGET_DIR)/usr/share/aether/
