@@ -10,10 +10,7 @@ RUN git init . \
     && git remote add origin https://github.com/prometheus/prometheus.git \
     && git fetch --depth 1 origin 09044a3c117f4690a75518ae0ef591a9c7181939 \
     && git checkout --detach FETCH_HEAD
-RUN sed -i "/^allowBuilds:/a\\  '@parcel/watcher@2.5.6': true" web/ui/pnpm-workspace.yaml \
-    && sed -i "/^allowBuilds:/a\\  'core-js@3.49.0': true" web/ui/pnpm-workspace.yaml \
-    && sed -i "/^allowBuilds:/a\\  'core-js-pure@3.49.0': true" web/ui/pnpm-workspace.yaml \
-    && go mod edit -require=golang.org/x/net@v0.64.0 \
+RUN go mod edit -require=golang.org/x/net@v0.64.0 \
     && make assets-compress \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags builtinassets -trimpath -buildvcs=false -o /out/prometheus ./cmd/prometheus \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/promtool ./cmd/promtool
