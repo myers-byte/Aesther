@@ -59,6 +59,11 @@ def test_tcg_kernel_builder_preserves_release_rt_kvm_kernel():
     assert 'cp "$CONFIG" "$IMAGE_DIR/linux-rt.config"' in builder
     assert "grep -qx 'CONFIG_PREEMPT_RT=y'" in builder
     assert "grep -qx 'CONFIG_KVM=m'" in builder
+    assert "grep -qx 'CONFIG_KVM_INTEL=m'" in builder
+    assert "grep -qx 'CONFIG_KVM_AMD=m'" in builder
+    assert "restore_production_config()" in builder
+    assert 'trap restore_production_config EXIT' in builder
+    assert 'cp "$IMAGE_DIR/linux-rt.config" "$CONFIG"' in builder
     assert '--disable PREEMPT_RT --disable KVM --disable KVM_INTEL --disable KVM_AMD' in builder
     assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
     assert 'production PREEMPT_RT/KVM bzImage remains unchanged' in builder
