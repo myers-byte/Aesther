@@ -118,6 +118,7 @@ services:
       - prometheus-data:/prometheus
     profiles: [observability]
 
+  # On ARM64 hosts set GRAFANA_DOCKERFILE=arm64/Dockerfile in .env.
   grafana:
     build:
       context: ./grafana
