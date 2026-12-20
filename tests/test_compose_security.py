@@ -82,3 +82,13 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert hardening["services"]["ollama"]["networks"] == ["ai-backend"]
     assert hardening["networks"]["ai-backend"]["driver"] == "bridge"
     assert "ai-backend" in hardening["services"]["control-center"]["networks"]
+
+def test_python_runtime_images_do_not_apply_unpinned_os_upgrades():
+    for path in ("Dockerfile", "agents/Dockerfile", "workers/cpu/Dockerfile"):
+        dockerfile = (ROOT / path).read_text(encoding="utf-8")
+        assert "apt-get upgrade" not in dockerfile
+        assert "apt-get dist-upgrade" not in dockerfile
+
+    control = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils" in control
+
