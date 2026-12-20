@@ -27,11 +27,17 @@ class JetStreamBus:
 
     def _auth_options(self):
         try:
-            hostname = urlsplit(self.url).hostname
+            parsed = urlsplit(self.url)
+            hostname = parsed.hostname
+            port = parsed.port
         except (TypeError, ValueError):
-            raise BusError("NATS URL must contain a valid hostname", 400)
+            raise BusError("NATS URL must contain a valid hostname and port", 400)
+        if parsed.scheme not in {"nats", "tls"}:
+            raise BusError("NATS URL scheme must be nats or tls", 400)
         if not hostname:
             raise BusError("NATS URL must contain a hostname", 400)
+        if port is not None and not 1 <= port <= 65535:
+            raise BusError("NATS URL port must be between 1 and 65535", 400)
 
         normalized_host = hostname.rstrip(".").lower()
         is_loopback = normalized_host == "localhost"
