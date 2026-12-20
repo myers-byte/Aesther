@@ -103,6 +103,16 @@ def test_systemd_resolved_is_built_for_both_guest_architectures():
         assert "BR2_PACKAGE_SYSTEMD_RESOLVED=y" in config
 
 
+def test_buildroot_python_runtime_enables_ssl_required_by_api_imports():
+    root = Path(__file__).resolve().parents[1]
+    api = (root / "src" / "aether" / "api.py").read_text(encoding="utf-8")
+    assert "import ssl" in api
+    for name in ("aether_aarch64_defconfig", "aether_x86_64_defconfig"):
+        config = (root / "os" / "buildroot-external" / "configs" / name).read_text(encoding="utf-8")
+        assert "BR2_PACKAGE_PYTHON3=y" in config
+        assert "BR2_PACKAGE_PYTHON3_SSL=y" in config
+
+
 def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
     root = Path(__file__).resolve().parents[1]
     for name in ("linux.config", "linux-aarch64.config"):
