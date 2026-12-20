@@ -19,6 +19,8 @@ class AetherNativeRuntime:
         self.capsules.register_entrypoint("status-probe", _status_probe)
         self.echo = DeterministicEcho(self.clock)
         self.echo.bind_kernel(self.kernel)
+        if echo_journal is not None:
+            self.echo.adapter = EchoAdapter(echo_journal)
         self.capsules.echo = self.echo
         self.fabric = Fabric(self.capsules)
         self.bus = LatentBus(self.clock)
@@ -27,8 +29,7 @@ class AetherNativeRuntime:
         self._audit = audit or self._record_audit
         self.enclave = Enclave(self._audit)
         self.self_protocol = SelfProtocol(self._audit)
-        self.echo = EchoAdapter(echo_journal) if echo_journal is not None else None
-
+ 
     def _record_audit(self, event, fields):
         self._audit_events.append({"time": self.clock.now(), "event": event,
                                    "fields": fields})
@@ -67,11 +68,14 @@ class AetherNativeRuntime:
                         "hardware_attestation": False},
             "self_protocol": {"mode": "signed_data_manifest_only",
                               "executable_clone": False},
-            "echo": self.echo.verify(),\n            "audit_entries": len(self._audit_events),
+            "echo": self.echo.verify(),
+            "audit_entries": len(self._audit_events),
         }
 
     def step(self, max_tasks=1):
-        ran = self.kernel.step(max_tasks=max_tasks)\n        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})\n        return ran
+        ran = self.kernel.step(max_tasks=max_tasks)
+        self.echo.record("scheduler.step", {"max_tasks": max_tasks, "ran": ran})
+        return ran
 
     def close(self):
         for task_id in list(self.kernel.tasks):
