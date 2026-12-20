@@ -163,10 +163,23 @@ services:
     depends_on: [tempo]
     profiles: [observability]
 
+  ollama-data-init:
+    image: aether-ollama:local
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown -R 10001:10001 /data"]
+    volumes: [ollama-models:/data]
+    restart: "no"
+    profiles: [ai-cpu]
+
   ollama:
+    image: aether-ollama:local
     build:
       context: ./ollama
       dockerfile: Dockerfile
+    depends_on:
+      ollama-data-init:
+        condition: service_completed_successfully
     volumes: [ollama-models:/home/ollama/.ollama]
     profiles: [ai-cpu]
 
