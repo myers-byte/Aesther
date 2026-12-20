@@ -24,7 +24,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aether-arm64-${{ github.event.pull_request.number || github.ref }}
+  group: aether-arm64-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   arm64-guest:
