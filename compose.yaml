@@ -121,7 +121,7 @@ services:
   grafana:
     build:
       context: ./grafana
-      dockerfile: Dockerfile
+      dockerfile: ${GRAFANA_DOCKERFILE:-Dockerfile}
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
