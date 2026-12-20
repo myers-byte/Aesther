@@ -13,6 +13,7 @@ DOCKERFILES = (ROOT / "Dockerfile", ROOT / "agents/Dockerfile", ROOT / "workers/
 MANIFESTS = (ROOT / "compose.yaml", ROOT / "k8s/base/nats.yaml", ROOT / "k8s/base/control-center.yaml", ROOT / "k8s/base/workers.yaml")
 DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 DEVCONTAINER_LOCK = ROOT / ".devcontainer/devcontainer-lock.json"
+WORKFLOWS = tuple((ROOT / ".github/workflows").glob("*.yml"))
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -77,6 +78,22 @@ def collect() -> tuple[set[str], set[str], list[str]]:
             errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: invalid integrity for feature {feature}")
         if resolved.split("@", 1)[0] != feature.split(":", 1)[0]:
             errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: resolved feature mismatch for {feature}")
+
+    # GitHub Actions are executable supply-chain dependencies. Require full
+    # commit SHAs rather than movable major-version tags.
+    action_ref = re.compile(r"^[^@]+@[0-9a-f]{40}$")
+    for path in WORKFLOWS:
+        for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            match = re.match(r"^\\s*uses:\\s*([^\\s#]+)", raw)
+            if not match:
+                continue
+            reference = match.group(1)
+            if reference.startswith("./"):
+                continue
+            if not action_ref.fullmatch(reference):
+                errors.append(
+                    f"{path.relative_to(ROOT)}:{number}: action is not pinned to a full commit SHA: {reference}"
+                )
 
     for path in MANIFESTS:
         for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
