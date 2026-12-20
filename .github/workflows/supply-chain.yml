@@ -64,15 +64,30 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          if ! docker build --pull -t aether-control:security-scan .; then failed=1; fi
-          if ! docker build --pull -t aether-agent:security-scan -f agents/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-nats:security-scan -f nats/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-ollama:security-scan -f ollama/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-grafana:security-scan -f grafana/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-loki:security-scan -f loki/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-tempo:security-scan -f tempo/Dockerfile .; then failed=1; fi
-          if ! docker build --pull -t aether-prometheus:security-scan -f prometheus/Dockerfile .; then failed=1; fi
+          built_images="$RUNNER_TEMP/aether-built-images.txt"
+          : > "$built_images"
+          build_and_record() {
+            local image="$1"
+            shift
+            echo "::group::Build $image"
+            if docker build --pull -t "$image" "$@"; then
+              printf '%s\\n' "$image" >> "$built_images"
+            else
+              failed=1
+              echo "::error::Image build failed: $image"
+            fi
+            echo "::endgroup::"
+          }
+          build_and_record aether-control:security-scan .
+          build_and_record aether-agent:security-scan -f agents/Dockerfile .
+          build_and_record aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
+          build_and_record aether-nats:security-scan -f nats/Dockerfile .
+          build_and_record aether-ollama:security-scan -f ollama/Dockerfile .
+          build_and_record aether-grafana:security-scan -f grafana/Dockerfile .
+          build_and_record aether-loki:security-scan -f loki/Dockerfile .
+          build_and_record aether-tempo:security-scan -f tempo/Dockerfile .
+          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile .
+          echo "AETHER_BUILT_IMAGES_FILE=$built_images" >> "$GITHUB_ENV"
           if [[ "$failed" -ne 0 ]]; then
             echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
             echo "::error::One or more application image builds failed"
@@ -82,14 +97,21 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          for image in aether-control:security-scan aether-agent:security-scan aether-cpu-worker:security-scan aether-nats:security-scan aether-ollama:security-scan aether-grafana:security-scan aether-loki:security-scan aether-tempo:security-scan aether-prometheus:security-scan; do
-            echo "::group::Trivy application image scan: $image"
-            if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
-              echo "::error::HIGH/CRITICAL findings or scan failure for $image"
-              failed=1
-            fi
-            echo "::endgroup::"
-          done
+          built_images="${AETHER_BUILT_IMAGES_FILE:-$RUNNER_TEMP/aether-built-images.txt}"
+          if [[ ! -s "$built_images" ]]; then
+            echo "::error::No application images were built; image scanning cannot proceed"
+            failed=1
+          else
+            while IFS= read -r image; do
+              [[ -n "$image" ]] || continue
+              echo "::group::Trivy application image scan: $image"
+              if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
+                echo "::error::HIGH/CRITICAL findings or scan failure for $image"
+                failed=1
+              fi
+              echo "::endgroup::"
+            done < "$built_images"
+          fi
           if [[ "$failed" -ne 0 ]]; then
             echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
           fi
