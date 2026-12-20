@@ -8,7 +8,7 @@ RUN git init . \
     && git fetch --depth 1 origin 56f8c86a518e652c21f4d13db10e193b729115d8 \
     && git checkout --detach FETCH_HEAD
 RUN go mod edit -require=golang.org/x/net@v0.64.0 \
-    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/loki ./cmd/loki
+    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=mod -trimpath -buildvcs=false -o /out/loki ./cmd/loki
 
 FROM grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
 COPY --from=build /out/loki /usr/bin/loki
