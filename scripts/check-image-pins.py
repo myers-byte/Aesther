@@ -118,7 +118,7 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 1
     if args.list:
-        print("\n".join(sorted(deployment_images)))
+        print("\n".join(sorted(base_images | deployment_images)))
     else:
         print(
             f"validated {len(base_images)} digest-pinned base images and "
