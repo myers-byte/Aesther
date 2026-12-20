@@ -103,3 +103,19 @@ def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
         assert "CONFIG_NET=y" in config
         assert "CONFIG_INET=y" in config
         assert "CONFIG_IPV6=y" in config
+
+
+def test_aether_control_state_paths_exist_before_systemd_sandbox_starts():
+    root = Path(__file__).resolve().parents[1]
+    package = (
+        root / "os" / "buildroot-external" / "package" / "aether-control"
+        / "aether-control.mk"
+    ).read_text(encoding="utf-8")
+    service = (
+        root / "os" / "buildroot-external" / "board" / "aether"
+        / "rootfs-overlay" / "etc" / "systemd" / "system" / "aether-control.service"
+    ).read_text(encoding="utf-8")
+    assert "$(TARGET_DIR)/var/lib/aether/build" in package
+    assert "$(TARGET_DIR)/var/lib/aether/vms" in package
+    assert "ProtectSystem=strict" in service
+    assert "ReadWritePaths=/var/lib/aether /var/log" in service
