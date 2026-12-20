@@ -108,7 +108,9 @@ services:
     profiles: [workers]
 
   prometheus:
-    image: prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e
+    build:
+      context: ./prometheus
+      dockerfile: Dockerfile
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
     ports: ["127.0.0.1:9090:9090"]
     volumes:
