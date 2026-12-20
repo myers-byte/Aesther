@@ -1,4 +1,4 @@
-""""NATS JetStream task publisher and bounded result reader."""
+"""NATS JetStream task publisher and bounded result reader."""
 import asyncio
 import ipaddress
 import json
