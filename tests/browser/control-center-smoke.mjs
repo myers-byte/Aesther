@@ -9,7 +9,7 @@ const failures = [];
 try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.on('pageerror', error => failures.push(error.message));
+  page.on('pageerror', error => failures.push(`${error.message} [${error.stack?.split('\n').slice(1, 3).join(' <- ') || 'stack unavailable'}]`));
 
   // Health may be public (standalone profile) or bearer-protected (container profile).
   // The API contract test separately verifies that protected deployments reject anonymous access.
