@@ -115,15 +115,23 @@ def stage(remote, ref):
                 existing["status"] = "rollback_completed"
                 write_state(existing)
         run("ostree", "pull", remote, ref)
+        target_checksum = run("ostree", "rev-parse", remote + ":" + ref).strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", target_checksum):
+            raise TransactionError("OSTree ref did not resolve to a valid 64-character checksum")
+        if target_checksum == previous:
+            raise TransactionError("requested OSTree target is already the booted deployment")
+        if any(item.get("checksum") == target_checksum and item.get("booted") is not True
+               for item in before):
+            raise TransactionError("requested OSTree target already exists as a non-booted deployment")
         run("ostree", "admin", "deploy", remote + ":" + ref)
         after, current = deployments()
         if current["checksum"] != previous:
             raise TransactionError("booted deployment changed during staging; refusing to record transaction")
-        candidates = [item for item in after
-                      if item.get("booted") is not True and item.get("checksum") != previous]
-        if not candidates:
-            raise TransactionError("OSTree did not expose a staged deployment after deploy")
-        staged = candidates[0]["checksum"]
+        staged = next((item["checksum"] for item in after
+                       if item.get("checksum") == target_checksum
+                       and item.get("booted") is not True), None)
+        if staged is None:
+            raise TransactionError("OSTree did not expose the requested target checksum as a staged deployment")
         write_state({"previous_checksum": previous, "target": remote + ":" + ref,
                      "staged_checksum": staged, "status": "staged"})
         print(json.dumps({"status": "staged", "previous": previous,
