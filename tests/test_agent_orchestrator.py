@@ -7,6 +7,11 @@ AGENT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(AGENT)
 
 
+def test_nats_auth_options_use_client_token(monkeypatch):
+    monkeypatch.setenv("NATS_TOKEN", "test-nats-token")
+    assert AGENT.nats_auth_options() == {"token": "test-nats-token"}
+
+
 def test_allowlisted_read_only_tool_runs():
     result = AGENT.dispatch({"id": "t1", "tool": "sha256_text", "args": {"text": "abc"}},
                             {"allowed_tools": ["sha256_text"], "privileged_tools": []})

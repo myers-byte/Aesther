@@ -2,10 +2,25 @@ name: AetherOS desktop ISO
 on:
   workflow_dispatch:
   push:
+    branches: [main, "integration/**"]
     paths:
       - "os/debian-live/**"
       - "scripts/start-desktop.sh"
       - "scripts/boot-test-iso.py"
+      - "tests/test_debian_live_build.py"
+      - "tests/test_boot_test_iso.py"
+      - ".github/workflows/ci.yml"
+      - "src/**"
+      - "ui/**"
+      - ".github/workflows/desktop-image.yml"
+      - "README.md"
+  pull_request:
+    paths:
+      - "os/debian-live/**"
+      - "scripts/start-desktop.sh"
+      - "scripts/boot-test-iso.py"
+      - "tests/test_debian_live_build.py"
+      - "tests/test_boot_test_iso.py"
       - "src/**"
       - "ui/**"
       - ".github/workflows/desktop-image.yml"
@@ -13,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: aetheros-desktop-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   desktop-iso:
@@ -21,18 +36,40 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Install live image and BIOS bootloader tooling
+      - name: Install live image and BIOS/UEFI bootloader tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common cpio
+          sudo apt-get install -y live-build debootstrap debian-archive-keyring squashfs-tools xorriso isolinux syslinux-common syslinux-utils cpio librsvg2-bin
+      - name: Install UEFI-capable live-build from Debian stable
+        run: |
+          sudo install -d -m 0755 /etc/apt/keyrings
+          sudo cp /usr/share/keyrings/debian-archive-keyring.gpg /etc/apt/keyrings/debian-archive-keyring.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie main" | sudo tee /etc/apt/sources.list.d/debian-trixie.list
+          cat <<'EOF' | sudo tee /etc/apt/preferences.d/debian-trixie-live-build
+          Package: *
+          Pin: release n=trixie
+          Pin-Priority: 100
+
+          Package: live-build
+          Pin: release n=trixie
+          Pin-Priority: 1001
+          EOF
+          sudo apt-get update
+          LIVE_BUILD_VERSION="$(apt-cache madison live-build | awk '$3 ~ /deb13u/ {print $3; exit}')"
+          test -n "$LIVE_BUILD_VERSION"
+          sudo apt-get install -y --no-install-recommends "live-build=$LIVE_BUILD_VERSION"
+          lb --version
+          lb config --help 2>&1 | grep -q -- '--bootloaders'
       - name: Build desktop ISO
         run: sudo bash os/debian-live/build.sh
       - name: Verify image checksum
         run: cd build/images && sha256sum -c aetheros-desktop-amd64.iso.sha256
       - name: Install QEMU for boot validation
-        run: sudo apt-get install -y qemu-system-x86
-      - name: Boot-test desktop ISO with QEMU TCG
-        run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso
+        run: sudo apt-get install -y qemu-system-x86 ovmf
+      - name: Boot-test desktop ISO with QEMU TCG (BIOS)
+        run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso --firmware bios
+      - name: Boot-test desktop ISO with QEMU TCG (UEFI / OVMF)
+        run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso --firmware uefi
       - name: Upload bootable desktop ISO
         uses: actions/upload-artifact@v4
         with:

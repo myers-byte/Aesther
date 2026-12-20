@@ -1,29 +1,162 @@
 name: AETHER software supply chain
 on:
   push:
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+  pull-requests: read
   id-token: write
   attestations: write
 jobs:
-  sbom:
+  security-and-sbom:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate immutable container references
+        run: python scripts/check-image-pins.py
+      - name: Python dependency audit
+        run: |
+          python -m pip install --disable-pip-version-check pip-audit '.[dev]'
+          pip-audit --local
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      - name: Install Trivy (pinned release with checksum verification)
+        shell: bash
+        env:
+          TRIVY_VERSION: "0.77.0"
+        run: |
+          set -euo pipefail
+          asset="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          checksums="trivy_${TRIVY_VERSION}_checksums.txt"
+          install -d "$RUNNER_TEMP/trivy-download" "$RUNNER_TEMP/trivy-extract" "$RUNNER_TEMP/trivy-bin"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 2 \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${asset}" \
+            --output "$RUNNER_TEMP/${asset}"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 2 \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${checksums}" \
+            --output "$RUNNER_TEMP/${checksums}"
+          grep -E "^[[:xdigit:]]{64}[[:space:]]+\\*?${asset}$" "$RUNNER_TEMP/${checksums}" > "$RUNNER_TEMP/trivy.sha256"
+          test -s "$RUNNER_TEMP/trivy.sha256"
+          (cd "$RUNNER_TEMP" && sha256sum --check --strict trivy.sha256)
+          tar -xzf "$RUNNER_TEMP/${asset}" -C "$RUNNER_TEMP/trivy-extract"
+          install -m 0755 "$RUNNER_TEMP/trivy-extract/trivy" "$RUNNER_TEMP/trivy-bin/trivy"
+          "$RUNNER_TEMP/trivy-bin/trivy" --version
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+      - name: Filesystem, dependency, and configuration scan
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+            echo "::error::Filesystem scan reported findings or failed to execute"
+          fi
+      - name: Build application images for vulnerability scanning
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          built_images="$RUNNER_TEMP/aether-built-images.txt"
+          : > "$built_images"
+          build_and_record() {
+            local image="$1"
+            shift
+            echo "::group::Build $image"
+            if docker build --pull -t "$image" "$@"; then
+              printf '%s\n' "$image" >> "$built_images"
+            else
+              failed=1
+              echo "::error::Image build failed: $image"
+            fi
+            echo "::endgroup::"
+          }
+          build_and_record aether-control:security-scan .
+          build_and_record aether-agent:security-scan -f agents/Dockerfile .
+          build_and_record aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
+          build_and_record aether-nats:security-scan -f nats/Dockerfile .
+          build_and_record aether-ollama:security-scan -f ollama/Dockerfile .
+          build_and_record aether-grafana:security-scan -f grafana/Dockerfile .
+          build_and_record aether-loki:security-scan -f loki/Dockerfile .
+          build_and_record aether-tempo:security-scan -f tempo/Dockerfile .
+          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile .
+          echo "AETHER_BUILT_IMAGES_FILE=$built_images" >> "$GITHUB_ENV"
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
+            echo "::error::One or more application image builds failed"
+          fi
+      - name: Scan built application images
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          built_images="${AETHER_BUILT_IMAGES_FILE:-$RUNNER_TEMP/aether-built-images.txt}"
+          if [[ ! -s "$built_images" ]]; then
+            echo "::error::No application images were built; image scanning cannot proceed"
+            failed=1
+          else
+            while IFS= read -r image; do
+              [[ -n "$image" ]] || continue
+              echo "::group::Trivy application image scan: $image"
+              if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
+                echo "::error::HIGH/CRITICAL findings or scan failure for $image"
+                failed=1
+              fi
+              echo "::endgroup::"
+            done < "$built_images"
+          fi
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+          fi
+      - name: Scan every digest-pinned external image
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          while IFS= read -r image; do
+            echo "::group::Trivy image scan: $image"
+            if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
+              echo "::error::HIGH/CRITICAL findings or scan failure for $image"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done < <(python scripts/check-image-pins.py --list)
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+          fi
       - name: Generate SPDX SBOM
+        id: sbom
+        if: always()
         uses: anchore/sbom-action@v0
         with:
           path: .
           format: spdx-json
           output-file: aether.spdx.json
       - name: Attest SBOM provenance
+        if: always() && steps.sbom.outcome == 'success'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: aether.spdx.json
       - name: Upload SBOM
+        if: always() && steps.sbom.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: aether-spdx-sbom
           path: aether.spdx.json
           if-no-files-found: error
+          retention-days: 30
+      - name: Enforce vulnerability scan policy
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${AETHER_SCAN_FAILED:-false}" == "true" || "${AETHER_BUILD_FAILED:-false}" == "true" ]]; then
+            echo "::error::Supply-chain gate failed; inspect every image scan and the retained SPDX SBOM"
+            exit 1
+          fi

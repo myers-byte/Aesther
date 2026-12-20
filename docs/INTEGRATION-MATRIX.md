@@ -21,12 +21,18 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 - `make compose-up`: local control center, loopback port 8787.
 - `make compose-ai`: optional Ollama CPU runtime on loopback port 11434.
 - `make compose-agents`: restricted NATS JetStream agent orchestrator with read-only allowlisted tools.
-- `make compose-workers`: NATS JetStream, Redis and bounded CPU worker for SHA-256/integer-sum tasks; retry/dead-letter remain outstanding.
-- `make compose-workers`: bounded CPU JetStream worker, including ONNX inference pinned to CPUExecutionProvider. There is no GPU inference worker or CUDA Compose profile.
+- `make compose-workers`: health-gated NATS JetStream, Redis and bounded CPU-only worker for SHA-256, integer-sum and approved ONNX inference; explicit acknowledgements, heartbeat, bounded retries and persisted dead-letter streams are enabled.
+- GPU inference worker and its Compose profile are retired; ONNX Runtime inference is CPUExecutionProvider-only. VFIO passthrough remains a separate hardware-gated VM feature.
 - `make compose-observability`: Prometheus, Grafana, Loki, Tempo and OpenTelemetry Collector. Grafana requires `GRAFANA_ADMIN_PASSWORD` in `.env`.
 - `make meta-once`: one evidence-first meta-agent cycle; `make meta` runs the observer continuously.
 - `make gaming-vm`: starts an existing gaming guest; passthrough requires explicit pre-bound VFIO PCI IDs and usable KVM.
 - `make compose-down`: stop Compose services without deleting named data volumes.
+
+## Optional integrations
+
+- NoCloud guest provisioning is implemented as an optional read-only seed attachment; it does not install an operating system and requires a cloud-init-enabled guest.
+- ECHO Phase 1 is integrated but disabled by default. The independent HMAC seal and replay verifier are unit-tested; the one-hour live soak and latency assessment are release gates.
+- CPU topology and ISA discovery are read-only (`GET /api/topology`, `GET /api/cpu/features`); authenticated `POST /api/placement/plan` is simulation-only and never changes affinity, cgroups or scheduler state.
 
 ## Acceptance gates
 
@@ -34,7 +40,7 @@ The authoritative machine-readable matrix is exposed at `GET /api/coverage` and 
 2. Buildroot workflow uploads non-empty kernel and root filesystem artifacts.
 3. Desktop workflow uploads the ISO and SHA-256 file.
 4. ISO is boot-tested in QEMU/TCG and then on supported bare-metal hardware.
-5. UI/API checks cover health, host telemetry, CPU topology, ISA feature intersection, simulation-only CPU placement, architecture, coverage and allowlisted job queue.
+5. UI/API checks cover health, host telemetry, architecture, coverage and allowlisted job queue.
 6. Privileged host execution remains disabled until capability-scoped authorization and explicit per-action approval are implemented. Operator authentication, same-origin checks, bounded request bodies and audit events are in place; remote binds additionally require TLS 1.2+ and authenticate read endpoints.
 7. KVM, VFIO, PREEMPT_RT, TPM and GPU tests run only on matching self-hosted hardware. GitHub-hosted TCG CI is the portable fallback.
 8. The meta-agent is observe-only. The digital-twin stage is a conservative policy gate, not a physical-system simulator; no tuning is applied automatically.

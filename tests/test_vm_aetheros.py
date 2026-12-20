@@ -12,12 +12,14 @@ def test_start_aetheros_uses_kernel_and_writable_overlay(tmp_path,monkeypatch):
     def fake_launch(self,cmd,selected,memory,cpus,disk,mode,extra=None):
         captured.update(command=cmd,accelerator=selected,disk=str(disk),mode=mode,extra=extra)
         return {"status":"running","boot_mode":mode}
-    monkeypatch.setattr(VMManager,"_launch",fake_launch)
+    monkeypatch.setattr(VMManager,"_launch_unlocked",fake_launch)
     vm=VMManager(tmp_path/"vms",tmp_path/"guest.qcow2")
     result=vm.start_aetheros(memory_mib=1024,cpus=2,accelerator="tcg")
     assert result["boot_mode"]=="aetheros-image"
     assert captured["mode"]=="aetheros-image"
     assert captured["disk"].endswith("aetheros-overlay.qcow2")
+    assert "-no-user-config" in captured["command"]
+    assert "-nodefaults" in captured["command"]
     assert "-kernel" in captured["command"]
     assert "root=/dev/vda rootwait rw console=ttyS0" in captured["command"]
     assert calls and calls[0][1]=="create"

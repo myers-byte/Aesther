@@ -1,38 +1,89 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILDROOT="$ROOT/build/buildroot"
 EXTERNAL="$ROOT/os/buildroot-external"
 RT_FRAGMENT="$EXTERNAL/kernel/aether-rt.fragment"
-if [[ ! -s "$RT_FRAGMENT" ]]; then
-  echo "Required PREEMPT_RT kernel fragment is missing: $RT_FRAGMENT" >&2
-  exit 3
-fi
-grep -q '^CONFIG_PREEMPT_RT=y$' "$RT_FRAGMENT" || {
-  echo "PREEMPT_RT must be explicitly enabled in $RT_FRAGMENT" >&2
-  exit 3
+BUILDROOT_VERSION="2025.02.1"
+
+fail() {
+  echo "AetherOS build gate: $*" >&2
+  exit 1
 }
+
+[[ -s "$RT_FRAGMENT" ]] || fail "missing PREEMPT_RT fragment: $RT_FRAGMENT"
+grep -qx 'CONFIG_PREEMPT_RT=y' "$RT_FRAGMENT" || fail "PREEMPT_RT must be selected in $RT_FRAGMENT"
+grep -qx 'CONFIG_EXPERT=y' "$EXTERNAL/board/aether/linux.config" || fail "CONFIG_EXPERT=y is required for the Linux 6.12 PREEMPT_RT option"
+
 mkdir -p "$ROOT/build"
-if [[ ! -d "$BUILDROOT" ]]; then
-  git clone --depth 1 --branch 2025.02.1 https://github.com/buildroot/buildroot.git "$BUILDROOT"
-fi
-make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
-make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL"
-KERNEL_CONFIG="$BUILDROOT/output/build/linux-6.12.20/.config"
-IMAGE_DIR="$BUILDROOT/output/images"
-if [[ ! -s "$KERNEL_CONFIG" ]] || ! grep -q '^CONFIG_PREEMPT_RT=y$' "$KERNEL_CONFIG"; then
-  echo "Built kernel config does not prove CONFIG_PREEMPT_RT=y: $KERNEL_CONFIG" >&2
-  exit 4
-fi
-for image in bzImage rootfs.ext4; do
-  if [[ ! -s "$IMAGE_DIR/$image" ]]; then
-    echo "Required AetherOS image artifact is missing: $IMAGE_DIR/$image" >&2
-    exit 5
+if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
+  # actions/cache restores the download cache before the source checkout exists,
+  # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
+  if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    mv "$BUILDROOT/dl" "$cached_dl"
+    rmdir "$BUILDROOT"
+    if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then
+      mkdir -p "$BUILDROOT"
+      mv "$cached_dl" "$BUILDROOT/dl"
+      fail "could not clone pinned Buildroot $BUILDROOT_VERSION; restored download cache"
+    fi
+    mkdir -p "$BUILDROOT/dl"
+    cp -a "$cached_dl"/. "$BUILDROOT/dl"/
+    rm -rf "$cached_dl"
+  else
+    fail "existing Buildroot directory contains data outside the download cache; refusing to delete it"
   fi
+fi
+if [[ ! -d "$BUILDROOT/.git" ]]; then
+  git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"
+else
+  actual_version="$(git -C "$BUILDROOT" describe --tags --exact-match 2>/dev/null || true)"
+  [[ "$actual_version" == "$BUILDROOT_VERSION" ]] || fail "existing Buildroot checkout is not pinned to $BUILDROOT_VERSION (found: ${actual_version:-unknown}); remove build/buildroot and retry"
+fi
+
+JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fail "AETHER_BUILD_JOBS must be a positive integer"
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
+make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
+
+# The QEMU TCG acceptance harness cannot connect unless systemd starts the
+# guest agent. The overlay ships the unit but does not install an enablement
+# link, so enable it explicitly in the assembled target rootfs.
+TARGET_ROOT="$BUILDROOT/output/target"
+QGA_UNIT="$TARGET_ROOT/etc/systemd/system/qemu-guest-agent.service"
+QGA_BIN="$TARGET_ROOT/usr/bin/qemu-ga"
+[[ -s "$QGA_UNIT" ]] || fail "QEMU Guest Agent systemd unit is missing: $QGA_UNIT"
+[[ -x "$QGA_BIN" ]] || fail "QEMU Guest Agent executable is missing: $QGA_BIN"
+mkdir -p "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants"
+ln -sfn /etc/systemd/system/qemu-guest-agent.service \
+  "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
+[[ -L "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service" ]] || fail "QEMU Guest Agent was not enabled for multi-user.target"
+
+IMAGE_DIR="$BUILDROOT/output/images"
+mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)
+[[ "${#kernel_configs[@]}" -eq 1 ]] || fail "expected exactly one configured Linux kernel, found ${#kernel_configs[@]}"
+KERNEL_CONFIG="${kernel_configs[0]}"
+
+grep -qx 'CONFIG_EXPERT=y' "$KERNEL_CONFIG" || fail "final kernel .config does not contain CONFIG_EXPERT=y"
+grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
+  echo "Final kernel configuration did not enable PREEMPT_RT: $KERNEL_CONFIG" >&2
+  grep -E '^(CONFIG_EXPERT|CONFIG_PREEMPT|CONFIG_PREEMPT_RT)=|^# CONFIG_PREEMPT_RT' "$KERNEL_CONFIG" >&2 || true
+  fail "PREEMPT_RT was requested but not selected by Kconfig"
+}
+
+for image in bzImage rootfs.ext4; do
+  [[ -s "$IMAGE_DIR/$image" ]] || fail "required image artifact is missing: $IMAGE_DIR/$image"
 done
+
 (
   cd "$IMAGE_DIR"
   sha256sum bzImage rootfs.ext4 > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
-echo "AetherOS Buildroot images verified in $IMAGE_DIR"
+
+echo "PASS: AetherOS Buildroot kernel and rootfs artifacts verified."
+echo "Kernel config: $KERNEL_CONFIG"
+echo "Image directory: $IMAGE_DIR"
+echo "NOTE: PREEMPT_RT config acceptance is not a hard-real-time latency certification."

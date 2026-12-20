@@ -2,8 +2,10 @@
 import asyncio
 import json
 import math
+import ssl
 import os
 import uuid
+from urllib.parse import urlsplit
 
 STREAMS = {
     "agent": ("AETHER_AGENT", ["aether.agent.tasks", "aether.agent.results", "aether.agent.approvals"]),
@@ -22,6 +24,29 @@ class JetStreamBus:
     def __init__(self, url=None):
         self.url = url or os.environ.get("AETHER_NATS_URL", "nats://127.0.0.1:4222")
 
+    def _auth_options(self):
+        try:
+            parsed = urlsplit(self.url)
+            hostname = parsed.hostname
+            port = parsed.port
+        except (TypeError, ValueError):
+            raise BusError("NATS URL must contain a valid hostname and port", 400)
+        if parsed.scheme not in {"nats", "tls"}:
+            raise BusError("NATS URL scheme must be nats or tls", 400)
+        if not hostname:
+            raise BusError("NATS URL must contain a hostname", 400)
+        if port is not None and not 1 <= port <= 65535:
+            raise BusError("NATS URL port must be between 1 and 65535", 400)
+
+        token = os.environ.get("AETHER_NATS_TOKEN")
+        if not token:
+            raise BusError("AETHER_NATS_TOKEN is required for all NATS connections", 503)
+        return {"token": token} if token else {}
+
+    def _tls_options(self):
+        ca_file = os.environ.get("AETHER_NATS_CA_FILE")
+        return {"tls": ssl.create_default_context(cafile=ca_file)} if ca_file else {}
+
     def _run(self, coroutine):
         try:
             return asyncio.run(coroutine)
@@ -37,7 +62,7 @@ class JetStreamBus:
         nc = NATS()
         try:
             await nc.connect(servers=[self.url], connect_timeout=2,
-                             max_reconnect_attempts=0, allow_reconnect=False)
+                             max_reconnect_attempts=0, allow_reconnect=False, **self._tls_options(), **self._auth_options())
         except Exception as error:
             raise BusError("NATS connection failed: {0}".format(error))
         return nc
@@ -144,8 +169,16 @@ class JetStreamBus:
                                     "last_sequence": info.state.last_seq}
                 except Exception:
                     result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
+            for kind, stream in (("agent-dead", "AETHER_AGENT_DLQ"),
+                                 ("cpu-dead", "AETHER_CPU_DLQ")):
+                try:
+                    info = await js.stream_info(stream)
+                    result[kind] = {"exists": True, "messages": info.state.messages,
+                                    "last_sequence": info.state.last_seq}
+                except Exception:
+                    result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
             return {"available": True, "url": self.url, "streams": result,
-                    "execution_policy": "CPU-only"}
+                    "execution_policy": "CPU-only; bounded retries and persisted dead letters"}
         finally:
             try:
                 await nc.drain()
@@ -163,6 +196,8 @@ class JetStreamBus:
             subjects = {
                 "agent": ("AETHER_AGENT", ["aether.agent.results", "aether.agent.approvals"]),
                 "cpu": ("AETHER_CPU", ["aether.cpu.results"]),
+                "agent-dead": ("AETHER_AGENT_DLQ", ["aether.agent.dead"]),
+                "cpu-dead": ("AETHER_CPU_DLQ", ["aether.cpu.dead"]),
             }
             for kind, (stream, filters) in subjects.items():
                 for subject in filters:

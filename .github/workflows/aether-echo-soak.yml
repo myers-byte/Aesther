@@ -4,13 +4,18 @@ on:
     paths:
       - "src/aether/api.py"
       - "src/aether/mini/**"
+      - "src/aether/aether_native.py"
+      - "src/aether/aether_capsule.py"
       - "scripts/aether_echo_soak.py"
       - "tests/test_aether_echo.py"
+      - "tests/test_aether_native.py"
+      - "tests/test_boot_test_buildroot.py"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/aether-echo-soak.yml"
 permissions:
   contents: read
 concurrency:
-  group: aether-echo-soak-${{ github.event.pull_request.number }}
+  group: aether-echo-soak-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   echo-one-hour:
@@ -29,12 +34,14 @@ jobs:
         env:
           PYTHONPATH: src
           AETHER_ENABLED: "1"
+          AETHER_NATIVE_ENABLED: "1"
           AETHER_ECHO_SHADOW: "1"
           AETHER_API_HOST: 127.0.0.1
           AETHER_API_PORT: "18787"
           AETHER_OPERATOR_TOKEN: ci-echo-only-token
           AETHER_DATA_DIR: ${{ runner.temp }}/aether-data
           AETHER_ECHO_JOURNAL: ${{ runner.temp }}/aether-echo-shadow.jsonl
+          AETHER_ECHO_HMAC_KEY: ci-echo-hmac-key-with-at-least-32-bytes
         run: |
           mkdir -p "$AETHER_DATA_DIR"
           python -m aether.api >"$RUNNER_TEMP/aether-api.log" 2>&1 &
@@ -49,21 +56,33 @@ jobs:
           done
           cat "$RUNNER_TEMP/aether-api.log"
           exit 1
-      - name: Exercise live request loop for one hour and verify journal replay
+      - name: Exercise live request loop for one hour, stop cleanly and verify seal
         env:
           PYTHONPATH: src
+          AETHER_ECHO_HMAC_KEY: ci-echo-hmac-key-with-at-least-32-bytes
           AETHER_ECHO_JOURNAL: ${{ runner.temp }}/aether-echo-shadow.jsonl
         run: |
           set -euo pipefail
-          trap 'kill "$(cat "$RUNNER_TEMP/aether-api.pid")" 2>/dev/null || true' EXIT
-          python scripts/aether_echo_soak.py "$AETHER_ECHO_JOURNAL" --duration-seconds 3600 --poll-seconds 5 &
-          soak_pid=$!
-          deadline=$((SECONDS + 3600))
+          api_pid="$(cat "$RUNNER_TEMP/aether-api.pid")"
+          stop_api() {
+            kill -TERM "$api_pid" 2>/dev/null || true
+            for attempt in $(seq 1 30); do
+              if [[ -s "${AETHER_ECHO_JOURNAL}.seal" ]]; then return 0; fi
+              sleep 1
+            done
+            echo "ECHO API did not write its authenticated shutdown seal" >&2
+            cat "$RUNNER_TEMP/aether-api.log" || true
+            return 1
+          }
+          trap stop_api EXIT
+          deadline=$((SECONDS + 3620))
           while (( SECONDS < deadline )); do
             curl -fsS http://127.0.0.1:18787/ >/dev/null
             sleep 5
           done
-          wait "$soak_pid"
+          stop_api
+          trap - EXIT
+          python scripts/aether_echo_soak.py "$AETHER_ECHO_JOURNAL" --duration-seconds 3600
       - name: Preserve API log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/aether-api.log" || true

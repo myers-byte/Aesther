@@ -40,6 +40,28 @@ def test_legacy_gpu_route_is_cpu_only_and_deprecated(monkeypatch):
     assert result["deprecated_gpu_route"] is True
 
 
+def test_nats_bus_uses_explicit_token_authentication(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-nats-token")
+    assert JetStreamBus()._auth_options() == {"token": "test-nats-token"}
+
+
+def test_nats_bus_requires_token_even_for_loopback(monkeypatch):
+    monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required"):
+        JetStreamBus("nats://127.0.0.1:4222")._auth_options()
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required"):
+        JetStreamBus("nats://nats:4222")._auth_options()
+
+
+def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
+    monkeypatch.setenv("AETHER_NATS_CA_FILE", "/run/aether/nats-ca/ca.crt")
+    monkeypatch.setattr("aether.nats_bus.ssl.create_default_context",
+                        lambda cafile: ("verified-ca", cafile))
+    assert JetStreamBus()._tls_options() == {
+        "tls": ("verified-ca", "/run/aether/nats-ca/ca.crt")
+    }
+
+
 def test_jetstream_message_size_is_bounded_before_connect():
     bus = JetStreamBus("nats://localhost:4222")
 
@@ -56,3 +78,38 @@ def test_results_limit_is_bounded():
     bus = JetStreamBus()
     with pytest.raises(BusError):
         bus.results(1000)
+
+
+def test_results_expose_persisted_cpu_and_agent_dead_letters(monkeypatch):
+    bus = JetStreamBus("nats://localhost:4222")
+
+    class Message:
+        def __init__(self, subject, seq):
+            self.subject = subject
+            self.seq = seq
+            self.data = b'{"status":"dead_lettered"}'
+
+    class JetStream:
+        async def get_last_msg(self, stream, subject):
+            if stream == "AETHER_AGENT_DLQ":
+                return Message(subject, 11)
+            if stream == "AETHER_CPU_DLQ":
+                return Message(subject, 12)
+            raise RuntimeError("no stored result")
+
+    class Connection:
+        def jetstream(self):
+            return JetStream()
+
+        async def drain(self):
+            return None
+
+    async def connect():
+        return Connection()
+
+    monkeypatch.setattr(bus, "_connect", connect)
+    result = asyncio.run(bus._results(10))["results"]
+    kinds = {item["kind"] for item in result}
+    assert "agent-dead" in kinds
+    assert "cpu-dead" in kinds
+    assert all(item["data"]["status"] == "dead_lettered" for item in result)

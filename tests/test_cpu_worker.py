@@ -11,6 +11,11 @@ CPU = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CPU)
 
 
+def test_nats_auth_options_use_client_token(monkeypatch):
+    monkeypatch.setenv("NATS_TOKEN", "test-nats-token")
+    assert CPU.nats_auth_options() == {"token": "test-nats-token"}
+
+
 def test_bounded_cpu_task():
     result = CPU.handle({"id": "cpu1", "kind": "sum_ints", "values": [1, 2, 3]})
     assert result["result"]["sum"] == 6

@@ -1,0 +1,13 @@
+# Compose hardening overlay. Secrets belong in the untracked .env file.
+# Generate each secret independently with: python3 -c 'import secrets; print(secrets.token_hex(32))'
+services:
+  control-center:
+    environment:
+      AETHER_OPERATOR_TOKEN: ${AETHER_OPERATOR_TOKEN:?set AETHER_OPERATOR_TOKEN in .env}
+    networks: [default, ai-backend]
+  # Ollama exposes no native auth; isolate its API to the Control Center only.
+  ollama:
+    networks: [ai-backend]
+networks:
+  ai-backend:
+    driver: bridge
