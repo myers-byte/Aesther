@@ -167,3 +167,26 @@ def test_provenance_verification_rejects_missing_parent(tmp_path):
     s.chain.nodes[head]["parent"] = "f" * 64
     assert s.chain.verify(r1.id) is False
     s.shutdown()
+
+
+def test_rollback_rejects_live_and_dangling_pidfile_symlinks_before_reading(tmp_path):
+    repo_root = Path(__file__).resolve().parents[1]
+    rollback = repo_root / "scripts" / "super-rollback.py"
+    external_pid = tmp_path / "external-pid"
+    external_pid.write_text(str(os.getpid()), encoding="ascii")
+
+    for name, target in (("live", external_pid), ("dangling", tmp_path / "missing-target")):
+        state = tmp_path / ("state-" + name)
+        state.mkdir()
+        (state / ".super-owner").write_text("owned", encoding="utf-8")
+        (state / "super.pid").symlink_to(target)
+        env = os.environ.copy()
+        env["SUPER_STATE_DIR"] = str(state)
+        result = subprocess.run(
+            [sys.executable, str(rollback)],
+            env=env, text=True, capture_output=True, check=False,
+        )
+        assert result.returncode != 0
+        assert "SUPER PID file is a symlink" in result.stderr
+        assert (state / "super.pid").is_symlink()
+        assert (state / ".super-owner").exists()
