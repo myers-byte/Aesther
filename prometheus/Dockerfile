@@ -5,7 +5,10 @@ ARG TARGETARCH
 RUN apk add --no-cache git make bash gzip nodejs npm \
     && npm install --global pnpm@10.25.0
 WORKDIR /src
-RUN git clone --depth 1 --branch v3.17.0 https://github.com/prometheus/prometheus.git .
+RUN git init . \
+    && git remote add origin https://github.com/prometheus/prometheus.git \
+    && git fetch --depth 1 origin 09044a3c117f4690a75518ae0ef591a9c7181939 \
+    && git checkout --detach FETCH_HEAD
 RUN go mod edit -require=golang.org/x/net@v0.64.0 \
     && make assets-compress \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags builtinassets -trimpath -buildvcs=false -o /out/prometheus ./cmd/prometheus \
