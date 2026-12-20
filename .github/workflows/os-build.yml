@@ -8,6 +8,7 @@ on:
       - "src/aether/**"
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
+      - "scripts/build-tcg-test-kernel.sh"
       - "tests/test_boot_test_buildroot.py"
       - ".github/workflows/ci.yml"
       - ".github/workflows/os-build.yml"
@@ -17,6 +18,8 @@ on:
       - "src/aether/**"
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
+      - "scripts/build-tcg-test-kernel.sh"
+      - "tests/test_boot_test_buildroot.py"
       - ".github/workflows/os-build.yml"
 permissions:
   contents: read
@@ -33,8 +36,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
       - name: Build AetherOS
         run: ./os/build-os.sh
+      - name: Build TCG-compatible acceptance kernel (preserve production RT image)
+        run: bash scripts/build-tcg-test-kernel.sh
       - name: Boot AetherOS with QEMU TCG and verify control service
-        run: python3 scripts/boot-test-buildroot.py --timeout 240 --require-assets
+        run: python3 scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg --timeout 240 --require-assets
       - name: Verify and checksum generated images
         run: |
           cd build/buildroot/output/images
