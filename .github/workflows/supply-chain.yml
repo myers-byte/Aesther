@@ -52,44 +52,83 @@ jobs:
           "$RUNNER_TEMP/trivy-bin/trivy" --version
           echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
       - name: Filesystem, dependency, and configuration scan
-        run: trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .
-      - name: Build application images for vulnerability scanning
+        shell: bash
         run: |
-          docker build --pull -t aether-control:security-scan .
-          docker build --pull -t aether-agent:security-scan -f agents/Dockerfile .
-          docker build --pull -t aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
+          set -uo pipefail
+          if ! trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1 .; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+            echo "::error::Filesystem scan reported findings or failed to execute"
+          fi
+      - name: Build application images for vulnerability scanning
+        shell: bash
+        run: |
+          set -uo pipefail
+          failed=0
+          if ! docker build --pull -t aether-control:security-scan .; then failed=1; fi
+          if ! docker build --pull -t aether-agent:security-scan -f agents/Dockerfile .; then failed=1; fi
+          if ! docker build --pull -t aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .; then failed=1; fi
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
+            echo "::error::One or more application image builds failed"
+          fi
       - name: Scan built application images
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          failed=0
           for image in aether-control:security-scan aether-agent:security-scan aether-cpu-worker:security-scan; do
             echo "::group::Trivy application image scan: $image"
-            trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"
+            if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
+              echo "::error::HIGH/CRITICAL findings or scan failure for $image"
+              failed=1
+            fi
             echo "::endgroup::"
           done
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+          fi
       - name: Scan every digest-pinned external image
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          failed=0
           while IFS= read -r image; do
             echo "::group::Trivy image scan: $image"
-            trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"
+            if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
+              echo "::error::HIGH/CRITICAL findings or scan failure for $image"
+              failed=1
+            fi
             echo "::endgroup::"
           done < <(python scripts/check-image-pins.py --list)
+          if [[ "$failed" -ne 0 ]]; then
+            echo "AETHER_SCAN_FAILED=true" >> "$GITHUB_ENV"
+          fi
       - name: Generate SPDX SBOM
+        id: sbom
+        if: always()
         uses: anchore/sbom-action@v0
         with:
           path: .
           format: spdx-json
           output-file: aether.spdx.json
       - name: Attest SBOM provenance
+        if: always() && steps.sbom.outcome == 'success'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: aether.spdx.json
       - name: Upload SBOM
+        if: always() && steps.sbom.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: aether-spdx-sbom
           path: aether.spdx.json
           if-no-files-found: error
           retention-days: 30
+      - name: Enforce vulnerability scan policy
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${AETHER_SCAN_FAILED:-false}" == "true" || "${AETHER_BUILD_FAILED:-false}" == "true" ]]; then
+            echo "::error::Supply-chain gate failed; inspect every image scan and the retained SPDX SBOM"
+            exit 1
+          fi
