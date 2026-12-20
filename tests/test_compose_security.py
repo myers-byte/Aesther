@@ -91,4 +91,3 @@ def test_python_runtime_images_do_not_apply_unpinned_os_upgrades():
 
     control = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils" in control
-
