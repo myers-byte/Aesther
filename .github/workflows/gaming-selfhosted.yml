@@ -7,6 +7,6 @@ jobs:
   gpu:
     runs-on: [self-hosted, linux, gpu]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: scripts/verify-platform.sh
       - run: GPU=auto scripts/gaming-mode.sh
