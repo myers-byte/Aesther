@@ -26,6 +26,11 @@ def cleanup_owned_state():
         pass
 
 
+# Check before exists()/read_text(): exists() follows symlinks and returns
+# False for dangling links, while read_text() would follow a live link.
+if pidfile.is_symlink():
+    raise SystemExit("refusing rollback: SUPER PID file is a symlink")
+
 if not pidfile.exists():
     cleanup_owned_state()
     raise SystemExit(0)
@@ -46,7 +51,7 @@ except ProcessLookupError:
     raise SystemExit(0)
 
 try:
-    cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\\0")
     if b"-m" not in cmdline or b"super_integration" not in cmdline:
         raise SystemExit("refusing rollback: PID is not the SUPER module process")
     signal.pidfd_send_signal(pidfd, signal.SIGTERM)
