@@ -32,10 +32,14 @@ def test_control_center_is_internal_and_secret_backed():
     assert "claimName: aether-state" in content
 
 
-def test_nats_jetstream_has_persistent_state():
+def test_nats_jetstream_has_persistent_state_and_uses_scanned_local_image():
     content = read("k8s/base/nats.yaml")
     assert "jetstream {" in content
-    assert "nats:2.15.3-alpine3.22@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a" in content
+    assert "image: aether-nats:local" in content
+    assert "imagePullPolicy: Never" in content
+    dockerfile = read("nats/Dockerfile")
+    assert "FROM nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523" in dockerfile
+    assert "apk upgrade --no-cache" in dockerfile
     assert "volumeClaimTemplates:" in content
     assert "storage: 8Gi" in content
     assert "clusterIP: None" in content
