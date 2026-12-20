@@ -18,6 +18,8 @@ def test_start_aetheros_uses_kernel_and_writable_overlay(tmp_path,monkeypatch):
     assert result["boot_mode"]=="aetheros-image"
     assert captured["mode"]=="aetheros-image"
     assert captured["disk"].endswith("aetheros-overlay.qcow2")
+    assert "-no-user-config" in captured["command"]
+    assert "-nodefaults" in captured["command"]
     assert "-kernel" in captured["command"]
     assert "root=/dev/vda rootwait rw console=ttyS0" in captured["command"]
     assert calls and calls[0][1]=="create"
