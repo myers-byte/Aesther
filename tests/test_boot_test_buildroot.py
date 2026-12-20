@@ -66,7 +66,7 @@ def test_qga_framing_uses_real_newline_delimiters():
         def sendall(self, data):
             self.sent += data
         def recv(self, size):
-            return b'{"return": {}}\\r\\n'
+            return b'{"return": {}}\r\n'
         def __enter__(self):
             return self
         def __exit__(self, *args):
@@ -79,14 +79,14 @@ def test_qga_framing_uses_real_newline_delimiters():
         assert BOOT_TEST.qga_request("/tmp/qga.sock", "guest-ping") == {}
     finally:
         BOOT_TEST.socket.socket = original_socket
-    assert fake.sent.endswith(b"\\r\\n")
+    assert fake.sent.endswith(b"\r\n")
 
 
 def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     iso = (SCRIPT.parents[0] / "boot-test-iso.py").read_text(encoding="utf-8")
     arm = (SCRIPT.parents[0] / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
-    assert 'b"\\\\r\\\\n"' in iso
-    assert 'b"\\\\r\\\\n"' in arm
+    assert 'b"\\r\\n"' in iso
+    assert 'b"\\r\\n"' in arm
     assert "Ignore the QGA greeting" in arm
     assert " _read_qga_response(client, timeout=timeout)" in arm
 
