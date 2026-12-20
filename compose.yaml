@@ -164,7 +164,10 @@ services:
     profiles: [observability]
 
   ollama-data-init:
-    image: aether-vm-ollama
+    image: aether-ollama:local
+    build:
+      context: ./ollama
+      dockerfile: Dockerfile
     user: "0:0"
     entrypoint: ["/bin/sh", "-ec"]
     command: ["chown -R 10001:10001 /data"]
