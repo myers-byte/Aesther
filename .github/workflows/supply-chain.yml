@@ -71,7 +71,7 @@ jobs:
             shift
             echo "::group::Build $image"
             if docker build --pull -t "$image" "$@"; then
-              printf '%s\\n' "$image" >> "$built_images"
+              printf '%s\n' "$image" >> "$built_images"
             else
               failed=1
               echo "::error::Image build failed: $image"
