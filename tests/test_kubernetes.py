@@ -118,7 +118,18 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     nats = read("k8s/base/nats.yaml")
     workers = read("k8s/base/workers.yaml")
     control = read("k8s/base/control-center.yaml")
-    assert "authorization {" in nats and "token: $NATS_AUTH_TOKEN" in nats
+    docs = [item for item in yaml.safe_load_all(nats) if item]
+    config = next(item for item in docs if item["kind"] == "ConfigMap")
+    stateful = next(item for item in docs if item["kind"] == "StatefulSet")
+    pod = stateful["spec"]["template"]["spec"]
+    assert "include ../nats-auth/auth.conf" in config["data"]["nats.conf"]
+    assert "authorization {" not in config["data"]["nats.conf"]
+    init = next(item for item in pod["initContainers"] if item["name"] == "render-auth-config")
+    assert "token: $NATS_AUTH_TOKEN" in init["args"][0]
+    assert any(volume["name"] == "auth-config" and volume["emptyDir"].get("medium") == "Memory"
+               for volume in pod["volumes"])
+    assert any(mount["name"] == "auth-config" and mount["mountPath"] == "/etc/nats-auth"
+               and mount.get("readOnly") is True for mount in pod["containers"][0]["volumeMounts"])
     assert 'command: ["nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
