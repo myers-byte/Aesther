@@ -40,6 +40,8 @@ def test_nats_jetstream_has_persistent_state_and_uses_scanned_local_image():
     dockerfile = read("nats/Dockerfile")
     assert "FROM nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523" in dockerfile
     assert "apk upgrade --no-cache" in dockerfile
+    assert "adduser -S -D -H -u 1000 -G nats nats" in dockerfile
+    assert "USER 1000:1000" in dockerfile
     assert "volumeClaimTemplates:" in content
     assert "storage: 8Gi" in content
     assert "clusterIP: None" in content
