@@ -4,7 +4,8 @@ FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f36
 ARG TARGETARCH
 RUN apk add --no-cache git make bash gzip nodejs npm \
     && mkdir -p /out \
-    && npm install --global pnpm@10.25.0
+    && npm install --global pnpm@10.26.0 \
+    && test "$(pnpm --version)" = "10.26.0"
 WORKDIR /src
 RUN git init . \
     && git remote add origin https://github.com/prometheus/prometheus.git \
