@@ -3,7 +3,7 @@ services:
   control-center:
     build: .
     init: true
-    cpus: ${AETHER_CONTROL_CPU_LIMIT:-4}
+    cpus: ${AETHER_CONTROL_CPU_LIMIT:-2}
     mem_limit: ${AETHER_CONTROL_MEMORY_LIMIT:-4g}
     pids_limit: 512
     environment:
@@ -167,7 +167,7 @@ services:
     build:
       context: ./ollama
       dockerfile: Dockerfile
-    volumes: [ollama-models:/root/.ollama]
+    volumes: [ollama-models:/home/ollama/.ollama]
     profiles: [ai-cpu]
 
 volumes:
