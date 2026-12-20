@@ -47,6 +47,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "golang.org/x/net@v0.64.0" in tempo_dockerfile
     assert "go.opentelemetry.io/collector/config/configgrpc@v1.71.0" in tempo_dockerfile
     assert "go.opentelemetry.io/collector/config/confighttp@v1.71.0" in tempo_dockerfile
+    assert "go.opentelemetry.io/collector/confmap/xconfmap@v0.165.0" in tempo_dockerfile
     assert "91520114b4bf77bb168c53c2e9f02ec4f3462035" in tempo_dockerfile
     assert "go build -mod=mod" in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
