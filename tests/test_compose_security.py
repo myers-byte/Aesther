@@ -28,9 +28,12 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "ENV HOME=/home/ollama OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
     assert ollama_dockerfile.rstrip().endswith("USER ollama")
     grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
-    assert "FROM grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2" in grafana_dockerfile
+    assert "grafana/grafana-image-tags:13.4.0-50190757842-amd64@sha256:6ffb89e28c641450ff32dd4dc48dc70513534cb2efb61f8cd65e0dc2ee26e550" in grafana_dockerfile
     assert "apk upgrade --no-cache" in grafana_dockerfile
     assert grafana_dockerfile.rstrip().endswith("USER grafana")
+    grafana_arm64 = (ROOT / "grafana/arm64/Dockerfile").read_text(encoding="utf-8")
+    assert "grafana/grafana-image-tags:13.4.0-50190757842-arm64@sha256:0826023f09dd31fac67fa254b03cde517e3ce531fa552af586ba87af3749a94f" in grafana_arm64
+    assert "apk upgrade --no-cache" in grafana_arm64
     assert base["services"]["grafana"]["build"]["context"] == "./grafana"
     assert base["services"]["loki"]["build"]["context"] == "./loki"
     loki_dockerfile = (ROOT / "loki/Dockerfile").read_text(encoding="utf-8")
@@ -45,8 +48,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in tempo_dockerfile
     assert "mkdir -p /out" in tempo_dockerfile
     assert "golang.org/x/net@v0.64.0" in tempo_dockerfile
-    assert "go.opentelemetry.io/collector/config/configgrpc@v1.71.0" in tempo_dockerfile
-    assert "go.opentelemetry.io/collector/config/confighttp@v1.71.0" in tempo_dockerfile
+    assert "-require=golang.org/x/net@v0.64.0" in tempo_dockerfile
+    assert "configgrpc@v1.71.0" not in tempo_dockerfile
+    assert "confighttp@v1.71.0" not in tempo_dockerfile
+    assert "pkg/ottl@v0.165.0" not in tempo_dockerfile
     assert "91520114b4bf77bb168c53c2e9f02ec4f3462035" in tempo_dockerfile
     assert "go build -mod=mod" in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
