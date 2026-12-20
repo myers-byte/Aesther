@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILES = (ROOT / "Dockerfile", ROOT / "agents/Dockerfile", ROOT / "workers/cpu/Dockerfile", ROOT / "nats/Dockerfile", ROOT / "ollama/Dockerfile", ROOT / "grafana/Dockerfile", ROOT / "loki/Dockerfile", ROOT / "tempo/Dockerfile", ROOT / "prometheus/Dockerfile")
 MANIFESTS = (ROOT / "compose.yaml", ROOT / "k8s/base/nats.yaml", ROOT / "k8s/base/control-center.yaml", ROOT / "k8s/base/workers.yaml")
 DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
+DEVCONTAINER_LOCK = ROOT / ".devcontainer/devcontainer-lock.json"
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -57,6 +58,25 @@ def collect() -> tuple[set[str], set[str], list[str]]:
         deployment_images.add(devcontainer_image)
         if not DIGEST.search(devcontainer_image):
             errors.append(f"{DEVCONTAINER.relative_to(ROOT)}: unpinned image {devcontainer_image}")
+
+    # Features are OCI artifacts too. Require a generated lock entry for every
+    # declared feature and verify its resolved reference and integrity digest.
+    declared_features = set(devcontainer.get("features", {}))
+    feature_lock = json.loads(DEVCONTAINER_LOCK.read_text(encoding="utf-8"))
+    locked_features = feature_lock.get("features", {})
+    if declared_features != set(locked_features):
+        errors.append(
+            f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: feature lock entries do not match devcontainer.json"
+        )
+    for feature, details in locked_features.items():
+        resolved = details.get("resolved", "")
+        integrity = details.get("integrity", "")
+        if not DIGEST.search(resolved):
+            errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: unpinned feature {feature}")
+        if not DIGEST.search("@" + integrity):
+            errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: invalid integrity for feature {feature}")
+        if resolved.split("@", 1)[0] != feature.split(":", 1)[0]:
+            errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: resolved feature mismatch for {feature}")
 
     for path in MANIFESTS:
         for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
