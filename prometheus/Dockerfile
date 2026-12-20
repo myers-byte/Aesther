@@ -2,8 +2,8 @@
 # The UI assets are built from the tagged source before embedding in the binary.
 FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETARCH
-RUN apk add --no-cache git \
-    && mkdir -p /out make bash gzip nodejs npm \
+RUN apk add --no-cache git make bash gzip nodejs npm \
+    && mkdir -p /out \
     && npm install --global pnpm@10.25.0
 WORKDIR /src
 RUN git init . \
@@ -18,3 +18,4 @@ RUN go mod edit -require=golang.org/x/net@v0.64.0 \
 FROM prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e
 COPY --from=build /out/prometheus /bin/prometheus
 COPY --from=build /out/promtool /bin/promtool
+USER nobody
