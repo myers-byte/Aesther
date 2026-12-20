@@ -4,7 +4,10 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c84276
 ARG TARGETARCH
 RUN apk add --no-cache git
 WORKDIR /src
-RUN git clone --depth 1 --branch v3.1.2 https://github.com/grafana/tempo.git .
+RUN git init . \
+    && git remote add origin https://github.com/grafana/tempo.git \
+    && git fetch --depth 1 origin 91520114b4bf77bb168c53c2e9f02ec4f3462035 \
+    && git checkout --detach FETCH_HEAD
 RUN go mod edit \
       -require=golang.org/x/net@v0.64.0 \
       -require=go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
