@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILES = (ROOT / "Dockerfile", ROOT / "agents/Dockerfile", ROOT / "workers/cpu/Dockerfile", ROOT / "nats/Dockerfile", ROOT / "ollama/Dockerfile", ROOT / "grafana/Dockerfile", ROOT / "loki/Dockerfile", ROOT / "tempo/Dockerfile", ROOT / "prometheus/Dockerfile")
 MANIFESTS = (ROOT / "compose.yaml", ROOT / "k8s/base/nats.yaml", ROOT / "k8s/base/control-center.yaml", ROOT / "k8s/base/workers.yaml")
+DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -46,6 +48,15 @@ def collect() -> tuple[set[str], set[str], list[str]]:
                 base_images.add(image)
                 if not DIGEST.search(image):
                     errors.append(f"{path.relative_to(ROOT)}:{number}: unpinned base image {image}")
+
+    # Dev Container base images are production build inputs too: Codespaces and
+    # local developer environments must resolve to the same immutable artifact.
+    devcontainer = json.loads(DEVCONTAINER.read_text(encoding="utf-8"))
+    devcontainer_image = devcontainer.get("image")
+    if devcontainer_image and external_image(devcontainer_image):
+        deployment_images.add(devcontainer_image)
+        if not DIGEST.search(devcontainer_image):
+            errors.append(f"{DEVCONTAINER.relative_to(ROOT)}: unpinned image {devcontainer_image}")
 
     for path in MANIFESTS:
         for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
