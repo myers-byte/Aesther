@@ -39,6 +39,7 @@ build_and_import() {
   fi
 }
 build_and_import aether-control:local .
+build_and_import aether-nats:local ./nats
 build_and_import aether-cpu-worker:local ./workers/cpu
 build_and_import aether-agent:local ./agents
 "${KUBECTL[@]}" create namespace aether-system --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
