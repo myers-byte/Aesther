@@ -89,3 +89,18 @@ def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     assert 'b"\\r\\n"' in arm
     assert "Ignore the QGA greeting" in arm
     assert " _read_qga_response(client, timeout=timeout)" in arm
+
+
+def test_arm64_guest_build_keeps_guest_agent_without_nested_qemu_emulator():
+    config = (
+        Path(__file__).resolve().parents[1]
+        / "os"
+        / "buildroot-external"
+        / "configs"
+        / "aether_aarch64_defconfig"
+    ).read_text(encoding="utf-8")
+    assert "BR2_PACKAGE_QEMU=y" in config
+    assert "BR2_PACKAGE_QEMU_GUEST_AGENT=y" in config
+    assert "BR2_PACKAGE_QEMU_SYSTEM=y" not in config
+    assert "BR2_PACKAGE_QEMU_CHOOSE_TARGETS=y" not in config
+    assert "BR2_PACKAGE_QEMU_TARGET_AARCH64=y" not in config
