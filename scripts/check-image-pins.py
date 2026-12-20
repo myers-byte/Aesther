@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCKERFILES = (ROOT / "Dockerfile", ROOT / "agents/Dockerfile", ROOT / "workers/cpu/Dockerfile", ROOT / "nats/Dockerfile")
+DOCKERFILES = (ROOT / "Dockerfile", ROOT / "agents/Dockerfile", ROOT / "workers/cpu/Dockerfile", ROOT / "nats/Dockerfile", ROOT / "ollama/Dockerfile")
 MANIFESTS = (ROOT / "compose.yaml", ROOT / "k8s/base/nats.yaml", ROOT / "k8s/base/control-center.yaml", ROOT / "k8s/base/workers.yaml")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
