@@ -58,7 +58,7 @@ compose-up:
 compose-agents:
 	docker compose -f compose.yaml -f compose.hardening.yaml --profile agents up -d --build
 compose-ai:
-	docker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d
+	docker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d --build
 compose-workers:
 	docker compose -f compose.yaml -f compose.hardening.yaml --profile workers up -d --build
 compose-observability:
