@@ -1,6 +1,5 @@
 """NATS JetStream task publisher and bounded result reader."""
 import asyncio
-import ipaddress
 import json
 import math
 import ssl
@@ -38,14 +37,6 @@ class JetStreamBus:
             raise BusError("NATS URL must contain a hostname", 400)
         if port is not None and not 1 <= port <= 65535:
             raise BusError("NATS URL port must be between 1 and 65535", 400)
-
-        normalized_host = hostname.rstrip(".").lower()
-        is_loopback = normalized_host == "localhost"
-        if not is_loopback:
-            try:
-                is_loopback = ipaddress.ip_address(normalized_host).is_loopback
-            except ValueError:
-                is_loopback = False
 
         token = os.environ.get("AETHER_NATS_TOKEN")
         if not token and not is_loopback:
