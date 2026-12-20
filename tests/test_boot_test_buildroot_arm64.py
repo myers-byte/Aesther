@@ -73,6 +73,15 @@ def test_arm64_acceptance_fails_closed_when_control_api_never_becomes_ready(monk
         BOOT_TEST.verify_control_api("/tmp/qga.sock", timeout=2)
 
 
+def test_arm64_api_failure_collects_service_journal_and_import_evidence():
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "def guest_diagnostics(socket_path):" in source
+    assert '"journal", "/usr/bin/journalctl"' in source
+    assert '"systemd", "/usr/bin/systemctl"' in source
+    assert '"python_import", "/usr/bin/python3"' in source
+    assert "Guest service diagnostics:" in source
+
+
 def test_arm64_rootfs_requires_both_operator_surfaces():
     assert "/usr/share/aether/index.html" in BOOT_TEST.ASSETS
     assert "/usr/share/aether/stochastica/index.html" in BOOT_TEST.ASSETS

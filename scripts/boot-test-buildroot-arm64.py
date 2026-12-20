@@ -153,6 +153,24 @@ def verify_control_api(socket_path, timeout=120):
     )
 
 
+def guest_diagnostics(socket_path):
+    """Collect service startup evidence over QGA when the API health probe fails."""
+    commands = (
+        ("systemd", "/usr/bin/systemctl", ["--no-pager", "--full", "status", "aether-control.service"]),
+        ("journal", "/usr/bin/journalctl", ["-b", "-u", "aether-control.service", "--no-pager", "-n", "100"]),
+        ("python_import", "/usr/bin/python3", ["-c", "import aether.api; print('aether.api import: OK')"]),
+    )
+    evidence = []
+    for label, executable, arguments in commands:
+        try:
+            status = run_guest_command(socket_path, executable, arguments, timeout=15)
+            output = status.get("out-data") or status.get("err-data") or ""
+            evidence.append("{0} (exit={1}): {2}".format(label, status.get("exitcode"), output))
+        except (OSError, ValueError, RuntimeError, TimeoutError) as error:
+            evidence.append("{0}: diagnostic command failed: {1}".format(label, error))
+    return "\\n".join(evidence)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Boot AetherOS ARM64 with QEMU TCG and verify QGA plus AETHER API health"
@@ -216,7 +234,17 @@ def main():
                             proc.poll(), last_error, qemu_errors, debug, serial
                         )
                     )
-                verify_control_api(qga, timeout=min(180, args.timeout))
+                try:
+                    verify_control_api(qga, timeout=min(180, args.timeout))
+                except TimeoutError as error:
+                    evidence = guest_diagnostics(qga)
+                    diagnostics.flush()
+                    serial = log.read_text(encoding="utf-8", errors="replace")[-12000:] if log.exists() else "(no serial output)"
+                    raise RuntimeError(
+                        "{0}\\nGuest service diagnostics:\\n{1}\\nSerial tail:\\n{2}".format(
+                            error, evidence, serial
+                        )
+                    ) from error
                 print(
                     "PASS: ARM64 guest booted; QGA guest-ping/guest-info and live AETHER API health succeeded ("
                     + info["version"] + ")."
