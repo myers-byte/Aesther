@@ -12,7 +12,7 @@ on:
       - "ui/**"
       - ".github/workflows/aether-arm64-guest.yml"
   push:
-    branches: [main, integration/aether-native-stack, feat/aether-android-device-runtime]
+    branches: [main, integration/aether-native-stack, feat/aether-android-device-runtime, fix/aetheros-ci-boot-gates-20261217]
     paths:
       - "os/buildroot-external/**"
       - "scripts/build-os-arm64.sh"
