@@ -71,7 +71,7 @@ jobs:
       - name: Boot-test desktop ISO with QEMU TCG (UEFI / OVMF)
         run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso --firmware uefi
       - name: Upload bootable desktop ISO
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aetheros-desktop-amd64
           path: |
