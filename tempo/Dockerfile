@@ -12,7 +12,7 @@ RUN go mod edit \
       -require=golang.org/x/net@v0.64.0 \
       -require=go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
       -require=go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
-    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/tempo ./cmd/tempo
+    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=mod -trimpath -buildvcs=false -o /out/tempo ./cmd/tempo
 
 FROM grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
 COPY --from=build /out/tempo /tempo
