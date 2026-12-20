@@ -11,11 +11,20 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     hardening = yaml.safe_load((ROOT / "compose.hardening.yaml").read_text())
     assert "redis" not in base["services"]
     assert "ports" not in base["services"]["ollama"]
-    assert "image" not in base["services"]["ollama"]
-    assert base["services"]["ollama"]["build"]["context"] == "./ollama"
+    ollama = base["services"]["ollama"]
+    assert ollama["image"] == "aether-ollama:local"
+    assert ollama["build"]["context"] == "./ollama"
+    assert ollama["depends_on"]["ollama-data-init"]["condition"] == "service_completed_successfully"
+    assert base["services"]["ollama-data-init"]["user"] == "0:0"
+    assert base["services"]["ollama-data-init"]["command"] == ["chown -R 10001:10001 /data"]
+    assert base["services"]["ollama-data-init"]["volumes"] == ["ollama-models:/data"]
+    assert base["services"]["control-center"]["cpus"] == "${AETHER_CONTROL_CPU_LIMIT:-2}"
     ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
     assert "FROM ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d" in ollama_dockerfile
     assert "apt-get install -y --no-install-recommends --only-upgrade login" in ollama_dockerfile
+    assert "useradd --system --uid 10001 --create-home --home-dir /home/ollama ollama" in ollama_dockerfile
+    assert "ENV HOME=/home/ollama OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
+    assert ollama_dockerfile.rstrip().endswith("USER ollama")
     grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
     assert "FROM grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2" in grafana_dockerfile
     assert "apk upgrade --no-cache" in grafana_dockerfile
@@ -34,6 +43,8 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in tempo_dockerfile
     assert "mkdir -p /out" in tempo_dockerfile
     assert "golang.org/x/net@v0.64.0" in tempo_dockerfile
+    assert "go.opentelemetry.io/collector/config/configgrpc@v1.71.0" in tempo_dockerfile
+    assert "go.opentelemetry.io/collector/config/confighttp@v1.71.0" in tempo_dockerfile
     assert "91520114b4bf77bb168c53c2e9f02ec4f3462035" in tempo_dockerfile
     assert "go build -mod=mod" in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
@@ -42,6 +53,8 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "mkdir -p /out" in prometheus_dockerfile
     assert "golang.org/x/net@v0.64.0" in prometheus_dockerfile
     assert "make assets-compress" in prometheus_dockerfile
+    assert "pnpm@10.26.0" in prometheus_dockerfile
+    assert 'test "$(pnpm --version)" = "10.26.0"' in prometheus_dockerfile
     assert "prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e" in prometheus_dockerfile
     assert "09044a3c117f4690a75518ae0ef591a9c7181939" in prometheus_dockerfile
 
