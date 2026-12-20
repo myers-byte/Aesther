@@ -135,6 +135,17 @@ def test_os_workflow_builds_and_boots_the_separate_tcg_kernel():
     assert "scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg" in workflow
 
 
+def test_arm64_guest_build_keeps_guest_agent_without_nested_qemu_emulator():
+    config = (
+        ROOT / "os" / "buildroot-external" / "configs" / "aether_aarch64_defconfig"
+    ).read_text(encoding="utf-8")
+    assert "BR2_PACKAGE_QEMU=y" in config
+    assert "BR2_PACKAGE_QEMU_GUEST_AGENT=y" in config
+    assert "BR2_PACKAGE_QEMU_SYSTEM=y" not in config
+    assert "BR2_PACKAGE_QEMU_CHOOSE_TARGETS=y" not in config
+    assert "BR2_PACKAGE_QEMU_TARGET_AARCH64=y" not in config
+
+
 def test_buildroot_boot_acceptance_retains_guest_agent_and_control_api_checks(monkeypatch):
     source = SCRIPT.read_text(encoding="utf-8")
     assert "def wait_for_guest_agent(" in source
