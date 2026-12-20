@@ -48,4 +48,4 @@ def test_tcg_boot_does_not_autoload_nested_kvm_modules():
     source = SCRIPT.read_text(encoding="utf-8")
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
-    assert '"max,+constant_tsc"' in source
+    assert '"-cpu", "max,+constant_tsc,-vmx,-svm"' in source
