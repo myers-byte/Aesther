@@ -39,8 +39,8 @@ class JetStreamBus:
             raise BusError("NATS URL port must be between 1 and 65535", 400)
 
         token = os.environ.get("AETHER_NATS_TOKEN")
-        if not token and not is_loopback:
-            raise BusError("AETHER_NATS_TOKEN is required for non-loopback NATS connections", 503)
+        if not token:
+            raise BusError("AETHER_NATS_TOKEN is required for all NATS connections", 503)
         return {"token": token} if token else {}
 
     def _tls_options(self):

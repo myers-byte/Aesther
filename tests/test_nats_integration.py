@@ -180,7 +180,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
 def test_remote_nats_requires_authentication(monkeypatch):
     monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
     bus = JetStreamBus("nats://nats:4222")
-    with pytest.raises(BusError, match="required for non-loopback"):
+    with pytest.raises(BusError, match="required for all NATS connections"):
         bus._auth_options()
 
 
@@ -189,9 +189,12 @@ def test_remote_nats_requires_authentication(monkeypatch):
     "nats://localhost:4222",
     "nats://[::1]:4222",
 ])
-def test_loopback_nats_allows_explicit_unauthenticated_development(monkeypatch, url):
+def test_loopback_nats_also_requires_explicit_token(monkeypatch, url):
     monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
-    assert JetStreamBus(url)._auth_options() == {}
+    with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required for all NATS connections"):
+        JetStreamBus(url)._auth_options()
+    monkeypatch.setenv("AETHER_NATS_TOKEN", "test-loopback-token")
+    assert JetStreamBus(url)._auth_options() == {"token": "test-loopback-token"}
 
 
 def test_remote_nats_uses_configured_token(monkeypatch):
