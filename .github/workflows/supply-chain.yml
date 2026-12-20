@@ -72,6 +72,7 @@ jobs:
           if ! docker build --pull -t aether-grafana:security-scan -f grafana/Dockerfile .; then failed=1; fi
           if ! docker build --pull -t aether-loki:security-scan -f loki/Dockerfile .; then failed=1; fi
           if ! docker build --pull -t aether-tempo:security-scan -f tempo/Dockerfile .; then failed=1; fi
+          if ! docker build --pull -t aether-prometheus:security-scan -f prometheus/Dockerfile .; then failed=1; fi
           if [[ "$failed" -ne 0 ]]; then
             echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
             echo "::error::One or more application image builds failed"
@@ -81,7 +82,7 @@ jobs:
         run: |
           set -uo pipefail
           failed=0
-          for image in aether-control:security-scan aether-agent:security-scan aether-cpu-worker:security-scan aether-nats:security-scan aether-ollama:security-scan aether-grafana:security-scan aether-loki:security-scan aether-tempo:security-scan; do
+          for image in aether-control:security-scan aether-agent:security-scan aether-cpu-worker:security-scan aether-nats:security-scan aether-ollama:security-scan aether-grafana:security-scan aether-loki:security-scan aether-tempo:security-scan aether-prometheus:security-scan; do
             echo "::group::Trivy application image scan: $image"
             if ! trivy image --exit-code 1 --severity HIGH,CRITICAL "$image"; then
               echo "::error::HIGH/CRITICAL findings or scan failure for $image"
