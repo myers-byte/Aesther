@@ -16,6 +16,11 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
     assert "FROM ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d" in ollama_dockerfile
     assert "apt-get install -y --only-upgrade login" in ollama_dockerfile
+    grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
+    assert "FROM grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2" in grafana_dockerfile
+    assert "apk upgrade --no-cache" in grafana_dockerfile
+    assert grafana_dockerfile.rstrip().endswith("USER grafana")
+    assert base["services"]["grafana"]["build"]["context"] == "./grafana"
 
     # NATS must fail closed at container start even when the optional overlay
     # is omitted. The $$ escape defers token expansion to the container shell,
