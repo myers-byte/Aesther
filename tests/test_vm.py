@@ -141,6 +141,8 @@ def test_disk_boot_includes_guest_agent_virtio_serial_channel(tmp_path, monkeypa
     result = manager._start_unlocked(1024, 1, "tcg")
     assert result["status"] == "running"
     assert any("org.qemu.guest_agent.0" in item for item in captured["command"])
+    assert "-no-user-config" in captured["command"]
+    assert "-nodefaults" in captured["command"]
     assert captured["extra"]["guest_agent_socket"].endswith("guest-agent/agent.sock")
 
 
