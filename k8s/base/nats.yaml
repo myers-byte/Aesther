@@ -49,8 +49,8 @@ spec:
       automountServiceAccountToken: false
       initContainers:
         - name: render-auth-config
-          image: nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
-          imagePullPolicy: IfNotPresent
+          image: aether-nats:local
+          imagePullPolicy: Never
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -76,8 +76,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nats
-          image: nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
-          imagePullPolicy: IfNotPresent
+          image: aether-nats:local
+          imagePullPolicy: Never
           command: ["nats-server"]
           args: ["--config", "/etc/nats/nats.conf"]
           env:
