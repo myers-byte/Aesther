@@ -54,7 +54,11 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              printf '%s\\n' 'authorization {' '  token: $NATS_AUTH_TOKEN' '}' > /etc/nats-auth/auth.conf
+              cat > /etc/nats-auth/auth.conf <<'NATS_AUTH_CONFIG'
+              authorization {
+                token: $NATS_AUTH_TOKEN
+              }
+              NATS_AUTH_CONFIG
           volumeMounts:
             - name: auth-config
               mountPath: /etc/nats-auth
