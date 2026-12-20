@@ -22,6 +22,10 @@ fi
 JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || fail "AETHER_BUILD_JOBS must be a positive integer"
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_aarch64_defconfig
+CONFIG_FILE="$BUILDROOT/.config"
+grep -qx 'BR2_PACKAGE_AETHER_CONTROL=y' "$CONFIG_FILE" || fail "AETHER control package is not enabled"
+grep -qx 'BR2_PACKAGE_PYTHON3_SSL=y' "$CONFIG_FILE" || fail "Python SSL module is required by the AETHER API"
+grep -qx 'BR2_PACKAGE_PYTHON3_SQLITE=y' "$CONFIG_FILE" || fail "Python SQLite module is required by the AETHER job store"
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
 IMAGE_DIR="$BUILDROOT/output/images"
 mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)
