@@ -47,7 +47,20 @@ jobs:
           tries = 5
           EOF
       - name: Install Buildroot and QEMU dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The hosted runner may include Microsoft's optional package feed.
+          # It is unrelated to this ARM64 build and can intermittently return 403,
+          # which otherwise makes apt-get update fail before Ubuntu packages install.
+          shopt -s nullglob
+          for source in /etc/apt/sources.list.d/*; do
+            if [[ -f "$source" ]] && grep -q "packages.microsoft.com" "$source"; then
+              sudo mv "$source" "${source}.disabled"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
       - name: Build ARM64 AetherOS guest
         run: bash ./scripts/build-os-arm64.sh
       - name: Boot ARM64 guest under QEMU TCG and verify services
