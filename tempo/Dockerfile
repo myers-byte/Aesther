@@ -1,7 +1,6 @@
-# Rebuild Tempo from the pinned upstream source with patched Go and a coherent
-# OpenTelemetry Collector module set. The contrib pkg/ottl module is not
-# independently tagged at v0.165.0; its compatible version is selected by
-# the Collector dependency graph.
+# Rebuild the signed Tempo 3.1.2 source commit with patched Go and x/net.
+# Keep all OpenTelemetry Collector modules at the mutually compatible versions
+# declared by upstream Tempo; do not partially override that module family.
 FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETARCH
 RUN apk add --no-cache git \
