@@ -29,7 +29,7 @@ class AetherNativeRuntime:
         self._audit = audit or self._record_audit
         self.enclave = Enclave(self._audit)
         self.self_protocol = SelfProtocol(self._audit)
- 
+
     def _record_audit(self, event, fields):
         self._audit_events.append({"time": self.clock.now(), "event": event,
                                    "fields": fields})
