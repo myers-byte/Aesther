@@ -12,6 +12,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "redis" not in base["services"]
     assert "ports" not in base["services"]["ollama"]
     assert base["services"]["ollama"]["image"] != "ollama/ollama:latest"
+    assert base["services"]["ollama"]["build"]["context"] == "./ollama"
+    ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
+    assert "FROM ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d" in ollama_dockerfile
+    assert "apt-get install -y --only-upgrade login" in ollama_dockerfile
 
     # NATS must fail closed at container start even when the optional overlay
     # is omitted. The $$ escape defers token expansion to the container shell,
