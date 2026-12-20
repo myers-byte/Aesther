@@ -66,7 +66,7 @@ def test_qga_framing_uses_real_newline_delimiters():
         def sendall(self, data):
             self.sent += data
         def recv(self, size):
-            return b'{"return": {}}\r\n'
+            return b'{"return": {}}\\r\\n'
         def __enter__(self):
             return self
         def __exit__(self, *args):
@@ -79,13 +79,28 @@ def test_qga_framing_uses_real_newline_delimiters():
         assert BOOT_TEST.qga_request("/tmp/qga.sock", "guest-ping") == {}
     finally:
         BOOT_TEST.socket.socket = original_socket
-    assert fake.sent.endswith(b"\r\n")
+    assert fake.sent.endswith(b"\\r\\n")
 
 
 def test_qga_boot_testers_ignore_protocol_greeting_and_use_crlf():
     iso = (SCRIPT.parents[0] / "boot-test-iso.py").read_text(encoding="utf-8")
     arm = (SCRIPT.parents[0] / "boot-test-buildroot-arm64.py").read_text(encoding="utf-8")
-    assert 'b"\\r\\n"' in iso
-    assert 'b"\\r\\n"' in arm
+    assert 'b"\\\\r\\\\n"' in iso
+    assert 'b"\\\\r\\\\n"' in arm
     assert "Ignore the QGA greeting" in arm
     assert " _read_qga_response(client, timeout=timeout)" in arm
+
+
+def test_tcg_kernel_build_isolated_and_preserves_production_kernel():
+    root = Path(__file__).resolve().parents[1]
+    builder = (root / "scripts/build-tcg-test-kernel.sh").read_text(encoding="utf-8")
+    workflow = (root / ".github/workflows/os-build.yml").read_text(encoding="utf-8")
+    assert 'TCG_BUILD_DIR="$BUILDROOT/output/aether-tcg-kernel"' in builder
+    assert 'cp "$RT_CONFIG" "$TCG_BUILD_DIR/.config"' in builder
+    assert 'make -C "$KERNEL_DIR" O="$TCG_BUILD_DIR"' in builder
+    assert "CONFIG_PREEMPT_RT=y" in builder
+    assert "CONFIG_KVM=m" in builder
+    assert "RT_IMAGE_SHA_BEFORE" in builder and "RT_IMAGE_SHA_AFTER" in builder
+    assert 'install -m 0644 "$TCG_IMAGE" "$IMAGE_DIR/bzImage.tcg"' in builder
+    assert "scripts/build-tcg-test-kernel.sh" in workflow
+    assert "output/images/bzImage.tcg --timeout 240" in workflow
