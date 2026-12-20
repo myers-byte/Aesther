@@ -155,6 +155,29 @@ def test_composition_root_reports_guest_only_authority():
     runtime.close()
 
 
+def test_native_echo_adapter_remains_attached_without_replacing_runtime_journal():
+    class CaptureJournal:
+        def __init__(self):
+            self.entries = []
+        def record(self, kind, fields):
+            self.entries.append((kind, fields))
+            return len(self.entries)
+
+    journal = CaptureJournal()
+    runtime = AetherNativeRuntime(topology={Lane.SCALAR: 1}, echo_journal=journal)
+    runtime.advance(0.5)
+    assert runtime.status()["echo"]["entries"] == 1
+    assert len(journal.entries) == 1
+    assert journal.entries[0][0] == "native.clock.advance"
+
+    replacement = CaptureJournal()
+    runtime.attach_echo_journal(replacement)
+    runtime.step()
+    assert len(replacement.entries) == 1
+    assert runtime.status()["echo"]["identical"] is True
+    runtime.close()
+
+
 def test_fabric_partition_quota_and_undeclare_stop():
     clock = Clock()
     kernel = Hydra(ComputeMesh({Lane.SCALAR: 4}, clock), clock)
