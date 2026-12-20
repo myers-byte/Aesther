@@ -1,10 +1,12 @@
-"""NATS JetStream task publisher and bounded result reader."""
+""""NATS JetStream task publisher and bounded result reader."""
 import asyncio
+import ipaddress
 import json
 import math
 import ssl
 import os
 import uuid
+from urllib.parse import urlsplit
 
 STREAMS = {
     "agent": ("AETHER_AGENT", ["aether.agent.tasks", "aether.agent.results", "aether.agent.approvals"]),
@@ -24,10 +26,25 @@ class JetStreamBus:
         self.url = url or os.environ.get("AETHER_NATS_URL", "nats://127.0.0.1:4222")
 
     def _auth_options(self):
+        try:
+            hostname = urlsplit(self.url).hostname
+        except (TypeError, ValueError):
+            raise BusError("NATS URL must contain a valid hostname", 400)
+        if not hostname:
+            raise BusError("NATS URL must contain a hostname", 400)
+
+        normalized_host = hostname.rstrip(".").lower()
+        is_loopback = normalized_host == "localhost"
+        if not is_loopback:
+            try:
+                is_loopback = ipaddress.ip_address(normalized_host).is_loopback
+            except ValueError:
+                is_loopback = False
+
         token = os.environ.get("AETHER_NATS_TOKEN")
-        if not token:
-            raise BusError("AETHER_NATS_TOKEN is required for every NATS connection", 503)
-        return {"token": token}
+        if not token and not is_loopback:
+            raise BusError("AETHER_NATS_TOKEN is required for non-loopback NATS connections", 503)
+        return {"token": token} if token else {}
 
     def _tls_options(self):
         ca_file = os.environ.get("AETHER_NATS_CA_FILE")
