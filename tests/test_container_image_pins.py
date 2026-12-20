@@ -32,3 +32,5 @@ def test_image_scan_list_contains_only_immutable_references():
     images = result.stdout.splitlines()
     assert images
     assert all("@sha256:" in image for image in images)
+    assert all("\\n" not in image for image in images)
+    assert len(images) == len(set(images))
