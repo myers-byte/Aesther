@@ -25,6 +25,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     loki_dockerfile = (ROOT / "loki/Dockerfile").read_text(encoding="utf-8")
     assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in loki_dockerfile
     assert "go mod edit -require=golang.org/x/net@v0.64.0" in loki_dockerfile
+    assert "go build -mod=mod" in loki_dockerfile
     assert "grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e" in loki_dockerfile
     assert "56f8c86a518e652c21f4d13db10e193b729115d8" in loki_dockerfile
     assert base["services"]["tempo"]["build"]["context"] == "./tempo"
@@ -34,10 +35,14 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "go.opentelemetry.io/collector/config/configgrpc@v1.71.0" in tempo_dockerfile
     assert "go.opentelemetry.io/collector/config/confighttp@v1.71.0" in tempo_dockerfile
     assert "91520114b4bf77bb168c53c2e9f02ec4f3462035" in tempo_dockerfile
+    assert "go build -mod=mod" in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
     prometheus_dockerfile = (ROOT / "prometheus/Dockerfile").read_text(encoding="utf-8")
     assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in prometheus_dockerfile
     assert "golang.org/x/net@v0.64.0" in prometheus_dockerfile
+    assert "'@parcel/watcher@2.5.6': true" in prometheus_dockerfile
+    assert "'core-js@3.49.0': true" in prometheus_dockerfile
+    assert "'core-js-pure@3.49.0': true" in prometheus_dockerfile
     assert "prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e" in prometheus_dockerfile
     assert "09044a3c117f4690a75518ae0ef591a9c7181939" in prometheus_dockerfile
 
