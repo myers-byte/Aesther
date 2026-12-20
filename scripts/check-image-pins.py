@@ -17,6 +17,20 @@ def external_image(image: str) -> bool:
     return not (image == "scratch" or image.endswith(":local") or image.startswith("$"))
 
 
+def parse_from_image(line: str) -> str | None:
+    """Return the image reference from a Dockerfile FROM instruction.
+
+    Handles optional --platform flags and multi-stage aliases (AS name).
+    """
+    tokens = line.split()
+    if not tokens or tokens[0].upper() != "FROM":
+        return None
+    index = 1
+    while index < len(tokens) and tokens[index].startswith("--"):
+        index += 1
+    return tokens[index] if index < len(tokens) else None
+
+
 def collect() -> tuple[set[str], set[str], list[str]]:
     base_images: set[str] = set()
     deployment_images: set[str] = set()
@@ -27,8 +41,8 @@ def collect() -> tuple[set[str], set[str], list[str]]:
             line = raw.strip()
             if not line or line.startswith("#") or not line.upper().startswith("FROM "):
                 continue
-            image = line.split()[-1]
-            if external_image(image):
+            image = parse_from_image(line)
+            if image is not None and external_image(image):
                 base_images.add(image)
                 if not DIGEST.search(image):
                     errors.append(f"{path.relative_to(ROOT)}:{number}: unpinned base image {image}")
