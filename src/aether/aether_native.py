@@ -40,6 +40,7 @@ class AetherNativeRuntime:
 
     def attach_echo_journal(self, journal):
         self.echo.adapter = EchoAdapter(journal)
+        self.echo.observer_error = None
 
     def emit(self, event, payload=None):
         return self.echo.emit(event, payload)
