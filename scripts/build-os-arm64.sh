@@ -11,7 +11,23 @@ grep -qx 'CONFIG_ARM64=y' "$EXTERNAL/board/aether/linux-aarch64.config" || fail 
 grep -qx 'CONFIG_PREEMPT_RT=y' "$EXTERNAL/kernel/aether-rt.fragment" || fail "PREEMPT_RT fragment is missing"
 mkdir -p "$ROOT/build"
 if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
-  fail "existing ARM64 Buildroot directory is not a Git checkout; refusing to delete it"
+  # actions/cache restores the download cache before the source checkout exists,
+  # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
+  if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    mv "$BUILDROOT/dl" "$cached_dl"
+    rmdir "$BUILDROOT"
+    if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then
+      mkdir -p "$BUILDROOT"
+      mv "$cached_dl" "$BUILDROOT/dl"
+      fail "could not clone pinned Buildroot $BUILDROOT_VERSION; restored download cache"
+    fi
+    mkdir -p "$BUILDROOT/dl"
+    cp -a "$cached_dl"/. "$BUILDROOT/dl"/
+    rm -rf "$cached_dl"
+  else
+    fail "existing Buildroot directory contains data outside the download cache; refusing to delete it"
+  fi
 fi
 if [[ ! -d "$BUILDROOT/.git" ]]; then
   git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"
