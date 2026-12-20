@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Restore ARM64 Buildroot source download cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: build/buildroot-arm64/dl
           key: buildroot-arm64-dl-${{ runner.os }}-${{ hashFiles('os/buildroot-external/**', 'scripts/build-os-arm64.sh') }}
@@ -53,7 +53,7 @@ jobs:
       - name: Boot ARM64 guest under QEMU TCG and verify services
         run: python3 scripts/boot-test-buildroot-arm64.py --timeout 360
       - name: Upload ARM64 guest image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aetheros-arm64-guest
           path: |
