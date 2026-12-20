@@ -84,7 +84,7 @@ def collect() -> tuple[set[str], set[str], list[str]]:
     action_ref = re.compile(r"^[^@]+@[0-9a-f]{40}$")
     for path in WORKFLOWS:
         for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            match = re.match(r"^\\s*uses:\\s*([^\\s#]+)", raw)
+            match = re.match(r"^\s*uses:\s*([^\s#]+)", raw)
             if not match:
                 continue
             reference = match.group(1)
