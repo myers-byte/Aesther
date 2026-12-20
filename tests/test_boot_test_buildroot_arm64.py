@@ -144,3 +144,10 @@ def test_aether_control_state_paths_exist_before_systemd_sandbox_starts():
     assert "$(TARGET_DIR)/var/lib/aether/vms" in package
     assert "ProtectSystem=strict" in service
     assert "ReadWritePaths=/var/lib/aether /var/log" in service
+
+
+def test_arm64_build_fails_early_if_api_python_modules_are_missing():
+    build = (Path(__file__).resolve().parents[1] / "scripts" / "build-os-arm64.sh").read_text(encoding="utf-8")
+    assert "BR2_PACKAGE_AETHER_CONTROL=y" in build
+    assert "BR2_PACKAGE_PYTHON3_SSL=y" in build
+    assert "BR2_PACKAGE_PYTHON3_SQLITE=y" in build
