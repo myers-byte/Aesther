@@ -106,11 +106,12 @@ def test_systemd_resolved_is_built_for_both_guest_architectures():
 def test_buildroot_aether_package_selects_python_ssl_and_sqlite_runtime_modules():
     root = Path(__file__).resolve().parents[1]
     api = (root / "src" / "aether" / "api.py").read_text(encoding="utf-8")
+    jobs = (root / "src" / "aether" / "jobs.py").read_text(encoding="utf-8")
     package_config = (
         root / "os" / "buildroot-external" / "package" / "aether-control" / "Config.in"
     ).read_text(encoding="utf-8")
     assert "import ssl" in api
-    assert "sqlite3" in api
+    assert "import sqlite3" in jobs
     assert "select BR2_PACKAGE_PYTHON3_SSL" in package_config
     assert "select BR2_PACKAGE_PYTHON3_SQLITE" in package_config
     for name in ("aether_aarch64_defconfig", "aether_x86_64_defconfig"):
