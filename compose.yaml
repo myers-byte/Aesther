@@ -39,7 +39,9 @@ services:
     restart: unless-stopped
 
   nats:
-    image: nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
+    build:
+      context: ./nats
+      dockerfile: Dockerfile
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
