@@ -62,6 +62,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "mkdir -p /out" in prometheus_dockerfile
     assert "golang.org/x/net@v0.64.0" in prometheus_dockerfile
     assert "make assets-compress" in prometheus_dockerfile
+    assert "nodejs-22 npm" in prometheus_dockerfile
     assert "pnpm@10.26.0" in prometheus_dockerfile
     assert 'test "$(pnpm --version)" = "10.26.0"' in prometheus_dockerfile
     assert "FROM scratch" in prometheus_dockerfile
