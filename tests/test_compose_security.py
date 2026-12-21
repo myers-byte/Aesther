@@ -65,15 +65,19 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e" in prometheus_dockerfile
     assert "09044a3c117f4690a75518ae0ef591a9c7181939" in prometheus_dockerfile
 
-    # NATS must fail closed at container start even when the optional overlay
-    # is omitted. The $$ escape defers token expansion to the container shell,
-    # so unrelated Compose profiles can still be rendered without a token.
+    # NATS uses its scratch runtime with native config interpolation. A bare
+    # environment entry passes NATS_TOKEN only when supplied; an absent token
+    # remains undefined and makes NATS config parsing fail closed.
     nats = base["services"]["nats"]
-    assert nats["entrypoint"] == ["/bin/sh", "-ec"]
-    command = nats["command"][0]
-    assert 'test -n "$$NATS_TOKEN"' in command
-    assert '--auth "$$NATS_TOKEN"' in command
-    assert nats["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:-}"
+    assert nats["command"] == ["--config", "/etc/nats/nats-server.conf", "--jetstream", "--store_dir=/data", "--http_port=8222"]
+    assert nats["environment"] == ["NATS_TOKEN"]
+    nats_config = (ROOT / "nats/nats-server.conf").read_text(encoding="utf-8")
+    assert "authorization" in nats_config
+    assert "token: $NATS_TOKEN" in nats_config
+    nats_dockerfile = (ROOT / "nats/Dockerfile").read_text(encoding="utf-8")
+    assert "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in nats_dockerfile
+    assert "COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf" in nats_dockerfile
+    assert "USER 1000:1000" in nats_dockerfile
     assert base["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:-}"
     for service in ("agent-orchestrator", "cpu-worker"):
         assert base["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:-}"
