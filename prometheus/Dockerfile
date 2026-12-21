@@ -3,7 +3,7 @@
 FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS build
 USER root
 ARG TARGETARCH
-RUN apk add --no-cache git make bash gzip nodejs npm ca-certificates-bundle \
+RUN apk add --no-cache git make bash gzip nodejs-22 npm ca-certificates-bundle \
     && mkdir -p /out \
     && npm install --global pnpm@10.26.0 \
     && test "$(pnpm --version)" = "10.26.0"
