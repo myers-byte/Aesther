@@ -1,7 +1,21 @@
 {
- "name":"AETHER-VM Ω³",
- "image":"mcr.microsoft.com/devcontainers/base:dev-debian13@sha256:4835202f166cebddc73a71045f7113f36903f410d49017402cb1fcf01a5d48d4",
- "features":{"ghcr.io/devcontainers/features/python:1":{"version":"3.12"},"ghcr.io/devcontainers/features/github-cli:1":{}},
- "postCreateCommand":"sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils make",
- "customizations":{"vscode":{"extensions":["ms-python.python","ms-vscode.makefile-tools","rust-lang.rust-analyzer"]}}
+  "name": "AETHER-VM Ω³",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "python3.12 -m pip install --user -e '.[dev]'",
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-vscode.makefile-tools",
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  }
 }
