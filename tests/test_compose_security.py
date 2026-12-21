@@ -40,7 +40,9 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "mkdir -p /out" in loki_dockerfile
     assert "go mod edit -require=golang.org/x/net@v0.64.0" in loki_dockerfile
     assert "go build -mod=mod" in loki_dockerfile
-    assert "grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e" in loki_dockerfile
+    assert "FROM scratch" in loki_dockerfile
+    assert "COPY --from=build /etc/ssl/certs/ca-certificates.crt" in loki_dockerfile
+    assert "COPY --chown=10001:10001 local-config.yaml /etc/loki/local-config.yaml" in loki_dockerfile
     assert "56f8c86a518e652c21f4d13db10e193b729115d8" in loki_dockerfile
     assert base["services"]["tempo"]["build"]["context"] == "./tempo"
     tempo_dockerfile = (ROOT / "tempo/Dockerfile").read_text(encoding="utf-8")
@@ -61,7 +63,9 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "make assets-compress" in prometheus_dockerfile
     assert "pnpm@10.26.0" in prometheus_dockerfile
     assert 'test "$(pnpm --version)" = "10.26.0"' in prometheus_dockerfile
-    assert "prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e" in prometheus_dockerfile
+    assert "FROM scratch" in prometheus_dockerfile
+    assert "COPY --from=build /etc/ssl/certs/ca-certificates.crt" in prometheus_dockerfile
+    assert "COPY --chown=65534:65534 data/.keep /prometheus/.keep" in prometheus_dockerfile
     assert "09044a3c117f4690a75518ae0ef591a9c7181939" in prometheus_dockerfile
 
     # NATS uses its scratch runtime with native config interpolation. A bare
