@@ -1,10 +1,9 @@
-FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
+USER root
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apk add --no-cache python-3.12 py3.12-pip ca-certificates-bundle
 WORKDIR /app
-RUN printf '%s\n' 'deb https://security.debian.org/debian-security trixie-security main' > /etc/apt/sources.list.d/aether-security.list \
-    && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
-    && apt-get -y full-upgrade --no-install-recommends && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir nats-py==2.9.0 && useradd --system --uid 10002 --create-home aether-agent
+RUN python3.12 -m pip install --break-system-packages --no-cache-dir nats-py==2.9.0 && adduser -D -u 10002 aether-agent
 COPY --chown=aether-agent:aether-agent agents/orchestrator.py agents/policy.json workers/jetstream_runtime.py ./
 USER aether-agent
-CMD ["python", "orchestrator.py"]
+CMD ["python3.12", "orchestrator.py"]
