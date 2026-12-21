@@ -11,10 +11,10 @@ RUN git init . \
     && git remote add origin https://github.com/grafana/tempo.git \
     && git fetch --depth 1 origin 91520114b4bf77bb168c53c2e9f02ec4f3462035 \
     && git checkout --detach FETCH_HEAD
-# Keep the Collector module family at the versions declared by Tempo 3.1.2.
-# Updating only x/net avoids a partial Collector upgrade that breaks APIs.
-RUN go mod edit \
-      -require=golang.org/x/net@v0.64.0 \
+# Apply the upstream OpenTelemetry Collector gRPC security fix while retaining
+# Tempo's other Collector modules and the independently patched x/net version.
+RUN go get go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
+    && go mod edit -require=golang.org/x/net@v0.64.0 \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=mod -trimpath -buildvcs=false -o /out/tempo ./cmd/tempo
 
 FROM scratch
