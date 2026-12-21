@@ -114,3 +114,9 @@ def test_python_services_use_pinned_wolfi_python_312_runtime():
     assert "qemu-system-x86_64" in root and "qemu-utils" in root
     cpu = (ROOT / "workers/cpu/Dockerfile").read_text(encoding="utf-8")
     assert "libstdc++" in cpu and "libgomp" in cpu
+
+
+def test_supply_chain_builds_context_scoped_scratch_images():
+    workflow = (ROOT / ".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
+    for service in ("nats", "loki", "tempo", "prometheus"):
+        assert f"build_and_record aether-{service}:security-scan -f {service}/Dockerfile {service}" in workflow
