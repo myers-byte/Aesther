@@ -139,7 +139,7 @@ def test_nats_jetstream_requires_generated_authentication_secret():
                for volume in pod["volumes"])
     assert any(mount["name"] == "auth-config" and mount["mountPath"] == "/etc/nats-auth"
                and mount.get("readOnly") is True for mount in pod["containers"][0]["volumeMounts"])
-    assert 'command: ["nats-server"]' in nats
+    assert 'command: ["/nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
     assert nats.count("name: aether-nats") == 1
