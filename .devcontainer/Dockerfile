@@ -1,6 +1,6 @@
 # Keep the developer environment on the same continuously patched Wolfi base
 # as the production Python services; install the required VM toolchain explicitly.
-FROM chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adcfe494aa0be6e92f826a5
+FROM chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
 USER root
 RUN apk add --no-cache \
     bash \
