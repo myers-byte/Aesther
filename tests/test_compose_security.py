@@ -28,12 +28,11 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "ENV HOME=/home/ollama OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
     assert ollama_dockerfile.rstrip().endswith("USER ollama")
     grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
-    assert "grafana/grafana-image-tags:13.4.0-50190757842-amd64@sha256:6ffb89e28c641450ff32dd4dc48dc70513534cb2efb61f8cd65e0dc2ee26e550" in grafana_dockerfile
-    assert "apk upgrade --no-cache" in grafana_dockerfile
-    assert grafana_dockerfile.rstrip().endswith("USER grafana")
+    assert "grafana/grafana:nightly-distroless-slim@sha256:69e3cbd6633def3b4e72f5d4d27eecbfd39113099cc446e3c9665522fc85ed6f" in grafana_dockerfile
+    assert "USER 472" in grafana_dockerfile
     grafana_arm64 = (ROOT / "grafana/arm64/Dockerfile").read_text(encoding="utf-8")
-    assert "grafana/grafana-image-tags:13.4.0-50190757842-arm64@sha256:0826023f09dd31fac67fa254b03cde517e3ce531fa552af586ba87af3749a94f" in grafana_arm64
-    assert "apk upgrade --no-cache" in grafana_arm64
+    assert "grafana/grafana:nightly-distroless-slim@sha256:81e3b6e90fb17c3c772a8b5df34d2478bed88daa58e7a54b4e8701b1cccb61ac" in grafana_arm64
+    assert "USER 472" in grafana_arm64
     assert base["services"]["grafana"]["build"]["context"] == "./grafana"
     assert base["services"]["loki"]["build"]["context"] == "./loki"
     loki_dockerfile = (ROOT / "loki/Dockerfile").read_text(encoding="utf-8")
