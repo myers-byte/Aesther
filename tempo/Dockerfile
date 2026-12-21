@@ -1,6 +1,5 @@
-# Rebuild the signed Tempo 3.1.2 source commit with patched Go and x/net.
-# Keep all OpenTelemetry Collector modules at the mutually compatible versions
-# declared by upstream Tempo; do not partially override that module family.
+# Rebuild the signed Tempo 3.1.2 source commit with patched Go, x/net, and
+# the Collector gRPC module version required to clear the verified HIGH CVE.
 FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS build
 USER root
 ARG TARGETARCH
