@@ -21,6 +21,7 @@ FROM scratch
 COPY --from=build /out/tempo /tempo
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --chown=10001:10001 data/.keep /var/tempo/.keep
+COPY --chown=10001:10001 data/.keep /tmp/.keep
 USER 10001:10001
 WORKDIR /
 EXPOSE 3200
