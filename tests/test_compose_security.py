@@ -13,6 +13,13 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "ports" not in base["services"]["ollama"]
     ollama = base["services"]["ollama"]
     assert ollama["image"] == "aether-ollama:local"
+    ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
+    assert "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5" in ollama_dockerfile
+    assert "ollama-linux-amd64.tar.zst" in ollama_dockerfile
+    assert "ollama-linux-arm64.tar.zst" in ollama_dockerfile
+    assert "sha256 --check --strict" in ollama_dockerfile
+    assert "NVIDIA_VISIBLE_DEVICES=all" in ollama_dockerfile
+    assert "ollama/ollama:" not in ollama_dockerfile
     assert ollama["build"]["context"] == "./ollama"
     assert ollama["depends_on"]["ollama-data-init"]["condition"] == "service_completed_successfully"
     assert base["services"]["ollama-data-init"]["user"] == "0:0"
