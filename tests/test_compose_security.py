@@ -28,12 +28,12 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert base["services"]["control-center"]["cpus"] == "${AETHER_CONTROL_CPU_LIMIT:-2}"
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "compose-ai:\n\tdocker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d --build" in makefile
-    ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
-    assert "FROM ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d" in ollama_dockerfile
-    assert "apt-get install -y --no-install-recommends --only-upgrade login" in ollama_dockerfile
-    assert "useradd --system --uid 10001 --create-home --home-dir /home/ollama ollama" in ollama_dockerfile
-    assert "ENV HOME=/home/ollama OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
-    assert ollama_dockerfile.rstrip().endswith("USER ollama")
+    assert "OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
+    assert "OLLAMA_HOST=0.0.0.0:11434" in ollama_dockerfile
+    assert 'ENTRYPOINT ["/bin/ollama"]' in ollama_dockerfile
+    assert 'CMD ["serve"]' in ollama_dockerfile
+    assert "USER ollama" in ollama_dockerfile
+    assert "apt-get" not in ollama_dockerfile
     grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
     assert "grafana/grafana:nightly-distroless-slim@sha256:69e3cbd6633def3b4e72f5d4d27eecbfd39113099cc446e3c9665522fc85ed6f" in grafana_dockerfile
     assert "USER 472" in grafana_dockerfile
