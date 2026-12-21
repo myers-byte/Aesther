@@ -22,6 +22,7 @@ COPY --from=build /out/prometheus /bin/prometheus
 COPY --from=build /out/promtool /bin/promtool
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --chown=65534:65534 data/.keep /prometheus/.keep
+COPY --chown=65534:65534 data/.keep /tmp/.keep
 USER 65534:65534
 WORKDIR /
 EXPOSE 9090
