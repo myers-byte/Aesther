@@ -1,7 +1,8 @@
 # Rebuild the signed Tempo 3.1.2 source commit with patched Go and x/net.
 # Keep all OpenTelemetry Collector modules at the mutually compatible versions
 # declared by upstream Tempo; do not partially override that module family.
-FROM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS build
+USER root
 ARG TARGETARCH
 RUN apk add --no-cache git \
     && mkdir -p /out
