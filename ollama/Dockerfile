@@ -4,7 +4,7 @@
 FROM chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
 USER root
 ARG TARGETARCH
-RUN apk add --no-cache ca-certificates-bundle curl glibc libgcc libstdc++ zstd \
+RUN apk add --no-cache ca-certificates-bundle coreutils curl glibc libgcc libgomp libstdc++ tar zstd \
     && case "$TARGETARCH" in \
          amd64) asset="ollama-linux-amd64.tar.zst"; digest="48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99" ;; \
          arm64) asset="ollama-linux-arm64.tar.zst"; digest="cdc2e8b70f6550fc42979eafc2dc1b8d1d2ed9343f430660696bb0a81027c373" ;; \
@@ -23,7 +23,7 @@ ENV HOME=/home/ollama \
     OLLAMA_HOST=0.0.0.0:11434 \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
-    LD_LIBRARY_PATH=/usr/local/nvidia/lib:/usr/local/nvidia/lib64
+    LD_LIBRARY_PATH=/usr/lib/ollama:/usr/local/nvidia/lib:/usr/local/nvidia/lib64
 USER ollama
 EXPOSE 11434
 ENTRYPOINT ["/bin/ollama"]
