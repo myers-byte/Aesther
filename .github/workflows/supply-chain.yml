@@ -84,12 +84,12 @@ jobs:
           build_and_record aether-control:security-scan .
           build_and_record aether-agent:security-scan -f agents/Dockerfile .
           build_and_record aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
-          build_and_record aether-nats:security-scan -f nats/Dockerfile .
-          build_and_record aether-ollama:security-scan -f ollama/Dockerfile .
+          build_and_record aether-nats:security-scan -f nats/Dockerfile nats
+          build_and_record aether-ollama:security-scan -f ollama/Dockerfile ollama
           build_and_record aether-grafana:security-scan -f grafana/Dockerfile .
-          build_and_record aether-loki:security-scan -f loki/Dockerfile .
-          build_and_record aether-tempo:security-scan -f tempo/Dockerfile .
-          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile .
+          build_and_record aether-loki:security-scan -f loki/Dockerfile loki
+          build_and_record aether-tempo:security-scan -f tempo/Dockerfile tempo
+          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile prometheus
           echo "AETHER_BUILT_IMAGES_FILE=$built_images" >> "$GITHUB_ENV"
           if [[ "$failed" -ne 0 ]]; then
             echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
