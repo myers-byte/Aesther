@@ -1,12 +1,13 @@
 # Use the upstream minimal scratch image: no Alpine/BusyBox runtime packages.
 # Authentication is mandatory through nats-server.conf; missing NATS_TOKEN
 # fails config variable resolution before the server accepts connections.
-FROM --platform=$BUILDPLATFORM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS healthcheck-build
+FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS healthcheck-build
 USER root
 WORKDIR /src
 COPY healthcheck.go .
 ARG TARGETARCH
-RUN GO111MODULE=off CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /nats-healthcheck healthcheck.go
+RUN target_arch="${TARGETARCH:-$(go env GOARCH)}" \
+    && GO111MODULE=off CGO_ENABLED=0 GOOS=linux GOARCH="${target_arch}" go build -trimpath -ldflags="-s -w" -o /nats-healthcheck healthcheck.go
 
 FROM nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f
 COPY --from=healthcheck-build --chown=1000:1000 /nats-healthcheck /nats-healthcheck
