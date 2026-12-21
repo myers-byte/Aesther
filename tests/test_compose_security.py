@@ -77,6 +77,8 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in nats_dockerfile
     assert "COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf" in nats_dockerfile
     assert "USER 1000:1000" in nats_dockerfile
+    assert "HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD [\"/nats-healthcheck\"]" in nats_dockerfile
+    assert "healthcheck" not in nats
     assert base["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:-}"
     for service in ("agent-orchestrator", "cpu-worker"):
         assert base["services"][service]["environment"]["NATS_TOKEN"] == "${NATS_TOKEN:-}"
