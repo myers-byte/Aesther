@@ -56,13 +56,14 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     tempo_dockerfile = (ROOT / "tempo/Dockerfile").read_text(encoding="utf-8")
     assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in tempo_dockerfile
     assert "mkdir -p /out" in tempo_dockerfile
-    assert "golang.org/x/net@v0.64.0" in tempo_dockerfile
-    assert "-require=golang.org/x/net@v0.64.0" in tempo_dockerfile
-    assert "configgrpc@v1.71.0" not in tempo_dockerfile
-    assert "confighttp@v1.71.0" not in tempo_dockerfile
-    assert "pkg/ottl@v0.165.0" not in tempo_dockerfile
-    assert "91520114b4bf77bb168c53c2e9f02ec4f3462035" in tempo_dockerfile
-    assert "go build -mod=mod" in tempo_dockerfile
+    # Tempo now builds from a pinned upstream revision whose go.mod carries
+    # the coherent Collector v1.71.0 family and x/net v0.64.0 security fix.
+    # Keep the module graph immutable during the image build.
+    assert "59b16611ad1ae0574607d883f09cbba99137e210" in tempo_dockerfile
+    assert "Collector v1.71.0" in tempo_dockerfile
+    assert "golang.org/x/net v0.64.0" in tempo_dockerfile
+    assert "go build -mod=readonly" in tempo_dockerfile
+    assert "go mod edit" not in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
     prometheus_dockerfile = (ROOT / "prometheus/Dockerfile").read_text(encoding="utf-8")
     assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in prometheus_dockerfile
