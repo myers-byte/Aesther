@@ -17,6 +17,7 @@ COPY --from=build /out/loki /usr/bin/loki
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --chown=10001:10001 local-config.yaml /etc/loki/local-config.yaml
 COPY --chown=10001:10001 data/.keep /loki/.keep
+COPY --chown=10001:10001 data/.keep /tmp/.keep
 USER 10001:10001
 WORKDIR /
 EXPOSE 3100
