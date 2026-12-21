@@ -43,6 +43,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "FROM scratch" in loki_dockerfile
     assert "COPY --from=build /etc/ssl/certs/ca-certificates.crt" in loki_dockerfile
     assert "COPY --chown=10001:10001 local-config.yaml /etc/loki/local-config.yaml" in loki_dockerfile
+    assert "COPY --chown=10001:10001 data/.keep /tmp/.keep" in loki_dockerfile
     assert "56f8c86a518e652c21f4d13db10e193b729115d8" in loki_dockerfile
     assert base["services"]["tempo"]["build"]["context"] == "./tempo"
     tempo_dockerfile = (ROOT / "tempo/Dockerfile").read_text(encoding="utf-8")
@@ -66,6 +67,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "FROM scratch" in prometheus_dockerfile
     assert "COPY --from=build /etc/ssl/certs/ca-certificates.crt" in prometheus_dockerfile
     assert "COPY --chown=65534:65534 data/.keep /prometheus/.keep" in prometheus_dockerfile
+    assert "COPY --chown=65534:65534 data/.keep /tmp/.keep" in prometheus_dockerfile
     assert "09044a3c117f4690a75518ae0ef591a9c7181939" in prometheus_dockerfile
 
     # NATS uses its scratch runtime with native config interpolation. A bare
@@ -81,6 +83,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in nats_dockerfile
     assert "COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf" in nats_dockerfile
     assert "USER 1000:1000" in nats_dockerfile
+    assert "COPY --chown=1000:1000 data/.keep /tmp/.keep" in nats_dockerfile
     assert "HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD [\"/nats-healthcheck\"]" in nats_dockerfile
     assert "healthcheck" not in nats
     assert base["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:-}"
