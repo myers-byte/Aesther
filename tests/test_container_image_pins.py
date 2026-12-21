@@ -56,3 +56,9 @@ def test_devcontainer_uses_pinned_wolfi_vm_toolchain():
     assert "qemu-system-x86_64" in dockerfile
     assert "qemu-utils" in dockerfile
     assert "python-3.12" in dockerfile
+
+
+def test_supply_chain_builds_developer_container_for_scanning():
+    workflow = (ROOT / ".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
+    assert "build_and_record aether-devcontainer:security-scan -f .devcontainer/Dockerfile .devcontainer" in workflow
+    assert "build_and_record aether-grafana:security-scan -f grafana/Dockerfile grafana" in workflow
