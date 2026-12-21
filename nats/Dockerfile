@@ -1,7 +1,8 @@
 # Use the upstream minimal scratch image: no Alpine/BusyBox runtime packages.
 # Authentication is mandatory through nats-server.conf; missing NATS_TOKEN
 # fails config variable resolution before the server accepts connections.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS healthcheck-build
+FROM --platform=$BUILDPLATFORM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS healthcheck-build
+USER root
 WORKDIR /src
 COPY healthcheck.go .
 ARG TARGETARCH
