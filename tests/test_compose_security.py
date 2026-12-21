@@ -17,7 +17,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5" in ollama_dockerfile
     assert "ollama-linux-amd64.tar.zst" in ollama_dockerfile
     assert "ollama-linux-arm64.tar.zst" in ollama_dockerfile
-    assert "sha256 --check --strict" in ollama_dockerfile
+    assert "sha256sum --check --strict" in ollama_dockerfile
     assert "NVIDIA_VISIBLE_DEVICES=all" in ollama_dockerfile
     assert "ollama/ollama:" not in ollama_dockerfile
     assert ollama["build"]["context"] == "./ollama"
