@@ -4,7 +4,7 @@
 FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS build
 USER root
 ARG TARGETARCH
-RUN apk add --no-cache git \
+RUN apk add --no-cache git ca-certificates-bundle \
     && mkdir -p /out
 WORKDIR /src
 RUN git init . \
@@ -17,6 +17,12 @@ RUN go mod edit \
       -require=golang.org/x/net@v0.64.0 \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=mod -trimpath -buildvcs=false -o /out/tempo ./cmd/tempo
 
-FROM grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+FROM scratch
 COPY --from=build /out/tempo /tempo
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --chown=10001:10001 data/.keep /var/tempo/.keep
 USER 10001:10001
+WORKDIR /
+EXPOSE 3200
+ENTRYPOINT ["/tempo"]
+CMD ["-config.file=/etc/tempo/tempo.yaml"]
