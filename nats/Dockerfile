@@ -14,4 +14,5 @@ HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD ["/nat
 
 COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf
 COPY --chown=1000:1000 data/.keep /data/.keep
+COPY --chown=1000:1000 data/.keep /tmp/.keep
 USER 1000:1000
