@@ -98,3 +98,18 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert hardening["services"]["ollama"]["networks"] == ["ai-backend"]
     assert hardening["networks"]["ai-backend"]["driver"] == "bridge"
     assert "ai-backend" in hardening["services"]["control-center"]["networks"]
+
+
+def test_python_services_use_pinned_wolfi_python_312_runtime():
+    base = "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5"
+    for path in ("Dockerfile", "agents/Dockerfile", "workers/cpu/Dockerfile"):
+        content = (ROOT / path).read_text(encoding="utf-8")
+        assert f"FROM {base}" in content
+        assert "python-3.12" in content
+        assert "py3.12-pip" in content
+        assert "apt-get" not in content
+        assert "python3.12 -m pip install --break-system-packages" in content
+    root = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "qemu-system-x86_64" in root and "qemu-utils" in root
+    cpu = (ROOT / "workers/cpu/Dockerfile").read_text(encoding="utf-8")
+    assert "libstdc++" in cpu and "libgomp" in cpu
