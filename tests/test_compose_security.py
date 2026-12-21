@@ -36,7 +36,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert base["services"]["grafana"]["build"]["context"] == "./grafana"
     assert base["services"]["loki"]["build"]["context"] == "./loki"
     loki_dockerfile = (ROOT / "loki/Dockerfile").read_text(encoding="utf-8")
-    assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in loki_dockerfile
+    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in loki_dockerfile
     assert "mkdir -p /out" in loki_dockerfile
     assert "go mod edit -require=golang.org/x/net@v0.64.0" in loki_dockerfile
     assert "go build -mod=mod" in loki_dockerfile
@@ -44,7 +44,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "56f8c86a518e652c21f4d13db10e193b729115d8" in loki_dockerfile
     assert base["services"]["tempo"]["build"]["context"] == "./tempo"
     tempo_dockerfile = (ROOT / "tempo/Dockerfile").read_text(encoding="utf-8")
-    assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in tempo_dockerfile
+    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in tempo_dockerfile
     assert "mkdir -p /out" in tempo_dockerfile
     assert "golang.org/x/net@v0.64.0" in tempo_dockerfile
     assert "-require=golang.org/x/net@v0.64.0" in tempo_dockerfile
@@ -55,7 +55,7 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "go build -mod=mod" in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
     prometheus_dockerfile = (ROOT / "prometheus/Dockerfile").read_text(encoding="utf-8")
-    assert "golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa" in prometheus_dockerfile
+    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in prometheus_dockerfile
     assert "mkdir -p /out" in prometheus_dockerfile
     assert "golang.org/x/net@v0.64.0" in prometheus_dockerfile
     assert "make assets-compress" in prometheus_dockerfile
