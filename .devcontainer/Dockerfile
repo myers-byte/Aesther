@@ -19,7 +19,7 @@ RUN apk add --no-cache \
     && addgroup -g 1000 vscode \
     && adduser -D -u 1000 -G vscode -s /bin/bash vscode \
     && mkdir -p /etc/sudoers.d \
-    && printf 'vscode ALL=(ALL) NOPASSWD: ALL\\n' > /etc/sudoers.d/vscode \
+    && printf 'vscode ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/vscode \
     && chmod 0440 /etc/sudoers.d/vscode \
     && mkdir -p /workspaces \
     && chown -R vscode:vscode /workspaces
