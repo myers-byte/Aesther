@@ -4,6 +4,12 @@ All notable changes to Aesther are documented here. Entries describe the integra
 
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
+### Added in this release
+- Guests run natively on ARM64 hosts. The VM manager picks the QEMU binary, board, CPU, console, firmware and image for the host; `AETHER_VM_ARCH` overrides it. It previously supported x86_64 only.
+- `scripts/android-termux.sh` installs and runs the Control Center and an ARM64 guest on Android, without root.
+- The Android app opens the Control Center running on the same device.
+- Tagging `v<version>` builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
+
 ### Fixed
 - `make install && make verify` works on a clean checkout; the development extra now declares every test dependency.
 - Reads for a guest that does not exist return 404. They previously dropped the connection.
@@ -12,13 +18,10 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - SQLite connections close after every operation instead of waiting for garbage collection.
 - An operator token containing non-ASCII characters is rejected with 401 instead of raising.
 - The chat length error states the enforced 2000-character limit.
-- Tempo builds again and clears GHSA-vf52-ppm4-c35w; the previous pin named a module version that does not exist.
 - Buildroot download caches are restored through a per-process directory (`$$`, not a literal `$`).
 
 ### Changed
 - The API is split into transport (`api.py`), routes, STOCHASTICA routes, diagnostics and supervision.
-- Control-plane, agent and CPU-worker images use Alpine. The CPU worker uses Alpine's ONNX Runtime and Python packages.
-- Grafana keeps only the Prometheus and Tempo data sources and no longer downloads plugins at start-up.
 - Lint, formatting, endpoint, link and command checks run in `make verify`.
 - `stochastica/legacy/` is now `stochastica/engines/`, because those pages are the active engines.
 

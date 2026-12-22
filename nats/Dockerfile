@@ -1,15 +1,19 @@
-# Keep the upstream NATS server binary and entrypoint, but rebuild the Alpine
-# package layer against current security repositories so the runtime does not
-# inherit stale base-package fixes from the upstream image build.
-FROM nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
-
+# Use the upstream minimal scratch image: no Alpine/BusyBox runtime packages.
+# Authentication is mandatory through nats-server.conf; missing NATS_TOKEN
+# fails config variable resolution before the server accepts connections.
+FROM chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9 AS healthcheck-build
 USER root
-RUN apk update \
-    && apk upgrade --no-cache \
-    && rm -rf /var/cache/apk/* \
-    && addgroup -S -g 1000 nats \
-    && adduser -S -D -H -u 1000 -G nats nats \
-    && mkdir -p /data \
-    && chown -R 1000:1000 /data
+WORKDIR /src
+COPY healthcheck.go .
+ARG TARGETARCH
+RUN target_arch="${TARGETARCH:-$(go env GOARCH)}" \
+    && GO111MODULE=off CGO_ENABLED=0 GOOS=linux GOARCH="${target_arch}" go build -trimpath -ldflags="-s -w" -o /nats-healthcheck healthcheck.go
 
+FROM nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f
+COPY --from=healthcheck-build --chown=1000:1000 /nats-healthcheck /nats-healthcheck
+HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD ["/nats-healthcheck"]
+
+COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf
+COPY --chown=1000:1000 data/.keep /data/.keep
+COPY --chown=1000:1000 data/.keep /tmp/.keep
 USER 1000:1000

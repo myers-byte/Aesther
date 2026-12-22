@@ -206,7 +206,7 @@ FEATURES = [
     (
         "Multi-architecture VM execution",
         "partial",
-        "QEMU launcher selects x86_64, aarch64 and riscv64 system emulators; AetherOS images are built for x86_64 and AArch64.",
+        "The VM manager runs native x86_64 and AArch64 guests, and the command-line launcher also selects riscv64. AetherOS images are built for x86_64 and AArch64. KVM on ARM64 hardware has not been tested.",
     ),
     (
         "Offline VM disk snapshots and rollback",

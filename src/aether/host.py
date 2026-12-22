@@ -3,6 +3,7 @@ import platform
 import shutil
 
 from .capabilities import detect
+from .guest_arch import host_arch
 
 
 def snapshot():
@@ -27,7 +28,7 @@ def snapshot():
         "load_average": load,
         "memory_bytes": memory,
         "capabilities": caps,
-        "qemu": shutil.which("qemu-system-x86_64"),
+        "qemu": shutil.which("qemu-system-" + host_arch()),
         "qemu_img": shutil.which("qemu-img"),
         "kvm_device": caps["kvm"],
     }

@@ -1,6 +1,7 @@
 name: AetherOS desktop ISO
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main, "integration/**"]
     paths:
@@ -28,14 +29,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: aetheros-desktop-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   desktop-iso:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install live image and BIOS/UEFI bootloader tooling
         run: |
           sudo apt-get update
@@ -71,7 +72,7 @@ jobs:
       - name: Boot-test desktop ISO with QEMU TCG (UEFI / OVMF)
         run: python3 scripts/boot-test-iso.py build/images/aetheros-desktop-amd64.iso --firmware uefi
       - name: Upload bootable desktop ISO
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aetheros-desktop-amd64
           path: |

@@ -6,7 +6,7 @@ A local control plane for QEMU/KVM virtual machines, with a browser dashboard, b
 - **AetherOS:** Buildroot appliance images (x86_64, AArch64) and a Debian/XFCE live desktop ISO.
 - **STOCHASTICA Ω v19:** a browser workspace with a small time-series model and local LLM chat.
 - **Optional services:** NATS task queue, CPU worker, agent orchestrator, Ollama, observability, Kubernetes and KubeVirt.
-- **Android companion:** an ARM64 app that reports device capabilities.
+- **Android and ARM64:** run the Control Center and an ARM64 guest on a phone, with a companion app.
 
 **Status: in development, not production-qualified.** The [status table](#status) separates what has been tested from what depends on your hardware.
 
@@ -36,6 +36,25 @@ make vm-run
 ```
 
 QEMU uses KVM when `/dev/kvm` is accessible. Otherwise it falls back to software emulation, which is much slower.
+
+## Android and other ARM64 devices
+
+The Control Center runs in [Termux](https://termux.dev) without root. Install Termux from F-Droid, then:
+
+```bash
+pkg install -y git
+git clone https://github.com/myers-byte/Aesther && cd Aesther
+bash scripts/android-termux.sh setup
+bash scripts/android-termux.sh image    # needs a published release
+bash scripts/android-termux.sh token    # paste this into the dashboard
+bash scripts/android-termux.sh start
+```
+
+Open **http://127.0.0.1:8787** and choose **Boot AetherOS**. The optional [companion app](android/README.md) reports device capabilities and opens the same page.
+
+Android does not give apps access to hardware virtualisation, so guests run in software emulation. Expect a slow boot, and allow about 2 GB of free memory.
+
+On ARM64 Linux, use the quick start above with `qemu-system-arm`, `qemu-efi-aarch64` and `qemu-utils` installed. Guests use the host architecture by default; set `AETHER_VM_ARCH` to choose another.
 
 ## Optional services
 
@@ -71,11 +90,12 @@ Published ports bind to loopback. Do not expose these services to the internet.
 | VM create, start, pause, resume, stop, snapshot | Automated tests and QEMU emulation | KVM performance, your guest OS |
 | Task queue, agent, CPU worker | Automated tests against live NATS | Your models |
 | Buildroot and desktop images | CI build and emulated boot | Real hardware |
-| Observability | Images build; Grafana has an [open upstream finding](SECURITY.md#open-finding-grafana-data-source-plugins) | Dashboards and alerting |
+| ARM64 guests | Emulated boot through the VM manager | KVM on ARM64 hardware |
+| Observability | CI builds and scans the images | Dashboards and alerting |
 | Kubernetes, KubeVirt | Manifests and client tests only | A live cluster with KVM |
 | GPU passthrough, real-time latency | Preflight checks only | Matching hardware |
 | Secure Boot, TPM, dm-verity, LUKS, OSTree updates | Helpers only | Keys, devices and acceptance testing |
-| Android companion | CI build and unit tests | Testing on your device |
+| Android app and Termux setup | App build, unit tests; launcher tested on Linux | Testing on your device |
 
 Not provided: GPU inference, SR-IOV or MIG slicing, and managed Firecracker guests. STOCHASTICA sensor data earns zero cryptographic entropy credit, and no certification is claimed.
 

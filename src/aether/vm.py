@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .config import DEFAULT_DISK, ROOT, VM_DIR
 from .guest_agent import GuestAgentClient, GuestAgentError
+from .guest_arch import PROFILES, guest_arch
 
 
 class VMError(RuntimeError):
@@ -97,7 +98,7 @@ class VMManager:
                 disk_identity_matches = any(expected_disk in arg for arg in args)
                 if (
                     b"aether-default" in args
-                    and any(b"qemu-system-x86_64" in arg for arg in args)
+                    and any(profile.binary.encode() in arg for profile in PROFILES.values() for arg in args)
                     and disk_identity_matches
                 ):
                     state["proc_start_ticks"] = ticks
@@ -303,11 +304,12 @@ class VMManager:
         return {"log": data.decode("utf-8", errors="replace"), "path": str(path), "available": True}
 
     def preflight(self):
-        qemu, img = shutil.which("qemu-system-x86_64"), shutil.which("qemu-img")
-        kvm = Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK)
-        kernel = Path(os.environ.get("AETHER_KERNEL", ROOT / "build/buildroot/output/images/bzImage"))
-        rootfs = Path(os.environ.get("AETHER_ROOTFS", ROOT / "build/buildroot/output/images/rootfs.ext4"))
+        arch = self._arch()
+        qemu, img, kvm = arch.qemu(), shutil.which("qemu-img"), arch.kvm_accessible()
+        kernel, rootfs = arch.kernel_path(ROOT), arch.rootfs_path(ROOT)
         return {
+            "guest_arch": arch.name,
+            "firmware_ready": arch.firmware_args() is not None,
             "qemu": qemu,
             "qemu_img": img,
             "kvm_device": kvm,
@@ -393,6 +395,44 @@ class VMManager:
         result["qmp"] = {"available": True, "observations": qmp}
         return result
 
+    @staticmethod
+    def _arch():
+        try:
+            return guest_arch()
+        except ValueError as error:
+            raise VMError(str(error)) from None
+
+    def _qemu_command(self, qemu, accelerator, memory_mib, cpus, boot_args, disk):
+        """Build the command shared by every boot mode; only ``boot_args`` differ."""
+        network_args, host_forwards = self._network_args()
+        agent_args, agent_socket = self._guest_agent_args()
+        command = [
+            qemu,
+            "-no-user-config",
+            "-nodefaults",
+            "-name",
+            "aether-default",
+            *self._arch().machine_args(accelerator),
+            "-m",
+            str(memory_mib),
+            "-smp",
+            str(cpus),
+            *boot_args,
+            "-drive",
+            f"file={disk},if=virtio,format=qcow2",
+            *network_args,
+            *agent_args,
+            *self._cloud_init_args(),
+            "-display",
+            "none",
+            "-serial",
+            "file:{}".format(self.vm_dir / "default.serial.log"),
+            "-monitor",
+            "none",
+            "-no-reboot",
+        ]
+        return command, {"host_forwards": host_forwards, "guest_agent_socket": agent_socket}
+
     def _validate_resources(self, memory_mib, cpus, accelerator):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
             raise VMError("Memory must be 512–65536 MiB")
@@ -400,10 +440,10 @@ class VMManager:
             raise VMError("CPU count must be 1–64")
         if accelerator not in ("auto", "kvm", "tcg"):
             raise VMError("Accelerator must be auto, kvm or tcg")
-        qemu = shutil.which("qemu-system-x86_64")
+        arch = self._arch()
+        qemu, kvm = arch.qemu(), arch.kvm_accessible()
         if not qemu:
-            raise VMError("qemu-system-x86_64 is not installed")
-        kvm = Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK)
+            raise VMError(f"{arch.binary} is not installed")
         if accelerator == "kvm" and not kvm:
             raise VMError("KVM requested but /dev/kvm is unavailable")
         selected = "kvm" if accelerator == "kvm" or (accelerator == "auto" and kvm) else "tcg"
@@ -594,53 +634,22 @@ class VMManager:
         if not self.disk.is_file():
             raise VMError("Virtual disk missing; create it first")
         qemu, selected = self._validate_resources(memory_mib, cpus, accelerator)
-        network_args, host_forwards = self._network_args()
-        agent_args, agent_socket = self._guest_agent_args()
-        cmd = [
-            qemu,
-            "-no-user-config",
-            "-nodefaults",
-            "-name",
-            "aether-default",
-            "-machine",
-            "q35",
-            "-accel",
-            selected,
-            "-m",
-            str(memory_mib),
-            "-smp",
-            str(cpus),
-            "-drive",
-            f"file={self.disk},if=virtio,format=qcow2",
-            *network_args,
-            *agent_args,
-            *self._cloud_init_args(),
-            "-display",
-            "none",
-            "-serial",
-            "file:{}".format(self.vm_dir / "default.serial.log"),
-            "-monitor",
-            "none",
-            "-no-reboot",
-        ]
-        return self._launch_unlocked(
-            cmd,
-            selected,
-            memory_mib,
-            cpus,
-            self.disk,
-            "disk",
-            {"host_forwards": host_forwards, "guest_agent_socket": agent_socket},
-        )
+        firmware = self._arch().firmware_args()
+        if firmware is None:
+            raise VMError("ARM64 disk boot needs UEFI firmware; install it or set AETHER_ARM_FIRMWARE")
+        cmd, details = self._qemu_command(qemu, selected, memory_mib, cpus, firmware, self.disk)
+        return self._launch_unlocked(cmd, selected, memory_mib, cpus, self.disk, "disk", details)
 
     def start_aetheros(self, memory_mib=2048, cpus=2, accelerator="auto"):
         return self._locked_call(self._start_aetheros_unlocked, memory_mib, cpus, accelerator)
 
     def _start_aetheros_unlocked(self, memory_mib=2048, cpus=2, accelerator="auto"):
-        kernel = Path(os.environ.get("AETHER_KERNEL", ROOT / "build/buildroot/output/images/bzImage"))
-        rootfs = Path(os.environ.get("AETHER_ROOTFS", ROOT / "build/buildroot/output/images/rootfs.ext4"))
+        arch = self._arch()
+        kernel, rootfs = arch.kernel_path(ROOT), arch.rootfs_path(ROOT)
         if not kernel.is_file() or not rootfs.is_file():
-            raise VMError("AetherOS boot image missing; build it with make os or set AETHER_KERNEL and AETHER_ROOTFS")
+            raise VMError(
+                "AetherOS boot image missing; build it with make os (or make os-arm64) or set AETHER_KERNEL and AETHER_ROOTFS"
+            )
         qemu, selected = self._validate_resources(memory_mib, cpus, accelerator)
         qemu_img = shutil.which("qemu-img")
         if not qemu_img:
@@ -654,53 +663,10 @@ class VMManager:
                 text=True,
                 timeout=60,
             )
-        network_args, host_forwards = self._network_args()
-        agent_args, agent_socket = self._guest_agent_args()
-        cmd = [
-            qemu,
-            "-no-user-config",
-            "-nodefaults",
-            "-name",
-            "aether-default",
-            "-machine",
-            "q35",
-            "-accel",
-            selected,
-            "-m",
-            str(memory_mib),
-            "-smp",
-            str(cpus),
-            "-kernel",
-            str(kernel),
-            "-append",
-            "root=/dev/vda rootwait rw console=ttyS0",
-            "-drive",
-            f"file={overlay},if=virtio,format=qcow2",
-            *network_args,
-            *agent_args,
-            *self._cloud_init_args(),
-            "-display",
-            "none",
-            "-serial",
-            "file:{}".format(self.vm_dir / "default.serial.log"),
-            "-monitor",
-            "none",
-            "-no-reboot",
-        ]
-        return self._launch_unlocked(
-            cmd,
-            selected,
-            memory_mib,
-            cpus,
-            overlay,
-            "aetheros-image",
-            {
-                "kernel": str(kernel),
-                "rootfs": str(rootfs),
-                "host_forwards": host_forwards,
-                "guest_agent_socket": agent_socket,
-            },
-        )
+        boot = ["-kernel", str(kernel), "-append", f"root=/dev/vda rootwait rw console={arch.console}"]
+        cmd, details = self._qemu_command(qemu, selected, memory_mib, cpus, boot, overlay)
+        details.update(kernel=str(kernel), rootfs=str(rootfs))
+        return self._launch_unlocked(cmd, selected, memory_mib, cpus, overlay, "aetheros-image", details)
 
     def pause(self):
         return self._locked_call(self._pause_unlocked)

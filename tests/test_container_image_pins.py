@@ -45,3 +45,32 @@ def test_image_scan_list_contains_only_immutable_references():
     assert all("@sha256:" in image for image in images)
     assert all("\\n" not in image for image in images)
     assert len(images) == len(set(images))
+
+
+def test_devcontainer_uses_pinned_wolfi_vm_toolchain():
+    import json
+
+    config = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text(encoding="utf-8"))
+    dockerfile = (ROOT / ".devcontainer/Dockerfile").read_text(encoding="utf-8")
+    assert "image" not in config
+    assert config["build"]["dockerfile"] == "Dockerfile"
+    assert config["remoteUser"] == "vscode"
+    assert (
+        "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5"
+        in dockerfile
+    )
+    assert "qemu-system-x86_64" in dockerfile
+    assert "qemu-utils" in dockerfile
+    assert "python-3.12" in dockerfile
+
+
+def test_supply_chain_builds_developer_container_for_scanning():
+    workflow = (ROOT / ".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
+    assert "build_and_record aether-devcontainer:security-scan -f .devcontainer/Dockerfile .devcontainer" in workflow
+    assert "build_and_record aether-grafana:security-scan -f grafana/Dockerfile grafana" in workflow
+
+
+def test_supply_chain_concurrency_deduplicates_same_commit_without_cancelling_newer_commits():
+    workflow = (ROOT / ".github/workflows/supply-chain.yml").read_text(encoding="utf-8")
+    assert "group: aether-supply-chain-${{ github.event.pull_request.head.sha || github.sha }}" in workflow
+    assert "cancel-in-progress: true" in workflow
