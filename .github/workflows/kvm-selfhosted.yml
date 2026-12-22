@@ -9,7 +9,7 @@ jobs:
     runs-on: [self-hosted, linux, kvm]
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Install AetherOS, desktop image and KVM build dependencies
         run: |
           sudo apt-get update
@@ -37,7 +37,7 @@ jobs:
         run: python3 scripts/boot-test-iso.py --accel kvm build/images/aetheros-desktop-amd64.iso
       - name: Upload KVM acceptance report, serial logs and desktop image
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aetheros-kvm-fleet-acceptance
           path: |

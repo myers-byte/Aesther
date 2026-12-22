@@ -3,6 +3,9 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: aether-supply-chain-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 permissions:
   contents: read
   pull-requests: read
@@ -12,10 +15,10 @@ jobs:
   security-and-sbom:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
       - name: Validate immutable container references
@@ -81,12 +84,13 @@ jobs:
           build_and_record aether-control:security-scan .
           build_and_record aether-agent:security-scan -f agents/Dockerfile .
           build_and_record aether-cpu-worker:security-scan -f workers/cpu/Dockerfile .
-          build_and_record aether-nats:security-scan -f nats/Dockerfile .
-          build_and_record aether-ollama:security-scan -f ollama/Dockerfile .
-          build_and_record aether-grafana:security-scan -f grafana/Dockerfile .
-          build_and_record aether-loki:security-scan -f loki/Dockerfile .
-          build_and_record aether-tempo:security-scan -f tempo/Dockerfile .
-          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile .
+          build_and_record aether-nats:security-scan -f nats/Dockerfile nats
+          build_and_record aether-ollama:security-scan -f ollama/Dockerfile ollama
+          build_and_record aether-grafana:security-scan -f grafana/Dockerfile grafana
+          build_and_record aether-loki:security-scan -f loki/Dockerfile loki
+          build_and_record aether-tempo:security-scan -f tempo/Dockerfile tempo
+          build_and_record aether-prometheus:security-scan -f prometheus/Dockerfile prometheus
+          build_and_record aether-devcontainer:security-scan -f .devcontainer/Dockerfile .devcontainer
           echo "AETHER_BUILT_IMAGES_FILE=$built_images" >> "$GITHUB_ENV"
           if [[ "$failed" -ne 0 ]]; then
             echo "AETHER_BUILD_FAILED=true" >> "$GITHUB_ENV"
@@ -134,19 +138,19 @@ jobs:
       - name: Generate SPDX SBOM
         id: sbom
         if: always()
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: .
           format: spdx-json
           output-file: aether.spdx.json
       - name: Attest SBOM provenance
         if: always() && steps.sbom.outcome == 'success'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
         with:
           subject-path: aether.spdx.json
       - name: Upload SBOM
         if: always() && steps.sbom.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-spdx-sbom
           path: aether.spdx.json

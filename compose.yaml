@@ -42,22 +42,14 @@ services:
     build:
       context: ./nats
       dockerfile: Dockerfile
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - 'test -n "$$NATS_TOKEN" || { echo "NATS_TOKEN is required for JetStream profiles" >&2; exit 64; }; exec nats-server --jetstream --store_dir=/data --http_port=8222 --auth "$$NATS_TOKEN"'
+    command: ["--config", "/etc/nats/nats-server.conf", "--jetstream", "--store_dir=/data", "--http_port=8222"]
     environment:
-      NATS_TOKEN: ${NATS_TOKEN:-}
+      - NATS_TOKEN
     cpus: ${AETHER_NATS_CPU_LIMIT:-1}
     mem_limit: ${AETHER_NATS_MEMORY_LIMIT:-1g}
     pids_limit: 128
     ports: ["127.0.0.1:4222:4222"]
     volumes: [nats-data:/data]
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 5s
     restart: unless-stopped
     profiles: [agents, workers]
 
@@ -118,10 +110,11 @@ services:
       - prometheus-data:/prometheus
     profiles: [observability]
 
+  # On ARM64 hosts set GRAFANA_DOCKERFILE=arm64/Dockerfile in .env.
   grafana:
     build:
       context: ./grafana
-      dockerfile: Dockerfile
+      dockerfile: ${GRAFANA_DOCKERFILE:-Dockerfile}
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - grafana-data:/var/lib/grafana

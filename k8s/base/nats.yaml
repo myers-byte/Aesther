@@ -78,7 +78,7 @@ spec:
         - name: nats
           image: aether-nats:local
           imagePullPolicy: Never
-          command: ["nats-server"]
+          command: ["/nats-server"]
           args: ["--config", "/etc/nats/nats.conf"]
           env:
             - name: NATS_AUTH_TOKEN
