@@ -4,6 +4,7 @@ This module deliberately does not install hooks, alter host policy, execute real
 callbacks, or claim syscall isolation. ARM requires a separately supplied verifier
 for an independently enforced sandbox. The default is fail-closed.
 """
+
 from __future__ import annotations
 
 import atexit
@@ -13,14 +14,12 @@ import json
 import os
 import resource
 import signal
-import sys
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
-from typing import Callable
-
 
 STATE_DIR = Path(os.environ.get("SUPER_STATE_DIR", "/run/super"))
 REQUIRED_SOAK_SECONDS = 86400
@@ -30,7 +29,7 @@ def _canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 
 
-class Right(str, Enum):
+class Right(StrEnum):
     ADMIN = "admin"
     MEM = "mem"
     TIME = "time"
@@ -62,9 +61,7 @@ class Capability:
 
     def allows(self, right, scope=None):
         right = right.value if isinstance(right, Right) else str(right)
-        return self.valid() and right in self.rights and (
-            scope is None or self.scope == "*" or self.scope == scope
-        )
+        return self.valid() and right in self.rights and (scope is None or self.scope == "*" or self.scope == scope)
 
     def derive(self, rights, scope):
         if not self.valid():
@@ -137,7 +134,7 @@ class Journal:
             elif kind == "mem.write":
                 page = state[payload["realm"]]["memory"][payload["page"]]
                 raw = bytes.fromhex(payload["data"])
-                page[payload["offset"]:payload["offset"] + len(raw)] = raw
+                page[payload["offset"] : payload["offset"] + len(raw)] = raw
         normalized = {
             rid: {pid: bytes(data).hex() for pid, data in sorted(value["memory"].items())}
             for rid, value in sorted(state.items())
@@ -147,6 +144,7 @@ class Journal:
 
 class Kernel:
     """Synthetic ABI only. It accepts data operations, never realm callables."""
+
     def __init__(self, max_realms=8, max_pages=256):
         self.max_realms = max_realms
         self.max_pages = max_pages
@@ -166,7 +164,7 @@ class Kernel:
         cap = issuer.derive(rights, scope or (rid + "/*"))
         realm = Realm(rid, cap, parent.id if parent else None)
         if parent:
-            realm.provenance = list(parent.provenance) + [parent.state_hash()]
+            realm.provenance = [*list(parent.provenance), parent.state_hash()]
         self.realms[rid] = realm
         self.journal.record("realm.create", {"id": rid})
         return realm
@@ -194,10 +192,8 @@ class Kernel:
         raw = bytes(data)
         if offset < 0 or offset + len(raw) > len(page.data):
             raise ValueError("write out of bounds")
-        page.data[offset:offset + len(raw)] = raw
-        self.journal.record("mem.write", {
-            "realm": realm.id, "page": page_id, "offset": offset, "data": raw.hex()
-        })
+        page.data[offset : offset + len(raw)] = raw
+        self.journal.record("mem.write", {"realm": realm.id, "page": page_id, "offset": offset, "data": raw.hex()})
 
     def fork_realm(self, parent):
         if not parent.capability.allows(Right.FORK):
@@ -206,11 +202,12 @@ class Kernel:
             raise RuntimeError("realm budget exceeded")
         rid = f"realm-{self._next_realm:04d}"
         self._next_realm += 1
-        parent_prefix = parent.capability.scope[:-1] if parent.capability.scope.endswith("*") else parent.capability.scope + "/"
+        parent_prefix = (
+            parent.capability.scope[:-1] if parent.capability.scope.endswith("*") else parent.capability.scope + "/"
+        )
         child_scope = parent_prefix + "fork-" + rid + "/*"
         child_cap = parent.capability.derive([Right.MEM, Right.TIME, Right.FORK], child_scope)
-        child = Realm(rid, child_cap, parent.id,
-                      provenance=list(parent.provenance) + [parent.state_hash()])
+        child = Realm(rid, child_cap, parent.id, provenance=[*list(parent.provenance), parent.state_hash()])
         self.realms[rid] = child
         self.journal.record("realm.create", {"id": rid})
         return child
@@ -292,12 +289,12 @@ class RealmManager:
         if not self.chain.verify(realm.id):
             raise RuntimeError("parent provenance invalid")
         child = self.kernel.fork_realm(realm)
-        for old_id, page in sorted(realm.memory.items()):
+        for _old_id, page in sorted(realm.memory.items()):
             new_id = self.kernel.alloc(child, len(page.data))
             self.kernel.write(child, new_id, 0, page.data)
         parent_head = self.chain.heads[realm.id]
         self.chain.append(child.id, parent_head, "fork")
-        child.provenance = list(realm.provenance) + [realm.state_hash()]
+        child.provenance = [*list(realm.provenance), realm.state_hash()]
         return child
 
 
@@ -319,7 +316,7 @@ class TimeMarket:
 
     def clear(self):
         grants = []
-        for priority, realm_id, slices in sorted(self.bids, key=lambda x: (-x[0], x[1])):
+        for _priority, realm_id, slices in sorted(self.bids, key=lambda x: (-x[0], x[1])):
             if slices <= self.pool:
                 self.pool -= slices
                 grants.append((realm_id, slices))
@@ -357,12 +354,12 @@ class Observer:
             self.violations.append(f"CPU {cpu_pct:.2f}% >= {self.budget.cpu_pct:.2f}%")
         if self.write_audit is None or self.write_audit() is not True:
             self.violations.append("filesystem write confinement not independently verified")
-        return {"rss_mb": rss_mb, "cpu_pct": cpu_pct, "samples": self.samples,
-                "violations": list(self.violations)}
+        return {"rss_mb": rss_mb, "cpu_pct": cpu_pct, "samples": self.samples, "violations": list(self.violations)}
 
 
 class SUPER:
     """Observer-first coordinator. ARM is unavailable without external isolation proof."""
+
     def __init__(self, budget=None, state_dir=None, write_audit=None, isolation_verifier=None):
         self.state_dir = Path(state_dir or os.environ.get("SUPER_STATE_DIR", STATE_DIR)).expanduser()
         if self.state_dir.is_symlink():
@@ -428,17 +425,21 @@ class SUPER:
                 time.sleep(min(interval, remaining))
         report = self.observer.sample()
         elapsed = time.monotonic() - start
-        self.soak_passed = (not report["violations"] and soak_seconds >= REQUIRED_SOAK_SECONDS
-                            and elapsed >= REQUIRED_SOAK_SECONDS)
+        self.soak_passed = (
+            not report["violations"] and soak_seconds >= REQUIRED_SOAK_SECONDS and elapsed >= REQUIRED_SOAK_SECONDS
+        )
         if self.soak_passed:
             self._soak_completed_at = time.monotonic()
         self._persist({"mode": self.mode, "report": report, "soak_passed": self.soak_passed})
         return self.status()
 
     def arm(self):
-        if (not self.soak_passed or self._soak_completed_at is None
-                or self._soak_started_at is None
-                or self._soak_completed_at - self._soak_started_at < REQUIRED_SOAK_SECONDS):
+        if (
+            not self.soak_passed
+            or self._soak_completed_at is None
+            or self._soak_started_at is None
+            or self._soak_completed_at - self._soak_started_at < REQUIRED_SOAK_SECONDS
+        ):
             raise PermissionError("ARM blocked: independently observed 24h soak has not passed")
         if self.isolation_verifier is None or self.isolation_verifier() is not True:
             raise PermissionError("ARM blocked: independent syscall/filesystem isolation proof absent")
@@ -449,23 +450,30 @@ class SUPER:
         return self.status()
 
     def status(self):
-        return {"mode": self.mode, "soak_passed": self.soak_passed,
-                "observer": self.observer.sample() if False else {
-                    "samples": self.observer.samples,
-                    "violations": list(self.observer.violations)},
-                "state_dir": str(self.state_dir)}
+        return {
+            "mode": self.mode,
+            "soak_passed": self.soak_passed,
+            "observer": self.observer.sample()
+            if False
+            else {"samples": self.observer.samples, "violations": list(self.observer.violations)},
+            "state_dir": str(self.state_dir),
+        }
 
     def shutdown(self):
         self._stop = True
         self.mode = "halted"
-        if not self._closed and not self.state_dir.is_symlink() and not self._owner_marker.is_symlink() and self._owner_marker.is_file():
+        if (
+            not self._closed
+            and not self.state_dir.is_symlink()
+            and not self._owner_marker.is_symlink()
+            and self._owner_marker.is_file()
+        ):
             try:
                 owns_state = self._owner_marker.read_text(encoding="ascii") == self._owner_token
             except OSError:
                 owns_state = False
             if owns_state:
-                for name in ("super.pid", "status.json",
-                             ".status." + self._owner_token + ".tmp"):
+                for name in ("super.pid", "status.json", ".status." + self._owner_token + ".tmp"):
                     candidate = self.state_dir / name
                     try:
                         if candidate.is_file() and not candidate.is_symlink():

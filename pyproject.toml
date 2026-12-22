@@ -32,7 +32,7 @@ where = ["src"]
 version = { attr = "aether.__version__" }
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "."]
+pythonpath = ["src", ".", "tests"]
 testpaths = ["tests"]
 
 [tool.ruff]

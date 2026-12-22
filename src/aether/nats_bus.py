@@ -1,9 +1,10 @@
 """NATS JetStream task publisher and bounded result reader."""
+
 import asyncio
 import json
 import math
-import ssl
 import os
+import ssl
 import uuid
 from urllib.parse import urlsplit
 
@@ -12,6 +13,15 @@ STREAMS = {
     "cpu": ("AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"]),
 }
 MAX_MESSAGE = 16 * 1024
+
+RESULT_SCAN_FACTOR = 4
+
+
+def _decode_result(data):
+    try:
+        return json.loads(data)
+    except (ValueError, TypeError):
+        return {"error": "invalid result JSON"}
 
 
 class BusError(RuntimeError):
@@ -30,7 +40,7 @@ class JetStreamBus:
             hostname = parsed.hostname
             port = parsed.port
         except (TypeError, ValueError):
-            raise BusError("NATS URL must contain a valid hostname and port", 400)
+            raise BusError("NATS URL must contain a valid hostname and port", 400) from None
         if parsed.scheme not in {"nats", "tls"}:
             raise BusError("NATS URL scheme must be nats or tls", 400)
         if not hostname:
@@ -41,7 +51,7 @@ class JetStreamBus:
         token = os.environ.get("AETHER_NATS_TOKEN")
         if not token:
             raise BusError("AETHER_NATS_TOKEN is required for all NATS connections", 503)
-        return {"token": token} if token else {}
+        return {"token": token}
 
     def _tls_options(self):
         ca_file = os.environ.get("AETHER_NATS_CA_FILE")
@@ -52,19 +62,25 @@ class JetStreamBus:
             return asyncio.run(coroutine)
         except RuntimeError as error:
             coroutine.close()
-            raise BusError("NATS operation cannot run inside an active event loop: " + str(error))
+            raise BusError("NATS operation cannot run inside an active event loop: " + str(error)) from error
 
     async def _connect(self):
         try:
             from nats.aio.client import Client as NATS
         except ImportError:
-            raise BusError("nats-py is not installed in this runtime")
+            raise BusError("nats-py is not installed in this runtime") from None
         nc = NATS()
         try:
-            await nc.connect(servers=[self.url], connect_timeout=2,
-                             max_reconnect_attempts=0, allow_reconnect=False, **self._tls_options(), **self._auth_options())
+            await nc.connect(
+                servers=[self.url],
+                connect_timeout=2,
+                max_reconnect_attempts=0,
+                allow_reconnect=False,
+                **self._tls_options(),
+                **self._auth_options(),
+            )
         except Exception as error:
-            raise BusError("NATS connection failed: {0}".format(error))
+            raise BusError(f"NATS connection failed: {error}") from error
         return nc
 
     async def _ensure_stream(self, js, stream, subjects):
@@ -79,7 +95,7 @@ class JetStreamBus:
             try:
                 await js.stream_info(stream)
             except Exception as error:
-                raise BusError("JetStream stream {0} unavailable: {1}".format(stream, error))
+                raise BusError(f"JetStream stream {stream} unavailable: {error}") from error
 
     async def _publish(self, kind, subject, message):
         stream, subjects = STREAMS[kind]
@@ -91,12 +107,11 @@ class JetStreamBus:
             js = nc.jetstream()
             await self._ensure_stream(js, stream, subjects)
             ack = await js.publish(subject, payload, timeout=3)
-            return {"status": "published", "task_id": message["id"],
-                    "stream": ack.stream, "sequence": ack.seq}
+            return {"status": "published", "task_id": message["id"], "stream": ack.stream, "sequence": ack.seq}
         except BusError:
             raise
         except Exception as error:
-            raise BusError("JetStream publish failed: {0}".format(error))
+            raise BusError(f"JetStream publish failed: {error}") from error
         finally:
             try:
                 await nc.drain()
@@ -107,8 +122,7 @@ class JetStreamBus:
         allowed = {"host_status", "memory_snapshot", "sha256_text"}
         if tool not in allowed or not isinstance(args, dict):
             raise BusError("Agent tool is not in the read-only allowlist", 400)
-        if tool == "sha256_text" and (not isinstance(args.get("text", ""), str)
-                                      or len(args.get("text", "")) > 8192):
+        if tool == "sha256_text" and (not isinstance(args.get("text", ""), str) or len(args.get("text", "")) > 8192):
             raise BusError("sha256_text accepts at most 8192 characters", 400)
         task = {"id": uuid.uuid4().hex, "tool": tool, "args": args}
         return self._run(self._publish("agent", "aether.agent.tasks", task))
@@ -132,15 +146,30 @@ class JetStreamBus:
             model = values.get("model")
             tensor = values.get("input")
             shape = values.get("shape")
-            if (not isinstance(model, str) or not model.endswith(".onnx")
-                    or model.startswith("/") or ".." in model.split("/")):
+            if (
+                not isinstance(model, str)
+                or not model.endswith(".onnx")
+                or model.startswith("/")
+                or ".." in model.split("/")
+            ):
                 raise BusError("CPU model must be a relative .onnx path in the offline model cache", 400)
-            if (not isinstance(tensor, list) or not 1 <= len(tensor) <= 4096
-                    or any(type(v) not in (int, float) or (isinstance(v, float) and not math.isfinite(v)) or abs(v) > 3.4028235e38 for v in tensor)):
+            if (
+                not isinstance(tensor, list)
+                or not 1 <= len(tensor) <= 4096
+                or any(
+                    type(v) not in (int, float)
+                    or (isinstance(v, float) and not math.isfinite(v))
+                    or abs(v) > 3.4028235e38
+                    for v in tensor
+                )
+            ):
                 raise BusError("CPU input must be a bounded numeric list (1..4096 values)", 400)
-            if shape is not None and (not isinstance(shape, list) or not shape
-                                      or any(type(dim) is not int or dim < 1 for dim in shape)
-                                      or math.prod(shape) != len(tensor)):
+            if shape is not None and (
+                not isinstance(shape, list)
+                or not shape
+                or any(type(dim) is not int or dim < 1 for dim in shape)
+                or math.prod(shape) != len(tensor)
+            ):
                 raise BusError("CPU input shape must contain positive integers", 400)
             payload = {"model": model, "input": tensor}
             if shape is not None:
@@ -165,20 +194,29 @@ class JetStreamBus:
             for kind, (stream, _subjects) in STREAMS.items():
                 try:
                     info = await js.stream_info(stream)
-                    result[kind] = {"exists": True, "messages": info.state.messages,
-                                    "last_sequence": info.state.last_seq}
+                    result[kind] = {
+                        "exists": True,
+                        "messages": info.state.messages,
+                        "last_sequence": info.state.last_seq,
+                    }
                 except Exception:
                     result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
-            for kind, stream in (("agent-dead", "AETHER_AGENT_DLQ"),
-                                 ("cpu-dead", "AETHER_CPU_DLQ")):
+            for kind, stream in (("agent-dead", "AETHER_AGENT_DLQ"), ("cpu-dead", "AETHER_CPU_DLQ")):
                 try:
                     info = await js.stream_info(stream)
-                    result[kind] = {"exists": True, "messages": info.state.messages,
-                                    "last_sequence": info.state.last_seq}
+                    result[kind] = {
+                        "exists": True,
+                        "messages": info.state.messages,
+                        "last_sequence": info.state.last_seq,
+                    }
                 except Exception:
                     result[kind] = {"exists": False, "messages": 0, "last_sequence": 0}
-            return {"available": True, "url": self.url, "streams": result,
-                    "execution_policy": "CPU-only; bounded retries and persisted dead letters"}
+            return {
+                "available": True,
+                "url": self.url,
+                "streams": result,
+                "execution_policy": "CPU-only; bounded retries and persisted dead letters",
+            }
         finally:
             try:
                 await nc.drain()
@@ -187,6 +225,26 @@ class JetStreamBus:
 
     def status(self):
         return self._run(self._status())
+
+    async def _recent_messages(self, js, stream, subject, limit):
+        """Return up to ``limit`` newest messages for a subject, oldest first."""
+        try:
+            message = await js.get_last_msg(stream, subject)
+        except Exception:
+            return []  # the stream or subject has no messages yet
+        found = [message]
+        # Tasks and results share a stream, so scan a bounded window behind the newest result.
+        oldest = max(0, message.seq - limit * RESULT_SCAN_FACTOR)
+        for sequence in range(message.seq - 1, oldest, -1):
+            if len(found) >= limit:
+                break
+            try:
+                message = await js.get_msg(stream, sequence)
+            except Exception:
+                continue  # expired or acknowledged work-queue entry
+            if message.subject == subject:
+                found.append(message)
+        return found[::-1]
 
     async def _results(self, limit):
         nc = await self._connect()
@@ -201,18 +259,12 @@ class JetStreamBus:
             }
             for kind, (stream, filters) in subjects.items():
                 for subject in filters:
-                    try:
-                        msg = await js.get_last_msg(stream, subject)
-                    except Exception:
-                        continue
-                    try:
-                        payload = json.loads(msg.data)
-                    except (ValueError, TypeError):
-                        payload = {"error": "invalid result JSON"}
-                    results.append({"kind": kind, "subject": msg.subject,
-                                    "sequence": msg.seq, "data": payload})
-            results.sort(key=lambda item: item.get("sequence") or 0)
-            return {"results": results[-limit:]}
+                    results += [
+                        {"kind": kind, "subject": msg.subject, "sequence": msg.seq, "data": _decode_result(msg.data)}
+                        for msg in await self._recent_messages(js, stream, subject, limit)
+                    ]
+            # Sequences are per stream, so keep each stream's newest results together.
+            return {"results": results}
         finally:
             try:
                 await nc.drain()

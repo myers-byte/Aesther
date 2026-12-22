@@ -4,18 +4,19 @@ This is an in-process guest runtime, not a hardware microkernel. Host scheduling
 cgroups, device assignment and hypervisor authority remain with Aesther's existing
 execution backends.
 """
+
 from __future__ import annotations
 
 import hashlib
-import hmac
 import heapq
-import os
+import hmac
 import secrets
 import threading
 from collections import defaultdict, deque
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
-from enum import Enum
-from typing import Any, Callable, Generator
+from enum import StrEnum
+from typing import Any
 
 R_COMPUTE = "compute"
 R_MEMORY = "memory"
@@ -33,14 +34,15 @@ R_AUDIT = "audit"
 
 class Capability:
     """Process-local MAC capability. Never deserialize or accept one from a client."""
-    __slots__ = ("rights", "scope", "nonce", "_mac")
+
+    __slots__ = ("_mac", "nonce", "rights", "scope")
     _key = secrets.token_bytes(32)
 
     def __init__(self, rights: frozenset[str], scope: str, nonce: str, mac: str):
         self.rights, self.scope, self.nonce, self._mac = rights, scope, nonce, mac
 
     @classmethod
-    def mint(cls, rights, scope: str = "*") -> "Capability":
+    def mint(cls, rights, scope: str = "*") -> Capability:
         rights = frozenset(rights)
         if not all(isinstance(r, str) and r and len(r) <= 64 for r in rights):
             raise ValueError("capability rights must be non-empty strings")
@@ -56,16 +58,13 @@ class Capability:
         return ("\n".join(sorted(rights)) + "\n" + scope + "\n" + nonce).encode()
 
     def valid(self) -> bool:
-        expected = hmac.new(self._key, self._body(self.rights, self.scope, self.nonce),
-                            hashlib.sha256).hexdigest()
+        expected = hmac.new(self._key, self._body(self.rights, self.scope, self.nonce), hashlib.sha256).hexdigest()
         return hmac.compare_digest(expected, self._mac)
 
     def allows(self, right: str, scope: str | None = None) -> bool:
-        return self.valid() and right in self.rights and (
-            scope is None or self.scope == "*" or self.scope == scope
-        )
+        return self.valid() and right in self.rights and (scope is None or self.scope == "*" or self.scope == scope)
 
-    def derive(self, rights, scope: str) -> "Capability":
+    def derive(self, rights, scope: str) -> Capability:
         if not self.valid():
             raise PermissionError("invalid capability")
         if self.scope != "*" and scope != self.scope:
@@ -76,7 +75,7 @@ class Capability:
         return self.mint(requested, scope)
 
 
-class Lane(str, Enum):
+class Lane(StrEnum):
     SCALAR = "scalar"
     VECTOR = "vector"
     TENSOR = "tensor"
@@ -87,8 +86,13 @@ class Lane(str, Enum):
 
 
 DEFAULT_TOPOLOGY = {
-    Lane.SCALAR: 128, Lane.VECTOR: 256, Lane.TENSOR: 1024,
-    Lane.CRYPTO: 64, Lane.REALTIME: 64, Lane.PRECISION: 128, Lane.IO: 64,
+    Lane.SCALAR: 128,
+    Lane.VECTOR: 256,
+    Lane.TENSOR: 1024,
+    Lane.CRYPTO: 64,
+    Lane.REALTIME: 64,
+    Lane.PRECISION: 128,
+    Lane.IO: 64,
 }
 
 
@@ -144,7 +148,7 @@ class ComputeMesh:
         with self._lock:
             total, used = self.pools[lane]
             if total - used < units:
-                raise ResourceError(f"{lane.value}: need {units}, free {total-used}")
+                raise ResourceError(f"{lane.value}: need {units}, free {total - used}")
             lease = Lease(secrets.token_hex(8), lane, units, owner, self.clock.now())
             self.pools[lane][1] += units
             self.leases[lease.id] = lease
@@ -156,10 +160,8 @@ class ComputeMesh:
             current = self.leases.pop(lease.id, None)
             if current is None:
                 return False
-            total, used = self.pools[current.lane]
-            self.pools[current.lane][1] = used - current.units
-            self.history.append(("release", current.id, current.lane.value,
-                                 current.units, current.owner))
+            self.pools[current.lane][1] -= current.units
+            self.history.append(("release", current.id, current.lane.value, current.units, current.owner))
             return True
 
     def resplit(self, topology: dict[Lane, int]) -> None:
@@ -174,8 +176,10 @@ class ComputeMesh:
 
     def telemetry(self):
         with self._lock:
-            return {lane.value: {"total": total, "used": used, "free": total-used}
-                    for lane, (total, used) in self.pools.items()}
+            return {
+                lane.value: {"total": total, "used": used, "free": total - used}
+                for lane, (total, used) in self.pools.items()
+            }
 
     def utilization(self):
         tel = self.telemetry()
@@ -214,10 +218,20 @@ class SpawnReq:
     name: str | None = None
 
 
-def yield_now(): return Yield()
-def sleep(duration): return Sleep(duration)
-def await_event(name): return Await(name)
-def done(value=None): return Done(value)
+def yield_now():
+    return Yield()
+
+
+def sleep(duration):
+    return Sleep(duration)
+
+
+def await_event(name):
+    return Await(name)
+
+
+def done(value=None):
+    return Done(value)
 
 
 @dataclass
@@ -238,19 +252,18 @@ class Task:
 
 class Hydra:
     """Bounded cooperative scheduler. Capability checks precede lease allocation."""
+
     def __init__(self, mesh: ComputeMesh, clock: Clock | None = None):
         self.mesh, self.clock = mesh, clock or mesh.clock
         self.tasks: dict[int, Task] = {}
         self.ready = []
         self.waiters = defaultdict(list)
         self.trace = deque(maxlen=20000)
-        self.stats = {"spawned": 0, "completed": 0, "failed": 0,
-                      "cancelled": 0, "resource_blocked": 0}
+        self.stats = {"spawned": 0, "completed": 0, "failed": 0, "cancelled": 0, "resource_blocked": 0}
         self._next_id = 0
         self._lock = threading.RLock()
 
-    def spawn(self, fn, cap: Capability, lane=Lane.SCALAR, units=1,
-              priority=0, name=None) -> Task:
+    def spawn(self, fn, cap: Capability, lane=Lane.SCALAR, units=1, priority=0, name=None) -> Task:
         if not isinstance(cap, Capability) or not cap.valid():
             raise PermissionError("valid compute capability required")
         if not isinstance(lane, Lane) or type(units) is not int or units < 1:
@@ -325,7 +338,11 @@ class Hydra:
             task.state = "ready"
             heapq.heappush(self.ready, (-task.priority, task.id))
         elif isinstance(signal, Sleep):
-            if isinstance(signal.duration, bool) or not isinstance(signal.duration, (int, float)) or signal.duration < 0:
+            if (
+                isinstance(signal.duration, bool)
+                or not isinstance(signal.duration, (int, float))
+                or signal.duration < 0
+            ):
                 self._fail(task, ValueError("sleep duration must be non-negative"))
                 return
             task.state, task.wake_at = "sleeping", self.clock.now() + float(signal.duration)
@@ -337,8 +354,7 @@ class Hydra:
             self.waiters[signal.event].append(task)
         elif isinstance(signal, SpawnReq):
             try:
-                self.spawn(signal.fn, signal.cap, signal.lane, signal.units,
-                           signal.priority, signal.name)
+                self.spawn(signal.fn, signal.cap, signal.lane, signal.units, signal.priority, signal.name)
             except Exception as error:
                 self._fail(task, error)
                 return
@@ -387,9 +403,13 @@ class Hydra:
 
     def snapshot(self):
         with self._lock:
-            return {"clock": round(self.clock.now(), 6),
-                    "tasks": {t.name: {"state": t.state, "lane": t.lane.value,
-                                       "units": t.units, "priority": t.priority}
-                              for t in self.tasks.values()},
-                    "stats": dict(self.stats), "mesh": self.mesh.telemetry(),
-                    "utilization": round(self.mesh.utilization(), 6)}
+            return {
+                "clock": round(self.clock.now(), 6),
+                "tasks": {
+                    t.name: {"state": t.state, "lane": t.lane.value, "units": t.units, "priority": t.priority}
+                    for t in self.tasks.values()
+                },
+                "stats": dict(self.stats),
+                "mesh": self.mesh.telemetry(),
+                "utilization": round(self.mesh.utilization(), 6),
+            }

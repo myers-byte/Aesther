@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify an authenticated ECHO journal after a measured live shadow interval."""
+
 import argparse
 import sys
 from pathlib import Path
@@ -20,17 +21,17 @@ def main() -> int:
     try:
         result = EchoJournal.verify(args.journal)
     except (OSError, ValueError) as exc:
-        print("ECHO_GATE=FAIL reason=journal_invalid detail={0}".format(exc), file=sys.stderr)
+        print(f"ECHO_GATE=FAIL reason=journal_invalid detail={exc}", file=sys.stderr)
         return 1
     elapsed = result["duration_seconds"]
     if elapsed < args.duration_seconds or result["entries"] == 0:
         print("ECHO_GATE=FAIL reason=insufficient_soak_or_events", file=sys.stderr)
         return 1
     print("ECHO_MODE=shadow")
-    print("SOAK_SECONDS={0:.3f}".format(elapsed))
-    print("REPLAY_EVENTS={0}".format(result["entries"]))
-    print("LIVE_SHA256={0}".format(result["live_digest"]))
-    print("REPLAY_SHA256={0}".format(result["digest"]))
+    print(f"SOAK_SECONDS={elapsed:.3f}")
+    print("REPLAY_EVENTS={}".format(result["entries"]))
+    print("LIVE_SHA256={}".format(result["live_digest"]))
+    print("REPLAY_SHA256={}".format(result["digest"]))
     print("REPLAY_IDENTICAL=true")
     print("GATE=PASS")
     return 0

@@ -1,4 +1,5 @@
 """Shared at-least-once JetStream worker delivery and dead-letter policy."""
+
 import asyncio
 import json
 import os
@@ -46,16 +47,26 @@ def dead_letter_envelope(worker, task, error, deliveries):
     }
 
 
-async def ensure_stream(js, name, subjects, max_msgs=50000,
-                       max_bytes=256 * 1024 * 1024, max_age=7 * 24 * 3600,
-                       max_msg_size=MAX_MESSAGE_BYTES):
+async def ensure_stream(
+    js,
+    name,
+    subjects,
+    max_msgs=50000,
+    max_bytes=256 * 1024 * 1024,
+    max_age=7 * 24 * 3600,
+    max_msg_size=MAX_MESSAGE_BYTES,
+):
     try:
         info = await js.stream_info(name)
     except Exception:
         try:
             await js.add_stream(
-                name=name, subjects=subjects, max_msgs=max_msgs,
-                max_bytes=max_bytes, max_age=max_age, max_msg_size=max_msg_size,
+                name=name,
+                subjects=subjects,
+                max_msgs=max_msgs,
+                max_bytes=max_bytes,
+                max_age=max_age,
+                max_msg_size=max_msg_size,
             )
         except Exception:
             await js.stream_info(name)
@@ -104,7 +115,7 @@ async def run_with_heartbeat(msg, handler, task):
     while True:
         try:
             return await asyncio.wait_for(asyncio.shield(future), timeout=interval)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             try:
                 await msg.in_progress()
             except Exception:
@@ -113,8 +124,7 @@ async def run_with_heartbeat(msg, handler, task):
                 continue
 
 
-async def publish_dead_letter(msg, js, worker, task, error, deliveries,
-                             result_subject, dead_subject):
+async def publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject):
     failure = {
         "id": task.get("id") if isinstance(task, dict) else None,
         "status": "failed",
@@ -149,26 +159,20 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
     except Exception as error:
         if task is None:
             task = {"raw": msg.data[:MAX_DEAD_LETTER_BYTES].decode("utf-8", "replace")}
-        return await publish_dead_letter(
-            msg, js, worker, task, error, deliveries, result_subject, dead_subject
-        )
+        return await publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject)
 
     # A worker crash can consume a delivery without reaching the handler.
     # On the first delivery beyond the application budget, dead-letter it
     # before executing again so crashes cannot create an infinite poison loop.
     if deliveries > MAX_DELIVERIES:
         error = RuntimeError("worker delivery budget exhausted after repeated crashes")
-        return await publish_dead_letter(
-            msg, js, worker, task, error, deliveries, result_subject, dead_subject
-        )
+        return await publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject)
 
     try:
         result = await run_with_heartbeat(msg, handler, task)
     except Exception as error:
         if is_permanent_error(error) or deliveries >= MAX_DELIVERIES:
-            return await publish_dead_letter(
-                msg, js, worker, task, error, deliveries, result_subject, dead_subject
-            )
+            return await publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject)
         try:
             await msg.nak(delay=retry_delay(deliveries))
         except Exception:
@@ -178,14 +182,10 @@ async def process_message(msg, js, handler, worker, result_subject, dead_subject
     try:
         result_payload = json.dumps(result, sort_keys=True).encode()
     except (TypeError, ValueError) as error:
-        return await publish_dead_letter(
-            msg, js, worker, task, error, deliveries, result_subject, dead_subject
-        )
+        return await publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject)
     if len(result_payload) > MAX_MESSAGE_BYTES:
         error = ValueError("worker result exceeds message size limit")
-        return await publish_dead_letter(
-            msg, js, worker, task, error, deliveries, result_subject, dead_subject
-        )
+        return await publish_dead_letter(msg, js, worker, task, error, deliveries, result_subject, dead_subject)
 
     try:
         await js.publish(result_subject, result_payload)

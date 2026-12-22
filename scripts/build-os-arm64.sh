@@ -14,7 +14,7 @@ if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
   # actions/cache restores the download cache before the source checkout exists,
   # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
   if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
-    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$$"
     mv "$BUILDROOT/dl" "$cached_dl"
     rmdir "$BUILDROOT"
     if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then

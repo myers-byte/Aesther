@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """QEMU TCG/KVM QMP smoke test. Starts no guest OS and makes no host changes."""
+
 import json
 import os
 import shutil
@@ -44,13 +45,18 @@ def main():
         process = subprocess.Popen(
             [
                 qemu,
-                "-machine", f"q35,accel={accel}",
-                "-cpu", "max",
-                "-m", "128",
+                "-machine",
+                f"q35,accel={accel}",
+                "-cpu",
+                "max",
+                "-m",
+                "128",
                 "-nodefaults",
-                "-display", "none",
+                "-display",
+                "none",
                 "-S",
-                "-qmp", f"unix:{qmp_path},server=on,wait=off",
+                "-qmp",
+                f"unix:{qmp_path},server=on,wait=off",
             ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,

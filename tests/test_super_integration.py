@@ -6,20 +6,23 @@ from pathlib import Path
 
 import pytest
 
-from super_integration import SUPER, Budget, Right, Capability
+from super_integration import SUPER, Budget, Capability, Right
 
 
 def _pid_starttime(pid):
     stat = Path(f"/proc/{pid}/stat").read_text()
-    return stat[stat.rfind(")") + 2:].split()[19]
+    return stat[stat.rfind(")") + 2 :].split()[19]
 
 
 def _armed_test_runtime(tmp_path):
     # Tests may exercise synthetic kernel semantics, but must not represent
     # these fixtures as proof of host syscall isolation.
-    s = SUPER(state_dir=tmp_path / "super", write_audit=lambda: True,
-              isolation_verifier=lambda: True,
-              budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
+    s = SUPER(
+        state_dir=tmp_path / "super",
+        write_audit=lambda: True,
+        isolation_verifier=lambda: True,
+        budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001),
+    )
     s.soak_passed = True
     s._soak_started_at = time.monotonic() - 86400
     s._soak_completed_at = time.monotonic()
@@ -42,8 +45,11 @@ def test_step0_observer_samples_and_fails_closed_without_external_write_audit(tm
 
 
 def test_step0_short_soak_never_authorizes_arm(tmp_path):
-    s = SUPER(state_dir=tmp_path / "short-soak", write_audit=lambda: True,
-              budget=Budget(rss_mb=1024, cpu_pct=1000, sample_interval=0.005))
+    s = SUPER(
+        state_dir=tmp_path / "short-soak",
+        write_audit=lambda: True,
+        budget=Budget(rss_mb=1024, cpu_pct=1000, sample_interval=0.005),
+    )
     status = s.boot_observer(soak_seconds=0.015, sample_interval=0.005)
     assert status["mode"] == "observer"
     assert s.soak_passed is False
@@ -121,11 +127,9 @@ def test_arm_fails_closed_without_soak_and_isolation_verifier(tmp_path):
         s.arm()
 
 
-
 def test_shutdown_preserves_unowned_files_inside_state_directory(tmp_path):
     state = tmp_path / "super"
-    s = SUPER(state_dir=state, write_audit=lambda: True,
-              budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
+    s = SUPER(state_dir=state, write_audit=lambda: True, budget=Budget(rss_mb=1024, cpu_pct=100, sample_interval=0.001))
     foreign = state / "operator-owned.txt"
     foreign.write_text("preserve me", encoding="utf-8")
     result = s.shutdown()
@@ -143,7 +147,6 @@ def test_constructor_refuses_to_claim_nonempty_unowned_state_directory(tmp_path)
     with pytest.raises(RuntimeError, match="not empty"):
         SUPER(state_dir=state, write_audit=lambda: True)
     assert foreign.read_text(encoding="utf-8") == "preserve me"
-
 
 
 def test_provenance_verification_rejects_mutated_node_and_common_ancestor(tmp_path):
@@ -184,7 +187,10 @@ def test_rollback_rejects_live_and_dangling_pidfile_symlinks_before_reading(tmp_
         env["SUPER_STATE_DIR"] = str(state)
         result = subprocess.run(
             [sys.executable, str(rollback)],
-            env=env, text=True, capture_output=True, check=False,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         assert result.returncode != 0
         assert "SUPER PID file is a symlink" in result.stderr

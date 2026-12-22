@@ -3,6 +3,7 @@
 Browser sensor observations are computational features only and receive zero entropy credit.
 External harvesting measurements are accepted only as authenticated hardware reports.
 """
+
 from __future__ import annotations
 
 import glob
@@ -89,12 +90,15 @@ def read_host_sensors(sys_root: str | Path = "/sys") -> dict[str, Any]:
 
 class StochasticaRuntime:
     """10 Hz host metrology and a 32-state deterministic nonlinear reservoir."""
+
     def __init__(self, sys_root: str | Path = "/sys", period_s: float = 0.1, calibration_ids: set[str] | None = None):
         if not 0.02 <= period_s <= 1.0:
             raise ValueError("period_s must be between 0.02 and 1.0 seconds")
         self.sys_root = Path(sys_root)
         self.period_s = period_s
-        self.calibration_ids = {value.strip() for value in (calibration_ids or set()) if isinstance(value, str) and value.strip()}
+        self.calibration_ids = {
+            value.strip() for value in (calibration_ids or set()) if isinstance(value, str) and value.strip()
+        }
         self.started = time.monotonic()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -105,7 +109,10 @@ class StochasticaRuntime:
         self._clock_model = {
             "w": [0.0, 0.0, 0.0],
             "p": [[1000.0, 0.0, 0.0], [0.0, 1000.0, 0.0], [0.0, 0.0, 1000.0]],
-            "lambda": 0.995, "previous": None, "error": None, "prediction": None,
+            "lambda": 0.995,
+            "previous": None,
+            "error": None,
+            "prediction": None,
         }
         self._intervals: deque[float] = deque(maxlen=512)
         self._features: deque[dict[str, Any]] = deque(maxlen=512)
@@ -177,11 +184,21 @@ class StochasticaRuntime:
                 self._intervals.append(dt_ms)
                 self._rls_step(dt_ms, self._clock_model)
                 self._step_reservoir(features)
-                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": time.time(), "reservoir_state": list(self._reservoir), "temporal_target": features[0]})
-                self._features.append({
-                    "at_epoch_s": time.time(), "values": features,
-                    "reservoir_norm": math.sqrt(sum(v * v for v in self._reservoir)),
-                })
+                self._learning_samples.append(
+                    {
+                        "sample_id": time.time_ns(),
+                        "at_epoch_s": time.time(),
+                        "reservoir_state": list(self._reservoir),
+                        "temporal_target": features[0],
+                    }
+                )
+                self._features.append(
+                    {
+                        "at_epoch_s": time.time(),
+                        "values": features,
+                        "reservoir_norm": math.sqrt(sum(v * v for v in self._reservoir)),
+                    }
+                )
             self._stop.wait(self.period_s)
 
     def start(self) -> None:
@@ -208,10 +225,28 @@ class StochasticaRuntime:
         if not isinstance(events, list) or not 1 <= len(events) <= 64:
             raise ValueError("events must contain 1..64 feature records")
         allowed_sources = {
-            "clock", "touch", "microphone", "ultrasound", "motion", "camera", "magnetometer",
-            "host_thermal", "host_cpu_freq", "host_battery_voltage", "host_battery_current",
-            "host_battery_capacity", "host_battery_power", "host_battery_energy",
-            "external_harvest_power", "external_harvest_energy", "fortuna_context", "compute_noise", "worker_jitter", "os_csprng_context", "deterministic_reservoir", "host_telemetry",
+            "clock",
+            "touch",
+            "microphone",
+            "ultrasound",
+            "motion",
+            "camera",
+            "magnetometer",
+            "host_thermal",
+            "host_cpu_freq",
+            "host_battery_voltage",
+            "host_battery_current",
+            "host_battery_capacity",
+            "host_battery_power",
+            "host_battery_energy",
+            "external_harvest_power",
+            "external_harvest_energy",
+            "fortuna_context",
+            "compute_noise",
+            "worker_jitter",
+            "os_csprng_context",
+            "deterministic_reservoir",
+            "host_telemetry",
         }
         checked = []
         for event in events:
@@ -245,19 +280,50 @@ class StochasticaRuntime:
                 self._feature_sequences[(session_id, source)] = sequence
                 self._step_reservoir([value / 255.0])
                 target = min(1.0, max(0.0, (self._last_interval_ms or self.period_s * 1000.0) / 1000.0))
-                self._learning_samples.append({"sample_id": time.time_ns(), "at_epoch_s": wall_at / 1000.0, "reservoir_state": list(self._reservoir), "temporal_target": target})
+                self._learning_samples.append(
+                    {
+                        "sample_id": time.time_ns(),
+                        "at_epoch_s": wall_at / 1000.0,
+                        "reservoir_state": list(self._reservoir),
+                        "temporal_target": target,
+                    }
+                )
                 self._browser_feature_events += 1
                 self._browser_feature_counts[source] = self._browser_feature_counts.get(source, 0) + 1
-                self._features.append({"at_epoch_s": wall_at / 1000.0, "source": source, "value": value, "session_id": session_id})
-        return {"accepted": True, "events": len(checked), "reservoir_steps": self._reservoir_steps, "entropy_credit_bits": 0}
+                self._features.append(
+                    {"at_epoch_s": wall_at / 1000.0, "source": source, "value": value, "session_id": session_id}
+                )
+        return {
+            "accepted": True,
+            "events": len(checked),
+            "reservoir_steps": self._reservoir_steps,
+            "entropy_credit_bits": 0,
+        }
 
     def learning_samples(self) -> list[dict[str, Any]]:
         """Return bounded measured reservoir snapshots for native temporal training."""
         with self._lock:
-            return [{"sample_id": x["sample_id"], "at_epoch_s": x["at_epoch_s"], "reservoir_state": list(x["reservoir_state"]), "temporal_target": x["temporal_target"]} for x in self._learning_samples]
+            return [
+                {
+                    "sample_id": x["sample_id"],
+                    "at_epoch_s": x["at_epoch_s"],
+                    "reservoir_state": list(x["reservoir_state"]),
+                    "temporal_target": x["temporal_target"],
+                }
+                for x in self._learning_samples
+            ]
 
     def ingest_energy_sample(self, payload: dict[str, Any]) -> dict[str, Any]:
-        required = ("source_id", "sequence", "observed_at_epoch_s", "source_voltage_v", "source_current_a", "load_voltage_v", "load_current_a", "sample_period_s")
+        required = (
+            "source_id",
+            "sequence",
+            "observed_at_epoch_s",
+            "source_voltage_v",
+            "source_current_a",
+            "load_voltage_v",
+            "load_current_a",
+            "sample_period_s",
+        )
         if any(k not in payload for k in required):
             raise ValueError("required fields: " + ", ".join(required))
         source_id = payload["source_id"]
@@ -283,10 +349,17 @@ class StochasticaRuntime:
         if not 0 < dt <= 60:
             raise ValueError("sample_period_s must be in (0, 60]")
         stored = payload.get("stored_energy_delta_j")
-        if stored is not None and (isinstance(stored, bool) or not isinstance(stored, (int, float)) or not math.isfinite(stored)):
+        if stored is not None and (
+            isinstance(stored, bool) or not isinstance(stored, (int, float)) or not math.isfinite(stored)
+        ):
             raise ValueError("stored_energy_delta_j must be a finite measured value")
         cpu_rail = payload.get("cpu_rail_power_w")
-        if cpu_rail is not None and (isinstance(cpu_rail, bool) or not isinstance(cpu_rail, (int, float)) or not math.isfinite(cpu_rail) or cpu_rail < 0):
+        if cpu_rail is not None and (
+            isinstance(cpu_rail, bool)
+            or not isinstance(cpu_rail, (int, float))
+            or not math.isfinite(cpu_rail)
+            or cpu_rail < 0
+        ):
             raise ValueError("cpu_rail_power_w must be a finite non-negative measurement")
         input_w = nums["source_voltage_v"] * nums["source_current_a"]
         load_w = nums["load_voltage_v"] * nums["load_current_a"]
@@ -299,12 +372,21 @@ class StochasticaRuntime:
             raise ValueError("calibration_id must be a string of at most 120 characters")
         calibration_id = calibration_id.strip() if isinstance(calibration_id, str) else ""
         record = {
-            "source_id": source_id, "sequence": sequence, "observed_at_epoch_s": float(observed_at), "received_at_epoch_s": time.time(), "sample_period_s": dt,
-            "source_voltage_v": float(nums["source_voltage_v"]), "source_current_a": float(nums["source_current_a"]),
-            "source_input_power_w": input_w, "source_input_energy_j": input_j,
-            "load_voltage_v": float(nums["load_voltage_v"]), "load_current_a": float(nums["load_current_a"]),
-            "load_output_power_w": load_w, "load_output_energy_j": load_j,
-            "stored_energy_delta_j": stored_j, "conversion_residual_j": residual_j,
+            "source_id": source_id,
+            "sequence": sequence,
+            "observed_at_epoch_s": float(observed_at),
+            "received_at_epoch_s": time.time(),
+            "sample_period_s": dt,
+            "source_voltage_v": float(nums["source_voltage_v"]),
+            "source_current_a": float(nums["source_current_a"]),
+            "source_input_power_w": input_w,
+            "source_input_energy_j": input_j,
+            "load_voltage_v": float(nums["load_voltage_v"]),
+            "load_current_a": float(nums["load_current_a"]),
+            "load_output_power_w": load_w,
+            "load_output_energy_j": load_j,
+            "stored_energy_delta_j": stored_j,
+            "conversion_residual_j": residual_j,
             "cpu_rail_power_w": float(cpu_rail) if cpu_rail is not None else None,
             "cpu_rail_energy_j": float(cpu_rail) * dt if cpu_rail is not None else None,
             "measurement_point": str(payload.get("measurement_point", "unspecified"))[:120],
@@ -333,7 +415,8 @@ class StochasticaRuntime:
             return {
                 "state": "LIVE" if self._thread and self._thread.is_alive() else "STOPPED",
                 "keep_alive": bool(self._thread and self._thread.is_alive()),
-                "ticks": self._ticks, "period_ms": self.period_s * 1000.0,
+                "ticks": self._ticks,
+                "period_ms": self.period_s * 1000.0,
                 "uptime_seconds": max(0.0, time.monotonic() - self.started),
                 "last_tick_age_s": max(0.0, time.monotonic() - self._last_tick),
                 "temporal_model": {
@@ -343,25 +426,40 @@ class StochasticaRuntime:
                     "method": "recursive least squares; measured monotonic intervals",
                 },
                 "reservoir": {
-                    "algorithm": "32-state deterministic tanh reservoir", "steps": self._reservoir_steps,
+                    "algorithm": "32-state deterministic tanh reservoir",
+                    "steps": self._reservoir_steps,
                     "browser_feature_events": self._browser_feature_events,
                     "browser_feature_counts": dict(self._browser_feature_counts),
                     "state_norm": math.sqrt(sum(v * v for v in self._reservoir)),
-                    "state": list(self._reservoir), "entropy_credit_bits": 0,
+                    "state": list(self._reservoir),
+                    "entropy_credit_bits": 0,
                     "learning_samples": len(self._learning_samples),
                 },
                 "host_sensors": sensors,
                 "energy_harvester": {
-                    "status": ("CALIBRATION_ID_ALLOWLISTED" if energy_age is not None and energy_age <= 5.0 and latest_energy.get("calibration_id_allowlisted") else "AUTHENTICATED_UNVERIFIED" if energy_age is not None and energy_age <= 5.0 else "STALE" if latest_energy else "NOT_CONNECTED"),
+                    "status": (
+                        "CALIBRATION_ID_ALLOWLISTED"
+                        if energy_age is not None
+                        and energy_age <= 5.0
+                        and latest_energy.get("calibration_id_allowlisted")
+                        else "AUTHENTICATED_UNVERIFIED"
+                        if energy_age is not None and energy_age <= 5.0
+                        else "STALE"
+                        if latest_energy
+                        else "NOT_CONNECTED"
+                    ),
                     "latest_age_s": energy_age,
                     "calibration_allowlist_configured": bool(self.calibration_ids),
                     "calibration_policy": "allowlist match is operator configuration only; it does not independently validate a calibration certificate or instrument accuracy",
-                    "samples": len(self._energy_samples), "latest": latest_energy,
-                    "totals": dict(self._energy_totals), "net_energy_positive_computation_claim": False,
+                    "samples": len(self._energy_samples),
+                    "latest": latest_energy,
+                    "totals": dict(self._energy_totals),
+                    "net_energy_positive_computation_claim": False,
                     "reason": "requires calibrated external source/load/storage measurements and a measured CPU rail; host battery telemetry is not an energy harvester",
                 },
                 "security": {
-                    "sensor_entropy_credit_bits": 0, "sp800_90b_validated": False,
+                    "sensor_entropy_credit_bits": 0,
+                    "sp800_90b_validated": False,
                     "os_cs_rng_remains_authoritative": True,
                 },
                 "platform": {"system": platform.system(), "machine": platform.machine()},

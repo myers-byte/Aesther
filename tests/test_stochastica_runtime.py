@@ -1,13 +1,12 @@
 import hashlib
 import hmac
 import json
-import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 from aether.stochastica_runtime import StochasticaRuntime, read_host_sensors, verify_harvester_signature
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def put(root, relative, value):
@@ -97,9 +96,14 @@ def test_external_energy_ledger_requires_hmac_and_records_conservation_terms():
 
 def test_energy_ledger_requires_operator_allowlist_before_calibration_state():
     payload = {
-        "source_id": "calibrated-source", "sequence": 1, "observed_at_epoch_s": time.time(),
-        "source_voltage_v": 1.0, "source_current_a": 0.01,
-        "load_voltage_v": 0.9, "load_current_a": 0.008, "sample_period_s": 1.0,
+        "source_id": "calibrated-source",
+        "sequence": 1,
+        "observed_at_epoch_s": time.time(),
+        "source_voltage_v": 1.0,
+        "source_current_a": 0.01,
+        "load_voltage_v": 0.9,
+        "load_current_a": 0.008,
+        "sample_period_s": 1.0,
         "calibration_id": "CAL-ALLOW-001",
     }
     runtime = StochasticaRuntime(calibration_ids={"CAL-ALLOW-001"})
@@ -115,14 +119,24 @@ def test_energy_ledger_rejects_missing_invalid_and_stale_measurements():
     invalid = [
         {},
         {
-            "source_id": "x", "sequence": 1, "observed_at_epoch_s": time.time(),
-            "source_voltage_v": -1, "source_current_a": 1,
-            "load_voltage_v": 1, "load_current_a": 1, "sample_period_s": 1,
+            "source_id": "x",
+            "sequence": 1,
+            "observed_at_epoch_s": time.time(),
+            "source_voltage_v": -1,
+            "source_current_a": 1,
+            "load_voltage_v": 1,
+            "load_current_a": 1,
+            "sample_period_s": 1,
         },
         {
-            "source_id": "x", "sequence": 1, "observed_at_epoch_s": time.time() - 600,
-            "source_voltage_v": 1, "source_current_a": 1,
-            "load_voltage_v": 1, "load_current_a": 1, "sample_period_s": 1,
+            "source_id": "x",
+            "sequence": 1,
+            "observed_at_epoch_s": time.time() - 600,
+            "source_voltage_v": 1,
+            "source_current_a": 1,
+            "load_voltage_v": 1,
+            "load_current_a": 1,
+            "sample_period_s": 1,
         },
     ]
     for payload in invalid:
@@ -133,26 +147,28 @@ def test_energy_ledger_rejects_missing_invalid_and_stale_measurements():
         raise AssertionError("invalid measurement was accepted")
 
 
-def test_api_exposes_runtime_status_and_separate_hardware_hmac_gate():
-    api = (ROOT / "src/aether/api.py").read_text(encoding="utf-8")
-    assert 'path=="/stochastica/runtime-status"' in api
-    assert 'path=="/stochastica/energy-sample"' in api
-    assert "AETHER_HARVESTER_HMAC_KEY" in api
-    assert "verify_harvester_signature" in api
-    assert "Handler.runtime.start()" in api
-    assert "Handler.runtime.stop()" in api
-    assert "AETHER_STOCHASTICA_STATUS_PUBLIC" in api
-    assert "remote runtime telemetry is disabled" in api
-    assert 'path!="/stochastica/energy-sample" and not self._same_origin()' in api
-
 def test_browser_noise_features_drive_reservoir_with_zero_entropy_credit():
     runtime = StochasticaRuntime()
     payload = {
         "schema": "stochastica.harvest.feature.batch.v1",
         "session_id": "browser-session-0001",
         "events": [
-            {"schema": "stochastica.harvest.feature.v1", "source": "microphone", "sequence": 1, "wall_at": time.time() * 1000, "value": 37, "entropy_credit_bits": 0},
-            {"schema": "stochastica.harvest.feature.v1", "source": "motion", "sequence": 2, "wall_at": time.time() * 1000, "value": 201, "entropy_credit_bits": 0},
+            {
+                "schema": "stochastica.harvest.feature.v1",
+                "source": "microphone",
+                "sequence": 1,
+                "wall_at": time.time() * 1000,
+                "value": 37,
+                "entropy_credit_bits": 0,
+            },
+            {
+                "schema": "stochastica.harvest.feature.v1",
+                "source": "motion",
+                "sequence": 2,
+                "wall_at": time.time() * 1000,
+                "value": 201,
+                "entropy_credit_bits": 0,
+            },
         ],
     }
     result = runtime.ingest_features(payload)

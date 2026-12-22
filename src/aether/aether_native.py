@@ -1,21 +1,25 @@
 """Composition root for the additive AETHER native runtime."""
+
 from __future__ import annotations
 
-from .aether_core import Capability, Clock, ComputeMesh, Hydra, Lane, done
 from .aether_capsule import CapsuleRuntime, DeterministicEcho, EchoAdapter, Fabric
 from .aether_cognition import Enclave, LatentBus, SelfProtocol, Studio
+from .aether_core import Clock, ComputeMesh, Hydra, done
 
 
 class AetherNativeRuntime:
     """Owns only guest-process resources; never takes over host/hypervisor authority."""
+
     def __init__(self, topology=None, audit=None, echo_journal=None):
         self.clock = Clock()
         self.mesh = ComputeMesh(topology=topology, clock=self.clock)
         self.kernel = Hydra(self.mesh, self.clock)
         self.capsules = CapsuleRuntime(self.kernel)
+
         def _status_probe(ctx):
             ctx.log("built-in native status probe")
             yield done({"ok": True, "probe": "status-probe"})
+
         self.capsules.register_entrypoint("status-probe", _status_probe)
         adapter = EchoAdapter(echo_journal) if echo_journal is not None else None
         self.echo = DeterministicEcho(self.clock, adapter=adapter)
@@ -30,8 +34,7 @@ class AetherNativeRuntime:
         self.self_protocol = SelfProtocol(self._audit)
 
     def _record_audit(self, event, fields):
-        self._audit_events.append({"time": self.clock.now(), "event": event,
-                                   "fields": fields})
+        self._audit_events.append({"time": self.clock.now(), "event": event, "fields": fields})
         if len(self._audit_events) > 2000:
             del self._audit_events[:-2000]
         if self.echo is not None:
@@ -59,15 +62,14 @@ class AetherNativeRuntime:
             "clock": self.clock.now(),
             "kernel": self.kernel.snapshot(),
             "fabric": self.fabric.status(),
-            "latent_bus": {"topics": len(self.bus.subs),
-                           "subscribers": sum(len(v) for v in self.bus.subs.values()),
-                           "history_entries": len(self.bus.history)},
-            "studio": {"tick": self.studio.tick, "fixed_dt": self.studio.dt,
-                       "scenes": sorted(self.studio.scenes)},
-            "enclave": {"mode": "software_sealed_context",
-                        "hardware_attestation": False},
-            "self_protocol": {"mode": "signed_data_manifest_only",
-                              "executable_clone": False},
+            "latent_bus": {
+                "topics": len(self.bus.subs),
+                "subscribers": sum(len(v) for v in self.bus.subs.values()),
+                "history_entries": len(self.bus.history),
+            },
+            "studio": {"tick": self.studio.tick, "fixed_dt": self.studio.dt, "scenes": sorted(self.studio.scenes)},
+            "enclave": {"mode": "software_sealed_context", "hardware_attestation": False},
+            "self_protocol": {"mode": "signed_data_manifest_only", "executable_clone": False},
             "echo": self.echo.verify(),
             "audit_entries": len(self._audit_events),
         }

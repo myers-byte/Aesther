@@ -2,6 +2,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from types import SimpleNamespace
 
+from support import flat_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/boot-test-iso.py"
@@ -12,13 +13,19 @@ SPEC.loader.exec_module(BOOT)
 
 def test_bios_command_uses_supported_ide_cdrom_and_qemu_cpu(tmp_path):
     args = SimpleNamespace(
-        accel="tcg", firmware="bios",
+        accel="tcg",
+        firmware="bios",
         ovmf_code="/unused/OVMF_CODE_4M.fd",
         ovmf_vars="/unused/OVMF_VARS_4M.fd",
     )
     command = BOOT.build_qemu_command(
-        "qemu-system-x86_64", tmp_path / "aether.iso", tmp_path / "qga.sock",
-        tmp_path / "serial.log", tmp_path / "qemu.debug.log", args, tmp_path,
+        "qemu-system-x86_64",
+        tmp_path / "aether.iso",
+        tmp_path / "qga.sock",
+        tmp_path / "serial.log",
+        tmp_path / "qemu.debug.log",
+        args,
+        tmp_path,
     )
     assert "pc,accel=tcg" in command
     assert command[command.index("-cpu") + 1] == "max"
@@ -35,12 +42,19 @@ def test_uefi_command_uses_readonly_code_and_private_writable_vars(tmp_path):
     code.write_bytes(b"OVMF-CODE")
     template.write_bytes(b"OVMF-VARS-TEMPLATE")
     args = SimpleNamespace(
-        accel="tcg", firmware="uefi",
-        ovmf_code=str(code), ovmf_vars=str(template),
+        accel="tcg",
+        firmware="uefi",
+        ovmf_code=str(code),
+        ovmf_vars=str(template),
     )
     command = BOOT.build_qemu_command(
-        "qemu-system-x86_64", tmp_path / "aether.iso", tmp_path / "qga.sock",
-        tmp_path / "serial.log", tmp_path / "qemu.debug.log", args, tmp_path,
+        "qemu-system-x86_64",
+        tmp_path / "aether.iso",
+        tmp_path / "qga.sock",
+        tmp_path / "serial.log",
+        tmp_path / "qemu.debug.log",
+        args,
+        tmp_path,
     )
     drives = [command[i + 1] for i, item in enumerate(command[:-1]) if item == "-drive"]
     assert len(drives) == 3
@@ -54,16 +68,16 @@ def test_uefi_command_uses_readonly_code_and_private_writable_vars(tmp_path):
 
 
 def test_guest_runtime_probes_are_bounded_and_independent():
-    source = SCRIPT.read_text(encoding="utf-8")
+    source = flat_source(SCRIPT)
     assert '"/usr/bin/systemctl"' in source
     assert '"/usr/bin/timeout"' in source
     assert '"--connect-timeout", "2"' in source
     assert '"--max-time", "5"' in source
     assert '"/bin/sh"' in source
-    assert 'pgrep -x firefox-esr' in source
-    assert 'pgrep -x firefox' in source
+    assert "pgrep -x firefox-esr" in source
+    assert "pgrep -x firefox" in source
     assert 'wait_for_serial_marker(serial_log, "AETHER_DESKTOP_UI_READY"' in source
-    assert 'timeout=min(timeout, 210)' in source
+    assert "timeout=min(timeout, 210)" in source
 
 
 def test_wait_for_serial_marker_requires_marker(tmp_path):

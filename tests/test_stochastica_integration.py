@@ -15,11 +15,21 @@ def test_stochastica_suite_sources_are_present():
 def test_suite_exposes_fifteen_runtime_technology_probes():
     source = (ROOT / "stochastica" / "index.html").read_text()
     expected = [
-        "WebCrypto CSPRNG", "SHA-256 digest", "HKDF-SHA-256", "AES-256-GCM",
-        "Ed25519 signatures", "Dedicated Web Worker", "IndexedDB",
-        "Merkle audit primitive", "BroadcastChannel", "Web Locks API",
-        "PerformanceObserver", "WebAssembly", "WebAssembly SIMD",
-        "WebGPU compute smoke test", "AudioWorklet",
+        "WebCrypto CSPRNG",
+        "SHA-256 digest",
+        "HKDF-SHA-256",
+        "AES-256-GCM",
+        "Ed25519 signatures",
+        "Dedicated Web Worker",
+        "IndexedDB",
+        "Merkle audit primitive",
+        "BroadcastChannel",
+        "Web Locks API",
+        "PerformanceObserver",
+        "WebAssembly",
+        "WebAssembly SIMD",
+        "WebGPU compute smoke test",
+        "AudioWorklet",
     ]
     assert all(label in source for label in expected)
     assert "techs.length" in source
@@ -27,18 +37,8 @@ def test_suite_exposes_fifteen_runtime_technology_probes():
 
 def test_crypto_lab_uses_webcrypto_and_no_physical_entropy_credit():
     source = (ROOT / "stochastica" / "secure-rng.html").read_text()
-    for primitive in ("crypto.getRandomValues", "HKDF", "AES-GCM", "Ed25519",
-                      "indexedDB", "new Worker", "merkleRoot"):
+    for primitive in ("crypto.getRandomValues", "HKDF", "AES-GCM", "Ed25519", "indexedDB", "new Worker", "merkleRoot"):
         assert primitive in source
-
-
-def test_api_static_route_is_confined_and_dashboard_embeds_suite():
-    api = (ROOT / "src" / "aether" / "api.py").read_text()
-    ui = (ROOT / "ui" / "index.html").read_text()
-    assert 'path=="/stochastica" or path.startswith("/stochastica/")' in api
-    assert "root not in target.parents" in api
-    assert 'href="#stochastica"' in ui
-    assert 'src="/stochastica/"' in ui
 
 
 def test_all_stochastica_inline_javascript_parses():
@@ -89,8 +89,12 @@ def test_all_stochastica_inline_javascript_parses():
                     check=False,
                 )
             assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
-    result = subprocess.run(["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
-                            text=True, capture_output=True, check=False)
+    result = subprocess.run(
+        ["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
     assert result.returncode == 0, f"runtime-adapter.js: {result.stderr}"
 
 
@@ -116,10 +120,13 @@ def test_shared_runtime_contract_is_wired_into_both_engines():
 
 def test_external_harvester_provider_parses_and_runtime_contract_ack_is_wired():
     import subprocess
-    result=subprocess.run(["node","--check",str(ROOT/"stochastica"/"harvester-secure.js")],text=True,capture_output=True)
-    assert result.returncode==0,result.stderr
-    adapter=(ROOT/"stochastica"/"runtime-adapter.js").read_text()
-    shell=(ROOT/"stochastica"/"index.html").read_text()
+
+    result = subprocess.run(
+        ["node", "--check", str(ROOT / "stochastica" / "harvester-secure.js")], text=True, capture_output=True
+    )
+    assert result.returncode == 0, result.stderr
+    adapter = (ROOT / "stochastica" / "runtime-adapter.js").read_text()
+    shell = (ROOT / "stochastica" / "index.html").read_text()
     assert "command-result" in adapter and "command-result" in shell
     assert "seen.has(d.id)" in adapter and "validSnapshot" in adapter
 

@@ -10,3 +10,6 @@ build/
 *.qcow2
 *.img
 *.log
+*.egg-info/
+.coverage
+.ruff_cache/

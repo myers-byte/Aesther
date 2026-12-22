@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Real KVM acceptance for two independent AetherOS guests in one VMFleet."""
+
 import argparse
 import json
 import os
-import shutil
-import subprocess
-import sys
 import runpy
+import shutil
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -67,9 +67,7 @@ def main():
         os.environ["AETHER_KERNEL"] = str(kernel)
         os.environ["AETHER_ROOTFS"] = str(rootfs)
         for guest_id in guest_ids:
-            result = fleet.start_aetheros(
-                guest_id, memory_mib=args.memory_mib, cpus=args.cpus, accelerator="kvm"
-            )
+            result = fleet.start_aetheros(guest_id, memory_mib=args.memory_mib, cpus=args.cpus, accelerator="kvm")
             started.append(guest_id)
             report["guests"][guest_id] = {
                 "pid": result.get("pid"),
@@ -90,11 +88,13 @@ def main():
             qmp = inspection.get("qmp", {}).get("observations", {}).get("query-status", {})
             if inspection.get("qmp", {}).get("available") is not True or qmp.get("running") is not True:
                 raise RuntimeError("QMP did not verify the running guest: " + guest_id)
-            report["guests"][guest_id].update({
-                "qga_version": guest_info["version"],
-                "qmp_status": qmp.get("status"),
-                "serial_log_path": str(manager.vm_dir / "default.serial.log"),
-            })
+            report["guests"][guest_id].update(
+                {
+                    "qga_version": guest_info["version"],
+                    "qmp_status": qmp.get("status"),
+                    "serial_log_path": str(manager.vm_dir / "default.serial.log"),
+                }
+            )
 
         disks = [report["guests"][guest_id]["disk"] for guest_id in guest_ids]
         if len(set(disks)) != len(guest_ids):
@@ -148,7 +148,7 @@ def main():
 
     except Exception as error:
         failure = error
-        report["error"] = "{0}: {1}".format(type(error).__name__, error)
+        report["error"] = f"{type(error).__name__}: {error}"
     finally:
         for guest_id in reversed(started):
             try:
@@ -156,23 +156,21 @@ def main():
                 if state.get("status") in ("running", "paused"):
                     managers[guest_id].stop()
             except Exception as error:
-                report.setdefault("cleanup_errors", []).append(
-                    "{0}: {1}".format(guest_id, error)
-                )
+                report.setdefault("cleanup_errors", []).append(f"{guest_id}: {error}")
         for guest_id, manager in managers.items():
             serial = manager.vm_dir / "default.serial.log"
             if serial.is_file():
                 shutil.copy2(serial, artifacts / (guest_id + ".serial.log"))
-        (artifacts / "report.json").write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        (artifacts / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     if failure is not None:
         raise failure
     if report.get("cleanup_errors"):
         raise RuntimeError("KVM fleet acceptance passed but cleanup reported errors")
-    print("PASS: two AetherOS guests booted on KVM; QGA, QMP, independent storage, "
-          "pause/resume, aggregate admission, snapshot integrity and restore verified.")
+    print(
+        "PASS: two AetherOS guests booted on KVM; QGA, QMP, independent storage, "
+        "pause/resume, aggregate admission, snapshot integrity and restore verified."
+    )
     print(json.dumps(report, sort_keys=True))
     return 0
 

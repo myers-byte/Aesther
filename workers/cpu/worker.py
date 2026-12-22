@@ -1,12 +1,11 @@
 """Bounded CPU-only task worker for NATS JetStream; no shell or GPU execution."""
+
 import asyncio
 import hashlib
-import json
 import math
 import os
 import ssl
 from pathlib import Path
-
 
 MODEL_ROOT = Path(os.getenv("AETHER_MODEL_ROOT", "/models")).resolve()
 MAX_INPUT_ELEMENTS = 4096
@@ -35,9 +34,12 @@ def resolve_model(name):
 def _shape_for(model_input, values, requested_shape):
     declared = list(model_input.shape)
     if requested_shape is not None:
-        if (not isinstance(requested_shape, list) or not requested_shape
-                or len(requested_shape) != len(declared)
-                or any(type(dim) is not int or dim < 1 for dim in requested_shape)):
+        if (
+            not isinstance(requested_shape, list)
+            or not requested_shape
+            or len(requested_shape) != len(declared)
+            or any(type(dim) is not int or dim < 1 for dim in requested_shape)
+        ):
             raise ValueError("shape must contain one positive integer per model input dimension")
         shape = requested_shape
     elif all(type(dim) is int and dim > 0 for dim in declared):
@@ -50,7 +52,7 @@ def _shape_for(model_input, values, requested_shape):
         raise ValueError("dynamic model dimensions require an explicit input shape")
     if math.prod(shape) != len(values):
         raise ValueError("input element count does not match the requested model shape")
-    for expected, actual in zip(declared, shape):
+    for expected, actual in zip(declared, shape, strict=False):
         if type(expected) is int and expected > 0 and expected != actual:
             raise ValueError("input shape conflicts with the model's static dimensions")
     return shape
@@ -65,18 +67,22 @@ def infer_cpu(task):
 
     model = resolve_model(task.get("model"))
     values = task.get("input")
-    if (not isinstance(values, list) or not 1 <= len(values) <= MAX_INPUT_ELEMENTS
-            or any(type(value) not in (int, float)
-                   or (isinstance(value, float) and not math.isfinite(value))
-                   or abs(value) > 3.4028235e38 for value in values)):
+    if (
+        not isinstance(values, list)
+        or not 1 <= len(values) <= MAX_INPUT_ELEMENTS
+        or any(
+            type(value) not in (int, float)
+            or (isinstance(value, float) and not math.isfinite(value))
+            or abs(value) > 3.4028235e38
+            for value in values
+        )
+    ):
         raise ValueError("input must contain 1..4096 finite numeric values")
     options = ort.SessionOptions()
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     options.intra_op_num_threads = max(1, min(int(os.getenv("AETHER_CPU_INTRA_OP_THREADS", "1")), 8))
     options.inter_op_num_threads = 1
-    session = ort.InferenceSession(
-        str(model), sess_options=options, providers=["CPUExecutionProvider"]
-    )
+    session = ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
     providers = session.get_providers()
     if providers != ["CPUExecutionProvider"]:
         raise RuntimeError("CPU-only invariant violated: runtime selected a non-CPU provider")
@@ -89,8 +95,11 @@ def infer_cpu(task):
     result = []
     for output in outputs:
         array = np.asarray(output)
-        if (array.size > MAX_OUTPUT_ELEMENTS or array.dtype.kind not in "fiu"
-                or (array.dtype.kind == "f" and not np.isfinite(array).all())):
+        if (
+            array.size > MAX_OUTPUT_ELEMENTS
+            or array.dtype.kind not in "fiu"
+            or (array.dtype.kind == "f" and not np.isfinite(array).all())
+        ):
             raise ValueError("model output is non-numeric or exceeds the output bound")
         result.append(array.tolist())
     return {
@@ -123,8 +132,9 @@ def handle(task):
         result = {"sum": sum(values), "execution_backend": "python-cpu"}
     elif kind == "capability_probe":
         try:
-            import onnxruntime as ort
             import numpy as np
+            import onnxruntime as ort
+
             result = {
                 "execution_backend": "CPUExecutionProvider",
                 "provider_policy": "CPU-only",
@@ -142,15 +152,17 @@ def handle(task):
 
 async def run():
     import sys
+
     try:
-        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+        from jetstream_runtime import durable_pull_subscribe, ensure_stream, process_message
     except ModuleNotFoundError:
         # Local execution uses workers/cpu as sys.path[0]; the shared runtime
         # lives one directory above it. In the container both files share /app.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+        from jetstream_runtime import durable_pull_subscribe, ensure_stream, process_message
 
     from nats.aio.client import Client as NATS
+
     nc = NATS()
     ca_file = os.getenv("NATS_CA_FILE")
     tls = ssl.create_default_context(cafile=ca_file) if ca_file else None
@@ -158,8 +170,11 @@ async def run():
     js = nc.jetstream()
     await ensure_stream(js, "AETHER_CPU", ["aether.cpu.tasks", "aether.cpu.results"])
     await ensure_stream(
-        js, "AETHER_CPU_DLQ", ["aether.cpu.dead"],
-        max_msgs=10000, max_bytes=64 * 1024 * 1024,
+        js,
+        "AETHER_CPU_DLQ",
+        ["aether.cpu.dead"],
+        max_msgs=10000,
+        max_bytes=64 * 1024 * 1024,
     )
     sub = await durable_pull_subscribe(js, "aether.cpu.tasks", "aether-cpu-v1")
     print("AETHER CPU-only worker ready; bounded retry/dead-letter policy active", flush=True)
@@ -171,8 +186,12 @@ async def run():
                 continue
             for msg in messages:
                 await process_message(
-                    msg, js, handle, "cpu",
-                    "aether.cpu.results", "aether.cpu.dead",
+                    msg,
+                    js,
+                    handle,
+                    "cpu",
+                    "aether.cpu.results",
+                    "aether.cpu.dead",
                 )
     finally:
         await nc.drain()

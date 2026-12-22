@@ -3,6 +3,7 @@
 The observer never controls QEMU, host devices, cgroups, or guest workloads.
 A keyed seal provides an independent integrity reference for replay verification.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -35,8 +36,8 @@ def _secret(value: str | None = None) -> bytes:
 class EchoJournal:
     """Append-only SHA-256 event chain authenticated by a separate HMAC seal.
 
-A missing/invalid seal or an observer error is a hard acceptance failure.
-"""
+    A missing/invalid seal or an observer error is a hard acceptance failure.
+    """
 
     def __init__(self, path: str | os.PathLike[str]):
         self.path = Path(path)
@@ -95,8 +96,12 @@ A missing/invalid seal or an observer error is a hard acceptance failure.
                 return
             os.close(self._fd)
             self._fd = None
-            seal_body = {"entries": self._seq, "head": self._head,
-                         "observer_active": not self._failed, "failure_type": self._failure_type}
+            seal_body = {
+                "entries": self._seq,
+                "head": self._head,
+                "observer_active": not self._failed,
+                "failure_type": self._failure_type,
+            }
             signature = hmac.new(self._key, _canonical(seal_body), hashlib.sha256).hexdigest()
             payload = _canonical({**seal_body, "hmac": signature}) + b"\n"
             fd = os.open(self.seal_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -132,13 +137,17 @@ A missing/invalid seal or an observer error is a hard acceptance failure.
                 record = json.loads(raw)
                 supplied = record.pop("digest", None)
                 stamp = record.get("monotonic_ns")
-                if (record.get("seq") != count + 1 or record.get("previous") != previous
-                        or type(stamp) is not int or stamp <= 0
-                        or (last_ns is not None and stamp < last_ns)):
-                    raise ValueError("ECHO sequence, timestamp or hash-chain mismatch at line {0}".format(count + 1))
+                if (
+                    record.get("seq") != count + 1
+                    or record.get("previous") != previous
+                    or type(stamp) is not int
+                    or stamp <= 0
+                    or (last_ns is not None and stamp < last_ns)
+                ):
+                    raise ValueError(f"ECHO sequence, timestamp or hash-chain mismatch at line {count + 1}")
                 calculated = hashlib.sha256(_canonical(record)).hexdigest()
                 if not isinstance(supplied, str) or not hmac.compare_digest(supplied, calculated):
-                    raise ValueError("ECHO digest mismatch at line {0}".format(count + 1))
+                    raise ValueError(f"ECHO digest mismatch at line {count + 1}")
                 if first_ns is None:
                     first_ns = stamp
                 last_ns = stamp
@@ -150,17 +159,23 @@ A missing/invalid seal or an observer error is a hard acceptance failure.
         except (OSError, ValueError) as error:
             raise ValueError("ECHO authenticated seal is missing or invalid") from error
         signature = seal.pop("hmac", None)
-        seal_body = {"entries": seal.get("entries"), "head": seal.get("head"),
-                     "observer_active": seal.get("observer_active"),
-                     "failure_type": seal.get("failure_type")}
+        seal_body = {
+            "entries": seal.get("entries"),
+            "head": seal.get("head"),
+            "observer_active": seal.get("observer_active"),
+            "failure_type": seal.get("failure_type"),
+        }
         expected = hmac.new(secret, _canonical(seal_body), hashlib.sha256).hexdigest()
-        if (type(seal_body["entries"]) is not int or seal_body["entries"] != count
-                or not isinstance(seal_body["head"], str)
-                or seal_body["observer_active"] is not True
-                or seal_body["failure_type"] is not None
-                or not hmac.compare_digest(seal_body["head"], previous)
-                or not isinstance(signature, str)
-                or not hmac.compare_digest(signature, expected)):
+        if (
+            type(seal_body["entries"]) is not int
+            or seal_body["entries"] != count
+            or not isinstance(seal_body["head"], str)
+            or seal_body["observer_active"] is not True
+            or seal_body["failure_type"] is not None
+            or not hmac.compare_digest(seal_body["head"], previous)
+            or not isinstance(signature, str)
+            or not hmac.compare_digest(signature, expected)
+        ):
             raise ValueError("ECHO authenticated seal does not match the independently replayed journal")
 
         duration = 0.0 if first_ns is None or last_ns is None else max(0.0, (last_ns - first_ns) / 1_000_000_000)
@@ -191,8 +206,8 @@ class EchoHTTPServer(ThreadingHTTPServer):
             self.echo_journal.mark_failed(exc)
             self._echo_active = False
             import sys
-            print("ECHO_SHADOW_DISABLED: {0}: {1}".format(type(exc).__name__, exc),
-                  file=sys.stderr, flush=True)
+
+            print(f"ECHO_SHADOW_DISABLED: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
 
     def process_request(self, request, client_address):
         self._observe("request.accepted", {"peer_family": "ipv4" if len(client_address) == 2 else "other"})

@@ -3,6 +3,7 @@
 This module never writes cgroup files or changes host scheduling. It reports
 what the current process can observe and calculates operator-reviewable plans.
 """
+
 import os
 from pathlib import Path
 
@@ -96,8 +97,7 @@ def snapshot(root="/sys/fs/cgroup", cpu_count=None):
     }
     for profile in profiles.values():
         profile["memory_limit_bytes"] = (
-            int(memory_budget * profile["memory_fraction"])
-            if memory_budget is not None else None
+            int(memory_budget * profile["memory_fraction"]) if memory_budget is not None else None
         )
     return {
         "cgroup_version": 2 if (root / "cgroup.controllers").exists() else None,

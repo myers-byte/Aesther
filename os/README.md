@@ -23,7 +23,7 @@ This is a separate Debian Live/XFCE image pipeline. The boot test is the accepta
 
 ## Explicit limits
 
-- The Buildroot image is currently x86_64. AArch64 and RISC-V configs are experimental and are not evidence of bootable images.
+- Buildroot images are built for x86_64 (`make os`) and AArch64 (`make os-arm64`). RISC-V has no image.
 - PREEMPT_RT in the final kernel config is not a latency guarantee. Cyclictest/oslat measurements on target hardware are still required.
 - QEMU TCG boot proves a portable emulated guest path, not KVM acceleration, VFIO, GPU passthrough or bare-metal performance.
 - Secure Boot, TPM measured boot, dm-verity, LUKS, immutable/transactional updates and tested rollback are separate release gates.

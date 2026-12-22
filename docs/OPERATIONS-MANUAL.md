@@ -267,7 +267,7 @@ Security rules:
 7. Do not enable VFIO or host-affecting configuration without a tested recovery path.
 8. Do not claim Secure Boot, TPM attestation, dm-verity, LUKS, SELinux/AppArmor, signed OS updates or FIPS/entropy certification unless separately configured and evidenced.
 
-The OSTree transaction commands are integration surfaces; production signed remotes and health-confirmed rollback are not claimed complete. See [Security model](SECURITY.md).
+The OSTree transaction commands are integration surfaces; production signed remotes and health-confirmed rollback are not claimed complete. See [Security model](../SECURITY.md).
 
 ## 13. Troubleshooting
 
@@ -307,4 +307,4 @@ The OSTree transaction commands are integration surfaces; production signed remo
 
 ## 15. Related documentation
 
-[Main README](../README.md) · [Architecture](ARCHITECTURE.md) · [Next-generation architecture](AETHER-NEXT-GEN-ARCHITECTURE.md) · [Adaptive Realm Fabric](ADAPTIVE-REALM-FABRIC.md) · [Integration matrix](INTEGRATION-MATRIX.md) · [Function catalogue](FUNCTION-CATALOG.md) · [Engine registry](ENGINE-REGISTRY.md) · [Real-time](REALTIME.md) · [Gaming VM](GAMING-VM.md) · [Multi-architecture](MULTIARCH.md) · [Kubernetes](KUBERNETES.md) · [KubeVirt](KUBEVIRT.md) · [Cloud-init](CLOUD-INIT.md) · [STOCHASTICA](STOCHASTICA-COGNITION.md) · [Android](../android/README.md)
+See the [documentation index](README.md).

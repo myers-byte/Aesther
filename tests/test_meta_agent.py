@@ -15,9 +15,11 @@ def test_cycle_is_observe_only_and_never_actuates():
 
 
 def test_high_memory_pressure_requires_approval_and_simulation():
-    policy = {"memory_pressure_threshold": 0.90,
-              "allowed_actions": ["recommend_reduce_batch_concurrency"],
-              "simulated_memory_relief": 0.05}
+    policy = {
+        "memory_pressure_threshold": 0.90,
+        "allowed_actions": ["recommend_reduce_batch_concurrency"],
+        "simulated_memory_relief": 0.05,
+    }
     proposal = META.analyse({"memory_used_ratio": 0.95}, policy)
     twin = META.simulate({"memory_used_ratio": 0.95}, proposal, policy)
     assert proposal["requires_human_approval"] is True

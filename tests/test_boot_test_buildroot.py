@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
+from support import flat_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "boot-test-buildroot.py"
@@ -34,9 +34,7 @@ def test_rootfs_asset_check_fails_when_dashboard_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(
         BOOT.subprocess,
         "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0, stdout="File not found by ext2_lookup", stderr=""
-        ),
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout="File not found by ext2_lookup", stderr=""),
     )
     with pytest.raises(SystemExit, match="missing required assets"):
         BOOT.verify_rootfs_assets(tmp_path, required=True)
@@ -50,7 +48,7 @@ def test_rootfs_asset_check_can_warn_when_debugfs_unavailable(tmp_path, monkeypa
 
 
 def test_tcg_boot_uses_qemu_supported_cpu_without_exposing_nested_virtualization():
-    source = SCRIPT.read_text(encoding="utf-8")
+    source = flat_source(SCRIPT)
     assert "module_blacklist=kvm,kvm_intel,kvm_amd" in source
     assert "modprobe.blacklist=kvm,kvm_intel,kvm_amd" in source
     assert '"-accel", "tcg", "-cpu", "max"' in source
@@ -122,11 +120,31 @@ def test_tcg_kernel_builder_isolated_and_preserves_production_rt_image():
 def test_tcg_kernel_builder_enforces_builtin_qemu_rootfs_and_serial_drivers():
     builder = (ROOT / "scripts" / "build-tcg-test-kernel.sh").read_text(encoding="utf-8")
     for option in (
-        "BLOCK", "NET", "INET", "IPV6", "PCI", "VIRTIO", "VIRTIO_PCI", "VIRTIO_BLK",
-        "VIRTIO_CONSOLE", "EXT4_FS", "UNIX", "INOTIFY_USER", "SIGNALFD", "TIMERFD", "EPOLL", "SYSFS", "PROC_FS", "TMPFS", "DEVTMPFS", "DEVTMPFS_MOUNT", "SERIAL_8250", "SERIAL_8250_CONSOLE",
+        "BLOCK",
+        "NET",
+        "INET",
+        "IPV6",
+        "PCI",
+        "VIRTIO",
+        "VIRTIO_PCI",
+        "VIRTIO_BLK",
+        "VIRTIO_CONSOLE",
+        "EXT4_FS",
+        "UNIX",
+        "INOTIFY_USER",
+        "SIGNALFD",
+        "TIMERFD",
+        "EPOLL",
+        "SYSFS",
+        "PROC_FS",
+        "TMPFS",
+        "DEVTMPFS",
+        "DEVTMPFS_MOUNT",
+        "SERIAL_8250",
+        "SERIAL_8250_CONSOLE",
     ):
         assert f"--enable {option}" in builder
-        assert f'grep -qx "$option=y"' in builder
+        assert 'grep -qx "$option=y"' in builder
 
 
 def test_os_workflow_builds_and_boots_the_separate_tcg_kernel():
@@ -136,9 +154,7 @@ def test_os_workflow_builds_and_boots_the_separate_tcg_kernel():
 
 
 def test_arm64_guest_build_keeps_guest_agent_without_nested_qemu_emulator():
-    config = (
-        ROOT / "os" / "buildroot-external" / "configs" / "aether_aarch64_defconfig"
-    ).read_text(encoding="utf-8")
+    config = (ROOT / "os" / "buildroot-external" / "configs" / "aether_aarch64_defconfig").read_text(encoding="utf-8")
     assert "BR2_PACKAGE_QEMU=y" in config
     assert "BR2_PACKAGE_QEMU_GUEST_AGENT=y" in config
     assert "BR2_PACKAGE_QEMU_SYSTEM=y" not in config
@@ -154,8 +170,12 @@ def test_buildroot_boot_acceptance_retains_guest_agent_and_control_api_checks(mo
     assert "def verify_control_api(" in source
     assert "verify_control_api(agent_socket" in source
 
-    wrapper = (ROOT / "os/buildroot-external/board/aether/rootfs-overlay/usr/bin/aether-control").read_text(encoding="utf-8")
-    service = (ROOT / "os/buildroot-external/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service").read_text(encoding="utf-8")
+    wrapper = (ROOT / "os/buildroot-external/board/aether/rootfs-overlay/usr/bin/aether-control").read_text(
+        encoding="utf-8"
+    )
+    service = (
+        ROOT / "os/buildroot-external/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service"
+    ).read_text(encoding="utf-8")
     security = (ROOT / "src/aether/security.py").read_text(encoding="utf-8")
 
     assert "export AETHER_API_HOST=127.0.0.1" in wrapper

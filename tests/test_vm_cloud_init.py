@@ -14,10 +14,7 @@ def test_vm_manager_attaches_read_only_cloud_init_seed(tmp_path, monkeypatch):
     bin_dir.mkdir()
     cloud_localds = bin_dir / "cloud-localds"
     cloud_localds.write_text(
-        "#!/usr/bin/env bash\n"
-        "set -euo pipefail\n"
-        "while [[ \"$1\" == --* ]]; do shift; done\n"
-        "printf 'CIDATA' > \"$1\"\n",
+        '#!/usr/bin/env bash\nset -euo pipefail\nwhile [[ "$1" == --* ]]; do shift; done\nprintf \'CIDATA\' > "$1"\n',
         encoding="utf-8",
     )
     cloud_localds.chmod(0o755)

@@ -6,7 +6,5 @@ other architectures default to TCG unless KVM is explicitly requested and
 available. TCG is portable and slow. Each guest disk must already contain a
 bootable OS and architecture-compatible bootloader/firmware.
 
-This is QEMU execution support, not a claim that AetherOS images are built for
-all three architectures. The current Buildroot appliance image remains x86_64;
-arm64 and riscv64 image defconfigs, kernel validation and boot artifacts remain
-separate engineering gates.
+This is QEMU execution support. AetherOS images are built for x86_64 (`make os`)
+and AArch64 (`make os-arm64`). RISC-V64 has no AetherOS image.

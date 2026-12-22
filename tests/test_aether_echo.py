@@ -1,9 +1,9 @@
 import hashlib
 import json
 import threading
-from pathlib import Path
 import urllib.request
 from http.server import BaseHTTPRequestHandler
+from pathlib import Path
 
 import pytest
 
@@ -55,10 +55,14 @@ def test_authenticated_seal_detects_recomputed_chain_tampering(tmp_path):
         row["previous"] = previous
         row["fields"]["value"] = row["fields"]["value"] + 10
         body = {key: value for key, value in row.items() if key != "digest"}
-        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")).hexdigest()
+        digest = hashlib.sha256(
+            json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+        ).hexdigest()
         row["digest"] = digest
         previous = digest
-    path.write_text("".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows), encoding="ascii")
+    path.write_text(
+        "".join(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n" for row in rows), encoding="ascii"
+    )
     with pytest.raises(ValueError, match="authenticated seal"):
         EchoJournal.verify(path)
 

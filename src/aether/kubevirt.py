@@ -1,8 +1,9 @@
 """Least-privilege Kubernetes API adapter for the AETHER KubeVirt guest."""
+
 import ipaddress
 import json
-import re
 import os
+import re
 import ssl
 import urllib.error
 import urllib.request
@@ -14,9 +15,7 @@ def _dns_label(value):
 
 
 def _dns_subdomain(value):
-    return isinstance(value, str) and len(value) <= 253 and all(
-        _dns_label(label) for label in value.split(".")
-    )
+    return isinstance(value, str) and len(value) <= 253 and all(_dns_label(label) for label in value.split("."))
 
 
 class KubeVirtError(RuntimeError):
@@ -42,12 +41,16 @@ class KubeVirtClient:
                 ipaddress.ip_address(self.host)
             except ValueError:
                 if not _dns_subdomain(self.host):
-                    raise KubeVirtError("Kubernetes API host must be an IP address or DNS name")
+                    raise KubeVirtError("Kubernetes API host must be an IP address or DNS name") from None
         if not self.port.isdigit() or not 1 <= int(self.port) <= 65535:
             raise KubeVirtError("Kubernetes API port must be between 1 and 65535")
-        self.authority = "[{0}]".format(self.host) if ":" in self.host else self.host
-        self.token_path = Path(os.environ.get("AETHER_K8S_TOKEN_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/token"))
-        self.ca_path = Path(os.environ.get("AETHER_K8S_CA_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"))
+        self.authority = f"[{self.host}]" if ":" in self.host else self.host
+        self.token_path = Path(
+            os.environ.get("AETHER_K8S_TOKEN_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/token")
+        )
+        self.ca_path = Path(
+            os.environ.get("AETHER_K8S_CA_FILE", "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt")
+        )
         self.timeout = timeout
 
     @property
@@ -67,11 +70,14 @@ class KubeVirtClient:
                 raise KubeVirtError("Kubernetes service-account token is empty")
             body = None if payload is None else json.dumps(payload).encode("utf-8")
             request = urllib.request.Request(
-                "https://{0}:{1}{2}".format(self.authority, self.port, path),
+                f"https://{self.authority}:{self.port}{path}",
                 data=body,
                 method=method,
-                headers={"Authorization": "Bearer " + token, "Accept": "application/json",
-                         "Content-Type": "application/json"},
+                headers={
+                    "Authorization": "Bearer " + token,
+                    "Accept": "application/json",
+                    "Content-Type": "application/json",
+                },
             )
             context = ssl.create_default_context(cafile=str(self.ca_path))
             with urllib.request.urlopen(request, context=context, timeout=self.timeout) as response:
@@ -86,10 +92,12 @@ class KubeVirtClient:
                 detail = str(payload.get("message", ""))
             except (ValueError, OSError):
                 pass
-            raise KubeVirtError("Kubernetes API returned HTTP {0}{1}".format(
-                error.code, ": " + detail if detail else ""), status=error.code) from None
+            raise KubeVirtError(
+                f"Kubernetes API returned HTTP {error.code}" + (f": {detail}" if detail else ""),
+                status=error.code,
+            ) from None
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-            raise KubeVirtError("Kubernetes API request failed: {0}".format(error)) from None
+            raise KubeVirtError(f"Kubernetes API request failed: {error}") from None
 
     def _get_optional(self, path):
         try:
@@ -101,16 +109,21 @@ class KubeVirtClient:
 
     def status(self):
         if not self.configured:
-            return {"configured": False, "available": False, "migration_enabled": self.migration_enabled,
-                    "reason": "Kubernetes service-account token or CA is not mounted"}
-        base = "/apis/kubevirt.io/v1/namespaces/{0}".format(self.namespace)
+            return {
+                "configured": False,
+                "available": False,
+                "migration_enabled": self.migration_enabled,
+                "reason": "Kubernetes service-account token or CA is not mounted",
+            }
+        base = f"/apis/kubevirt.io/v1/namespaces/{self.namespace}"
         try:
             vm = self._get_optional(base + "/virtualmachines/" + self.vm_name)
             vmi = self._get_optional(base + "/virtualmachineinstances/" + self.vm_name)
             volumes = []
             for name in ("aetheros-live-iso", "aetheros-persistence"):
                 item = self._get_optional(
-                    "/apis/cdi.kubevirt.io/v1beta1/namespaces/{0}/datavolumes/{1}".format(self.namespace, name))
+                    f"/apis/cdi.kubevirt.io/v1beta1/namespaces/{self.namespace}/datavolumes/{name}"
+                )
                 volumes.append({"name": name, "phase": (item or {}).get("status", {}).get("phase", "NotFound")})
             vm_status = (vm or {}).get("status", {})
             vmi_status = (vmi or {}).get("status", {})
@@ -123,28 +136,35 @@ class KubeVirtClient:
                 "vm_phase": vm_status.get("printableStatus", "NotCreated" if vm is None else "Unknown"),
                 "run_strategy": (vm or {}).get("spec", {}).get("runStrategy", "Unknown"),
                 "vmi_phase": vmi_status.get("phase", "NotRunning" if vmi is None else "Unknown"),
-                "ready": any(c.get("type") == "Ready" and c.get("status") == "True"
-                             for c in vmi_status.get("conditions", [])),
+                "ready": any(
+                    c.get("type") == "Ready" and c.get("status") == "True" for c in vmi_status.get("conditions", [])
+                ),
                 "node_name": vmi_status.get("nodeName"),
                 "ip_address": vmi_status.get("interfaces", [{}])[0].get("ipAddress")
-                              if vmi_status.get("interfaces") else None,
+                if vmi_status.get("interfaces")
+                else None,
                 "data_volumes": volumes,
             }
         except KubeVirtError as error:
-            return {"configured": True, "available": False, "migration_enabled": self.migration_enabled,
-                    "reason": str(error), "status": error.status}
+            return {
+                "configured": True,
+                "available": False,
+                "migration_enabled": self.migration_enabled,
+                "reason": str(error),
+                "status": error.status,
+            }
 
     def start(self):
-        path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/start".format(
-            self.namespace, self.vm_name)
-        return self._request(path, method="PUT",
-                             payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StartOptions"})
+        path = f"/apis/subresources.kubevirt.io/v1/namespaces/{self.namespace}/virtualmachines/{self.vm_name}/start"
+        return self._request(
+            path, method="PUT", payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StartOptions"}
+        )
 
     def stop(self):
-        path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/stop".format(
-            self.namespace, self.vm_name)
-        return self._request(path, method="PUT",
-                             payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StopOptions"})
+        path = f"/apis/subresources.kubevirt.io/v1/namespaces/{self.namespace}/virtualmachines/{self.vm_name}/stop"
+        return self._request(
+            path, method="PUT", payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "StopOptions"}
+        )
 
     def migrate(self):
         if not self.migration_enabled:
@@ -152,7 +172,7 @@ class KubeVirtClient:
                 "KubeVirt migration is disabled; enable it only after validating at least two schedulable KVM nodes and shared RWX storage",
                 status=409,
             )
-        path = "/apis/subresources.kubevirt.io/v1/namespaces/{0}/virtualmachines/{1}/migrate".format(
-            self.namespace, self.vm_name)
-        return self._request(path, method="PUT",
-                             payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "MigrateOptions"})
+        path = f"/apis/subresources.kubevirt.io/v1/namespaces/{self.namespace}/virtualmachines/{self.vm_name}/migrate"
+        return self._request(
+            path, method="PUT", payload={"apiVersion": "subresources.kubevirt.io/v1", "kind": "MigrateOptions"}
+        )

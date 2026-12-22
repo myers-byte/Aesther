@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Boot AetherOS ARM64 under QEMU TCG and verify its live API through QGA."""
+
 import argparse
 import json
 import shutil
@@ -8,7 +9,6 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-
 
 ASSETS = (
     "/usr/bin/aether-control",
@@ -28,7 +28,9 @@ def verify_assets(rootfs):
     for asset in ASSETS:
         result = subprocess.run(
             [debugfs, "-R", "stat " + asset, str(rootfs)],
-            text=True, capture_output=True, check=False,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         if result.returncode or "Inode:" not in result.stdout:
             missing.append(asset)
@@ -92,18 +94,24 @@ def wait_qga(path, timeout):
 
 def run_guest_command(socket_path, path, arguments, timeout=8):
     """Execute a bounded guest command and return its exit status."""
-    result = qga_request(socket_path, "guest-exec", {
-        "path": path,
-        "arg": arguments,
-        "capture-output": True,
-    })
+    result = qga_request(
+        socket_path,
+        "guest-exec",
+        {
+            "path": path,
+            "arg": arguments,
+            "capture-output": True,
+        },
+    )
     pid = result.get("pid") if isinstance(result, dict) else None
     if not isinstance(pid, int):
         raise RuntimeError("QGA guest-exec did not return a process identifier")
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         status = qga_request(
-            socket_path, "guest-exec-status", {"pid": pid},
+            socket_path,
+            "guest-exec-status",
+            {"pid": pid},
             timeout=max(1, min(5, deadline - time.monotonic())),
         )
         if status.get("exited") is True:
@@ -113,8 +121,7 @@ def run_guest_command(socket_path, path, arguments, timeout=8):
 
 
 def _command_detail(status):
-    return str(status.get("err-data") or status.get("out-data") or
-               "exitcode={0}".format(status.get("exitcode")))
+    return str(status.get("err-data") or status.get("out-data") or "exitcode={}".format(status.get("exitcode")))
 
 
 def verify_control_api(socket_path, timeout=120):
@@ -135,7 +142,9 @@ def verify_control_api(socket_path, timeout=120):
         attempts += 1
         try:
             status = run_guest_command(
-                socket_path, "/usr/bin/python3", ["-c", command],
+                socket_path,
+                "/usr/bin/python3",
+                ["-c", command],
                 timeout=max(2, min(8, deadline - time.monotonic())),
             )
             if status.get("exitcode") == 0:
@@ -146,11 +155,7 @@ def verify_control_api(socket_path, timeout=120):
         remaining = deadline - time.monotonic()
         if remaining > 0:
             time.sleep(min(1, remaining))
-    raise TimeoutError(
-        "AETHER API health probe did not become ready after {0} attempts: {1}".format(
-            attempts, last_error
-        )
-    )
+    raise TimeoutError(f"AETHER API health probe did not become ready after {attempts} attempts: {last_error}")
 
 
 def guest_diagnostics(socket_path):
@@ -165,9 +170,9 @@ def guest_diagnostics(socket_path):
         try:
             status = run_guest_command(socket_path, executable, arguments, timeout=15)
             output = status.get("out-data") or status.get("err-data") or ""
-            evidence.append("{0} (exit={1}): {2}".format(label, status.get("exitcode"), output))
+            evidence.append("{} (exit={}): {}".format(label, status.get("exitcode"), output))
         except (OSError, ValueError, RuntimeError, TimeoutError) as error:
-            evidence.append("{0}: diagnostic command failed: {1}".format(label, error))
+            evidence.append(f"{label}: diagnostic command failed: {error}")
     return "\\n".join(evidence)
 
 
@@ -194,22 +199,54 @@ def main():
         qemu_stderr = Path(temp) / "qemu.stderr.log"
         qemu_debug = Path(temp) / "qemu.debug.log"
         cmd = [
-            qemu, "-name", "aether-arm64-boot-test", "-machine", "virt",
-            "-accel", "tcg", "-cpu", "cortex-a55", "-m", "1024", "-smp", "2",
-            "-kernel", str(kernel.resolve()), "-append",
+            qemu,
+            "-name",
+            "aether-arm64-boot-test",
+            "-machine",
+            "virt",
+            "-accel",
+            "tcg",
+            "-cpu",
+            "cortex-a55",
+            "-m",
+            "1024",
+            "-smp",
+            "2",
+            "-kernel",
+            str(kernel.resolve()),
+            "-append",
             "root=/dev/vda rootwait rw console=ttyAMA0 loglevel=4",
-            "-drive", "file={0},if=none,id=hd0,format=raw".format(rootfs.resolve()),
-            "-device", "virtio-blk-device,drive=hd0",
-            "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(qga),
-            "-device", "virtio-serial-device",
-            "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
-            "-monitor", "none", "-d", "guest_errors", "-D", str(qemu_debug), "-no-reboot",
+            "-drive",
+            f"file={rootfs.resolve()},if=none,id=hd0,format=raw",
+            "-device",
+            "virtio-blk-device,drive=hd0",
+            "-chardev",
+            f"socket,path={qga},server=on,wait=off,id=qga0",
+            "-device",
+            "virtio-serial-device",
+            "-device",
+            "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
+            "-nic",
+            "none",
+            "-display",
+            "none",
+            "-serial",
+            f"file:{log}",
+            "-monitor",
+            "none",
+            "-d",
+            "guest_errors",
+            "-D",
+            str(qemu_debug),
+            "-no-reboot",
         ]
         with qemu_stderr.open("wb") as diagnostics:
             proc = subprocess.Popen(
-                cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=diagnostics, start_new_session=True,
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=diagnostics,
+                start_new_session=True,
             )
             try:
                 deadline = time.monotonic() + min(args.timeout, 600)
@@ -225,29 +262,42 @@ def main():
                         time.sleep(0.5)
                 if info is None:
                     diagnostics.flush()
-                    serial = log.read_text(encoding="utf-8", errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                    qemu_errors = qemu_stderr.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_stderr.exists() else ""
-                    debug = qemu_debug.read_text(encoding="utf-8", errors="replace")[-8000:] if qemu_debug.exists() else "(no QEMU guest-error log)"
+                    serial = (
+                        log.read_text(encoding="utf-8", errors="replace")[-12000:]
+                        if log.exists()
+                        else "(no serial output)"
+                    )
+                    qemu_errors = (
+                        qemu_stderr.read_text(encoding="utf-8", errors="replace")[-8000:]
+                        if qemu_stderr.exists()
+                        else ""
+                    )
+                    debug = (
+                        qemu_debug.read_text(encoding="utf-8", errors="replace")[-8000:]
+                        if qemu_debug.exists()
+                        else "(no QEMU guest-error log)"
+                    )
                     raise RuntimeError(
-                        "AetherOS ARM64 guest-agent did not become ready (QEMU exit={0}; {1}). "
-                        "QEMU stderr:\n{2}\nQEMU guest-error log:\n{3}\nSerial tail:\n{4}".format(
-                            proc.poll(), last_error, qemu_errors, debug, serial
-                        )
+                        f"AetherOS ARM64 guest-agent did not become ready (QEMU exit={proc.poll()}; {last_error}). "
+                        f"QEMU stderr:\n{qemu_errors}\nQEMU guest-error log:\n{debug}\nSerial tail:\n{serial}"
                     )
                 try:
                     verify_control_api(qga, timeout=min(180, args.timeout))
                 except TimeoutError as error:
                     evidence = guest_diagnostics(qga)
                     diagnostics.flush()
-                    serial = log.read_text(encoding="utf-8", errors="replace")[-12000:] if log.exists() else "(no serial output)"
+                    serial = (
+                        log.read_text(encoding="utf-8", errors="replace")[-12000:]
+                        if log.exists()
+                        else "(no serial output)"
+                    )
                     raise RuntimeError(
-                        "{0}\\nGuest service diagnostics:\\n{1}\\nSerial tail:\\n{2}".format(
-                            error, evidence, serial
-                        )
+                        f"{error}\\nGuest service diagnostics:\\n{evidence}\\nSerial tail:\\n{serial}"
                     ) from error
                 print(
                     "PASS: ARM64 guest booted; QGA guest-ping/guest-info and live AETHER API health succeeded ("
-                    + info["version"] + ")."
+                    + info["version"]
+                    + ")."
                 )
             finally:
                 if proc.poll() is None:

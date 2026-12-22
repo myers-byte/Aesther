@@ -45,9 +45,11 @@ def test_start_creates_config_and_persists_verified_process(tmp_path, monkeypatc
     monkeypatch.setattr(instance, "_wait_api", lambda proc: None)
     monkeypatch.setattr(instance, "_proc_start_ticks", lambda pid: 12345)
     monkeypatch.setattr(instance, "status", lambda: {"status": "running", "backend": "cloud-hypervisor"})
+
     def request(method, endpoint, payload=None):
         calls.append((method, endpoint, payload))
         return {}
+
     monkeypatch.setattr(instance, "_request", request)
 
     result = instance.start(memory_mib=1024, cpus=2)
@@ -139,5 +141,4 @@ def test_preflight_requires_binary_kvm_kernel_and_rootfs(tmp_path, monkeypatch):
     monkeypatch.setattr(module.os, "access", lambda *args: True)
     result = instance.preflight()
     assert result["ready"] is False
-    assert result["checks"] == {
-        "binary": True, "kvm": False, "kernel": True, "rootfs": True}
+    assert result["checks"] == {"binary": True, "kvm": False, "kernel": True, "rootfs": True}

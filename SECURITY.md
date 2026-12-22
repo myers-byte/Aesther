@@ -37,3 +37,9 @@
 ## Reporting a vulnerability
 
 Please do not publish exploitable details in a public issue. Report suspected vulnerabilities privately to the repository maintainers and include the affected commit, reproduction conditions, impact, and any available mitigation. Do not include live credentials or personal data in a report.
+
+## Open finding: Grafana data source plugins
+
+`make compose-observability` uses Grafana 13.4.1 with every unused bundled plugin removed. The two that remain, Prometheus 13.3.2 and Tempo 13.5.1, are compiled by Grafana Labs with Go 1.27.3 and still carry HIGH findings fixed in Go 1.27.5 and `golang.org/x/net` 0.64.0. Grafana refuses plugins whose signature has been modified, so they cannot be rebuilt here.
+
+The supply-chain gate therefore stays red until Grafana Labs publishes rebuilt plugins. The finding is not suppressed. Grafana is optional and published on loopback only.

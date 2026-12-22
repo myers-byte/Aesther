@@ -3,6 +3,7 @@
 This module describes what the kernel exports. It never changes affinity,
 frequency governors, IRQ routing, cgroups, or scheduler policy.
 """
+
 import os
 import re
 from pathlib import Path
@@ -31,7 +32,7 @@ def _cache_bytes(value):
     match = re.fullmatch(r"(\d+)([KMG]?)", value.strip(), re.IGNORECASE)
     if not match:
         return None
-    scale = {"": 1, "K": 1024, "M": 1024 ** 2, "G": 1024 ** 3}
+    scale = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3}
     return int(match.group(1)) * scale[match.group(2).upper()]
 
 
@@ -87,18 +88,20 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         frequency = _integer(base / "cpufreq" / "cpuinfo_max_freq")
         if frequency is None:
             frequency = _integer(base / "cpufreq" / "scaling_max_freq")
-        cpus.append({
-            "id": cpu_id,
-            "online": True,
-            "allowed_to_process": cpu_id in allowed,
-            "package_id": package,
-            "core_id": core,
-            "thread_siblings": siblings,
-            "thread_siblings_observed": bool(siblings_raw),
-            "capacity": capacity,
-            "max_frequency_khz": frequency,
-            "core_type": core_type,
-        })
+        cpus.append(
+            {
+                "id": cpu_id,
+                "online": True,
+                "allowed_to_process": cpu_id in allowed,
+                "package_id": package,
+                "core_id": core,
+                "thread_siblings": siblings,
+                "thread_siblings_observed": bool(siblings_raw),
+                "capacity": capacity,
+                "max_frequency_khz": frequency,
+                "core_type": core_type,
+            }
+        )
 
     capacity_groups = {}
     for cpu in cpus:
@@ -115,13 +118,15 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
             kind = "lower_capacity"
         else:
             kind = "intermediate_capacity"
-        clusters.append({
-            "capacity": capacity,
-            "kind": kind,
-            "cpu_ids": capacity_groups[capacity],
-            "online_count": len(capacity_groups[capacity]),
-            "allowed_count": sum(cpu_id in allowed for cpu_id in capacity_groups[capacity]),
-        })
+        clusters.append(
+            {
+                "capacity": capacity,
+                "kind": kind,
+                "cpu_ids": capacity_groups[capacity],
+                "online_count": len(capacity_groups[capacity]),
+                "allowed_count": sum(cpu_id in allowed for cpu_id in capacity_groups[capacity]),
+            }
+        )
 
     core_type_groups = {}
     for cpu in cpus:
@@ -176,10 +181,21 @@ def snapshot(sys_root="/sys/devices/system", affinity=None):
         "caches": sorted(cache_entries.values(), key=lambda item: (item["level"] or 0, item["type"] or "")),
         "numa_nodes": numa_nodes,
         "scheduling_guidance": {
-            "latency_sensitive_cpu_ids": [cpu_id for cpu_id in capacity_groups[sorted_capacities[-1]] if cpu_id in allowed] if sorted_capacities else sorted(allowed),
-            "background_cpu_ids": [cpu_id for cpu_id in capacity_groups[sorted_capacities[0]] if cpu_id in allowed] if len(sorted_capacities) > 1 else sorted(allowed),
+            "latency_sensitive_cpu_ids": [
+                cpu_id for cpu_id in capacity_groups[sorted_capacities[-1]] if cpu_id in allowed
+            ]
+            if sorted_capacities
+            else sorted(allowed),
+            "background_cpu_ids": [cpu_id for cpu_id in capacity_groups[sorted_capacities[0]] if cpu_id in allowed]
+            if len(sorted_capacities) > 1
+            else sorted(allowed),
             "mode": "advisory_only",
             "applied": False,
-            "reason": ("Kernel CPU capacity values provide an advisory ordering." if sorted_capacities else "No comparable CPU capacity values are exposed; core-type identifiers are reported without assuming their vendor-specific meaning.") + " No process affinity or scheduler policy is changed.",
+            "reason": (
+                "Kernel CPU capacity values provide an advisory ordering."
+                if sorted_capacities
+                else "No comparable CPU capacity values are exposed; core-type identifiers are reported without assuming their vendor-specific meaning."
+            )
+            + " No process affinity or scheduler policy is changed.",
         },
     }

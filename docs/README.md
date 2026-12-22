@@ -1,0 +1,43 @@
+# Documentation
+
+Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any feature, `GET /api/coverage` is authoritative; the pages below explain it.
+
+## Status and design
+
+- [Integration matrix](INTEGRATION-MATRIX.md): status definitions and acceptance gates
+- [Function catalogue](FUNCTION-CATALOG.md): commands, inputs and outputs
+- [Engine registry](ENGINE-REGISTRY.md): component summary
+- [Architecture](ARCHITECTURE.md) and [next-generation architecture](AETHER-NEXT-GEN-ARCHITECTURE.md)
+- [Roadmap](ROADMAP.md)
+
+## Virtual machines
+
+- [VM fleet](VM-FLEET.md)
+- [Cloud-init provisioning](CLOUD-INIT.md)
+- [Guest integration](AETHER-GUEST-INTEGRATION.md)
+- [Hypervisor contract](HYPERVISOR-CONTRACT.md)
+- [Adaptive Realm Fabric](ADAPTIVE-REALM-FABRIC.md)
+- [Extended runtimes](EXTENDED-RUNTIMES.md): Cloud Hypervisor, Firecracker, virtio-fs
+- [Multi-architecture](MULTIARCH.md)
+- [Gaming VM and VFIO](GAMING-VM.md)
+- [QEMU validation](QEMU-VALIDATION.md)
+
+## Compute and operations
+
+- [CPU execution](AETHER-CPU-EXECUTION.md)
+- [GPU boundary](GPU.md)
+- [Native stack](AETHER-NATIVE-STACK.md)
+- [Real-time](REALTIME.md)
+- [Meta-agent](META-AGENT.md)
+- [Kubernetes](KUBERNETES.md) and [KubeVirt](KUBEVIRT.md)
+- [SUPER host integration](SUPER-HOST-INTEGRATION.md)
+
+## STOCHASTICA
+
+- [Cognition](STOCHASTICA-COGNITION.md)
+- [Suite integration](STOCHASTICA-INTEGRATION.md)
+- [Physical harvesting](STOCHASTICA-PHYSICAL-HARVESTING.md)
+
+## Elsewhere
+
+[Security policy](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)

@@ -6,7 +6,6 @@ from urllib.request import Request, urlopen
 from aether.api import Handler
 from aether.jobs import JobStore
 
-
 TOKEN = "cloud-hypervisor-test-token"
 
 
@@ -50,7 +49,7 @@ def server_for(tmp_path, monkeypatch):
 
 def post(server, action, token=TOKEN):
     request = Request(
-        "http://127.0.0.1:{0}/api/cloud-hypervisor/{1}".format(server.server_port, action),
+        f"http://127.0.0.1:{server.server_port}/api/cloud-hypervisor/{action}",
         data=json.dumps({"memory_mib": 1024, "cpus": 2}).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
         method="POST",
@@ -82,7 +81,7 @@ def test_cloud_hypervisor_control_rejects_missing_operator_token(tmp_path, monke
     try:
         try:
             post(server, "stop", token="wrong")
-            assert False, "invalid operator token must be rejected"
+            raise AssertionError("invalid operator token must be rejected")
         except Exception as error:
             assert getattr(error, "code", None) == 401
         assert Handler.cloud_hypervisor.calls == []

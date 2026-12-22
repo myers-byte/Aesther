@@ -1,6 +1,6 @@
+from aether.architecture import registry
 from aether.jobs import JobStore
 from aether.workers import JobRunner
-from aether.architecture import registry
 
 
 def test_gaming_preflight_is_read_only(tmp_path):

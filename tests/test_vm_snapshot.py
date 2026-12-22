@@ -1,10 +1,7 @@
 import hashlib
-import json
 import os
 import subprocess
-import sys
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "vm-snapshot.sh"
@@ -35,11 +32,13 @@ def run_snapshot(tmp_path, *args, extra_env=None):
     snapshots = tmp_path / "snapshots"
     tool = fake_qemu_img(tmp_path)
     env = os.environ.copy()
-    env.update({
-        "AETHER_DISK": str(disk),
-        "AETHER_SNAPSHOT_DIR": str(snapshots),
-        "AETHER_QEMU_IMG": str(tool),
-    })
+    env.update(
+        {
+            "AETHER_DISK": str(disk),
+            "AETHER_SNAPSHOT_DIR": str(snapshots),
+            "AETHER_QEMU_IMG": str(tool),
+        }
+    )
     if extra_env:
         env.update(extra_env)
     return subprocess.run(
@@ -89,12 +88,14 @@ def test_snapshot_refuses_a_disk_open_by_another_process(tmp_path):
     disk.write_bytes(b"guest")
     tool = fake_qemu_img(tmp_path)
     env = os.environ.copy()
-    env.update({
-        "AETHER_DISK": str(disk),
-        "AETHER_SNAPSHOT_DIR": str(tmp_path / "snapshots"),
-        "AETHER_QEMU_IMG": str(tool),
-    })
-    with disk.open("rb") as held_open:
+    env.update(
+        {
+            "AETHER_DISK": str(disk),
+            "AETHER_SNAPSHOT_DIR": str(tmp_path / "snapshots"),
+            "AETHER_QEMU_IMG": str(tool),
+        }
+    )
+    with disk.open("rb"):
         result = subprocess.run(
             ["bash", str(SCRIPT), "create", "unsafe"],
             cwd=ROOT,

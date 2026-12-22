@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import pytest
 
-
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "boot-test-buildroot-arm64.py"
 SPEC = importlib.util.spec_from_file_location("boot_test_buildroot_arm64", SCRIPT)
 BOOT_TEST = importlib.util.module_from_spec(SPEC)
@@ -43,10 +42,12 @@ def test_arm64_acceptance_requires_live_control_api_health(monkeypatch):
 
 def test_arm64_acceptance_retries_until_api_is_ready(monkeypatch):
     _fake_time(monkeypatch)
-    statuses = iter([
-        {"exited": True, "exitcode": 1, "err-data": "connection refused"},
-        {"exited": True, "exitcode": 0},
-    ])
+    statuses = iter(
+        [
+            {"exited": True, "exitcode": 1, "err-data": "connection refused"},
+            {"exited": True, "exitcode": 0},
+        ]
+    )
     pids = iter([41, 42])
 
     def fake_request(path, command, arguments=None, timeout=5):
@@ -107,9 +108,9 @@ def test_buildroot_aether_package_selects_python_ssl_and_sqlite_runtime_modules(
     root = Path(__file__).resolve().parents[1]
     api = (root / "src" / "aether" / "api.py").read_text(encoding="utf-8")
     jobs = (root / "src" / "aether" / "jobs.py").read_text(encoding="utf-8")
-    package_config = (
-        root / "os" / "buildroot-external" / "package" / "aether-control" / "Config.in"
-    ).read_text(encoding="utf-8")
+    package_config = (root / "os" / "buildroot-external" / "package" / "aether-control" / "Config.in").read_text(
+        encoding="utf-8"
+    )
     assert "import ssl" in api
     assert "import sqlite3" in jobs
     assert "select BR2_PACKAGE_PYTHON3_SSL" in package_config
@@ -122,9 +123,7 @@ def test_buildroot_aether_package_selects_python_ssl_and_sqlite_runtime_modules(
 def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
     root = Path(__file__).resolve().parents[1]
     for name in ("linux.config", "linux-aarch64.config"):
-        config = (
-            root / "os" / "buildroot-external" / "board" / "aether" / name
-        ).read_text(encoding="utf-8")
+        config = (root / "os" / "buildroot-external" / "board" / "aether" / name).read_text(encoding="utf-8")
         assert "CONFIG_NET=y" in config
         assert "CONFIG_INET=y" in config
         assert "CONFIG_IPV6=y" in config
@@ -132,13 +131,20 @@ def test_guest_kernel_configs_enable_ipv4_for_loopback_control_api():
 
 def test_aether_control_state_paths_exist_before_systemd_sandbox_starts():
     root = Path(__file__).resolve().parents[1]
-    package = (
-        root / "os" / "buildroot-external" / "package" / "aether-control"
-        / "aether-control.mk"
-    ).read_text(encoding="utf-8")
+    package = (root / "os" / "buildroot-external" / "package" / "aether-control" / "aether-control.mk").read_text(
+        encoding="utf-8"
+    )
     service = (
-        root / "os" / "buildroot-external" / "board" / "aether"
-        / "rootfs-overlay" / "etc" / "systemd" / "system" / "aether-control.service"
+        root
+        / "os"
+        / "buildroot-external"
+        / "board"
+        / "aether"
+        / "rootfs-overlay"
+        / "etc"
+        / "systemd"
+        / "system"
+        / "aether-control.service"
     ).read_text(encoding="utf-8")
     assert "$(TARGET_DIR)/var/lib/aether/build" in package
     assert "$(TARGET_DIR)/var/lib/aether/vms" in package

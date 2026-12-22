@@ -4,6 +4,27 @@ All notable changes to Aesther are documented here. Entries describe the integra
 
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
+### Fixed
+- `make install && make verify` works on a clean checkout; the development extra now declares every test dependency.
+- Reads for a guest that does not exist return 404. They previously dropped the connection.
+- Actions on named guests are audited as `vm_action`. They were recorded as `bus_task_published`.
+- `/api/bus/results` returns recent results per stream. It returned only the newest one.
+- SQLite connections close after every operation instead of waiting for garbage collection.
+- An operator token containing non-ASCII characters is rejected with 401 instead of raising.
+- The chat length error states the enforced 2000-character limit.
+- Tempo builds again and clears GHSA-vf52-ppm4-c35w; the previous pin named a module version that does not exist.
+- Buildroot download caches are restored through a per-process directory (`$$`, not a literal `$`).
+
+### Changed
+- The API is split into transport (`api.py`), routes, STOCHASTICA routes, diagnostics and supervision.
+- Control-plane, agent and CPU-worker images use Alpine. The CPU worker uses Alpine's ONNX Runtime and Python packages.
+- Grafana keeps only the Prometheus and Tempo data sources and no longer downloads plugins at start-up.
+- Lint, formatting, endpoint, link and command checks run in `make verify`.
+- `stochastica/legacy/` is now `stochastica/engines/`, because those pages are the active engines.
+
+### Removed
+- Superseded STOCHASTICA v6 and v8.2 HTML, README-only directories, an unused kernel fragment and example policy, duplicate preflight and closure scripts, redundant workflows, and documentation that duplicated or contradicted the operations manual. All remain in Git history.
+
 ### Added
 - STOCHASTICA Ω v19 cognition engineering UI, temporal cognition runtime, browser acceptance coverage, and integration with the AETHER runtime.
 - AETHER-VM guest and fleet foundations for x86_64 and ARM64, QEMU/KVM with QEMU/TCG fallback, an x86_64 Debian Live desktop ISO, and K3s/KubeVirt deployment manifests. The K3s base plane supports ARM64; the current KubeVirt guest profile is x86_64 only.
@@ -22,6 +43,6 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - KVM, GPU/VFIO, Secure Boot, TPM measured boot, dm-verity, and physical-device behavior require validation on the target hardware. QEMU/TCG CI does not prove those hardware capabilities.
 
 ### Rollback
-- For QCOW2 guests, stop the VM and use `make vm-snapshot-create NAME=before-upgrade`; verify the backup, then restore with `make vm-snapshot-restore NAME=before-upgrade`. See [the runbook](docs/RUNBOOK.md) for the confirmation and integrity checks.
+- For QCOW2 guests, stop the VM and use `make vm-snapshot-create NAME=before-upgrade`; verify the backup, then restore with `make vm-snapshot-restore NAME=before-upgrade`. See [the operations manual](docs/OPERATIONS-MANUAL.md#snapshot-and-restore) for the confirmation and integrity checks.
 - `scripts/ostree-transaction.py` is an integration helper only. Production signed remotes and health-confirmed OSTree rollback are not complete and must not be treated as a production recovery guarantee.
 - Retain persistent Compose/Kubernetes data volumes. Do not delete volumes or overwrite the previous bootable deployment during rollback.

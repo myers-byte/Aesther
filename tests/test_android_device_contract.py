@@ -38,12 +38,14 @@ def test_native_runtime_does_not_claim_sve2_or_change_host_cpu_policy():
     assert "setCpu" not in cpp
 
 
-
 def test_adaptive_realm_fabric_is_capability_gated_and_visible():
     fabric = (ANDROID / "app/src/main/java/com/aether/device/RealmFabric.kt").read_text()
     bridge = (ANDROID / "app/src/main/java/com/aether/device/DeviceBridge.kt").read_text()
     html = (ANDROID / "app/src/main/assets/index.html").read_text()
-    assert "evidence.kvmAccessible && evidence.qemuPackaged && evidence.qemuKvmEnabled && evidence.guestImageReady" in fabric
+    assert (
+        "evidence.kvmAccessible && evidence.qemuPackaged && evidence.qemuKvmEnabled && evidence.guestImageReady"
+        in fabric
+    )
     assert "in_process_cooperative" in fabric
     assert "admission_ceiling_not_reserved" in fabric
     assert "webgl2_visualisation_only" in fabric
@@ -55,7 +57,6 @@ def test_adaptive_realm_fabric_is_capability_gated_and_visible():
     assert "planRealm()" in html and "runRealm()" in html
 
 
-
 def test_webgl_renderer_uses_live_device_resource_policy():
     html = (ANDROID / "app/src/main/assets/index.html").read_text()
     assert "uniform float pressure" in html
@@ -65,7 +66,6 @@ def test_webgl_renderer_uses_live_device_resource_policy():
     assert "deviceThermal=" in html
     assert "pressureLoc=gl.getUniformLocation(program,'pressure')" in html
     assert "gl.uniform1f(pressureLoc,devicePressure)" in html
-
 
 
 def test_android_realm_lifecycle_is_hash_journaled():

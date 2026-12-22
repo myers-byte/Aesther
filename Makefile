@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: ostree-stage ostree-rollback ostree-status help install test api vm-disk vm-run cloud-init-seed vm-multiarch boot-test-buildroot desktop-image sbom platform-runtime cgroup-run model-verify vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify clean
+.PHONY: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm help host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore
 help:
-	@echo "AETHER-VM Ω³: install test api vm-disk vm-run vm-multiarch boot-test-buildroot desktop-image sbom vm-snapshot-list vm-snapshot-create vm-snapshot-restore verify host-check os os-arm64 meta meta-once gaming gaming-vm rt-bench compose-up compose-agents compose-ai compose-workers compose-observability compose-config compose-down k3s-bootstrap k8s-deploy virtctl-install kubevirt-install kubevirt-guest kubevirt-verify ostree-stage ostree-rollback ostree-status"
+	@echo "AETHER-VM targets: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -77,7 +77,10 @@ kubevirt-guest:
 	bash scripts/kubevirt-guest.sh
 kubevirt-verify:
 	bash scripts/kubevirt-verify.sh
-verify:
+lint:
+	$(PYTHON) -m ruff check src tests scripts workers agents
+	$(PYTHON) -m ruff format --check src tests scripts workers agents
+verify: lint
 	$(PYTHON) -m compileall -q src tests scripts workers agents
 	bash -n scripts/*.sh os/build-os.sh os/debian-live/build.sh
 	$(PYTHON) -m pytest -q
@@ -89,9 +92,9 @@ platform-runtime:
 	bash scripts/platform-runtime.sh "$(MODE)" $(ARGS)
 cgroup-run:
 	@test -n "$(PROFILE)" -a -n "$(COMMAND)" || (echo 'Usage: make cgroup-run PROFILE=balanced COMMAND="command args"' >&2; exit 2)
-	python scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
+	$(PYTHON) scripts/cgroup_run.py --profile "$(PROFILE)" -- bash -lc "$(COMMAND)"
 model-verify:
-	python scripts/model_registry.py
+	$(PYTHON) scripts/model_registry.py
 
 ostree-stage:
 	@test -n "$(REMOTE)" -a -n "$(REF)" || (echo 'Usage: make ostree-stage REMOTE=stable REF=aetheros/x86_64/stable' >&2; exit 2)

@@ -3,6 +3,7 @@
 Only explicitly allowlisted read-only QGA commands are exposed. No arbitrary
 guest command execution, file transfer, freeze/thaw, or shutdown is permitted.
 """
+
 import json
 import socket
 from pathlib import Path
@@ -50,9 +51,11 @@ class GuestAgentClient:
                 error = response["error"]
                 if not isinstance(error, dict):
                     raise GuestAgentError("Guest-agent returned a malformed error")
-                raise GuestAgentError("Guest-agent {0}: {1}".format(error.get("class", "error"), error.get("desc", "unknown error")))
+                raise GuestAgentError(
+                    "Guest-agent {}: {}".format(error.get("class", "error"), error.get("desc", "unknown error"))
+                )
             if "return" not in response:
                 raise GuestAgentError("Guest-agent response has no return value")
             return {"available": True, "command": command, "result": response["return"]}
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
-            raise GuestAgentError("Guest-agent is unavailable: {0}".format(error)) from None
+            raise GuestAgentError(f"Guest-agent is unavailable: {error}") from None
