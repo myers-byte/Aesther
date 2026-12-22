@@ -37,10 +37,40 @@ jobs:
       - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582
         with:
           gradle-version: "8.9"
-      - name: Build ARM64 debug APK
-        run: gradle -p android --no-daemon assembleDebug
-      - name: Run unit tests
-        run: gradle -p android --no-daemon testDebugUnitTest
+      - name: Build ARM64 debug APK (retry transient Maven throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            echo "APK build attempt ${attempt}/5"
+            if gradle -p android --no-daemon --max-workers=2 assembleDebug; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency/build attempt failed; retrying in ${delay}s to tolerate transient repository throttling."
+              sleep "${delay}"
+            fi
+          done
+          echo "APK build failed after five attempts."
+          exit 1
+      - name: Run unit tests (retry transient Maven throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            echo "Unit-test attempt ${attempt}/5"
+            if gradle -p android --no-daemon --max-workers=2 testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency/test attempt failed; retrying in ${delay}s."
+              sleep "${delay}"
+            fi
+          done
+          echo "Android unit tests failed after five attempts."
+          exit 1
       - name: Verify APK ABI and contents
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
