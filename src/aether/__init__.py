@@ -1,1 +1,3 @@
-"""AETHER-VM local control plane."""
+"""AETHER-VM control plane."""
+
+__version__ = "0.5.0"

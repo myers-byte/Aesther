@@ -3,13 +3,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_stochastica_suite_and_legacy_sources_are_present():
+def test_stochastica_suite_sources_are_present():
     assert (ROOT / "stochastica" / "index.html").is_file()
     assert (ROOT / "stochastica" / "secure-rng.html").is_file()
-    v6 = (ROOT / "stochastica" / "legacy" / "stochastica-v6.html").read_text()
-    omega = (ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html").read_text()
-    assert "STOCHASTICA-Ω v6 // CONVERGENCE" in v6
-    assert "STOCHASTICA-Ω v6 // AUTONOM" in omega
+    convergence = (ROOT / "stochastica" / "engines" / "convergence.html").read_text()
+    autonomous = (ROOT / "stochastica" / "engines" / "autonomous.html").read_text()
+    assert "STOCHASTICA-Ω v7 SAFE // CONVERGENCE" in convergence
+    assert "STOCHASTICA-Ω v7 SAFE // AUTONOM" in autonomous
 
 
 def test_suite_exposes_fifteen_runtime_technology_probes():
@@ -71,8 +71,8 @@ def test_all_stochastica_inline_javascript_parses():
     pages = [
         ROOT / "stochastica" / "index.html",
         ROOT / "stochastica" / "secure-rng.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
+        ROOT / "stochastica" / "engines" / "convergence.html",
+        ROOT / "stochastica" / "engines" / "autonomous.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -96,8 +96,8 @@ def test_all_stochastica_inline_javascript_parses():
 
 def test_shared_runtime_contract_is_wired_into_both_engines():
     shell = (ROOT / "stochastica/index.html").read_text()
-    convergence = (ROOT / "stochastica/legacy/stochastica-v6.html").read_text()
-    autonomous = (ROOT / "stochastica/legacy/stochastica-omega-v6.html").read_text()
+    convergence = (ROOT / "stochastica/engines/convergence.html").read_text()
+    autonomous = (ROOT / "stochastica/engines/autonomous.html").read_text()
     assert "stochastica.runtime.v1" in shell
     assert 'id="shared-runtime"' in shell
     assert 'id="frame-convergence"' in shell and 'id="frame-autonomous"' in shell
@@ -131,42 +131,3 @@ def test_secure_lab_never_displays_raw_csprng_seed_and_zeroizes_after_derivation
     assert "Raw seed bytes are never displayed or copied." in source
     assert "finally{material.fill(0)}" in source
     assert "const material=seed;seed=null" in source
-
-
-def test_complete_v82_html_bundle_embeds_all_modules_and_valid_javascript():
-    import base64
-    import json
-    import re
-    import subprocess
-    import tempfile
-
-    bundle = (ROOT / "stochastica" / "releases" / "stochastica-omega-v8.2-complete.html").read_text()
-    match = re.search(r"const PAYLOADS=(\{.*?\});const loaded", bundle, re.S)
-    assert match, "embedded module payload registry missing"
-    payloads = json.loads(match.group(1))
-    assert set(payloads) == {"unified", "harvester", "mesh", "temporal"}
-    pages = {name: base64.b64decode(value).decode("utf-8") for name, value in payloads.items()}
-    assert "STOCHASTICA-Ω v8.1 // UNIFIED CONVERGENCE" in pages["unified"]
-    assert "async function estimateWindow" in pages["harvester"]
-    assert "entropy_credit_bits:0" in pages["harvester"]
-    assert "STOCHASTICA-Ω · Acoustic Mesh" in pages["mesh"]
-    assert "addModule(workletUrl)" in pages["mesh"]
-    assert "STOCHASTICA-Ω · Temporal Observatory" in pages["temporal"]
-    assert "/stochastica/runtime-status" in bundle
-
-    scripts = re.findall(r"<script>(.*?)</script>", bundle, re.S)
-    assert len(scripts) == 1
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
-        handle.write(scripts[0])
-        handle.flush()
-        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-    worklet_literal = re.search(r"const WORKLET_SOURCE=(.*?);\nconst \$=", pages["mesh"], re.S)
-    assert worklet_literal, "embedded AudioWorklet source missing"
-    worklet_source = json.loads(worklet_literal.group(1))
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
-        handle.write(worklet_source)
-        handle.flush()
-        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr

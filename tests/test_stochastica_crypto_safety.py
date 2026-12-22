@@ -3,9 +3,9 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def test_legacy_vaults_do_not_release_sensor_pool_material_as_keys_or_otps():
-    convergence=(ROOT/"stochastica/legacy/stochastica-v6.html").read_text()
-    autonomous=(ROOT/"stochastica/legacy/stochastica-omega-v6.html").read_text()
+def test_active_vaults_do_not_release_sensor_pool_material_as_keys_or_otps():
+    convergence=(ROOT/"stochastica/engines/convergence.html").read_text()
+    autonomous=(ROOT/"stochastica/engines/autonomous.html").read_text()
     c=convergence[convergence.index("async function releaseKey"):convergence.index("$('bPol')")]
     a=autonomous[autonomous.index("async function releaseKey"):autonomous.index("/* ============ RULE VM")]
     assert "crypto.getRandomValues(new Uint8Array(32))" in c
