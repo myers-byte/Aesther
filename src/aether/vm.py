@@ -373,7 +373,7 @@ class VMManager:
         netdev = "user,id=net0"
         for item in forwards:
             netdev += ",hostfwd=tcp:127.0.0.1:{}-:{}".format(item["host_port"], item["guest_port"])
-        return ["-netdev", netdev, "-device", "virtio-net-pci,netdev=net0"], forwards
+        return ["-netdev", netdev, "-device", "virtio-net-pci,netdev=net0,romfile="], forwards
 
     def inspect(self):
         """Return QMP-backed VM, vCPU and block-device observations when running."""
