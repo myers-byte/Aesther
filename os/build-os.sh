@@ -84,6 +84,10 @@ done
   sha256sum -c SHA256SUMS
 )
 
+# The image contains GPL software, so publish its source and licence texts with it.
+make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" legal-info
+tar -C "$BUILDROOT/output/legal-info" --exclude='./host-*' -cf "$IMAGE_DIR/third-party-source.tar" .
+
 echo "PASS: AetherOS Buildroot kernel and rootfs artifacts verified."
 echo "Kernel config: $KERNEL_CONFIG"
 echo "Image directory: $IMAGE_DIR"

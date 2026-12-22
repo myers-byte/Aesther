@@ -40,4 +40,4 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 
 ## Elsewhere
 
-[Security policy](../SECURITY.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)
+[Security policy](../SECURITY.md) · [Third-party software](THIRD-PARTY-SOFTWARE.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)

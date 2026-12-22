@@ -6,6 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "aether-vm"
 description = "QEMU/KVM control plane, AetherOS image builds and the STOCHASTICA workspace"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 requires-python = ">=3.11"
 dependencies = ["nats-py>=2.9,<3"]

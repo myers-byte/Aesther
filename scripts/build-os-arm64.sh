@@ -60,5 +60,9 @@ done
   sha256sum Image rootfs.ext4 > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
+# The image contains GPL software, so publish its source and licence texts with it.
+make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" legal-info
+tar -C "$BUILDROOT/output/legal-info" --exclude='./host-*' -cf "$IMAGE_DIR/third-party-source.tar" .
+
 echo "PASS: AetherOS ARM64 kernel and rootfs artifacts verified."
 echo "Kernel config: $KCONFIG"

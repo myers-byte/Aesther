@@ -122,4 +122,4 @@ Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-No licence has been chosen yet, so default copyright applies and reuse needs the author's permission.
+[MIT](LICENSE). Published system images also contain third-party software under its own licences; see [third-party software](docs/THIRD-PARTY-SOFTWARE.md).

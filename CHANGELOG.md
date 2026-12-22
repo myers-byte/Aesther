@@ -5,6 +5,7 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
 ### Added in this release
+- The project is under the MIT licence. Releases include the source and licence texts for third-party software in the AetherOS images.
 - Guests run natively on ARM64 hosts. The VM manager picks the QEMU binary, board, CPU, console, firmware and image for the host; `AETHER_VM_ARCH` overrides it. It previously supported x86_64 only.
 - `scripts/android-termux.sh` installs and runs the Control Center and an ARM64 guest on Android, without root.
 - The Android app opens the Control Center running on the same device.

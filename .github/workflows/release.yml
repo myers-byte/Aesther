@@ -64,11 +64,14 @@ jobs:
           cp "$arm/Image" dist/aetheros-arm64-Image
           gzip -9 -n -c "$arm/rootfs.ext4" > dist/aetheros-arm64-rootfs.ext4.gz
           (cd dist && sha256sum aetheros-arm64-Image aetheros-arm64-rootfs.ext4.gz > aetheros-arm64-SHA256SUMS)
+          cp "$arm/third-party-source.tar" dist/aetheros-arm64-third-party-source.tar
 
           cp artifacts/aetheros-x86_64-images/bzImage dist/aetheros-x86_64-bzImage
           gzip -9 -n -c artifacts/aetheros-x86_64-images/rootfs.ext4 > dist/aetheros-x86_64-rootfs.ext4.gz
+          cp artifacts/aetheros-x86_64-images/third-party-source.tar dist/aetheros-x86_64-third-party-source.tar
 
           cp artifacts/aetheros-desktop-amd64/aetheros-desktop-amd64.iso dist/
+          cp LICENSE docs/THIRD-PARTY-SOFTWARE.md dist/
 
           git archive --format=tar --prefix="Aesther-${GITHUB_REF_NAME}/" "$GITHUB_SHA" | gzip -n > "dist/Aesther-${GITHUB_REF_NAME}-source.tar.gz"
           (cd dist && sha256sum -- * > SHA256SUMS && sha256sum --check SHA256SUMS)

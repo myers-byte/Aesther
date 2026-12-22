@@ -74,5 +74,6 @@ jobs:
             build/buildroot-arm64/output/images/Image
             build/buildroot-arm64/output/images/rootfs.ext4
             build/buildroot-arm64/output/images/SHA256SUMS
+            build/buildroot-arm64/output/images/third-party-source.tar
           if-no-files-found: error
           retention-days: 14
