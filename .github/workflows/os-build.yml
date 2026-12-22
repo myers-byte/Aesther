@@ -9,6 +9,7 @@ on:
       - "src/aether/**"
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
+      - "scripts/timeline-acceptance.py"
       - "scripts/build-tcg-test-kernel.sh"
       - "tests/test_boot_test_buildroot.py"
       - ".github/workflows/ci.yml"
@@ -19,6 +20,7 @@ on:
       - "src/aether/**"
       - "ui/**"
       - "scripts/boot-test-buildroot.py"
+      - "scripts/timeline-acceptance.py"
       - "scripts/build-tcg-test-kernel.sh"
       - "tests/test_boot_test_buildroot.py"
       - ".github/workflows/os-build.yml"
@@ -48,13 +50,17 @@ jobs:
           tries = 5
           EOF
       - name: Install Buildroot and QEMU host dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 rsync wget unzip e2fsprogs
+        run: sudo apt-get update && sudo apt-get install -y build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-x86 qemu-utils rsync wget unzip e2fsprogs
       - name: Build AetherOS production PREEMPT_RT/KVM image
         run: ./os/build-os.sh
       - name: Build isolated TCG acceptance kernel (preserve production RT/KVM)
         run: bash scripts/build-tcg-test-kernel.sh
       - name: Boot AetherOS with QEMU TCG and verify control service
         run: python3 scripts/boot-test-buildroot.py build/buildroot/output/images/bzImage.tcg --timeout 240 --require-assets
+      - name: Trial, promote and rewind a live x86_64 guest
+        env:
+          AETHER_KERNEL: build/buildroot/output/images/bzImage.tcg
+        run: python3 scripts/timeline-acceptance.py
       - name: Verify and checksum generated images
         run: |
           cd build/buildroot/output/images

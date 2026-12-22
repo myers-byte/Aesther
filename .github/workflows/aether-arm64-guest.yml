@@ -7,6 +7,7 @@ on:
       - "os/buildroot-external/**"
       - "scripts/build-os-arm64.sh"
       - "scripts/boot-test-buildroot-arm64.py"
+      - "scripts/timeline-acceptance.py"
       - "tests/test_boot_test_buildroot.py"
       - "tests/test_boot_test_buildroot_arm64.py"
       - ".github/workflows/ci.yml"
@@ -19,6 +20,7 @@ on:
       - "os/buildroot-external/**"
       - "scripts/build-os-arm64.sh"
       - "scripts/boot-test-buildroot-arm64.py"
+      - "scripts/timeline-acceptance.py"
       - "src/aether/**"
       - "ui/**"
       - ".github/workflows/aether-arm64-guest.yml"
@@ -61,11 +63,15 @@ jobs:
             fi
           done
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm rsync wget unzip e2fsprogs
+          sudo apt-get install -y --no-install-recommends build-essential bc bison cpio dwarves file flex libelf-dev libncurses-dev libssl-dev qemu-system-arm qemu-utils rsync wget unzip e2fsprogs
       - name: Build ARM64 AetherOS guest
         run: bash ./scripts/build-os-arm64.sh
       - name: Boot ARM64 guest under QEMU TCG and verify services
         run: python3 scripts/boot-test-buildroot-arm64.py --timeout 360
+      - name: Trial, promote and rewind a live ARM64 guest
+        env:
+          AETHER_VM_ARCH: aarch64
+        run: python3 scripts/timeline-acceptance.py
       - name: Upload ARM64 guest image
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

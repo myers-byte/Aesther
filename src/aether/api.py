@@ -29,6 +29,7 @@ from .security import is_loopback, require_bind
 from .stochastica_cognition import StochasticaCognition
 from .stochastica_runtime import StochasticaRuntime
 from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, systemd_notify
+from .timelines import Timelines
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
 from .workers import JobRunner
@@ -74,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
     store = None
     vm = None
     vmfleet = None
+    timelines = None
     ai = None
     bus = None
     runtime = None
@@ -307,6 +309,8 @@ def main():
     Handler.vm = VMManager()
     Handler.vmfleet = VMFleet(Handler.vm, max_instances=int(os.environ.get("AETHER_VM_MAX_INSTANCES", "8")))
     reconcile_vms_at_startup(Handler.vmfleet)
+    Handler.timelines = Timelines(Handler.vmfleet)
+    Handler.timelines.recover()
     Handler.ai = OllamaClient()
     Handler.bus = JetStreamBus()
     Handler.kubevirt = KubeVirtClient()

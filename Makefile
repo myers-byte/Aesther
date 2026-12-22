@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 PYTHON ?= python3
-.PHONY: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm help host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore
+.PHONY: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm help host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test timeline-verify verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore
 help:
-	@echo "AETHER-VM targets: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore"
+	@echo "AETHER-VM targets: api boot-test-buildroot cgroup-run clean cloud-init-seed compose-agents compose-ai compose-config compose-down compose-observability compose-up compose-workers desktop-image gaming gaming-vm host-check install k3s-bootstrap k8s-deploy kubevirt-guest kubevirt-install kubevirt-verify lint meta meta-once model-verify os os-arm64 ostree-rollback ostree-stage ostree-status platform-runtime rt-bench sbom test timeline-verify verify virtctl-install vm-disk vm-multiarch vm-run vm-snapshot-create vm-snapshot-list vm-snapshot-restore"
 install:
 	$(PYTHON) -m pip install -e '.[dev]'
 test:
@@ -34,6 +34,8 @@ os:
 os-arm64:
 	./scripts/build-os-arm64.sh
 	$(PYTHON) scripts/boot-test-buildroot-arm64.py
+timeline-verify:
+	$(PYTHON) scripts/timeline-acceptance.py
 boot-test-buildroot:
 	$(PYTHON) scripts/boot-test-buildroot.py
 desktop-image:

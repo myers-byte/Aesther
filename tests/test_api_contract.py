@@ -18,6 +18,7 @@ from aether.kubevirt import KubeVirtClient
 from aether.libvirt_probe import LibvirtProbe
 from aether.stochastica_cognition import StochasticaCognition
 from aether.stochastica_runtime import StochasticaRuntime
+from aether.timelines import Timelines
 from aether.vm import VMManager
 from aether.vmfleet import VMFleet
 from aether.workers import JobRunner
@@ -56,6 +57,7 @@ def live(tmp_path, monkeypatch):
     handler.store = JobStore(tmp_path / "jobs.sqlite3")
     handler.vm = VMManager(tmp_path / "vms", tmp_path / "guest.qcow2")
     handler.vmfleet = VMFleet(handler.vm)
+    handler.timelines = Timelines(handler.vmfleet)
     handler.ai = FakeModel()
     handler.bus = FakeBus()
     handler.kubevirt = KubeVirtClient()

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Boot AetherOS, then trial, promote and rewind it live. Evidence comes from inside the guest."""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from aether.timelines import Timelines  # noqa: E402
+from aether.vm import VMManager  # noqa: E402
+from aether.vmfleet import VMFleet  # noqa: E402
+
+MARKER = "/var/lib/timeline-marker"
+
+
+def shell(command):
+    return ["/bin/sh", "-c", command]
+
+
+def wait_for(description, probe, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        value = probe()
+        if value:
+            return value
+        time.sleep(1)
+    raise SystemExit(f"FAIL: timed out waiting for {description}")
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit("FAIL: " + message)
+    print("ok:", message, flush=True)
+
+
+def run(timelines, boot_timeout):
+    fleet, source = timelines.fleet, timelines.fleet.default_manager
+
+    def read_source(name):
+        """Commands never run in an original guest, so read its state through a throwaway branch."""
+        timelines.checkpoint("default", name)
+        timelines.fork(name, name)
+        result = timelines.run_in_branch(
+            name, shell(f"cat {MARKER} 2>/dev/null; cat /proc/sys/kernel/random/boot_id"), 90
+        )
+        timelines.discard(name, "DISCARD:" + name)
+        return result["output"].split()
+
+    fleet.start_aetheros("default", 512, 1, "auto")
+    wait_for("the guest agent", lambda: source.guest_agent("guest-ping")["available"], boot_timeout)
+    [boot_id] = read_source("probe-before")
+
+    trial = timelines.start_trial(
+        "default",
+        {
+            "good": shell(f"echo good > {MARKER}; sync"),
+            "bad": shell(f"echo bad > {MARKER}; sync"),
+        },
+        check=shell(f"grep -qx good {MARKER}"),
+        timeout=120,
+    )
+
+    def finished():
+        latest = next(item for item in timelines.overview()["trials"] if item["id"] == trial["id"])
+        return latest if latest["status"] != "running" else None
+
+    trial = wait_for("the trial", finished, 600)
+    print(json.dumps(trial, indent=2), flush=True)
+    require(trial["status"] == "completed" and trial["winner"] == "good", "the passing candidate won")
+    require(not trial["results"][1]["passed"], "the failing candidate was rejected")
+    usage = trial["results"][0]["usage"]
+    require(usage["memory_shared_bytes"] > usage["memory_own_bytes"], "the branch shares most of its memory")
+    timelines.discard("bad", "DISCARD:bad")
+
+    promoted = timelines.promote("good", "PROMOTE:good")
+    timelines.discard("good", "DISCARD:good")
+    require(read_source("probe-after") == ["good", boot_id], "promotion changed the guest without a reboot")
+    timelines.rewind("default", promoted["undo_checkpoint"], "REWIND:" + promoted["undo_checkpoint"])
+    require(read_source("probe-undo") == [boot_id], "rewind restored the guest as it was, without a reboot")
+    require(source.reconcile()["action"] == "verified", "the guest is still managed")
+    return {"trial": trial, "promoted": promoted}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--boot-timeout", type=int, default=360)
+    parser.add_argument("--report", type=Path, default=ROOT / "build/timeline-acceptance.json")
+    args = parser.parse_args()
+    if (os.cpu_count() or 1) < 3:
+        raise SystemExit("This test runs three single-CPU guests at once and needs at least 3 host CPUs")
+    # Unix socket paths are short, so keep the working directory short too.
+    with tempfile.TemporaryDirectory(prefix="tl-", dir="/var/tmp") as work:
+        source = VMManager(Path(work) / "vms", Path(work) / "disk.qcow2")
+        timelines = Timelines(VMFleet(source))
+        try:
+            report = run(timelines, args.boot_timeout)
+        except BaseException:
+            print(source.serial_tail()["log"][-4000:], source.log_tail()["log"][-2000:], file=sys.stderr)
+            raise
+        finally:
+            for item in timelines.fleet.list_instances()["instances"]:
+                manager = timelines.fleet.get(item["id"])
+                manager._locked_call(timelines._quit, manager)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2) + "\n")
+    print("PASS: live trial, promotion and rewind")
+
+
+if __name__ == "__main__":
+    main()

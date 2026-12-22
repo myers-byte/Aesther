@@ -214,6 +214,11 @@ FEATURES = [
         "Offline snapshot/restore paths verify SHA-256 and qemu-img integrity, refuse open disks and preserve a pre-restore backup; the API inventory now verifies both digest and QCOW2 image integrity. End-to-end restore/reboot/persistence acceptance remains required.",
     ),
     (
+        "Live guest checkpoint, fork, trial, promote and rewind",
+        "partial",
+        "Running guests branch with copy-on-write memory and disk overlays; trials rank candidate commands inside branches, and promotion or rewind swaps live state into the original guest. A live AetherOS acceptance test covers x86_64 and AArch64 in emulation; KVM and large-memory guests have not been tested.",
+    ),
+    (
         "Meta-agent observe/propose loop",
         "partial",
         "Runnable evidence-first loop records observations, proposals, policy simulation and canary decisions; automatic actuation is deliberately disabled.",

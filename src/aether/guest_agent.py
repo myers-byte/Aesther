@@ -1,7 +1,8 @@
 """Restricted QEMU Guest Agent client over a per-VM Unix socket.
 
-Only explicitly allowlisted read-only QGA commands are exposed. No arbitrary
-guest command execution, file transfer, freeze/thaw, or shutdown is permitted.
+``request`` is what the API exposes: allowlisted read-only commands, with no guest
+command execution, file transfer, freeze/thaw or shutdown. ``exchange`` is internal;
+only ``timelines`` uses it, to run trial commands inside disposable branches.
 """
 
 import json
@@ -32,7 +33,11 @@ class GuestAgentClient:
     def request(self, command):
         if not isinstance(command, str) or command not in READ_ONLY_COMMANDS:
             raise GuestAgentError("Guest-agent command is not in the read-only allowlist")
-        request = json.dumps({"execute": command}, separators=(",", ":")).encode("utf-8") + b"\n"
+        return {"available": True, "command": command, "result": self.exchange(command)}
+
+    def exchange(self, command, arguments=None):
+        message = {"execute": command, **({"arguments": arguments} if arguments else {})}
+        request = json.dumps(message, separators=(",", ":")).encode("utf-8") + b"\n"
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
                 channel.settimeout(self.timeout)
@@ -56,6 +61,6 @@ class GuestAgentClient:
                 )
             if "return" not in response:
                 raise GuestAgentError("Guest-agent response has no return value")
-            return {"available": True, "command": command, "result": response["return"]}
+            return response["return"]
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise GuestAgentError(f"Guest-agent is unavailable: {error}") from None
