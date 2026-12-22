@@ -17,7 +17,9 @@ usage() {
 Usage: bash scripts/android-termux.sh COMMAND
 
   setup    Install packages and the control plane (first run)
-  image    Download and verify the ARM64 AetherOS image from the latest release
+  image [FOLDER]
+           Install the ARM64 AetherOS image from the latest release, or from a
+           folder that already holds the three aetheros-arm64-* files
   start    Start the Control Center on http://127.0.0.1:8787
   token    Print the operator token to paste into the dashboard
   status   Show what is installed and ready
@@ -42,6 +44,10 @@ setup() {
 image() {
   mkdir -p "$IMAGES"
   local base="$RELEASES/latest/download" name
+  if [[ -n "${1:-}" ]]; then
+    [[ -d "$1" ]] || fail "no such folder: $1"
+    base="file://$(cd "$1" && pwd)"
+  fi
   cd "$IMAGES"
   for name in aetheros-arm64-SHA256SUMS aetheros-arm64-Image aetheros-arm64-rootfs.ext4.gz; do
     curl --fail --location --retry 3 --output "$name.part" "$base/$name" \
@@ -88,7 +94,7 @@ status() {
 
 case "${1:-}" in
   setup) setup ;;
-  image) image ;;
+  image) image "${2:-}" ;;
   start) start ;;
   token) [[ -s "$TOKEN_FILE" ]] && cat "$TOKEN_FILE" || fail "run setup first" ;;
   status) status ;;

@@ -105,9 +105,10 @@ def test_android_launcher_verifies_downloads_and_protects_the_token(tmp_path):
     home = tmp_path / "home"
     env = dict(os.environ, AETHER_HOME=str(home), AETHER_RELEASES=f"file://{tmp_path}/releases")
 
-    def run(command):
-        return subprocess.run(["bash", str(script), command], env=env, capture_output=True, text=True, check=False)
+    def run(*command):
+        return subprocess.run(["bash", str(script), *command], env=env, capture_output=True, text=True, check=False)
 
+    assert run("image", str(release)).returncode == 0
     result = run("image")
     assert result.returncode == 0, result.stderr
     assert (home / "images/Image").read_bytes() == b"kernel"
@@ -118,3 +119,17 @@ def test_android_launcher_verifies_downloads_and_protects_the_token(tmp_path):
     assert result.returncode != 0 and "checksum mismatch" in result.stderr
     assert (home / "images/Image").read_bytes() == b"kernel"
     assert "run setup first" in run("start").stderr
+
+
+@pytest.mark.parametrize("config", ["linux.config", "linux-aarch64.config"])
+def test_kernel_configs_request_the_prerequisites_kconfig_would_otherwise_drop(config):
+    lines = (ROOT / "os/buildroot-external/board/aether" / config).read_text().splitlines()
+    required = {"PCI", "NETDEVICES", "NET_CORE", "PACKET", "FUSE_FS", "VIRTIO_PCI", "VIRTIO_NET", "VIRTIO_BLK"}
+    assert not {name for name in required if f"CONFIG_{name}=y" not in lines}
+
+
+@pytest.mark.parametrize("script", ["os/build-os.sh", "scripts/build-os-arm64.sh"])
+def test_image_builds_fail_when_a_boot_driver_is_dropped(script):
+    text = (ROOT / script).read_text()
+    gate = text[text.index("for symbol in ") : text.index("done", text.index("for symbol in "))]
+    assert all(name in gate for name in ("PCI", "VIRTIO_BLK", "VIRTIO_NET", "PACKET")) and "fail " in gate

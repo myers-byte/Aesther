@@ -2,6 +2,7 @@ from aether.vm import VMManager
 
 
 def test_start_aetheros_uses_kernel_and_writable_overlay(tmp_path, monkeypatch):
+    monkeypatch.setenv("AETHER_VM_ARCH", "x86_64")
     kernel = tmp_path / "bzImage"
     rootfs = tmp_path / "rootfs.ext4"
     kernel.write_bytes(b"kernel")

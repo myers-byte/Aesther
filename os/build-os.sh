@@ -63,6 +63,10 @@ mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdep
 [[ "${#kernel_configs[@]}" -eq 1 ]] || fail "expected exactly one configured Linux kernel, found ${#kernel_configs[@]}"
 KERNEL_CONFIG="${kernel_configs[0]}"
 
+# Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.
+for symbol in PCI VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE PACKET KVM; do
+  grep -qx "CONFIG_$symbol=y" "$KERNEL_CONFIG" || fail "final kernel .config dropped CONFIG_$symbol"
+done
 grep -qx 'CONFIG_EXPERT=y' "$KERNEL_CONFIG" || fail "final kernel .config does not contain CONFIG_EXPERT=y"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
   echo "Final kernel configuration did not enable PREEMPT_RT: $KERNEL_CONFIG" >&2

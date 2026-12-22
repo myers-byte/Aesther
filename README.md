@@ -90,7 +90,7 @@ Published ports bind to loopback. Do not expose these services to the internet.
 | VM create, start, pause, resume, stop, snapshot | Automated tests and QEMU emulation | KVM performance, your guest OS |
 | Task queue, agent, CPU worker | Automated tests against live NATS | Your models |
 | Buildroot and desktop images | CI build and emulated boot | Real hardware |
-| ARM64 guests | Emulated boot through the VM manager | KVM on ARM64 hardware |
+| ARM64 guests | AetherOS image booted through the VM manager, with networking, in emulation | A real phone; KVM on ARM64 hardware |
 | Observability | CI builds and scans the images | Dashboards and alerting |
 | Kubernetes, KubeVirt | Manifests and client tests only | A live cluster with KVM |
 | GPU passthrough, real-time latency | Preflight checks only | Matching hardware |

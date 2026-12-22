@@ -11,6 +11,9 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - Tagging `v<version>` builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
 
 ### Fixed
+- **Boot AetherOS** works on x86_64 and ARM64. Both shipped kernels lacked PCI, so guests waited forever for their disk; Kconfig had dropped the driver silently. CI missed it because the x86_64 test kernel enables PCI separately and the ARM64 test attached the disk differently. Builds now fail if a boot driver is dropped.
+- AetherOS guests have networking: the kernels include the network driver and packet sockets, and the image requests an address by DHCP.
+- The dashboard detects QEMU on ARM64 hosts and is usable on a phone screen.
 - `make install && make verify` works on a clean checkout; the development extra now declares every test dependency.
 - Reads for a guest that does not exist return 404. They previously dropped the connection.
 - Actions on named guests are audited as `vm_action`. They were recorded as `bus_task_published`.

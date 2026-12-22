@@ -124,6 +124,21 @@ def _command_detail(status):
     return str(status.get("err-data") or status.get("out-data") or "exitcode={}".format(status.get("exitcode")))
 
 
+def verify_network(socket_path, timeout=90):
+    """Require a DHCP lease and default route on the guest's network adapter."""
+    deadline = time.monotonic() + timeout
+    detail = "no default route"
+    while time.monotonic() < deadline:
+        # The second field of a default route in /proc/net/route is 00000000.
+        command = 'awk \'$2 == "00000000" && $1 != "lo" {found = 1} END {exit !found}\' /proc/net/route'
+        status = run_guest_command(socket_path, "/bin/sh", ["-c", command])
+        if status.get("exitcode") == 0:
+            return
+        detail = _command_detail(status)
+        time.sleep(2)
+    raise TimeoutError("ARM64 guest did not obtain a network address: " + detail)
+
+
 def verify_control_api(socket_path, timeout=120):
     """Wait for a real in-guest HTTP health response; do not trust boot banners."""
     command = (
@@ -217,17 +232,18 @@ def main():
             "-append",
             "root=/dev/vda rootwait rw console=ttyAMA0 loglevel=4",
             "-drive",
-            f"file={rootfs.resolve()},if=none,id=hd0,format=raw",
-            "-device",
-            "virtio-blk-device,drive=hd0",
+            # Attach devices as the VM manager does, so this test covers the real boot path.
+            f"file={rootfs.resolve()},if=virtio,format=raw",
             "-chardev",
             f"socket,path={qga},server=on,wait=off,id=qga0",
             "-device",
-            "virtio-serial-device",
+            "virtio-serial-pci",
             "-device",
             "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-nic",
-            "none",
+            "-netdev",
+            "user,id=net0",
+            "-device",
+            "virtio-net-pci,netdev=net0",
             "-display",
             "none",
             "-serial",
@@ -283,6 +299,7 @@ def main():
                     )
                 try:
                     verify_control_api(qga, timeout=min(180, args.timeout))
+                    verify_network(qga)
                 except TimeoutError as error:
                     evidence = guest_diagnostics(qga)
                     diagnostics.flush()

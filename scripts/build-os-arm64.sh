@@ -49,6 +49,10 @@ mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -t
 KCONFIG="${configs[0]}"
 grep -qx 'CONFIG_ARM64=y' "$KCONFIG" || fail "final kernel config is not ARM64"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did not select PREEMPT_RT"
+# Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.
+for symbol in PCI PCI_HOST_GENERIC VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE PACKET; do
+  grep -qx "CONFIG_$symbol=y" "$KCONFIG" || fail "final ARM64 kernel config dropped CONFIG_$symbol"
+done
 [[ -s "$IMAGE_DIR/Image" ]] || fail "missing ARM64 Linux Image"
 [[ -s "$IMAGE_DIR/rootfs.ext4" ]] || fail "missing ARM64 rootfs.ext4"
 (
