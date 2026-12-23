@@ -91,8 +91,12 @@ jobs:
       - name: Fetch llama.cpp with its Vulkan backend, and a tiny model
         run: |
           set -euo pipefail
-          gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].name' | grep -i ubuntu
-          read -r name url digest <<< "$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[]|select(.name|test("ubuntu-vulkan-x64"))|[.name,.browser_download_url,.digest]|@tsv' | head -1)"
+          # The newest release can still be uploading, so take the newest one that has the file.
+          gh api 'repos/ggml-org/llama.cpp/releases?per_page=30' > releases.json
+          jq -r '.[0:3][]|.tag_name, (.assets[].name|"  "+.)' releases.json
+          jq -r '[.[]|.assets[]|select(.name|test("ubuntu.*vulkan.*(x64|x86_64)"))][0]|[.name,.browser_download_url,.digest]|@tsv' releases.json > asset.tsv
+          read -r name url digest < asset.tsv
+          test -n "$url" && [[ "$digest" == sha256:* ]]
           echo "$name $digest"
           curl -fsSL "$url" -o llama.archive
           echo "${digest#sha256:}  llama.archive" | sha256sum --check
