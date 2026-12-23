@@ -49,7 +49,7 @@ mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -t
 KCONFIG="${configs[0]}"
 while read -r line; do
   grep -qx "$line" "$KCONFIG" || fail "the kernel dropped $line"
-done < <(grep '^CONFIG_' "$EXTERNAL/kernel/aether-guest.fragment")
+done < <(grep -h '^CONFIG_' "$EXTERNAL/kernel/aether-guest.fragment"; grep -h '^CONFIG_CRYPTO_' "$EXTERNAL/board/aether/linux-aarch64.config")
 grep -qx 'CONFIG_ARM64=y' "$KCONFIG" || fail "final kernel config is not ARM64"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did not select PREEMPT_RT"
 # Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.
