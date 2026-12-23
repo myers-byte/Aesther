@@ -15,6 +15,19 @@ if [ "$1" = configure ]; then
       echo "#AETHER_AGENT_TOKEN="
     } > /etc/aether/aether.env
   fi
+  # Ubuntu confines the TPM emulator. Let it reach guest TPM state, through the file reserved for local additions.
+  rules=/etc/apparmor.d/local/usr.bin.swtpm
+  if [ -d /etc/apparmor.d ] && ! grep -qs '^# aether begin$' "$rules"; then
+    mkdir -p "${rules%/*}"
+    cat >> "$rules" <<'RULES'
+# aether begin
+owner /var/lib/aether/vms/** rwk,
+unix (send, receive) type=stream,
+# aether end
+RULES
+    profile=/etc/apparmor.d/usr.bin.swtpm
+    if [ -e "$profile" ] && aa-enabled --quiet 2>/dev/null; then apparmor_parser -r "$profile" || true; fi
+  fi
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
     systemctl enable --quiet aether-control
