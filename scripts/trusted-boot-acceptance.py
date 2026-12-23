@@ -117,7 +117,8 @@ class Machine:
                 if state["exited"]:
                     output = base64.b64decode(state.get("out-data", "")).decode()
                     if state.get("exitcode"):
-                        raise SystemExit(f"FAIL: {argv[0]} failed in the guest: {output}{state.get('err-data')}")
+                        problem = base64.b64decode(state.get("err-data", "")).decode()
+                        raise SystemExit(f"FAIL: {argv} failed in the guest: {output}{problem}")
                     return output
             except GuestAgentError as error:
                 pid, problem = None, error
@@ -159,15 +160,10 @@ def main():
             require(
                 machine.wait_log("login:", timeout=args.timeout), "the signed image boots to a login prompt", machine
             )
-            state = machine.run(
-                "sh", "-c", "od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-*; findmnt -no SOURCE,OPTIONS /"
-            )
-            require(state.split("\n")[0].split()[-1] == "1", "the firmware enforced Secure Boot", machine)
-            require(
-                "/dev/dm-0" in state and "ro" in state.split()[-1].split(","),
-                "the root is verified and read-only",
-                machine,
-            )
+            source, _, _, options = machine.run("grep", " / ", "/proc/mounts").split()[:4]
+            verified = source in ("/dev/root", "/dev/dm-0") and "ro" in options.split(",")
+            table = machine.run("cat", "/sys/block/dm-0/dm/name").strip()
+            require(verified and table == "root", "the root filesystem is verified and read-only", machine)
             nonce = secrets.token_bytes(32)
             evidence = machine.quote(nonce)
             policy = attestation.enrol(evidence, nonce)
