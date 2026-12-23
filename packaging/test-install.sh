@@ -50,7 +50,7 @@ GUEST="$(curl --silent "$API/api/vm" | field pid)"
 ok "a guest with its own TPM is running as process $GUEST"
 post /api/vms/default/set-cpu '{"cpu_percent":50}' >/dev/null
 GROUP="/sys/fs/cgroup$(cut -d: -f3 "/proc/$GUEST/cgroup")"
-test "$(basename "$GROUP") $(cat "$GROUP/cpu.max")" = "guest-default 50000 100000"
+test "$(basename "$GROUP") $(sudo cat "$GROUP/cpu.max")" = "guest-default 50000 100000"
 ok "the kernel limits the guest to half a processor"
 sudo aether fence default on | grep -q '"fenced": true'
 sudo aether fence default off | grep -q '"fenced": false'
