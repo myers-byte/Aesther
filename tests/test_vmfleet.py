@@ -18,6 +18,7 @@ def test_fleet_provisions_isolated_named_guests(tmp_path, monkeypatch):
 
     monkeypatch.setattr("aether.vm.shutil.which", fake_which)
     monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
+    monkeypatch.setattr("aether.guest_features.can_protect_memory", lambda qemu: True)
     default = VMManager(tmp_path / "vms", tmp_path / "default.qcow2")
     fleet = VMFleet(default, max_instances=3)
 
@@ -45,6 +46,7 @@ def test_fleet_enforces_capacity_and_unique_ids(tmp_path, monkeypatch):
             stream.write(b"disk")
 
     monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
+    monkeypatch.setattr("aether.guest_features.can_protect_memory", lambda qemu: True)
     fleet = VMFleet(VMManager(tmp_path / "vms", tmp_path / "default.qcow2"), max_instances=2)
     fleet.create("one", 4)
     with pytest.raises(VMFleetError, match="capacity"):
