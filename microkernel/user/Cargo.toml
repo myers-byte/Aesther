@@ -1,0 +1,11 @@
+[package]
+name = "aether-mk-user"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "aether-mk-user"
+path = "src/main.rs"
+test = false

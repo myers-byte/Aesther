@@ -70,8 +70,6 @@ jobs:
               Path("stochastica/index.html"),
               Path("stochastica/harvester.html"),
               Path("stochastica/secure-rng.html"),
-              Path("stochastica/engines/convergence.html"),
-              Path("stochastica/engines/autonomous.html"),
           ]
           out = Path("/tmp/stochastica-js")
           out.mkdir(exist_ok=True)

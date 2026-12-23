@@ -3,13 +3,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_stochastica_suite_sources_are_present():
-    assert (ROOT / "stochastica" / "index.html").is_file()
-    assert (ROOT / "stochastica" / "secure-rng.html").is_file()
-    convergence = (ROOT / "stochastica" / "engines" / "convergence.html").read_text()
-    autonomous = (ROOT / "stochastica" / "engines" / "autonomous.html").read_text()
-    assert "STOCHASTICA-Ω v7 SAFE // CONVERGENCE" in convergence
-    assert "STOCHASTICA-Ω v7 SAFE // AUTONOM" in autonomous
+def test_only_the_v19_model_is_shipped():
+    folder = ROOT / "stochastica"
+    assert "v19" in (folder / "engineering.html").read_text()[:4000]
+    assert {path.name for path in folder.iterdir()} == {
+        "engineering.html",
+        "harvester-secure.js",
+        "harvester.html",
+        "index.html",
+        "secure-rng.html",
+    }
+    assert "engines/" not in (folder / "index.html").read_text()
 
 
 def test_suite_exposes_fifteen_runtime_technology_probes():
@@ -71,8 +75,6 @@ def test_all_stochastica_inline_javascript_parses():
     pages = [
         ROOT / "stochastica" / "index.html",
         ROOT / "stochastica" / "secure-rng.html",
-        ROOT / "stochastica" / "engines" / "convergence.html",
-        ROOT / "stochastica" / "engines" / "autonomous.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -89,46 +91,15 @@ def test_all_stochastica_inline_javascript_parses():
                     check=False,
                 )
             assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
-    result = subprocess.run(
-        ["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert result.returncode == 0, f"runtime-adapter.js: {result.stderr}"
 
 
-def test_shared_runtime_contract_is_wired_into_both_engines():
-    shell = (ROOT / "stochastica/index.html").read_text()
-    convergence = (ROOT / "stochastica/engines/convergence.html").read_text()
-    autonomous = (ROOT / "stochastica/engines/autonomous.html").read_text()
-    assert "stochastica.runtime.v1" in shell
-    assert 'id="shared-runtime"' in shell
-    assert 'id="frame-convergence"' in shell and 'id="frame-autonomous"' in shell
-    for source, app in ((convergence, "convergence"), (autonomous, "autonomous")):
-        assert 'src="../runtime-adapter.js"' in source
-        assert "StochasticaRuntime.attach" in source
-        assert f"app:'{app}'" in source
-    adapter = (ROOT / "stochastica/runtime-adapter.js").read_text()
-    assert "stochastica.runtime.v1" in adapter
-    assert "kind:'telemetry'" in adapter
-    assert "kind!=='command'" in adapter
-    assert "root.parent" in adapter
-    assert "runtimeSeq" in shell and "persistRuntime" in shell
-    assert "BroadcastChannel('stochastica-suite-runtime-v1')" in shell
-
-
-def test_external_harvester_provider_parses_and_runtime_contract_ack_is_wired():
+def test_external_harvester_provider_parses():
     import subprocess
 
     result = subprocess.run(
         ["node", "--check", str(ROOT / "stochastica" / "harvester-secure.js")], text=True, capture_output=True
     )
     assert result.returncode == 0, result.stderr
-    adapter = (ROOT / "stochastica" / "runtime-adapter.js").read_text()
-    shell = (ROOT / "stochastica" / "index.html").read_text()
-    assert "command-result" in adapter and "command-result" in shell
-    assert "seen.has(d.id)" in adapter and "validSnapshot" in adapter
 
 
 def test_secure_lab_never_displays_raw_csprng_seed_and_zeroizes_after_derivation():
