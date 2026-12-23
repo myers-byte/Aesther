@@ -1,0 +1,6 @@
+# Bring up the VM network adapter automatically.
+[Match]
+Name=en* eth*
+
+[Network]
+DHCP=yes

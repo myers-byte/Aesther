@@ -14,7 +14,7 @@ if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
   # actions/cache restores the download cache before the source checkout exists,
   # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
   if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
-    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$$"
     mv "$BUILDROOT/dl" "$cached_dl"
     rmdir "$BUILDROOT"
     if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then
@@ -49,6 +49,10 @@ mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -t
 KCONFIG="${configs[0]}"
 grep -qx 'CONFIG_ARM64=y' "$KCONFIG" || fail "final kernel config is not ARM64"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did not select PREEMPT_RT"
+# Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.
+for symbol in PCI PCI_HOST_GENERIC VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE PACKET; do
+  grep -qx "CONFIG_$symbol=y" "$KCONFIG" || fail "final ARM64 kernel config dropped CONFIG_$symbol"
+done
 [[ -s "$IMAGE_DIR/Image" ]] || fail "missing ARM64 Linux Image"
 [[ -s "$IMAGE_DIR/rootfs.ext4" ]] || fail "missing ARM64 rootfs.ext4"
 (
@@ -56,5 +60,9 @@ grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did
   sha256sum Image rootfs.ext4 > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
+# The image contains GPL software, so publish its source and licence texts with it.
+make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" legal-info
+tar -C "$BUILDROOT/output/legal-info" --exclude='./host-*' -cf "$IMAGE_DIR/third-party-source.tar" .
+
 echo "PASS: AetherOS ARM64 kernel and rootfs artifacts verified."
 echo "Kernel config: $KCONFIG"

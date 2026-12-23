@@ -11,6 +11,12 @@ Target: ARM64 Android devices, initially the Snapdragon 4 Gen 1 / Redmi Note 12 
 - AETHER Adaptive Realm Fabric negotiates KVM/TCG/OCI/WASM only when each runtime and its required artifacts are actually present; otherwise it uses an explicitly labelled in-process native capsule. Thermal and available-memory evidence bounds worker admission.
 - Adaptive worker ceilings are advisory and based on available memory and Android thermal status. Android's scheduler retains authority.
 
+## Run a Linux guest on this device
+
+The app does not contain a virtual machine. The Control Center does, and it runs beside the app in Termux. Follow [the Android steps](../README.md#android-and-other-arm64-devices), then press **Open Control Center** in the app. The app itself stays offline: it only asks the browser to open `http://127.0.0.1:8787`.
+
+Release APKs are debug-signed. Android asks you to allow installs from your browser or file manager, and a later release may require uninstalling the old one first.
+
 ## Build
 Requires JDK 17, Android SDK platform 35, NDK 27.0.12077973 and CMake 3.22.1.
 

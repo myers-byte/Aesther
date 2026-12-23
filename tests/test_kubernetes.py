@@ -38,9 +38,15 @@ def test_nats_jetstream_has_persistent_state_and_uses_scanned_local_image():
     assert "image: aether-nats:local" in content
     assert "imagePullPolicy: Never" in content
     dockerfile = read("nats/Dockerfile")
-    assert "FROM nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in dockerfile
-    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in dockerfile
-    assert "HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD [\"/nats-healthcheck\"]" in dockerfile
+    assert (
+        "FROM nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in dockerfile
+    )
+    assert (
+        "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in dockerfile
+    )
+    assert (
+        'HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD ["/nats-healthcheck"]' in dockerfile
+    )
     assert "COPY --chown=1000:1000 data/.keep /data/.keep" in dockerfile
     assert "COPY --chown=1000:1000 data/.keep /tmp/.keep" in dockerfile
     assert "USER 1000:1000" in dockerfile
@@ -79,7 +85,7 @@ def test_deploy_script_refuses_implicit_or_unsafe_setup():
     assert "stored internal CA is not a CA certificate" in content
     assert "NATS_AUTH_TOKEN" in content
     assert "^a[0-9a-f]{64}$" in content
-    assert 'apply -k k8s/base' in content
+    assert "apply -k k8s/base" in content
     assert "kubectl" in content
     assert "apply -k k8s/base" in content
 
@@ -89,6 +95,7 @@ def test_docs_distinguish_runtime_from_image_builder():
     assert "Buildah or Docker is only a local image builder" in content
     assert "managed cloud" in content
     assert "not an HA claim" in content
+
 
 def test_kubernetes_manifests_parse_and_reference_existing_resources():
     base = ROOT / "k8s/base"
@@ -135,10 +142,13 @@ def test_nats_jetstream_requires_generated_authentication_secret():
     assert "authorization {" not in config["data"]["nats.conf"]
     init = next(item for item in pod["initContainers"] if item["name"] == "render-auth-config")
     assert "token: $NATS_AUTH_TOKEN" in init["args"][0]
-    assert any(volume["name"] == "auth-config" and volume["emptyDir"].get("medium") == "Memory"
-               for volume in pod["volumes"])
-    assert any(mount["name"] == "auth-config" and mount["mountPath"] == "/etc/nats-auth"
-               and mount.get("readOnly") is True for mount in pod["containers"][0]["volumeMounts"])
+    assert any(
+        volume["name"] == "auth-config" and volume["emptyDir"].get("medium") == "Memory" for volume in pod["volumes"]
+    )
+    assert any(
+        mount["name"] == "auth-config" and mount["mountPath"] == "/etc/nats-auth" and mount.get("readOnly") is True
+        for mount in pod["containers"][0]["volumeMounts"]
+    )
     assert 'command: ["/nats-server"]' in nats
     assert 'args: ["--config", "/etc/nats/nats.conf"]' in nats
     assert "--pass=$(NATS_AUTH_TOKEN)" not in nats
@@ -175,5 +185,7 @@ def test_control_center_service_and_probes_use_internal_tls():
     assert container["ports"][0]["name"] == "https"
     assert container["readinessProbe"]["httpGet"]["scheme"] == "HTTPS"
     assert container["livenessProbe"]["httpGet"]["scheme"] == "HTTPS"
-    assert any(v["name"] == "tls" and v["secret"]["secretName"] == "aether-control-tls"
-               for v in deployment["spec"]["template"]["spec"]["volumes"])
+    assert any(
+        v["name"] == "tls" and v["secret"]["secretName"] == "aether-control-tls"
+        for v in deployment["spec"]["template"]["spec"]["volumes"]
+    )

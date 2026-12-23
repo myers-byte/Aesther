@@ -1,12 +1,6 @@
-# STOCHASTICA-Ω v7 convergence integration
+# STOCHASTICA suite integration
 
-## What was integrated
-
-- The uploaded Convergence v6 and Autonomous v6 HTML applications are preserved byte-for-byte under `stochastica/legacy/`.
-- A dedicated suite shell provides isolated iframe workspaces for each edition, a secure crypto lab, and a 15-item browser-runtime capability matrix.
-- Aesther's Control Center links to the suite and embeds it at `/stochastica/`.
-- The Aesther API serves only files resolved beneath the repository's `stochastica/` directory, with path-traversal rejection, no-store, nosniff, a restrictive same-origin CSP, and sensor/microphone permissions scoped to self.
-- A browser WebCrypto lab implements OS CSPRNG bytes, HKDF-SHA-256, non-exportable AES-256-GCM keys, AES-GCM authenticated round-trip, Ed25519 sign/verify where supported, dedicated-worker SHA-256, IndexedDB read/write, hash-chain and Merkle-root checks, and performance observation.
+The Control Center links to the suite and embeds it at `/stochastica/`. The API serves only files beneath the repository's `stochastica/` directory, with path-traversal rejection, no-store, nosniff, a same-origin CSP, and sensor permissions scoped to self.
 
 ## Fifteen technology additions
 
@@ -30,22 +24,16 @@ The runtime matrix runs small WebAssembly and WebGPU smoke tests when supported,
 
 ## Entropy and cryptographic safety
 
-The pasted Harvester v1 and sensor/timing paths in the legacy applications are not accepted as cryptographic entropy providers. Their estimates are not a validated SP 800-90B assessment. In particular, timing-derived bytes and environmental sensor samples have no defensible min-entropy credit without source-specific characterization and validated health-test procedures. The new crypto lab therefore sources cryptographic randomness only from `crypto.getRandomValues` and WebCrypto key generation. It deliberately does not mix unvalidated sensor values into key material or label them as credited entropy.
-
-The v1 code also contains a counter-overlap risk in its AES-CTR squeeze loop: encrypting 32 zero bytes consumes two AES counter blocks, but incrementing the stored counter by one for the next call reuses the second counter block. Its 1 MiB threshold resets the counter rather than performing a proven reseed. The v1 "SHA-3" path relies on browser WebCrypto SHA-3 support that is not broadly available and falls back to SHA-256, so the advertised SHA-3 sponge is not guaranteed. These defects are why that code is retained as an audit input rather than activated as a security source.
+Timing and sensor samples have no defensible min-entropy credit without source-specific characterization and validated health tests. The crypto lab therefore takes randomness only from `crypto.getRandomValues` and WebCrypto key generation. No FIPS validation, SP 800-90B certification or physical-entropy certification is claimed.
 
 ## Operational boundaries
 
-- The two legacy applications remain isolated. Their internal models, stores, workers, and ledgers are not merged into one mutable state store; this avoids collisions and accidental state corruption between two distinct v6 codebases.
-- The new shell is an integration surface, not proof that all legacy buttons or hardware paths work on every browser.
-- Microphone, camera, motion, WebGPU, Ed25519, and AudioWorklet are hardware/browser/permission-gated.
-- The v6 HTML scripts pass Node syntax checking. Browser interaction and hardware-dependent paths require runtime testing on a secure-context deployment and target device.
-- No FIPS validation, NIST SP 800-90B certification, physical entropy certification, or 100% operational claim is made.
-
+- The two engines stay isolated in separate frames. Their models, stores, workers and ledgers are not merged.
+- Microphone, camera, motion, WebGPU, Ed25519 and AudioWorklet depend on hardware, browser and permission.
 
 ## Unified runtime coordinator (v8 integration layer)
 
-The operator shell now hosts a shared, versioned runtime contract for both original engines. Each engine publishes a one-second, read-only summary through a same-origin postMessage adapter. The shell verifies protocol, frame identity, app identity, sequence monotonicity, finite numeric fields, and expected data shape before accepting a snapshot. Duplicate/out-of-order sequence numbers are dropped. Raw sensor samples, reservoir vectors, model weights, keys, and each engine's persistence remain inside the originating frame.
+The operator shell now hosts a shared, versioned runtime contract for both engines. Each engine publishes a one-second, read-only summary through a same-origin postMessage adapter. The shell verifies protocol, frame identity, app identity, sequence monotonicity, finite numeric fields, and expected data shape before accepting a snapshot. Duplicate/out-of-order sequence numbers are dropped. Raw sensor samples, reservoir vectors, model weights, keys, and each engine's persistence remain inside the originating frame.
 
 The shared control plane can issue explicit arm/disarm commands to both engines; each engine still owns its own sentinel state and audit behavior. The shell aggregates the latest summaries, emits a BroadcastChannel event for other same-origin operator tabs, and writes a bounded-rate append-only telemetry journal to IndexedDB. Web Locks serialize journal writes when available. Persistence is optional and failure does not block engine loops. A PerformanceObserver records long tasks when the browser exposes that API.
 
@@ -74,13 +62,9 @@ The shared adapter validates the telemetry payload before publishing, enforces s
 CI installs Chromium and runs `tests/browser/stochastica-smoke.mjs` against a local HTTP deployment. The smoke test waits for live telemetry from both engines, issues arm/disarm and waits for their acknowledgements, then exercises the secure CSPRNG lab. This is real headless-browser execution, not a substitute for microphone/camera/motion testing on the Redmi Note 12 5G. Physical device validation remains an external gate.
 
 
-### Legacy vault disposition
-The original v6 sources contain legacy key/OTP paths that are not suitable for cryptographic use: sensor-derived pool credit is not established by a validated source assessment, and key-display behavior is not appropriate for a production secure vault. The original files are preserved for audit and comparison, not activated as the secure vault. The active v7-safe forks disable those legacy key/OTP controls. Use the isolated WebCrypto lab for OS-CSPRNG-backed operations; its seed display is fingerprint-only and its seed buffer is zeroized after HKDF derivation.
+### Active engines
 
-
-## HARVESTER safe diagnostics and active engine forks
-
-The original `stochastica-v6.html` and `stochastica-omega-v6.html` artifacts remain preserved unchanged. The operator shell now loads separate v7-safe forks. In those active forks, sensor-derived entropy credit is forced to zero and the legacy key/OTP controls are disabled; cryptographic operations are routed to the isolated WebCrypto lab. This avoids presenting heuristic health/statistical output as credited entropy.
+The operator shell loads `stochastica/engines/convergence.html` and `stochastica/engines/autonomous.html`. Both force sensor-derived entropy credit to zero and disable the old key and OTP controls. Use the isolated WebCrypto lab for OS-CSPRNG-backed operations.
 
 `stochastica/harvester.html` adds an operator-facing source diagnostics panel for clock/touch telemetry and permission-gated microphone/motion signals. It reports heuristic repetition/adaptive-proportion alarms, routes audit digests through 32 SHA-256 diagnostic lanes, serializes audit-chain writes, verifies previous-hash linkage, computes RFC 6962-style SHA-256 Merkle roots for exact 64-event batches, verifies those roots, and exports evidence JSON. The 32 lanes are not Fortuna pools, and the panel does not generate cryptographic output from sensor data. It explicitly reports zero sensor entropy credit, no SHA-3/SHAKE implementation, and no six-estimator SP 800-90B assessment.
 

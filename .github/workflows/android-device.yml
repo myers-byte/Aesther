@@ -10,6 +10,7 @@ on:
       - "android/**"
       - ".github/workflows/android-device.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

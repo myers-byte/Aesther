@@ -4,6 +4,7 @@ This host-side planner complements VMFleet and the Android RealmFabric policy.
 It only selects a candidate from observed evidence. Existing backend owners retain
 all create/start/stop authority; no process, namespace, cgroup or device is changed.
 """
+
 import os
 import shutil
 from pathlib import Path
@@ -44,21 +45,22 @@ class AdaptiveRealmFabric:
         resources = resources or {}
         backend_artifacts = backend_artifacts or {}
         backends = {
-            item.get("id"): item for item in inventory.get("backends", [])
+            item.get("id"): item
+            for item in inventory.get("backends", [])
             if isinstance(item, dict) and isinstance(item.get("id"), str)
         }
-        qemu = _which("qemu-system-" + (
-            "aarch64" if host.get("machine") in ("aarch64", "arm64") else "x86_64"
-        ), self._which)
+        qemu = _which(
+            "qemu-system-" + ("aarch64" if host.get("machine") in ("aarch64", "arm64") else "x86_64"), self._which
+        )
         kvm = False
         try:
-            kvm = self.kvm_path.is_char_device() and os.access(
-                str(self.kvm_path), os.R_OK | os.W_OK
-            )
+            kvm = self.kvm_path.is_char_device() and os.access(str(self.kvm_path), os.R_OK | os.W_OK)
         except OSError:
             pass
         cloud = bool(backends.get("cloud-hypervisor", {}).get("available")) and kvm
-        firecracker = _which("firecracker", self._which) and kvm and bool(backend_artifacts.get("firecracker_guest_ready"))
+        firecracker = (
+            _which("firecracker", self._which) and kvm and bool(backend_artifacts.get("firecracker_guest_ready"))
+        )
         podman = _which("podman", self._which)
         docker = _which("docker", self._which)
         kata = _which("kata-runtime", self._which)
@@ -81,7 +83,11 @@ class AdaptiveRealmFabric:
         details = {
             "qemu": {"executable": qemu, "kvm_access": kvm, "guest_image_ready": bool(guest_image_ready)},
             "cloud_hypervisor": {"executable": _which("cloud-hypervisor", self._which), "kvm_access": kvm},
-            "firecracker": {"executable": _which("firecracker", self._which), "kvm_access": kvm, "guest_artifacts_ready": bool(backend_artifacts.get("firecracker_guest_ready"))},
+            "firecracker": {
+                "executable": _which("firecracker", self._which),
+                "kvm_access": kvm,
+                "guest_artifacts_ready": bool(backend_artifacts.get("firecracker_guest_ready")),
+            },
             "oci": {"podman_cli": podman, "docker_cli": docker, "daemon_or_service_probed": False},
             "kata": {"runtime": kata, "oci_cli": podman or docker},
             "gvisor": {"runtime": gvisor, "oci_cli": podman or docker},

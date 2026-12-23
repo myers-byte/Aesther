@@ -4,14 +4,12 @@ ROOT = Path(__file__).resolve().parents[1]
 STO = ROOT / "stochastica"
 
 
-def test_active_engines_are_safe_forks_and_originals_are_preserved():
+def test_active_engines_never_credit_sensor_entropy():
     shell = (STO / "index.html").read_text()
-    conv = (STO / "legacy/stochastica-v7-safe.html").read_text()
-    auto = (STO / "legacy/stochastica-omega-v7-safe.html").read_text()
-    assert 'src="legacy/stochastica-v7-safe.html"' in shell
-    assert 'src="legacy/stochastica-omega-v7-safe.html"' in shell
-    assert (STO / "legacy/stochastica-v6.html").exists()
-    assert (STO / "legacy/stochastica-omega-v6.html").exists()
+    conv = (STO / "engines/convergence.html").read_text()
+    auto = (STO / "engines/autonomous.html").read_text()
+    assert 'src="engines/convergence.html"' in shell
+    assert 'src="engines/autonomous.html"' in shell
     assert "credit: 0" in conv
     assert "credited entropy rate · disabled" in conv
     assert "Physical-source cryptographic credit is disabled." in conv

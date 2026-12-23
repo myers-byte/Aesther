@@ -1,12 +1,13 @@
 """Bounded read-only job workers. No shell or privileged execution is permitted."""
+
 import os
 import shutil
 import threading
-from pathlib import Path
+from typing import ClassVar
 
+from .architecture import registry
 from .host import snapshot as host_snapshot
 from .resources import snapshot as resource_snapshot
-from .architecture import registry
 from .vm import VMManager
 
 
@@ -30,6 +31,7 @@ def vm_preflight():
         "execution": "preflight_only_no_vm_started",
     }
 
+
 def gaming_preflight():
     tools = {
         "vulkaninfo": shutil.which("vulkaninfo"),
@@ -51,7 +53,7 @@ def gaming_preflight():
 
 
 class JobRunner:
-    HANDLERS = {
+    HANDLERS: ClassVar = {
         "host_snapshot": host_snapshot,
         "vm_preflight": vm_preflight,
         "capacity_estimate": resource_snapshot,

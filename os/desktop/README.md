@@ -4,6 +4,6 @@ The existing Buildroot image remains the compact appliance/VM kernel baseline. T
 
 Target packages: systemd, XFCE4, LightDM, Firefox ESR, NetworkManager, PipeWire, QEMU/KVM tools, virt-manager, Python control plane, and the Aether dashboard. Use Debian stable repositories and pin package versions in production image pipelines.
 
-The host dashboard is loopback-only by default (127.0.0.1:8787). Do not expose it on a LAN until authentication, TLS, CSRF protection and an explicit remote-admin threat review are implemented.
+The host dashboard is loopback-only by default (127.0.0.1:8787). A remote bind needs an operator token, TLS certificates and an explicit opt-in; see [SECURITY.md](../../SECURITY.md).
 
 Run `scripts/install-desktop.sh` inside a Debian/Ubuntu guest. This configures packages on the running guest; it does not create a bootable ISO by itself.

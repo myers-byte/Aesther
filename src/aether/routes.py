@@ -1,0 +1,376 @@
+"""Control-plane HTTP routes.
+
+Every route is a plain function returning ``(status, payload)``. The handler in
+``api.py`` owns transport, host/origin checks, authentication and error mapping.
+"""
+
+import os
+import re
+import time
+from pathlib import Path
+
+from .aether_capsule import Genome
+from .architecture import registry
+from .coverage import coverage
+from .cpu_features import snapshot as cpu_features
+from .diagnostics import diagnostic_snapshot, health_snapshot, runtime_is_live
+from .host import snapshot
+from .meta import MetaEngine
+from .placement import plan_placement
+from .realm_fabric import AdaptiveRealmFabric
+from .resources import snapshot as resource_snapshot
+from .topology import snapshot as cpu_topology
+
+OPERATOR = "authenticated_operator"
+VM_ID = r"([a-z][a-z0-9-]{0,30})"
+
+# action name -> (host script the operator would run, bounded job kind that is queued)
+ACTIONS = {
+    "os_build": ("os/build-os.sh", "os_build_request"),
+    "vm_preflight": ("scripts/run-vm.sh", "vm_preflight"),
+    "platform_verify": ("scripts/verify-platform.sh", "host_snapshot"),
+    "gaming_preflight": ("scripts/gaming-mode.sh", "gaming_preflight"),
+    "meta_observe": ("scripts/meta-agent.sh", "meta_observe"),
+}
+
+
+# --- reads -----------------------------------------------------------------
+
+
+def native_status(h):
+    if h.native is None:
+        return 200, {"enabled": False, "reason": "set AETHER_NATIVE_ENABLED=1 to enable the guest-local native runtime"}
+    return 200, h.native.status()
+
+
+def diagnostics(h):
+    return 200, diagnostic_snapshot(h.store, h.runtime, h.runner, h.vm, h.kubevirt, h.bus, h.ai)
+
+
+def health(h):
+    result = health_snapshot(h.store, h.runtime, h.runner)
+    return (200 if result["ok"] else 503), result
+
+
+def _is_file(value):
+    return bool(value) and Path(value).is_file()
+
+
+def realm_fabric(h):
+    """Read-only planning. Existing backend owners retain lifecycle authority."""
+    try:
+        fabric = AdaptiveRealmFabric()
+        observed = fabric.observe(
+            inventory=h.hypervisors.snapshot(),
+            host=snapshot(),
+            resources=resource_snapshot(),
+            guest_image_ready=_is_file(h.vm.status().get("disk")),
+            backend_artifacts={
+                "firecracker_guest_ready": _is_file(os.environ.get("AETHER_FIRECRACKER_KERNEL"))
+                and _is_file(os.environ.get("AETHER_FIRECRACKER_ROOTFS"))
+            },
+        )
+        plans = {
+            isolation: fabric.plan(observed, isolation=isolation, allow_fallback=False)
+            for isolation in ("microvm", "container", "wasm", "capsule", "any")
+        }
+        return 200, {"observation": observed, "plans": plans}
+    except Exception as error:
+        return 503, {
+            "schema": "aether.realm.fabric.v1",
+            "status": "observation_unavailable",
+            "host_mutation": False,
+            "reason": str(error)[:240],
+        }
+
+
+def isa_features(h):
+    return 200, cpu_features(allowed_cpu_ids=cpu_topology()["allowed_cpu_ids"])
+
+
+def meta_assessment(h):
+    result = MetaEngine(h.vm, h.runtime).assess()
+    h.store.audit(
+        "local_ui",
+        "meta_assessment",
+        "meta",
+        {"finding_count": len(result["findings"]), "proposal_count": len(result["proposals"])},
+    )
+    return 200, result
+
+
+def metrics_text():
+    state = snapshot()
+    capabilities = state.get("capabilities", {})
+    gauges = (
+        ("aether_cpu_threads", "Logical CPU threads visible to the process.", state.get("cpu_count") or 0),
+        ("aether_kvm_available", "Whether KVM is accessible.", int(bool(capabilities.get("kvm")))),
+        ("aether_vfio_available", "Whether VFIO is present.", int(bool(capabilities.get("vfio")))),
+    )
+    lines = []
+    for name, description, value in gauges:
+        lines += [f"# HELP {name} {description}", f"# TYPE {name} gauge", f"{name} {value}"]
+    return "\n".join(lines) + "\n"
+
+
+GET_ROUTES = {
+    "/api/ai/status": lambda h: (200, h.ai.status()),
+    "/api/architecture": lambda h: (200, registry()),
+    "/api/audit": lambda h: (200, {"events": h.store.list_audit()}),
+    "/api/bus/results": lambda h: (200, h.bus.results()),
+    "/api/bus/status": lambda h: (200, h.bus.status()),
+    "/api/capabilities": lambda h: (200, snapshot()["capabilities"]),
+    "/api/cloud-hypervisor": lambda h: (200, h.cloud_hypervisor.status()),
+    "/api/cloud-hypervisor/preflight": lambda h: (200, h.cloud_hypervisor.preflight()),
+    "/api/coverage": lambda h: (200, coverage()),
+    "/api/cpu/features": isa_features,
+    "/api/diagnostics": diagnostics,
+    "/api/health": health,
+    "/api/host": lambda h: (200, snapshot()),
+    "/api/hypervisors": lambda h: (200, h.hypervisors.snapshot()),
+    "/api/jobs": lambda h: (200, {"jobs": h.store.list()}),
+    "/api/kubevirt": lambda h: (200, h.kubevirt.status()),
+    "/api/libvirt": lambda h: (200, h.libvirt.snapshot()),
+    "/api/meta/assessment": meta_assessment,
+    "/api/native/status": native_status,
+    "/api/preflight": lambda h: (200, h.vm.preflight()),
+    "/api/realm-fabric": realm_fabric,
+    "/api/resources": lambda h: (200, resource_snapshot()),
+    "/api/topology": lambda h: (200, cpu_topology()),
+    "/api/vm": lambda h: (200, h.vm.status()),
+    "/api/vm/inspect": lambda h: (200, h.vm.inspect()),
+    "/api/vm/log": lambda h: (200, h.vm.log_tail()),
+    "/api/vm/serial": lambda h: (200, h.vm.serial_tail()),
+    "/api/vm/snapshots": lambda h: (200, h.vm.list_snapshots()),
+    "/api/vms": lambda h: (200, h.vmfleet.list_instances()),
+    "/api/vms/default": lambda h: (200, h.vm.status()),
+}
+
+FLEET_READS = {
+    None: lambda manager: manager.status(),
+    "inspect": lambda manager: manager.inspect(),
+    "serial": lambda manager: manager.serial_tail(),
+    "agent": lambda manager: manager.guest_agent("guest-info"),
+}
+
+
+def match_fleet_read(path):
+    """Return ``(vm_id, view)`` for a named-guest read, or ``None``."""
+    match = re.fullmatch(rf"/api/vms/{VM_ID}(?:/(inspect|serial|agent))?", path)
+    return match.groups() if match else None
+
+
+# --- operator actions ------------------------------------------------------
+
+
+def register_genome(h, data):
+    genome = Genome.from_dict(data.get("genome", data))
+    if genome.entry != "status-probe":
+        return 400, {"error": "only the trusted built-in status-probe entrypoint is exposed through the operator API"}
+    h.native.capsules.register(genome)
+    h.native.fabric.declare(genome)
+    h.store.audit(OPERATOR, "native_genome_registered", genome.name, {"digest": genome.digest()})
+    return 201, {"registered": True, "name": genome.name, "digest": genome.digest(), "entry": genome.entry}
+
+
+def step_native(h, data):
+    count = data.get("max_tasks", 1)
+    if type(count) is not int or not 1 <= count <= 100:
+        return 400, {"error": "max_tasks must be an integer from 1 to 100"}
+    ran = h.native.step(max_tasks=count)
+    result = {"ok": True, "tasks_stepped": ran, "status": h.native.status()}
+    h.store.audit(OPERATOR, "native_runtime_operation", "/api/native/step", {"result": result})
+    return 200, result
+
+
+def reconcile_native(h, data):
+    result = h.native.reconcile()
+    h.store.audit(OPERATOR, "native_runtime_operation", "/api/native/reconcile", {"result": result})
+    return 200, result
+
+
+def _requires_native(route):
+    def guarded(h, data):
+        if h.native is None:
+            return 503, {"error": "native runtime is disabled; set AETHER_NATIVE_ENABLED=1"}
+        return route(h, data)
+
+    return guarded
+
+
+def plan_cpu_placement(h, data):
+    result = plan_placement(data)
+    h.store.audit(
+        OPERATOR,
+        "placement_plan_generated",
+        "cpu",
+        {"feasible": result.get("feasible"), "selected_cpu_ids": result.get("selected_cpu_ids", [])},
+    )
+    return 200, result
+
+
+def _restart_runtime(runtime):
+    if runtime is None:
+        return {"ok": False, "reason": "STOCHASTICA runtime unavailable"}
+    before = runtime.status()
+    if before.get("state") == "LIVE":
+        return {"ok": True, "restarted": False, "reason": "runtime already live"}
+    previous_ticks = int(before.get("ticks", 0))
+    runtime.start()
+    deadline = time.monotonic() + max(1.0, float(runtime.period_s) * 5.0)
+    after = runtime.status()
+    while not runtime_is_live(after, runtime.period_s, previous_ticks) and time.monotonic() < deadline:
+        time.sleep(0.02)
+        after = runtime.status()
+    return {
+        "ok": runtime_is_live(after, runtime.period_s, previous_ticks),
+        "restarted": True,
+        "state": after.get("state"),
+        "ticks": after.get("ticks", 0),
+        "new_tick_observed": int(after.get("ticks", 0)) > previous_ticks,
+    }
+
+
+def repair(h, data):
+    target = data.get("target")
+    if target == "job_workers":
+        result = h.runner.reconcile() if h.runner is not None else {"ok": False, "reason": "worker runner unavailable"}
+    elif target == "stochastica_runtime":
+        result = _restart_runtime(h.runtime)
+    else:
+        return 400, {"error": "repair target must be job_workers or stochastica_runtime"}
+    h.store.audit(OPERATOR, "diagnostic_repair", str(target), result)
+    return (200 if result.get("ok") else 503), {"accepted": result.get("ok", False), "repair": result}
+
+
+def start_cloud_hypervisor(h, data):
+    allocation = dict(h.cloud_hypervisor.status(), id="cloud-hypervisor")
+    result = h.vmfleet.start_external(
+        "cloud-hypervisor", h.cloud_hypervisor, data.get("memory_mib", 2048), data.get("cpus", 2), [allocation]
+    )
+    h.store.audit(OPERATOR, "cloud_hypervisor_start", "cloud-hypervisor", {"result": result})
+    return 200, result
+
+
+def _cloud_hypervisor(operation):
+    def route(h, data):
+        result = getattr(h.cloud_hypervisor, operation)()
+        h.store.audit(OPERATOR, f"cloud_hypervisor_{operation}", "cloud-hypervisor", {"result": result})
+        return 200, result
+
+    return route
+
+
+def _kubevirt(operation):
+    def route(h, data):
+        result = getattr(h.kubevirt, operation)()
+        h.store.audit(OPERATOR, "kubevirt_action", f"/api/kubevirt/{operation}", {"result": result})
+        return 202, {"accepted": True, "action": operation, "result": result}
+
+    return route
+
+
+def submit_job(h, data):
+    result = h.store.submit(str(data.get("kind", "")))
+    h.store.audit(OPERATOR, "job_requested", result["kind"], {"job_id": result["id"]})
+    return 202, result
+
+
+def request_action(h, data):
+    action = str(data.get("action", ""))
+    if action not in ACTIONS:
+        return 400, {"error": "action is not allowlisted"}
+    implementation, job_kind = ACTIONS[action]
+    result = h.store.submit(job_kind)
+    execution = "awaiting-explicit-host-operator" if result["status"] == "awaiting_operator" else "read-only-worker"
+    h.store.audit(OPERATOR, "action_requested", action, {"job_id": result["id"], "execution": execution})
+    return 202, {**result, "requested_action": action, "implementation": implementation, "execution": execution}
+
+
+def _publish(lane):
+    def route(h, data):
+        if lane == "agent":
+            result = h.bus.publish_agent(data.get("tool"), data.get("args", {}))
+        else:
+            result = getattr(h.bus, f"publish_{lane}")(data.get("kind"), data)
+        h.store.audit(OPERATOR, "bus_task_published", f"/api/bus/{lane}", {"result": result})
+        return 202, result
+
+    return route
+
+
+def generate_text(h, data):
+    prompt = data.get("prompt", "")
+    result = h.ai.generate(prompt)
+    h.store.audit(OPERATOR, "ai_generate", "ollama", {"model": result.get("model"), "prompt_chars": len(prompt)})
+    return 200, result
+
+
+def reconcile_fleet(h, data):
+    result = h.vmfleet.reconcile()
+    h.store.audit(OPERATOR, "vm_fleet_reconcile", "fleet", result)
+    return 200, result
+
+
+def create_guest(h, data):
+    result = h.vmfleet.create(data.get("id", ""), data.get("size_gib", 16))
+    h.store.audit(OPERATOR, "vm_action", "/api/vms/create", {"result": result})
+    return 201, result
+
+
+def _start_options(data):
+    return data.get("memory_mib", 2048), data.get("cpus", 2), data.get("accelerator", "auto")
+
+
+VM_ACTIONS = {
+    "start": lambda h, vm_id, vm, data: h.vmfleet.start(vm_id, *_start_options(data)),
+    "start-aetheros": lambda h, vm_id, vm, data: h.vmfleet.start_aetheros(vm_id, *_start_options(data)),
+    "stop": lambda h, vm_id, vm, data: vm.stop(),
+    "pause": lambda h, vm_id, vm, data: vm.pause(),
+    "resume": lambda h, vm_id, vm, data: vm.resume(),
+    "snapshot": lambda h, vm_id, vm, data: vm.snapshot(data.get("name", "")),
+    "restore": lambda h, vm_id, vm, data: vm.restore_snapshot(data.get("name", ""), data.get("confirmation", "")),
+}
+
+
+def match_vm_action(path):
+    """Return ``(vm_id, action)`` for a guest lifecycle request, or ``None``."""
+    match = re.fullmatch(rf"/api/(?:vm|vms/{VM_ID})/([a-z-]+)", path)
+    if not match:
+        return None
+    vm_id, action = match.groups()
+    if action in VM_ACTIONS or (vm_id is None and action == "disk"):
+        return vm_id or "default", action
+    return None
+
+
+def run_vm_action(h, path, vm_id, action, data):
+    vm = h.vm if vm_id == "default" else h.vmfleet.get(vm_id)
+    result = vm.create_disk(data.get("size_gib", 16)) if action == "disk" else VM_ACTIONS[action](h, vm_id, vm, data)
+    h.store.audit(OPERATOR, "vm_action", path, {"result": result})
+    return (201 if action in ("disk", "snapshot") else 200), result
+
+
+POST_ROUTES = {
+    "/api/actions": request_action,
+    "/api/ai/generate": generate_text,
+    "/api/bus/agent": _publish("agent"),
+    "/api/bus/cpu": _publish("cpu"),
+    "/api/bus/gpu": _publish("gpu"),  # deprecated alias; forwards to the CPU lane
+    "/api/cloud-hypervisor/pause": _cloud_hypervisor("pause"),
+    "/api/cloud-hypervisor/reconcile": _cloud_hypervisor("reconcile"),
+    "/api/cloud-hypervisor/resume": _cloud_hypervisor("resume"),
+    "/api/cloud-hypervisor/start": start_cloud_hypervisor,
+    "/api/cloud-hypervisor/stop": _cloud_hypervisor("stop"),
+    "/api/diagnostics/repair": repair,
+    "/api/jobs": submit_job,
+    "/api/kubevirt/migrate": _kubevirt("migrate"),
+    "/api/kubevirt/start": _kubevirt("start"),
+    "/api/kubevirt/stop": _kubevirt("stop"),
+    "/api/native/genomes/register": _requires_native(register_genome),
+    "/api/native/reconcile": _requires_native(reconcile_native),
+    "/api/native/step": _requires_native(step_native),
+    "/api/placement/plan": plan_cpu_placement,
+    "/api/vms/create": create_guest,
+    "/api/vms/reconcile": reconcile_fleet,
+}

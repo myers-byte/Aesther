@@ -56,7 +56,6 @@ def test_topology_ignores_malformed_online_cpu_list(tmp_path):
     assert result["online_cpu_ids"] == [0]
 
 
-
 def test_hybrid_core_type_is_reported_without_guessing_vendor_semantics(tmp_path):
     root = tmp_path / "system"
     _write(root / "cpu" / "online", "0-1")

@@ -1,4 +1,5 @@
 """NATS JetStream agent orchestrator with a strict read-only tool policy."""
+
 import asyncio
 import hashlib
 import json
@@ -18,8 +19,12 @@ def nats_auth_options():
 
 
 def host_status(_args):
-    return {"architecture": platform.machine(), "platform": platform.platform(),
-            "cpu_count": os.cpu_count(), "kvm_visible": Path("/dev/kvm").exists()}
+    return {
+        "architecture": platform.machine(),
+        "platform": platform.platform(),
+        "cpu_count": os.cpu_count(),
+        "kvm_visible": Path("/dev/kvm").exists(),
+    }
 
 
 def memory_snapshot(_args):
@@ -41,8 +46,7 @@ def sha256_text(args):
     return {"sha256": hashlib.sha256(value.encode()).hexdigest()}
 
 
-TOOLS = {"host_status": host_status, "memory_snapshot": memory_snapshot,
-         "sha256_text": sha256_text}
+TOOLS = {"host_status": host_status, "memory_snapshot": memory_snapshot, "sha256_text": sha256_text}
 
 
 def dispatch(task, policy):
@@ -54,18 +58,20 @@ def dispatch(task, policy):
     if not task_id or not isinstance(args, dict):
         return {"ok": False, "error": "task id and object args are required"}
     if tool in policy.get("privileged_tools", []):
-        return {"ok": False, "status": "awaiting_human_approval",
-                "task_id": task_id, "tool": tool,
-                "approval_required": True, "execution": "not_executed"}
+        return {
+            "ok": False,
+            "status": "awaiting_human_approval",
+            "task_id": task_id,
+            "tool": tool,
+            "approval_required": True,
+            "execution": "not_executed",
+        }
     if tool not in policy.get("allowed_tools", []) or tool not in TOOLS:
-        return {"ok": False, "status": "denied", "task_id": task_id,
-                "error": "tool is not allowlisted"}
+        return {"ok": False, "status": "denied", "task_id": task_id, "error": "tool is not allowlisted"}
     try:
-        return {"ok": True, "status": "completed", "task_id": task_id,
-                "tool": tool, "result": TOOLS[tool](args)}
+        return {"ok": True, "status": "completed", "task_id": task_id, "tool": tool, "result": TOOLS[tool](args)}
     except (ValueError, TypeError) as error:
-        return {"ok": False, "status": "invalid", "task_id": task_id,
-                "error": str(error)}
+        return {"ok": False, "status": "invalid", "task_id": task_id, "error": str(error)}
 
 
 def handle_agent_task(task, policy):
@@ -84,13 +90,15 @@ def handle_agent_task(task, policy):
 
 async def run():
     import sys
+
     try:
-        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+        from jetstream_runtime import durable_pull_subscribe, ensure_stream, process_message
     except ModuleNotFoundError:
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workers"))
-        from jetstream_runtime import ensure_stream, durable_pull_subscribe, process_message
+        from jetstream_runtime import durable_pull_subscribe, ensure_stream, process_message
 
     from nats.aio.client import Client as NATS
+
     policy = json.loads(Path(os.getenv("AETHER_AGENT_POLICY", "/app/policy.json")).read_text())
     nc = NATS()
     ca_file = os.getenv("NATS_CA_FILE")
@@ -98,12 +106,16 @@ async def run():
     await nc.connect(os.getenv("NATS_URL", "nats://nats:4222"), tls=tls, **nats_auth_options())
     js = nc.jetstream()
     await ensure_stream(
-        js, "AETHER_AGENT",
+        js,
+        "AETHER_AGENT",
         ["aether.agent.tasks", "aether.agent.results", "aether.agent.approvals"],
     )
     await ensure_stream(
-        js, "AETHER_AGENT_DLQ", ["aether.agent.dead"],
-        max_msgs=10000, max_bytes=64 * 1024 * 1024,
+        js,
+        "AETHER_AGENT_DLQ",
+        ["aether.agent.dead"],
+        max_msgs=10000,
+        max_bytes=64 * 1024 * 1024,
     )
     sub = await durable_pull_subscribe(js, "aether.agent.tasks", "aether-agent-v1")
     print("AETHER agent orchestrator ready; read-only tools and approval-only privileged requests", flush=True)
@@ -115,8 +127,12 @@ async def run():
                 continue
             for msg in messages:
                 await process_message(
-                    msg, js, lambda task: handle_agent_task(task, policy), "agent",
-                    "aether.agent.results", "aether.agent.dead",
+                    msg,
+                    js,
+                    lambda task: handle_agent_task(task, policy),
+                    "agent",
+                    "aether.agent.results",
+                    "aether.agent.dead",
                     approval_subject="aether.agent.approvals",
                 )
     finally:

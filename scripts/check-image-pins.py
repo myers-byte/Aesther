@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate immutable base/deployment images and list external images to scan."""
+
 from __future__ import annotations
 
 import argparse
@@ -10,10 +11,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILES = tuple(sorted(path for path in ROOT.rglob("Dockerfile") if ".git" not in path.parts))
-MANIFESTS = tuple(sorted(path for path in ROOT.rglob("*") if path.is_file() and path.suffix in {".yaml", ".yml"} and ".git" not in path.parts and ".github" not in path.parts))
+MANIFESTS = tuple(
+    sorted(
+        path
+        for path in ROOT.rglob("*")
+        if path.is_file()
+        and path.suffix in {".yaml", ".yml"}
+        and ".git" not in path.parts
+        and ".github" not in path.parts
+    )
+)
 DEVCONTAINER = ROOT / ".devcontainer/devcontainer.json"
 DEVCONTAINER_LOCK = ROOT / ".devcontainer/devcontainer-lock.json"
-WORKFLOWS = tuple(sorted(set((ROOT / ".github/workflows").glob("*.yml")) | set((ROOT / ".github/workflows").glob("*.yaml"))))
+WORKFLOWS = tuple(
+    sorted(set((ROOT / ".github/workflows").glob("*.yml")) | set((ROOT / ".github/workflows").glob("*.yaml")))
+)
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 
 
@@ -66,9 +78,7 @@ def collect() -> tuple[set[str], set[str], list[str]]:
     feature_lock = json.loads(DEVCONTAINER_LOCK.read_text(encoding="utf-8"))
     locked_features = feature_lock.get("features", {})
     if declared_features != set(locked_features):
-        errors.append(
-            f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: feature lock entries do not match devcontainer.json"
-        )
+        errors.append(f"{DEVCONTAINER_LOCK.relative_to(ROOT)}: feature lock entries do not match devcontainer.json")
     for feature, details in locked_features.items():
         resolved = details.get("resolved", "")
         integrity = details.get("integrity", "")

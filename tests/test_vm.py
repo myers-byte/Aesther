@@ -1,30 +1,43 @@
 import json
+
 import pytest
-from aether.vm import VMManager,VMError
-def test_preflight_without_qemu(tmp_path,monkeypatch):
-    monkeypatch.setattr("aether.vm.shutil.which",lambda _:None)
-    data=VMManager(tmp_path/"vms",tmp_path/"disk.qcow2").preflight()
+
+from aether.vm import VMError, VMManager
+
+
+def test_preflight_without_qemu(tmp_path, monkeypatch):
+    monkeypatch.setattr("aether.vm.shutil.which", lambda _: None)
+    data = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2").preflight()
     assert data["qemu"] is None and not data["ready_for_tcg"]
+
+
 def test_disk_size_is_bounded(tmp_path):
-    with pytest.raises(VMError): VMManager(tmp_path/"vms",tmp_path/"disk.qcow2").create_disk(1)
+    with pytest.raises(VMError):
+        VMManager(tmp_path / "vms", tmp_path / "disk.qcow2").create_disk(1)
+
+
 def test_vm_id_is_fixed(tmp_path):
-    with pytest.raises(VMError): VMManager(tmp_path/"vms",tmp_path/"disk.qcow2")._paths("../escape")
-
-def test_wait_for_exit_requires_exact_process_to_disappear(tmp_path,monkeypatch):
-    manager=VMManager(tmp_path/"vms",tmp_path/"disk.qcow2")
-    monkeypatch.setattr(manager,"_proc_info",lambda pid:("123","S"))
-    assert manager._wait_for_process_exit(77,"123",0) is False
+    with pytest.raises(VMError):
+        VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")._paths("../escape")
 
 
-def test_wait_for_exit_accepts_pid_reuse_or_zombie(tmp_path,monkeypatch):
-    manager=VMManager(tmp_path/"vms",tmp_path/"disk.qcow2")
-    monkeypatch.setattr(manager,"_proc_info",lambda pid:("456","S"))
-    assert manager._wait_for_process_exit(77,"123",0) is True
-    monkeypatch.setattr(manager,"_proc_info",lambda pid:("123","Z"))
-    assert manager._wait_for_process_exit(77,"123",0) is True
+def test_wait_for_exit_requires_exact_process_to_disappear(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("123", "S"))
+    assert manager._wait_for_process_exit(77, "123", 0) is False
+
+
+def test_wait_for_exit_accepts_pid_reuse_or_zombie(tmp_path, monkeypatch):
+    manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("456", "S"))
+    assert manager._wait_for_process_exit(77, "123", 0) is True
+    monkeypatch.setattr(manager, "_proc_info", lambda pid: ("123", "Z"))
+    assert manager._wait_for_process_exit(77, "123", 0) is True
+
 
 def test_snapshot_inventory_verifies_digest_and_qcow2_check(tmp_path, monkeypatch):
     import hashlib
+
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     snapshot = manager.vm_dir / "known-good.qcow2"
     snapshot.write_bytes(b"fixture-qcow2-payload")
@@ -48,16 +61,20 @@ def test_snapshot_inventory_rejects_tampered_digest(tmp_path, monkeypatch):
     assert result["verified"] is False
     assert result["verification"] == "invalid"
 
+
 def test_launch_reaps_guest_if_lifecycle_state_cannot_be_written(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
 
     class FakeProcess:
         pid = 4242
         terminated = False
+
         def poll(self):
             return None
+
         def terminate(self):
             self.terminated = True
+
         def wait(self, timeout=None):
             return 0
 
@@ -67,15 +84,16 @@ def test_launch_reaps_guest_if_lifecycle_state_cannot_be_written(tmp_path, monke
     monkeypatch.setattr("aether.vm.time.sleep", lambda _: None)
     monkeypatch.setattr(manager, "_write", lambda state: (_ for _ in ()).throw(OSError("disk full")))
     with pytest.raises(OSError, match="disk full"):
-        manager._launch(["qemu-system-x86_64"], "tcg", 1024, 1,
-                        tmp_path / "guest.qcow2", "disk")
+        manager._launch(["qemu-system-x86_64"], "tcg", 1024, 1, tmp_path / "guest.qcow2", "disk")
     assert process.terminated is True
     assert not (manager.vm_dir / "default.qmp").exists()
+
 
 def test_wait_for_exit_does_not_treat_inaccessible_process_as_exited(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     monkeypatch.setattr(manager, "_proc_info", lambda pid: (None, "UNKNOWN"))
     assert manager._wait_for_process_exit(77, "123", 0) is False
+
 
 def test_network_forwarding_binds_only_loopback_and_is_bounded(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
@@ -87,7 +105,10 @@ def test_network_forwarding_binds_only_loopback_and_is_bounded(tmp_path, monkeyp
     assert all(item["host"] == "127.0.0.1" for item in forwards)
 
 
-@pytest.mark.parametrize("value", ["22:22", "2222:22,2222:80", "70000:22", "2222:0", "2222:22," + ",".join(f"{3000+i}:{80+i}" for i in range(8))])
+@pytest.mark.parametrize(
+    "value",
+    ["22:22", "2222:22,2222:80", "70000:22", "2222:0", "2222:22," + ",".join(f"{3000 + i}:{80 + i}" for i in range(8))],
+)
 def test_network_forwarding_rejects_unsafe_or_invalid_entries(tmp_path, monkeypatch, value):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     monkeypatch.setenv("AETHER_VM_HOSTFWD", value)
@@ -106,7 +127,6 @@ def test_inspect_reports_qmp_and_serial_state(tmp_path, monkeypatch):
     assert result["serial_log"]["log"] == "boot"
 
 
-
 def test_guest_agent_socket_is_private_and_attached_to_qemu(tmp_path):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
     args, socket_path = manager._guest_agent_args()
@@ -122,7 +142,6 @@ def test_guest_agent_probe_is_nonfatal_when_vm_is_stopped(tmp_path):
     result = manager.guest_agent("guest-info")
     assert result["available"] is False
     assert result["reason"] == "VM is not running"
-
 
 
 def test_disk_boot_includes_guest_agent_virtio_serial_channel(tmp_path, monkeypatch):
@@ -148,13 +167,21 @@ def test_disk_boot_includes_guest_agent_virtio_serial_channel(tmp_path, monkeypa
 
 def test_reconcile_verifies_live_qmp_state_without_signalling(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77",
-                    "qmp_socket":str(manager.vm_dir / "default.qmp")})
+    manager._write(
+        {
+            "id": "default",
+            "status": "running",
+            "pid": 123,
+            "proc_start_ticks": "77",
+            "qmp_socket": str(manager.vm_dir / "default.qmp"),
+        }
+    )
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
     monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
     calls = []
-    monkeypatch.setattr(manager, "_qmp", lambda command: calls.append(command) or
-                        {"running":True,"status":"running"})
+    monkeypatch.setattr(
+        manager, "_qmp", lambda command: calls.append(command) or {"running": True, "status": "running"}
+    )
     result = manager.reconcile()
     assert result["action"] == "verified"
     assert result["status"] == "running"
@@ -164,10 +191,10 @@ def test_reconcile_verifies_live_qmp_state_without_signalling(tmp_path, monkeypa
 
 def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77"})
+    manager._write({"id": "default", "status": "running", "pid": 123, "proc_start_ticks": "77"})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
     monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
-    monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
+    monkeypatch.setattr(manager, "_qmp", lambda command: {"running": False, "status": "paused"})
     result = manager.reconcile()
     assert result["status"] == "unknown"
     assert result["action"] == "retained_fail_closed"
@@ -178,10 +205,10 @@ def test_reconcile_fails_closed_when_qmp_disagrees_with_persisted_state(tmp_path
 
 def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"unknown","pid":123,"proc_start_ticks":"77"})
+    manager._write({"id": "default", "status": "unknown", "pid": 123, "proc_start_ticks": "77"})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("77", "S"))
     monkeypatch.setattr("aether.vm.os.kill", lambda pid, sig: None)
-    monkeypatch.setattr(manager, "_qmp", lambda command: {"running":False,"status":"paused"})
+    monkeypatch.setattr(manager, "_qmp", lambda command: {"running": False, "status": "paused"})
     result = manager.reconcile()
     assert result["status"] == "paused"
     assert result["action"] == "verified"
@@ -190,7 +217,7 @@ def test_reconcile_recovers_unknown_only_after_identity_and_qmp_verification(tmp
 
 def test_reconcile_marks_missing_process_stopped_and_cleans_owned_sockets(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"running","pid":123,"proc_start_ticks":"77"})
+    manager._write({"id": "default", "status": "running", "pid": 123, "proc_start_ticks": "77"})
     qmp = manager.vm_dir / "default.qmp"
     agent = manager.agent_dir / "agent.sock"
     qmp.write_text("stale")
@@ -205,15 +232,17 @@ def test_reconcile_marks_missing_process_stopped_and_cleans_owned_sockets(tmp_pa
 
 def test_legacy_pid_recovery_requires_exact_guest_disk_in_qemu_command_line(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"running","pid":4242,
-                    "disk":str(manager.disk)})
+    manager._write({"id": "default", "status": "running", "pid": 4242, "disk": str(manager.disk)})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("12345", "S"))
     original_read_bytes = __import__("pathlib").Path.read_bytes
 
     def fake_read_bytes(path):
         if str(path).endswith("/4242/cmdline"):
-            return (b"qemu-system-x86_64\0-name\0aether-default\0-drive\0file="
-                    + str(manager.disk).encode() + b",if=virtio\0")
+            return (
+                b"qemu-system-x86_64\0-name\0aether-default\0-drive\0file="
+                + str(manager.disk).encode()
+                + b",if=virtio\0"
+            )
         return original_read_bytes(path)
 
     monkeypatch.setattr("pathlib.Path.read_bytes", fake_read_bytes)
@@ -225,8 +254,7 @@ def test_legacy_pid_recovery_requires_exact_guest_disk_in_qemu_command_line(tmp_
 
 def test_legacy_pid_recovery_rejects_other_guest_disk(tmp_path, monkeypatch):
     manager = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2")
-    manager._write({"id":"default","status":"running","pid":4242,
-                    "disk":str(manager.disk)})
+    manager._write({"id": "default", "status": "running", "pid": 4242, "disk": str(manager.disk)})
     monkeypatch.setattr(manager, "_proc_info", lambda pid: ("12345", "S"))
     original_read_bytes = __import__("pathlib").Path.read_bytes
 

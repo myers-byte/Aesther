@@ -53,9 +53,7 @@ def test_transient_worker_error_is_nak_with_backoff():
     def handler(_task):
         raise RuntimeError("temporary failure")
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "retry"
     assert msg.nak_delay == 4
     assert not msg.acked
@@ -69,14 +67,10 @@ def test_permanent_payload_error_is_dead_lettered_before_ack():
     def handler(_task):
         raise ValueError("invalid input")
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "dead_lettered"
     assert msg.acked
-    assert [subject for subject, _ in js.published] == [
-        "aether.cpu.dead", "aether.cpu.results"
-    ]
+    assert [subject for subject, _ in js.published] == ["aether.cpu.dead", "aether.cpu.results"]
     assert js.published[0][1]["status"] == "dead_lettered"
     assert js.published[1][1]["status"] == "failed"
 
@@ -88,9 +82,7 @@ def test_exhausted_transient_error_moves_to_dead_letter():
     def handler(_task):
         raise RuntimeError("exhausted")
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "dead_lettered"
     assert msg.acked
     assert js.published[0][1]["deliveries"] == RUNTIME.MAX_DELIVERIES
@@ -99,10 +91,16 @@ def test_exhausted_transient_error_moves_to_dead_letter():
 def test_success_publishes_result_before_ack():
     msg = FakeMessage(b'{"id":"task-4"}')
     js = FakeJetStream()
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, lambda task: {"id": task["id"], "status": "completed"},
-        "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(
+        RUNTIME.process_message(
+            msg,
+            js,
+            lambda task: {"id": task["id"], "status": "completed"},
+            "cpu",
+            "aether.cpu.results",
+            "aether.cpu.dead",
+        )
+    )
     assert outcome == "completed"
     assert js.published == [("aether.cpu.results", {"id": "task-4", "status": "completed"})]
     assert msg.acked
@@ -139,8 +137,9 @@ class FakeStreamManager:
 
 def test_new_streams_have_bounded_retention():
     js = FakeStreamManager()
-    asyncio.run(RUNTIME.ensure_stream(js, "AETHER_CPU_DLQ", ["aether.cpu.dead"],
-                                      max_msgs=10000, max_bytes=64 * 1024 * 1024))
+    asyncio.run(
+        RUNTIME.ensure_stream(js, "AETHER_CPU_DLQ", ["aether.cpu.dead"], max_msgs=10000, max_bytes=64 * 1024 * 1024)
+    )
     assert js.created["max_msgs"] == 10000
     assert js.created["max_bytes"] == 64 * 1024 * 1024
     assert js.created["max_age"] == 7 * 24 * 3600
@@ -159,17 +158,25 @@ def test_existing_streams_are_migrated_to_bounded_retention():
 def test_approval_result_is_published_before_ack():
     msg = FakeMessage(b'{"id":"task-approval"}')
     js = FakeJetStream()
-    result = {"id": "task-approval", "status": "awaiting_human_approval",
-              "approval_required": True, "execution": "not_executed"}
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, lambda _task: result, "agent",
-        "aether.agent.results", "aether.agent.dead",
-        approval_subject="aether.agent.approvals",
-    ))
+    result = {
+        "id": "task-approval",
+        "status": "awaiting_human_approval",
+        "approval_required": True,
+        "execution": "not_executed",
+    }
+    outcome = asyncio.run(
+        RUNTIME.process_message(
+            msg,
+            js,
+            lambda _task: result,
+            "agent",
+            "aether.agent.results",
+            "aether.agent.dead",
+            approval_subject="aether.agent.approvals",
+        )
+    )
     assert outcome == "completed"
-    assert [subject for subject, _ in js.published] == [
-        "aether.agent.results", "aether.agent.approvals"
-    ]
+    assert [subject for subject, _ in js.published] == ["aether.agent.results", "aether.agent.approvals"]
     assert msg.acked
 
 
@@ -183,9 +190,7 @@ def test_oversized_task_is_dead_lettered_without_handler_execution():
         called = True
         return {"status": "completed"}
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "dead_lettered"
     assert not called
     assert msg.acked
@@ -194,6 +199,7 @@ def test_oversized_task_is_dead_lettered_without_handler_execution():
 
 def test_long_running_handler_sends_ack_heartbeats(monkeypatch):
     import time
+
     monkeypatch.setattr(RUNTIME, "ACK_WAIT_SECONDS", 0.03)
     msg = FakeMessage(b'{"id":"slow-task"}')
     js = FakeJetStream()
@@ -202,9 +208,7 @@ def test_long_running_handler_sends_ack_heartbeats(monkeypatch):
         time.sleep(0.09)
         return {"id": task["id"], "status": "completed"}
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "completed"
     assert msg.progress_count >= 1
     assert msg.acked
@@ -222,10 +226,9 @@ def test_delivery_ceiling_is_configurable_and_clamped(monkeypatch):
 def test_unserializable_worker_result_is_dead_lettered():
     msg = FakeMessage(b'{"id":"bad-result"}')
     js = FakeJetStream()
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, lambda _task: object(), "cpu",
-        "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(
+        RUNTIME.process_message(msg, js, lambda _task: object(), "cpu", "aether.cpu.results", "aether.cpu.dead")
+    )
     assert outcome == "dead_lettered"
     assert msg.acked
     assert js.published[0][0] == "aether.cpu.dead"
@@ -235,19 +238,23 @@ def test_unserializable_worker_result_is_dead_lettered():
 def test_oversized_worker_result_is_dead_lettered():
     msg = FakeMessage(b'{"id":"large-result"}')
     js = FakeJetStream()
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, lambda _task: {"data": "x" * RUNTIME.MAX_MESSAGE_BYTES},
-        "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(
+        RUNTIME.process_message(
+            msg,
+            js,
+            lambda _task: {"data": "x" * RUNTIME.MAX_MESSAGE_BYTES},
+            "cpu",
+            "aether.cpu.results",
+            "aether.cpu.dead",
+        )
+    )
     assert outcome == "dead_lettered"
     assert msg.acked
     assert "result exceeds message size limit" in js.published[0][1]["error"]
 
 
 def test_dead_letter_payload_cap_is_enforced_in_utf8_bytes():
-    envelope = RUNTIME.dead_letter_envelope(
-        "cpu", {"text": "é" * 20000}, ValueError("invalid"), 5
-    )
+    envelope = RUNTIME.dead_letter_envelope("cpu", {"text": "é" * 20000}, ValueError("invalid"), 5)
     assert len(envelope["task"].encode("utf-8")) <= RUNTIME.MAX_DEAD_LETTER_BYTES
 
 
@@ -261,9 +268,7 @@ def test_redelivery_after_worker_crashes_dead_letters_before_execution():
         called = True
         return {"status": "completed"}
 
-    outcome = asyncio.run(RUNTIME.process_message(
-        msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"
-    ))
+    outcome = asyncio.run(RUNTIME.process_message(msg, js, handler, "cpu", "aether.cpu.results", "aether.cpu.dead"))
     assert outcome == "dead_lettered"
     assert not called
     assert msg.acked

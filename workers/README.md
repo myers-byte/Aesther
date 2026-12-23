@@ -1,2 +1,5 @@
 # Workers
-A bounded local worker pool executes host snapshots, VM preflight, capacity estimates, gaming preflight and meta observation. NATS JetStream dispatch and persisted result retrieval are integrated for CPU/GPU workers. CPU tasks are bounded hashing/integer sums; GPU tasks support provider probes and offline ONNX inference with CPU fallback. cgroups enforcement and RT worker classes remain incomplete.
+
+`src/aether/workers.py` is the in-process pool. It runs the bounded, read-only job kinds: host snapshot, VM preflight, capacity estimate, gaming preflight and meta observation.
+
+`workers/cpu` is the optional JetStream worker. `workers/jetstream_runtime.py` holds the acknowledgement, retry and dead-letter handling it shares with the agent orchestrator. There is no GPU worker; see [GPU boundary](../docs/GPU.md).

@@ -1,12 +1,19 @@
 package com.aether.device
 
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
 class DeviceBridge(private val context: Context) {
+    private companion object {
+        const val CONTROL_CENTER_URL = "http://127.0.0.1:8787/"
+    }
+
     private val realmJournal = RealmJournal()
     @JavascriptInterface
     fun getDeviceProfile(): String {
@@ -26,6 +33,17 @@ class DeviceBridge(private val context: Context) {
             .put("lowMemory", memory.lowMemory)
             .put("native", JSONObject(NativeDevice.profile()))
             .toString()
+    }
+
+    /** Hands the fixed loopback address to the browser; this app itself stays offline. */
+    @JavascriptInterface
+    fun openControlCenter(): String = try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(CONTROL_CENTER_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        "opened"
+    } catch (error: ActivityNotFoundException) {
+        "no browser is installed"
     }
 
     @JavascriptInterface

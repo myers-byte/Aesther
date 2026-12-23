@@ -21,7 +21,7 @@ if [[ -e "$BUILDROOT" && ! -d "$BUILDROOT/.git" ]]; then
   # actions/cache restores the download cache before the source checkout exists,
   # creating BUILDROOT/dl. Preserve that cache while creating the pinned checkout.
   if [[ -d "$BUILDROOT/dl" ]] && [[ -z "$(find "$BUILDROOT" -mindepth 1 -maxdepth 1 ! -name dl -print -quit)" ]]; then
-    cached_dl="$ROOT/build/.buildroot-dl-cache-$"
+    cached_dl="$ROOT/build/.buildroot-dl-cache-$$"
     mv "$BUILDROOT/dl" "$cached_dl"
     rmdir "$BUILDROOT"
     if ! git clone --depth 1 --branch "$BUILDROOT_VERSION" https://github.com/buildroot/buildroot.git "$BUILDROOT"; then
@@ -48,17 +48,14 @@ JOBS="${AETHER_BUILD_JOBS:-$(nproc)}"
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL" aether_x86_64_defconfig
 make -C "$BUILDROOT" -j"$JOBS" BR2_EXTERNAL="$EXTERNAL"
 
-# The QEMU TCG acceptance harness cannot connect unless systemd starts the
-# guest agent. The overlay ships the unit but does not install an enablement
-# link, so enable it explicitly in the assembled target rootfs.
+# TCG boot acceptance talks to the guest agent. The aether-control package installs
+# and enables it, so verify the assembled target rather than editing it after the
+# filesystem image has already been written.
 TARGET_ROOT="$BUILDROOT/output/target"
 QGA_UNIT="$TARGET_ROOT/etc/systemd/system/qemu-guest-agent.service"
 QGA_BIN="$TARGET_ROOT/usr/bin/qemu-ga"
 [[ -s "$QGA_UNIT" ]] || fail "QEMU Guest Agent systemd unit is missing: $QGA_UNIT"
 [[ -x "$QGA_BIN" ]] || fail "QEMU Guest Agent executable is missing: $QGA_BIN"
-mkdir -p "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants"
-ln -sfn /etc/systemd/system/qemu-guest-agent.service \
-  "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service"
 [[ -L "$TARGET_ROOT/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service" ]] || fail "QEMU Guest Agent was not enabled for multi-user.target"
 
 IMAGE_DIR="$BUILDROOT/output/images"
@@ -66,6 +63,10 @@ mapfile -t kernel_configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdep
 [[ "${#kernel_configs[@]}" -eq 1 ]] || fail "expected exactly one configured Linux kernel, found ${#kernel_configs[@]}"
 KERNEL_CONFIG="${kernel_configs[0]}"
 
+# Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.
+for symbol in PCI VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE PACKET KVM; do
+  grep -qx "CONFIG_$symbol=y" "$KERNEL_CONFIG" || fail "final kernel .config dropped CONFIG_$symbol"
+done
 grep -qx 'CONFIG_EXPERT=y' "$KERNEL_CONFIG" || fail "final kernel .config does not contain CONFIG_EXPERT=y"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
   echo "Final kernel configuration did not enable PREEMPT_RT: $KERNEL_CONFIG" >&2
@@ -82,6 +83,10 @@ done
   sha256sum bzImage rootfs.ext4 > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
+
+# The image contains GPL software, so publish its source and licence texts with it.
+make -C "$BUILDROOT" BR2_EXTERNAL="$EXTERNAL" legal-info
+tar -C "$BUILDROOT/output/legal-info" --exclude='./host-*' -cf "$IMAGE_DIR/third-party-source.tar" .
 
 echo "PASS: AetherOS Buildroot kernel and rootfs artifacts verified."
 echo "Kernel config: $KERNEL_CONFIG"

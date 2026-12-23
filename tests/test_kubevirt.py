@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +68,7 @@ def test_kubevirt_verify_script_reports_real_cluster_state():
     assert "kubectl -n aether-vms get vm,vmi,dv,pvc" in script
     assert "KubeVirt API adapter acceptance" in script
     assert "KubeVirtClient().status()" in script
-    assert "--cacert \"$TMP/control-ca.crt\"" in script
+    assert '--cacert "$TMP/control-ca.crt"' in script
     assert "curl --silent --show-error --fail" in script
     assert "JetStreamBus()._connect()" in script
     assert "No KVM-schedulable nodes" in script
@@ -82,7 +83,10 @@ def test_kubevirt_workloads_are_isolated_from_restricted_application_namespace()
     assert by_name["aether-vms"]["metadata"]["labels"]["pod-security.kubernetes.io/audit"] == "restricted"
     policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
     assert policy["metadata"]["namespace"] == "aether-vms"
-    assert policy["spec"]["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "kubevirt"
+    assert (
+        policy["spec"]["ingress"][0]["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
+        == "kubevirt"
+    )
 
 
 def test_virtctl_binary_install_is_version_and_digest_pinned():
@@ -103,41 +107,32 @@ def test_control_center_has_only_projected_service_account_access():
     assert any("configMap" in item and item["configMap"]["name"] == "kube-root-ca.crt" for item in projected)
 
 
-def test_control_center_kubevirt_endpoints_are_token_gated_and_ui_connected():
-    api = read("src/aether/api.py")
-    ui = read("ui/index.html")
-    assert 'path=="/api/kubevirt"' in api
-    assert '"/api/kubevirt/start"' in api and '"/api/kubevirt/stop"' in api
-    assert "if not self._authorized_operator(): return" in api
-    assert "refreshKubeVirt()" in ui
-    assert "kubevirtAction('start')" in ui and "kubevirtAction('stop')" in ui
-
-
-def test_kubevirt_migration_is_wired_through_api_and_ui():
-    api = read("src/aether/api.py")
+def test_kubevirt_migration_is_wired_through_ui_and_rbac():
     ui = read("ui/index.html")
     rbac = read("k8s/kubevirt/aether-control-rbac.yaml")
-    assert "/api/kubevirt/migrate" in api
     assert "migrate" in ui
     assert "virtualmachines/migrate" in rbac
 
 
 def test_vm_network_policy_allows_only_kubevirt_control_and_same_namespace_migration_traffic():
     policy = yaml.safe_load(read("k8s/kubevirt/vm-network-policy.yaml"))
-    allowed = {rule["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] for rule in policy["spec"]["ingress"]}
+    allowed = {
+        rule["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
+        for rule in policy["spec"]["ingress"]
+    }
     assert allowed == {"kubevirt", "aether-vms"}
 
 
 def test_kubevirt_installer_loads_matching_kvm_modules_before_device_check():
     script = read("scripts/kubevirt-install.sh")
     assert script.index("grep -Eq '(^| )(vmx|svm)") < script.index("modprobe kvm ||")
-    assert script.index("modprobe kvm_intel") < script.index('[[ -c /dev/kvm')
-    assert script.index("modprobe kvm_amd") < script.index('[[ -c /dev/kvm')
+    assert script.index("modprobe kvm_intel") < script.index("[[ -c /dev/kvm")
+    assert script.index("modprobe kvm_amd") < script.index("[[ -c /dev/kvm")
     assert "refusing to enable emulation as a production substitute" in script
 
 
 def test_kubevirt_dashboard_gates_live_migration_by_operator_capability():
     ui = read("ui/index.html")
     assert 'id="kubevirt-migrate"' in ui
-    assert 'migrate.disabled=!(d.migration_enabled===true&&d.configured===true&&d.available===true)' in ui
+    assert "migrate.disabled=!(d.migration_enabled===true&&d.configured===true&&d.available===true)" in ui
     assert "two schedulable KVM nodes" in ui

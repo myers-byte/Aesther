@@ -1,28 +1,48 @@
 """Read-only CPU ISA feature discovery with cross-core safety intersection."""
+
 import os
 import platform
 from pathlib import Path
 
-
 ISA_LABELS = {
     "x86_64": {
-        "sse4_2": "SSE4.2", "avx": "AVX", "avx2": "AVX2",
-        "avx_vnni": "AVX-VNNI", "avx512f": "AVX-512F",
-        "avx512bw": "AVX-512BW", "avx512_vnni": "AVX-512 VNNI",
-        "amx_tile": "AMX-TILE", "amx_int8": "AMX-INT8",
-        "amx_bf16": "AMX-BF16", "aes": "AES-NI", "sha_ni": "SHA-NI",
+        "sse4_2": "SSE4.2",
+        "avx": "AVX",
+        "avx2": "AVX2",
+        "avx_vnni": "AVX-VNNI",
+        "avx512f": "AVX-512F",
+        "avx512bw": "AVX-512BW",
+        "avx512_vnni": "AVX-512 VNNI",
+        "amx_tile": "AMX-TILE",
+        "amx_int8": "AMX-INT8",
+        "amx_bf16": "AMX-BF16",
+        "aes": "AES-NI",
+        "sha_ni": "SHA-NI",
         "fma": "FMA",
     },
     "aarch64": {
-        "asimd": "NEON/ASIMD", "asimdhp": "FP16 vector arithmetic",
-        "asimddp": "DotProd", "sve": "SVE", "sve2": "SVE2",
-        "sme": "SME", "sme2": "SME2", "aes": "AES", "sha2": "SHA-2",
-        "sha3": "SHA-3", "crc32": "CRC32", "atomics": "LSE atomics",
-        "i8mm": "Int8 matrix multiply", "bf16": "BFloat16",
+        "asimd": "NEON/ASIMD",
+        "asimdhp": "FP16 vector arithmetic",
+        "asimddp": "DotProd",
+        "sve": "SVE",
+        "sve2": "SVE2",
+        "sme": "SME",
+        "sme2": "SME2",
+        "aes": "AES",
+        "sha2": "SHA-2",
+        "sha3": "SHA-3",
+        "crc32": "CRC32",
+        "atomics": "LSE atomics",
+        "i8mm": "Int8 matrix multiply",
+        "bf16": "BFloat16",
     },
     "riscv64": {
-        "v": "RISC-V Vector", "zba": "Zba", "zbb": "Zbb",
-        "zbc": "Zbc", "zbs": "Zbs", "zve32x": "Zve32x",
+        "v": "RISC-V Vector",
+        "zba": "Zba",
+        "zbb": "Zbb",
+        "zbc": "Zbc",
+        "zbs": "Zbs",
+        "zve32x": "Zve32x",
         "zve64x": "Zve64x",
     },
 }
@@ -66,7 +86,7 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
             allowed_cpu_ids = sorted(os.sched_getaffinity(0))
         except (AttributeError, OSError):
             allowed_cpu_ids = sorted(per_cpu)
-    allowed = sorted(set(int(cpu) for cpu in allowed_cpu_ids))
+    allowed = sorted({int(cpu) for cpu in allowed_cpu_ids})
 
     selected = {cpu: per_cpu.get(cpu, set()) for cpu in allowed} if allowed else {}
     if not any(selected.values()) and global_features:
@@ -88,12 +108,18 @@ def snapshot(cpuinfo_path="/proc/cpuinfo", allowed_cpu_ids=None, architecture=No
         "architecture": arch,
         "allowed_cpu_ids": allowed,
         "observed_cpu_ids": sorted(cpu for cpu in selected if cpu is not None and cpu in per_cpu),
-        "feature_scope": ("global_procfs_record" if None in selected else "per_cpu_intersection" if selected else "unavailable"),
+        "feature_scope": (
+            "global_procfs_record" if None in selected else "per_cpu_intersection" if selected else "unavailable"
+        ),
         "feature_count_common": len(common),
         "common_features": sorted(common),
         "recognized_isa": recognized,
         "heterogeneous_feature_sets": heterogeneous,
-        "per_cpu_feature_counts": ({"global": len(selected[None])} if None in selected else {str(cpu): len(features) for cpu, features in sorted(selected.items())}),
+        "per_cpu_feature_counts": (
+            {"global": len(selected[None])}
+            if None in selected
+            else {str(cpu): len(features) for cpu, features in sorted(selected.items())}
+        ),
         "dispatch_policy": "common_features_only",
         "execution_dispatch_applied": False,
         "safety": "Feature presence is observed only; no ISA instruction is executed and no optimized kernel is selected.",

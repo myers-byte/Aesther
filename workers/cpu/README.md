@@ -1,7 +1,5 @@
 # CPU worker
 
-Run with `docker compose --profile workers up -d --build`. Tasks are pulled
-from JetStream subject `aether.cpu.tasks` and results are published to
-`aether.cpu.results`. Supported bounded operations are SHA-256 and integer
-summation. No shell commands, filesystem writes or privileged operations are
-available. Queue retry/dead-letter policy and cgroup pinning are not yet wired.
+Run it with `make compose-workers`. Tasks are pulled from `aether.cpu.tasks` and results are published to `aether.cpu.results`.
+
+Supported operations are SHA-256, integer summation, a capability probe and ONNX inference through `CPUExecutionProvider`. Models are read from `/models`, mounted read-only from `ai/models`. The worker runs no shell commands or privileged operations. Failed tasks are retried with bounded backoff, then moved to a persisted dead-letter stream.

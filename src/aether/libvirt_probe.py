@@ -4,6 +4,7 @@ AETHER's QEMU VMFleet remains the sole lifecycle authority for its own guests.
 This optional probe inventories other local libvirt domains for operator
 visibility; it never starts, stops, edits, or adopts those domains.
 """
+
 import os
 import re
 import shutil
@@ -63,34 +64,60 @@ class LibvirtProbe:
     def snapshot(self):
         virsh = shutil.which("virsh")
         if not virsh:
-            return {"available": False, "configured": True, "uri": self.uri,
-                    "reason": "virsh is not installed", "domains": [],
-                    "control": "read_only"}
+            return {
+                "available": False,
+                "configured": True,
+                "uri": self.uri,
+                "reason": "virsh is not installed",
+                "domains": [],
+                "control": "read_only",
+            }
         base = [virsh, "--readonly", "-c", self.uri]
         try:
-            result = subprocess.run(base + ["list", "--all", "--uuid"],
-                                    check=True, capture_output=True, text=True,
-                                    timeout=self.timeout, stdin=subprocess.DEVNULL)
+            result = subprocess.run(
+                [*base, "list", "--all", "--uuid"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                stdin=subprocess.DEVNULL,
+            )
         except (OSError, subprocess.SubprocessError) as error:
-            return {"available": False, "configured": True, "uri": self.uri,
-                    "reason": "libvirt inventory query failed: " + str(error),
-                    "domains": [], "control": "read_only"}
+            return {
+                "available": False,
+                "configured": True,
+                "uri": self.uri,
+                "reason": "libvirt inventory query failed: " + str(error),
+                "domains": [],
+                "control": "read_only",
+            }
 
-        uuids = [line.strip() for line in result.stdout.splitlines()
-                 if _UUID.fullmatch(line.strip())]
+        uuids = [line.strip() for line in result.stdout.splitlines() if _UUID.fullmatch(line.strip())]
         truncated = len(uuids) > self.max_domains
         domains = []
         errors = []
-        for domain_uuid in uuids[:self.max_domains]:
+        for domain_uuid in uuids[: self.max_domains]:
             try:
-                info = subprocess.run(base + ["dominfo", domain_uuid],
-                                       check=True, capture_output=True, text=True,
-                                       timeout=self.timeout, stdin=subprocess.DEVNULL)
+                info = subprocess.run(
+                    [*base, "dominfo", domain_uuid],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout,
+                    stdin=subprocess.DEVNULL,
+                )
                 domains.append(_parse_dominfo(info.stdout, domain_uuid))
             except (OSError, subprocess.SubprocessError) as error:
                 errors.append({"uuid": domain_uuid, "reason": str(error)})
-        return {"available": True, "configured": True, "uri": self.uri,
-                "domain_count": len(uuids), "returned_count": len(domains),
-                "truncated": truncated, "domains": domains, "errors": errors,
-                "control": "read_only",
-                "ownership_note": "These domains are externally managed and are not adopted into AETHER VMFleet."}
+        return {
+            "available": True,
+            "configured": True,
+            "uri": self.uri,
+            "domain_count": len(uuids),
+            "returned_count": len(domains),
+            "truncated": truncated,
+            "domains": domains,
+            "errors": errors,
+            "control": "read_only",
+            "ownership_note": "These domains are externally managed and are not adopted into AETHER VMFleet.",
+        }

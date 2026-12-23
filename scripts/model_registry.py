@@ -1,4 +1,5 @@
 """Fail-closed model registry verifier and local artifact registration CLI."""
+
 import argparse
 import hashlib
 import json
@@ -19,7 +20,11 @@ def _load(manifest):
     if policy.get("require_sha256", True) is not True:
         raise ValueError("registry policy must require SHA-256")
     allowed = policy.get("allowed_formats")
-    if not isinstance(allowed, list) or not allowed or any(not isinstance(x, str) or x.lower() not in APPROVED_FORMATS for x in allowed):
+    if (
+        not isinstance(allowed, list)
+        or not allowed
+        or any(not isinstance(x, str) or x.lower() not in APPROVED_FORMATS for x in allowed)
+    ):
         raise ValueError("allowed_formats must be a non-empty subset of approved formats")
     model_root = Path(policy.get("root", "ai/models"))
     if model_root.is_absolute() or ".." in model_root.parts:
@@ -42,7 +47,9 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
     if not isinstance(models, list):
         raise ValueError("models must be a list")
     if not models and not allow_empty:
-        raise ValueError("registry is empty: no model entries are registered; add an approved local model before deployment")
+        raise ValueError(
+            "registry is empty: no model entries are registered; add an approved local model before deployment"
+        )
     allowed = {x.lower() for x in data["policy"]["allowed_formats"]}
     names, paths, results = set(), set(), []
     for item in models:
@@ -53,7 +60,8 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
             raise ValueError("each model requires a non-empty name and relative path")
         if name in names or rel in paths:
             raise ValueError("model names must be unique and paths must be unique")
-        names.add(name); paths.add(rel)
+        names.add(name)
+        paths.add(rel)
         pure = PurePosixPath(rel)
         if pure.is_absolute() or ".." in pure.parts or chr(92) in rel:
             raise ValueError(f"unsafe model path rejected: {rel}")
@@ -65,13 +73,19 @@ def verify(manifest=MANIFEST, root=ROOT, allow_empty=False):
         path = lexical.resolve()
         if model_root not in path.parents or path.suffix.lstrip(".").lower() not in allowed:
             raise ValueError(f"model path/format rejected: {rel}")
-        if not isinstance(expected, str) or len(expected) != 64 or any(c not in "0123456789abcdef" for c in expected.lower()):
+        if (
+            not isinstance(expected, str)
+            or len(expected) != 64
+            or any(c not in "0123456789abcdef" for c in expected.lower())
+        ):
             raise ValueError(f"SHA-256 required for {name}")
         if not path.is_file():
             results.append({"name": name, "status": "missing"})
             continue
         actual = _digest(path)
-        results.append({"name": name, "status": "verified" if actual == expected.lower() else "digest_mismatch", "sha256": actual})
+        results.append(
+            {"name": name, "status": "verified" if actual == expected.lower() else "digest_mismatch", "sha256": actual}
+        )
     return results
 
 
@@ -118,13 +132,18 @@ def main():
     try:
         if args.command == "register":
             result = register(args.manifest, args.root, args.name, args.path)
-            print(json.dumps({"registered": result}, indent=2)); return 0
+            print(json.dumps({"registered": result}, indent=2))
+            return 0
         result = verify(args.manifest, args.root, args.allow_empty)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         parser.error(str(error))
     empty = not result
     all_verified = bool(result) and all(x["status"] == "verified" for x in result)
-    print(json.dumps({"models": result, "all_verified": all_verified, "registry_empty": empty, "policy_valid": True}, indent=2))
+    print(
+        json.dumps(
+            {"models": result, "all_verified": all_verified, "registry_empty": empty, "policy_valid": True}, indent=2
+        )
+    )
     return 0 if all_verified or (empty and args.allow_empty) else 1
 
 

@@ -1,4 +1,5 @@
 import asyncio
+
 import pytest
 
 from aether.nats_bus import BusError, JetStreamBus
@@ -31,9 +32,9 @@ def test_cpu_and_onnx_task_validation():
 
 def test_legacy_gpu_route_is_cpu_only_and_deprecated(monkeypatch):
     bus = JetStreamBus("nats://localhost:4222")
-    monkeypatch.setattr(bus, "publish_cpu", lambda kind, values: {
-        "status": "published", "stream": "AETHER_CPU", "sequence": 1
-    })
+    monkeypatch.setattr(
+        bus, "publish_cpu", lambda kind, values: {"status": "published", "stream": "AETHER_CPU", "sequence": 1}
+    )
     result = bus.publish_gpu("onnx_inference", {"model": "model.onnx", "input": [1.0]})
     assert result["stream"] == "AETHER_CPU"
     assert result["execution_backend"] == "CPUExecutionProvider"
@@ -55,19 +56,17 @@ def test_nats_bus_requires_token_even_for_loopback(monkeypatch):
 
 def test_jetstream_uses_configured_ca_for_tls_verification(monkeypatch):
     monkeypatch.setenv("AETHER_NATS_CA_FILE", "/run/aether/nats-ca/ca.crt")
-    monkeypatch.setattr("aether.nats_bus.ssl.create_default_context",
-                        lambda cafile: ("verified-ca", cafile))
-    assert JetStreamBus()._tls_options() == {
-        "tls": ("verified-ca", "/run/aether/nats-ca/ca.crt")
-    }
+    monkeypatch.setattr("aether.nats_bus.ssl.create_default_context", lambda cafile: ("verified-ca", cafile))
+    assert JetStreamBus()._tls_options() == {"tls": ("verified-ca", "/run/aether/nats-ca/ca.crt")}
 
 
 def test_jetstream_message_size_is_bounded_before_connect():
     bus = JetStreamBus("nats://localhost:4222")
 
     async def oversized():
-        await bus._publish("agent", "aether.agent.tasks",
-                           {"id": "x", "tool": "sha256_text", "args": {"text": "x" * 20000}})
+        await bus._publish(
+            "agent", "aether.agent.tasks", {"id": "x", "tool": "sha256_text", "args": {"text": "x" * 20000}}
+        )
 
     with pytest.raises(BusError) as error:
         asyncio.run(oversized())
@@ -113,3 +112,35 @@ def test_results_expose_persisted_cpu_and_agent_dead_letters(monkeypatch):
     assert "agent-dead" in kinds
     assert "cpu-dead" in kinds
     assert all(item["data"]["status"] == "dead_lettered" for item in result)
+
+
+def test_results_return_history_and_skip_interleaved_tasks(monkeypatch):
+    class Message:
+        def __init__(self, seq, subject):
+            self.seq, self.subject, self.data = seq, subject, b'{"seq": %d}' % seq
+
+    # Tasks and results alternate on the CPU stream; sequence 4 has expired.
+    log = {seq: Message(seq, "aether.cpu.results" if seq % 2 == 0 else "aether.cpu.tasks") for seq in range(1, 9)}
+    del log[4]
+
+    class JetStream:
+        async def get_last_msg(self, stream, subject):
+            return max((m for m in log.values() if m.subject == subject), key=lambda m: m.seq)
+
+        async def get_msg(self, stream, seq):
+            return log[seq]
+
+    class Connection:
+        def jetstream(self):
+            return JetStream()
+
+        async def drain(self):
+            return None
+
+    async def connect(self):
+        return Connection()
+
+    monkeypatch.setattr(JetStreamBus, "_connect", connect)
+    cpu = [item["sequence"] for item in JetStreamBus().results()["results"] if item["kind"] == "cpu"]
+    assert cpu == [2, 6, 8]
+    assert [r["sequence"] for r in JetStreamBus().results(limit=2)["results"] if r["kind"] == "cpu"] == [6, 8]

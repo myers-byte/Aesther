@@ -1,13 +1,28 @@
 import pytest
 
-from aether.aether_core import (
-    Capability, Clock, ComputeMesh, Hydra, Lane, ResourceError,
-    R_COMPUTE, R_ENCLAVE, R_MODEL_LOAD, R_MODEL_TRAIN,
-    R_SELF_FORK, R_SELF_MERGE, done, sleep, await_event,
-)
 from aether.aether_capsule import CapsuleRuntime, Fabric, Genome
 from aether.aether_cognition import (
-    Enclave, LatentBus, Model, SelfProtocol, Studio, TinyMLP,
+    Enclave,
+    LatentBus,
+    Model,
+    SelfProtocol,
+    Studio,
+    TinyMLP,
+)
+from aether.aether_core import (
+    R_COMPUTE,
+    R_ENCLAVE,
+    R_MODEL_LOAD,
+    R_SELF_FORK,
+    R_SELF_MERGE,
+    Capability,
+    Clock,
+    ComputeMesh,
+    Hydra,
+    Lane,
+    ResourceError,
+    done,
+    sleep,
 )
 from aether.aether_native import AetherNativeRuntime
 
@@ -42,8 +57,10 @@ def test_hydra_enforces_capability_and_releases_lease():
         kernel.spawn(lambda _t: iter(()), Capability.mint(set()), name="denied")
 
     cap = Capability.mint({R_COMPUTE}, "worker")
+
     def worker(_task):
         yield done("complete")
+
     task = kernel.spawn(worker, cap, name="worker")
     assert kernel.step() == 1
     assert task.state == "done"
@@ -54,9 +71,11 @@ def test_hydra_resource_blocking_does_not_busy_requeue():
     mesh = ComputeMesh({Lane.SCALAR: 1})
     kernel = Hydra(mesh)
     cap = Capability.mint({R_COMPUTE}, "*")
+
     def long_task(_task):
         yield sleep(2)
         yield done()
+
     a = kernel.spawn(long_task, cap, name="a")
     b = kernel.spawn(long_task, cap, name="b")
     assert kernel.step(max_tasks=2) == 1
@@ -81,9 +100,11 @@ def test_capsule_runtime_and_fabric_reconcile():
     clock = Clock()
     kernel = Hydra(ComputeMesh({Lane.SCALAR: 2}, clock), clock)
     runtime = CapsuleRuntime(kernel)
+
     def entry(ctx):
         ctx.log("started")
         yield done()
+
     runtime.register_entrypoint("main", entry)
     genome = Genome("demo", lanes={"scalar": 1}, capabilities=[R_COMPUTE])
     runtime.register(genome)
@@ -159,9 +180,11 @@ def test_fabric_partition_quota_and_undeclare_stop():
     clock = Clock()
     kernel = Hydra(ComputeMesh({Lane.SCALAR: 4}, clock), clock)
     runtime = CapsuleRuntime(kernel)
+
     def entry(ctx):
         while True:
             yield sleep(1)
+
     runtime.register_entrypoint("main", entry)
     fabric = Fabric(runtime)
     partition = fabric.partition("blue", {"scalar": 1})
@@ -181,11 +204,12 @@ def test_capsule_state_tracks_completed_hydra_task():
     clock = Clock()
     kernel = Hydra(ComputeMesh({Lane.SCALAR: 1}, clock), clock)
     runtime = CapsuleRuntime(kernel)
+
     def entry(ctx):
         yield done()
+
     runtime.register_entrypoint("main", entry)
-    capsule = runtime.deploy(Genome("short-lived", lanes={"scalar": 1},
-                                    capabilities=[R_COMPUTE]))
+    capsule = runtime.deploy(Genome("short-lived", lanes={"scalar": 1}, capabilities=[R_COMPUTE]))
     assert capsule.state == "running"
     kernel.step()
     assert runtime.list()[0]["state"] == "done"
@@ -194,12 +218,13 @@ def test_capsule_state_tracks_completed_hydra_task():
 def test_deterministic_echo_replays_virtual_clock_and_scheduler():
     def build_runtime():
         runtime = AetherNativeRuntime(topology={Lane.SCALAR: 1})
+
         def entry(ctx):
             yield sleep(0.25)
             yield done()
+
         runtime.capsules.register_entrypoint("main", entry)
-        runtime.capsules.deploy(Genome("replay-worker", lanes={"scalar": 1},
-                                       capabilities=[R_COMPUTE]))
+        runtime.capsules.deploy(Genome("replay-worker", lanes={"scalar": 1}, capabilities=[R_COMPUTE]))
         return runtime
 
     source = build_runtime()
@@ -218,19 +243,19 @@ def test_deterministic_echo_replays_virtual_clock_and_scheduler():
 def test_genome_cannot_self_grant_privileged_rights():
     kernel = Hydra(ComputeMesh({Lane.SCALAR: 1}))
     runtime = CapsuleRuntime(kernel)
+
     def entry(ctx):
         yield done()
+
     runtime.register_entrypoint("main", entry)
-    genome = Genome("privilege-escalation", lanes={"scalar": 1},
-                    capabilities=[R_COMPUTE, R_SELF_FORK])
+    genome = Genome("privilege-escalation", lanes={"scalar": 1}, capabilities=[R_COMPUTE, R_SELF_FORK])
     with pytest.raises(PermissionError, match="trusted in-process"):
         runtime.deploy(genome)
 
 
 def test_native_builtin_probe_is_registered_and_reconcilable():
     runtime = AetherNativeRuntime(topology={Lane.SCALAR: 1})
-    genome = Genome("control-center-probe", lanes={"scalar": 1},
-                    capabilities=[R_COMPUTE], entry="status-probe")
+    genome = Genome("control-center-probe", lanes={"scalar": 1}, capabilities=[R_COMPUTE], entry="status-probe")
     runtime.capsules.register(genome)
     runtime.fabric.declare(genome)
     result = runtime.reconcile()
@@ -243,6 +268,7 @@ def test_native_echo_adapter_remains_attached_without_replacing_runtime_journal(
     class CaptureJournal:
         def __init__(self):
             self.entries = []
+
         def record(self, kind, fields):
             self.entries.append((kind, fields))
             return len(self.entries)

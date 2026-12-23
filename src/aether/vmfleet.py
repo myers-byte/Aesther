@@ -3,18 +3,22 @@
 Each named guest receives an isolated state directory and QCOW2 disk. The
 legacy default VM remains in place and is exposed as the default fleet member.
 """
+
 import fcntl
 import os
 import re
-from pathlib import Path
 
-from .vm import VMManager, VMError
 from .host import snapshot as host_snapshot
 from .resources import snapshot as cgroup_snapshot
+from .vm import VMError, VMManager
 
 
 class VMFleetError(VMError):
     pass
+
+
+class VMNotFoundError(VMFleetError):
+    """The requested guest does not exist."""
 
 
 class VMFleet:
@@ -25,8 +29,16 @@ class VMFleet:
         self.root = default_manager.vm_dir / "instances"
         self.root.mkdir(parents=True, exist_ok=True)
         self.max_instances = max_instances
-        self.max_memory_mib = max_memory_mib if max_memory_mib is not None else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB", "8192"))
-        self.max_vcpus = max_vcpus if max_vcpus is not None else int(os.environ.get("AETHER_VM_FLEET_MAX_VCPUS", str(max(1, min(64, os.cpu_count() or 2)))))
+        self.max_memory_mib = (
+            max_memory_mib
+            if max_memory_mib is not None
+            else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB", "8192"))
+        )
+        self.max_vcpus = (
+            max_vcpus
+            if max_vcpus is not None
+            else int(os.environ.get("AETHER_VM_FLEET_MAX_VCPUS", str(max(1, min(64, os.cpu_count() or 2)))))
+        )
         if type(self.max_memory_mib) is not int or not 512 <= self.max_memory_mib <= 1048576:
             raise VMFleetError("Fleet memory budget must be between 512 and 1048576 MiB")
         if type(self.max_vcpus) is not int or not 1 <= self.max_vcpus <= 256:
@@ -35,7 +47,9 @@ class VMFleet:
     @staticmethod
     def validate_id(vm_id):
         if not isinstance(vm_id, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", vm_id):
-            raise VMFleetError("VM id must start with a lowercase letter and contain only lowercase letters, digits or hyphens (31 chars max)")
+            raise VMFleetError(
+                "VM id must start with a lowercase letter and contain only lowercase letters, digits or hyphens (31 chars max)"
+            )
         return vm_id
 
     def get(self, vm_id):
@@ -49,10 +63,9 @@ class VMFleet:
         if base.parent != self.root.resolve():
             raise VMFleetError("VM instance path escapes fleet storage")
         if not base.is_dir():
-            raise VMFleetError("VM instance does not exist: " + vm_id)
+            raise VMNotFoundError("VM instance does not exist: " + vm_id)
         network_env = "AETHER_VM_HOSTFWD_" + vm_id.upper().replace("-", "_")
-        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2",
-                         network_forwards_env=network_env)
+        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2", network_forwards_env=network_env)
 
     def reconcile(self):
         """Reconcile every known guest without autostarting or signalling processes."""
@@ -66,29 +79,36 @@ class VMFleet:
                     if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", directory.name):
                         continue
                     if directory.is_symlink() or not directory.is_dir():
-                        outcomes.append({"id": directory.name, "status": "unavailable",
-                                         "action": "rejected_path"})
+                        outcomes.append({"id": directory.name, "status": "unavailable", "action": "rejected_path"})
                         continue
                     try:
                         managers.append((directory.name, self.get(directory.name)))
                     except VMError as error:
-                        outcomes.append({"id": directory.name, "status": "unavailable",
-                                         "action": "retained_fail_closed", "reason": str(error)})
+                        outcomes.append(
+                            {
+                                "id": directory.name,
+                                "status": "unavailable",
+                                "action": "retained_fail_closed",
+                                "reason": str(error),
+                            }
+                        )
                 for vm_id, manager in managers:
                     try:
                         outcome = manager.reconcile()
                         outcome["id"] = vm_id
                         outcomes.append(outcome)
                     except VMError as error:
-                        outcomes.append({"id": vm_id, "status": "unknown",
-                                         "action": "retained_fail_closed", "reason": str(error)})
+                        outcomes.append(
+                            {"id": vm_id, "status": "unknown", "action": "retained_fail_closed", "reason": str(error)}
+                        )
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-        summary = {"verified": sum(item.get("action") in ("verified", "stale_sockets_cleaned") for item in outcomes),
-                   "fail_closed": sum(item.get("action") == "retained_fail_closed" for item in outcomes),
-                   "unavailable": sum(item.get("status") == "unavailable" for item in outcomes)}
-        return {"instances": outcomes, "summary": summary,
-                "autostart": False, "signals_sent": False}
+        summary = {
+            "verified": sum(item.get("action") in ("verified", "stale_sockets_cleaned") for item in outcomes),
+            "fail_closed": sum(item.get("action") == "retained_fail_closed" for item in outcomes),
+            "unavailable": sum(item.get("status") == "unavailable" for item in outcomes),
+        }
+        return {"instances": outcomes, "summary": summary, "autostart": False, "signals_sent": False}
 
     def _host_capacity(self):
         """Return conservative live memory and CPU ceilings from host and cgroup data."""
@@ -121,47 +141,75 @@ class VMFleet:
         effective_cpus = cpu.get("advisory_cpu_budget")
         if not isinstance(effective_cpus, int) or effective_cpus < 1:
             effective_cpus = max(1, int(os.cpu_count() or 1))
-        return {"host_available_memory_mib": host_available_mib,
-                "cgroup_memory_headroom_mib": cgroup_headroom_mib,
-                "memory_reserve_mib": reserve_mib,
-                "effective_memory_mib": available_memory_mib,
-                "effective_vcpus": effective_cpus,
-                "memory_source": memory_source}
+        return {
+            "host_available_memory_mib": host_available_mib,
+            "cgroup_memory_headroom_mib": cgroup_headroom_mib,
+            "memory_reserve_mib": reserve_mib,
+            "effective_memory_mib": available_memory_mib,
+            "effective_vcpus": effective_cpus,
+            "memory_source": memory_source,
+        }
 
     def list_instances(self):
         items = []
         for vm_id, manager in [("default", self.default_manager)]:
             state = manager.status()
-            items.append({"id": vm_id, "status": state.get("status", "unknown"),
-                          "pid": state.get("pid"), "disk": state.get("disk", str(manager.disk)),
-                          "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode"), "memory_mib": state.get("memory_mib", 0), "cpus": state.get("cpus", 0)})
+            items.append(
+                {
+                    "id": vm_id,
+                    "status": state.get("status", "unknown"),
+                    "pid": state.get("pid"),
+                    "disk": state.get("disk", str(manager.disk)),
+                    "accelerator": state.get("accelerator"),
+                    "boot_mode": state.get("boot_mode"),
+                    "memory_mib": state.get("memory_mib", 0),
+                    "cpus": state.get("cpus", 0),
+                }
+            )
         for directory in sorted(self.root.iterdir()):
             if not directory.is_dir() or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", directory.name):
                 continue
             try:
                 manager = self.get(directory.name)
                 state = manager.status()
-                items.append({"id": directory.name, "status": state.get("status", "unknown"),
-                              "pid": state.get("pid"), "disk": state.get("disk", str(manager.disk)),
-                              "accelerator": state.get("accelerator"), "boot_mode": state.get("boot_mode"), "memory_mib": state.get("memory_mib", 0), "cpus": state.get("cpus", 0)})
+                items.append(
+                    {
+                        "id": directory.name,
+                        "status": state.get("status", "unknown"),
+                        "pid": state.get("pid"),
+                        "disk": state.get("disk", str(manager.disk)),
+                        "accelerator": state.get("accelerator"),
+                        "boot_mode": state.get("boot_mode"),
+                        "memory_mib": state.get("memory_mib", 0),
+                        "cpus": state.get("cpus", 0),
+                    }
+                )
             except VMError as error:
                 items.append({"id": directory.name, "status": "unavailable", "error": str(error)})
-        allocated_memory = sum(item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused"))
+        allocated_memory = sum(
+            item.get("memory_mib", 0) for item in items if item.get("status") in ("running", "paused")
+        )
         allocated_vcpus = sum(item.get("cpus", 0) for item in items if item.get("status") in ("running", "paused"))
         host_capacity = self._host_capacity()
         effective_vcpu_limit = min(self.max_vcpus, host_capacity["effective_vcpus"])
         policy_memory_remaining = max(0, self.max_memory_mib - allocated_memory)
         available_memory = min(policy_memory_remaining, host_capacity["effective_memory_mib"])
-        return {"instances": items, "count": len(items), "max_instances": self.max_instances,
-                "resource_budget": {"configured_max_memory_mib": self.max_memory_mib,
-                                    "max_memory_mib": self.max_memory_mib,
-                                    "allocated_memory_mib": allocated_memory,
-                                    "available_memory_mib": available_memory,
-                                    "host_capacity": host_capacity,
-                                    "configured_max_vcpus": self.max_vcpus,
-                                    "max_vcpus": effective_vcpu_limit,
-                                    "allocated_vcpus": allocated_vcpus,
-                                    "available_vcpus": max(0, effective_vcpu_limit - allocated_vcpus)}}
+        return {
+            "instances": items,
+            "count": len(items),
+            "max_instances": self.max_instances,
+            "resource_budget": {
+                "configured_max_memory_mib": self.max_memory_mib,
+                "max_memory_mib": self.max_memory_mib,
+                "allocated_memory_mib": allocated_memory,
+                "available_memory_mib": available_memory,
+                "host_capacity": host_capacity,
+                "configured_max_vcpus": self.max_vcpus,
+                "max_vcpus": effective_vcpu_limit,
+                "allocated_vcpus": allocated_vcpus,
+                "available_vcpus": max(0, effective_vcpu_limit - allocated_vcpus),
+            },
+        }
 
     def _admit_start(self, vm_id, memory_mib, cpus, external_allocations=()):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
@@ -175,7 +223,9 @@ class VMFleet:
             if item["id"] == vm_id:
                 continue
             if status in ("unknown", "unavailable"):
-                raise VMFleetError("Cannot safely admit a VM start while fleet member {0} has unverified state".format(item["id"]))
+                raise VMFleetError(
+                    "Cannot safely admit a VM start while fleet member {} has unverified state".format(item["id"])
+                )
             if status not in ("running", "paused"):
                 continue
             allocated_memory += int(item.get("memory_mib") or 0)
@@ -185,24 +235,36 @@ class VMFleet:
                 continue
             status = item.get("status")
             if status in ("unknown", "unavailable"):
-                raise VMFleetError("Cannot safely admit a VM start while external backend {0} has unverified state".format(item.get("id", "unknown")))
+                raise VMFleetError(
+                    "Cannot safely admit a VM start while external backend {} has unverified state".format(
+                        item.get("id", "unknown")
+                    )
+                )
             if status in ("running", "paused"):
                 allocated_memory += int(item.get("memory_mib") or 0)
                 allocated_vcpus += int(item.get("cpus") or 0)
         if allocated_memory + memory_mib > self.max_memory_mib:
-            raise VMFleetError("Fleet memory budget exceeded: requested {0} MiB with {1} MiB already allocated (limit {2} MiB)".format(memory_mib, allocated_memory, self.max_memory_mib))
+            raise VMFleetError(
+                f"Fleet memory budget exceeded: requested {memory_mib} MiB with {allocated_memory} MiB already allocated (limit {self.max_memory_mib} MiB)"
+            )
         if allocated_vcpus + cpus > self.max_vcpus:
-            raise VMFleetError("Fleet vCPU budget exceeded: requested {0} with {1} already allocated (limit {2})".format(cpus, allocated_vcpus, self.max_vcpus))
+            raise VMFleetError(
+                f"Fleet vCPU budget exceeded: requested {cpus} with {allocated_vcpus} already allocated (limit {self.max_vcpus})"
+            )
         capacity = self._host_capacity()
         effective_vcpu_limit = min(self.max_vcpus, capacity["effective_vcpus"])
         # MemAvailable and cgroup memory.current already include memory consumed
         # by currently running guests; compare only the incremental request here.
         if memory_mib > capacity["effective_memory_mib"]:
-            raise VMFleetError("Host/cgroup memory headroom exceeded: requested {0} MiB; current safe additional headroom is {1} MiB after a {2} MiB host reserve".format(
-                memory_mib, capacity["effective_memory_mib"], capacity["memory_reserve_mib"]))
+            raise VMFleetError(
+                "Host/cgroup memory headroom exceeded: requested {} MiB; current safe additional headroom is {} MiB after a {} MiB host reserve".format(
+                    memory_mib, capacity["effective_memory_mib"], capacity["memory_reserve_mib"]
+                )
+            )
         if allocated_vcpus + cpus > effective_vcpu_limit:
-            raise VMFleetError("Effective host/cgroup CPU budget exceeded: requested {0} vCPUs with {1} already allocated (effective limit {2})".format(
-                cpus, allocated_vcpus, effective_vcpu_limit))
+            raise VMFleetError(
+                f"Effective host/cgroup CPU budget exceeded: requested {cpus} vCPUs with {allocated_vcpus} already allocated (effective limit {effective_vcpu_limit})"
+            )
 
     def admit_external_start(self, backend_id, memory_mib, cpus, external_allocations=()):
         """Apply the same fleet and live-host admission policy to an external managed adapter."""
@@ -260,10 +322,12 @@ class VMFleet:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
             if (self.root / vm_id).exists():
                 raise VMFleetError("VM instance already exists: " + vm_id)
-            current = len([p for p in self.root.iterdir()
-                           if p.is_dir() and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", p.name)]) + 1
+            current = (
+                len([p for p in self.root.iterdir() if p.is_dir() and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", p.name)])
+                + 1
+            )
             if current >= self.max_instances:
-                raise VMFleetError("VM fleet capacity reached ({0})".format(self.max_instances))
+                raise VMFleetError(f"VM fleet capacity reached ({self.max_instances})")
             base = self.root / vm_id
             base.mkdir(mode=0o700)
             cloud_init_dir = base / "cloud-init"
@@ -271,8 +335,7 @@ class VMFleet:
             try:
                 manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
                 result = manager.create_disk(size_gib)
-                return {"id": vm_id, "status": "stopped",
-                        "cloud_init_dir": str(cloud_init_dir), **result}
+                return {"id": vm_id, "status": "stopped", "cloud_init_dir": str(cloud_init_dir), **result}
             except Exception:
                 # Keep failed provisioning visible for operator inspection; never
                 # silently erase a partially created virtual disk.

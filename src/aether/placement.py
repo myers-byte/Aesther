@@ -1,6 +1,6 @@
 """Explainable, non-actuating CPU placement planner."""
-from collections import defaultdict
 
+from collections import defaultdict
 
 WORKLOADS = {"latency", "throughput", "balanced", "background"}
 
@@ -24,9 +24,11 @@ def plan_placement(contract, topology=None, resources=None):
 
     if topology is None:
         from .topology import snapshot
+
         topology = snapshot()
     if resources is None:
         from .resources import snapshot
+
         resources = snapshot()
 
     allowed = set(topology.get("allowed_cpu_ids", []))
@@ -78,11 +80,13 @@ def plan_placement(contract, topology=None, resources=None):
     for key, members in cores.items():
         members.sort(key=lambda item: item["id"])
         capacities = [item.get("capacity") for item in members if isinstance(item.get("capacity"), int)]
-        core_groups.append({
-            "key": key,
-            "members": members,
-            "capacity": max(capacities) if capacities else None,
-        })
+        core_groups.append(
+            {
+                "key": key,
+                "members": members,
+                "capacity": max(capacities) if capacities else None,
+            }
+        )
 
     capacity_values = [group["capacity"] for group in core_groups if group["capacity"] is not None]
     heterogeneous = len(capacity_values) == len(core_groups) and len(set(capacity_values)) > 1
@@ -90,7 +94,9 @@ def plan_placement(contract, topology=None, resources=None):
         core_groups.sort(key=lambda group: (-(group["capacity"] or 0), group["members"][0]["id"]))
         policy = "higher_kernel_capacity_first"
     elif heterogeneous and workload == "background":
-        core_groups.sort(key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, group["members"][0]["id"]))
+        core_groups.sort(
+            key=lambda group: (group["capacity"] if group["capacity"] is not None else 0, group["members"][0]["id"])
+        )
         policy = "lower_kernel_capacity_first"
     else:
         core_groups.sort(key=lambda group: group["members"][0]["id"])
@@ -144,11 +150,17 @@ def plan_placement(contract, topology=None, resources=None):
     quota = (resources.get("cpu") or {}).get("quota_cores")
     warnings = []
     if quota is not None and quota < vcpus:
-        warnings.append("Configured vCPU count exceeds observed CPU-time quota; guest vCPUs may be throttled. This plan does not change quota.")
+        warnings.append(
+            "Configured vCPU count exceeds observed CPU-time quota; guest vCPUs may be throttled. This plan does not change quota."
+        )
     if not heterogeneous:
-        warnings.append("Comparable kernel CPU-capacity values are unavailable; no performance/efficiency ranking was inferred.")
+        warnings.append(
+            "Comparable kernel CPU-capacity values are unavailable; no performance/efficiency ranking was inferred."
+        )
     if workload == "background" and heterogeneous:
-        warnings.append("Lower kernel capacity is a placement hint, not measured energy data; lower-power operation is not guaranteed.")
+        warnings.append(
+            "Lower kernel capacity is a placement hint, not measured energy data; lower-power operation is not guaranteed."
+        )
     if use_smt:
         warnings.append("SMT sibling placement is enabled by the requested contract.")
 

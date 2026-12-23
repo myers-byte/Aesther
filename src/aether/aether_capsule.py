@@ -1,4 +1,5 @@
 """STRATUM capsule runtime, FABRIC reconciliation and ECHO adapter."""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,13 +8,17 @@ import json
 import re
 import threading
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
-from .aether_core import (Await, Capability, ComputeMesh, Done, Hydra, Lane,
-                          R_COMPUTE, ResourceError, Sleep, SpawnReq,
-                          yield_now, sleep, await_event, done)
+from .aether_core import (
+    R_COMPUTE,
+    Capability,
+    Hydra,
+    Lane,
+    ResourceError,
+)
 
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,62}$")
 _MAX_GENOME_BYTES = 64 * 1024
@@ -58,21 +63,34 @@ class Genome:
             raise ValueError("genome environment is too large")
 
     def to_dict(self):
-        return {"name": self.name, "version": self.version, "lanes": dict(self.lanes),
-                "memory_mb": self.memory_mb, "capabilities": list(self.capabilities),
-                "entry": self.entry, "intent": self.intent,
-                "safety": self.safety, "env": self.env}
+        return {
+            "name": self.name,
+            "version": self.version,
+            "lanes": dict(self.lanes),
+            "memory_mb": self.memory_mb,
+            "capabilities": list(self.capabilities),
+            "entry": self.entry,
+            "intent": self.intent,
+            "safety": self.safety,
+            "env": self.env,
+        }
 
     def digest(self):
-        raw = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"),
-                         ensure_ascii=True).encode("ascii")
+        raw = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
         return hashlib.sha256(raw).hexdigest()
 
     @classmethod
     def from_dict(cls, data):
         if not isinstance(data, dict) or set(data) - {
-            "name", "version", "lanes", "memory_mb", "capabilities",
-            "entry", "intent", "safety", "env"
+            "name",
+            "version",
+            "lanes",
+            "memory_mb",
+            "capabilities",
+            "entry",
+            "intent",
+            "safety",
+            "env",
         }:
             raise ValueError("invalid genome document fields")
         return cls(**data)
@@ -128,7 +146,7 @@ class CapsuleContext:
 class Capsule:
     genome: Genome
     cap: Capability
-    runtime: "CapsuleRuntime"
+    runtime: CapsuleRuntime
     state: str = "created"
     task_id: int | None = None
     task: object | None = None
@@ -152,8 +170,7 @@ class Capsule:
         def task_body(_task):
             yield from entry(ctx)
 
-        task = self.runtime.kernel.spawn(task_body, self.cap, Lane(lane), units,
-                                         name=self.genome.name)
+        task = self.runtime.kernel.spawn(task_body, self.cap, Lane(lane), units, name=self.genome.name)
         self.task_id = task.id
         self.task = task
         self.state = "running"
@@ -223,12 +240,18 @@ class CapsuleRuntime:
     def list(self):
         rows = []
         for capsule in self.capsules.values():
-            if capsule.state == "running" and capsule.task is not None:
-                if capsule.task.state in {"done", "failed", "cancelled"}:
-                    capsule.state = capsule.task.state
-            rows.append({"id": capsule.id, "name": capsule.genome.name,
-                         "state": capsule.state, "task_id": capsule.task_id,
-                         "intent": capsule.genome.intent})
+            finished = capsule.task is not None and capsule.task.state in {"done", "failed", "cancelled"}
+            if capsule.state == "running" and finished:
+                capsule.state = capsule.task.state
+            rows.append(
+                {
+                    "id": capsule.id,
+                    "name": capsule.genome.name,
+                    "state": capsule.state,
+                    "task_id": capsule.task_id,
+                    "intent": capsule.genome.intent,
+                }
+            )
         return rows
 
 
@@ -245,8 +268,7 @@ class Partition:
             self.used[lane] = 0
 
     def admits(self, genome: Genome):
-        return all(self.used.get(lane, 0) + units <= self.quota.get(lane, 0)
-                   for lane, units in genome.lanes.items())
+        return all(self.used.get(lane, 0) + units <= self.quota.get(lane, 0) for lane, units in genome.lanes.items())
 
     def reserve(self, genome: Genome):
         if not self.admits(genome):
@@ -261,6 +283,7 @@ class Partition:
 
 class Fabric:
     """Desired-state reconciler; no host mutation or implicit privilege escalation."""
+
     def __init__(self, runtime: CapsuleRuntime):
         self.runtime = runtime
         self.desired: dict[str, Genome] = {}
@@ -314,13 +337,16 @@ class Fabric:
             except (ResourceError, PermissionError, ValueError) as error:
                 deferred.append({"name": name, "reason": type(error).__name__})
                 self.log.append(("defer", name, type(error).__name__))
-        return {"deployed": deployed, "deferred": deferred,
-                "reconcile_count": self.reconcile_count}
+        return {"deployed": deployed, "deferred": deferred, "reconcile_count": self.reconcile_count}
 
     def status(self):
-        return {"desired": sorted(self.desired), "partitions": sorted(self.partitions),
-                "reconcile_count": self.reconcile_count, "capsules": self.runtime.list(),
-                "desired_partitions": dict(self.desired_partitions)}
+        return {
+            "desired": sorted(self.desired),
+            "partitions": sorted(self.partitions),
+            "reconcile_count": self.reconcile_count,
+            "capsules": self.runtime.list(),
+            "desired_partitions": dict(self.desired_partitions),
+        }
 
 
 class DeterministicEcho:
@@ -329,6 +355,7 @@ class DeterministicEcho:
     Replay requires an identically initialized runtime and deterministic task code.
     External I/O, randomness and wall-clock effects must be supplied as recorded inputs.
     """
+
     def __init__(self, clock, adapter=None, max_entries=100000):
         self.clock, self.adapter = clock, adapter
         self.max_entries = max_entries
@@ -339,10 +366,16 @@ class DeterministicEcho:
     def record(self, kind, payload):
         if len(self.entries) >= self.max_entries:
             raise RuntimeError("ECHO deterministic journal capacity reached")
-        body = {"seq": len(self.entries) + 1, "virtual_time": self.clock.now(),
-                "kind": str(kind), "payload": payload, "previous": self.head}
-        encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=True, allow_nan=False).encode("ascii")
+        body = {
+            "seq": len(self.entries) + 1,
+            "virtual_time": self.clock.now(),
+            "kind": str(kind),
+            "payload": payload,
+            "previous": self.head,
+        }
+        encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode(
+            "ascii"
+        )
         if len(encoded) > 65536:
             raise ValueError("ECHO event exceeds 64 KiB")
         digest = hashlib.sha256(encoded).hexdigest()
@@ -362,15 +395,17 @@ class DeterministicEcho:
             body = {key: value for key, value in entry.items() if key != "digest"}
             if body.get("seq") != index or body.get("previous") != previous:
                 raise ValueError("ECHO sequence or chain mismatch")
-            encoded = json.dumps(body, sort_keys=True, separators=(",", ":"),
-                                 ensure_ascii=True).encode("ascii")
+            encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
             digest = hashlib.sha256(encoded).hexdigest()
             if not hmac.compare_digest(str(entry.get("digest", "")), digest):
                 raise ValueError("ECHO digest mismatch")
             previous = digest
-        return {"entries": len(self.entries), "digest": previous,
-                "identical": previous == self.head,
-                "durable_observer_error": self.observer_error}
+        return {
+            "entries": len(self.entries),
+            "digest": previous,
+            "identical": previous == self.head,
+            "durable_observer_error": self.observer_error,
+        }
 
     def emit(self, event, payload=None):
         self.record("event.emit", {"event": event, "payload": payload})
@@ -384,7 +419,7 @@ class DeterministicEcho:
         replayed = 0
         for entry in self.entries:
             if abs(target_runtime.clock.now() - entry["virtual_time"]) > 1e-9:
-                raise RuntimeError("ECHO replay virtual clock diverged at sequence {0}".format(entry["seq"]))
+                raise RuntimeError("ECHO replay virtual clock diverged at sequence {}".format(entry["seq"]))
             kind, payload = entry["kind"], entry["payload"]
             if kind == "clock.advance":
                 target_runtime.clock.advance(payload["duration"])
@@ -393,7 +428,7 @@ class DeterministicEcho:
             elif kind == "scheduler.step":
                 actual = target_runtime.kernel.step(max_tasks=payload["max_tasks"])
                 if actual != payload["ran"]:
-                    raise RuntimeError("ECHO replay diverged at scheduler step {0}".format(entry["seq"]))
+                    raise RuntimeError("ECHO replay diverged at scheduler step {}".format(entry["seq"]))
             elif kind.startswith("audit."):
                 pass
             else:
@@ -404,11 +439,11 @@ class DeterministicEcho:
 
 class EchoAdapter:
     """Bridge deterministic-runtime events into the existing authenticated ECHO journal."""
+
     def __init__(self, journal):
         if not callable(getattr(journal, "record", None)):
             raise TypeError("journal must implement record(kind, fields)")
         self.journal = journal
 
     def record(self, timestamp, kind, payload):
-        return self.journal.record("native." + str(kind),
-                                   {"virtual_time": timestamp, "payload": payload})
+        return self.journal.record("native." + str(kind), {"virtual_time": timestamp, "payload": payload})

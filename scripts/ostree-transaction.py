@@ -5,6 +5,7 @@ The helper never reboots the host. It records the booted deployment before
 staging, verifies the new deployment appears in OSTree's deployment list, and
 can stage the previous booted checksum as an explicit rollback.
 """
+
 import argparse
 import fcntl
 import json
@@ -15,8 +16,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-STATE = Path(os.environ.get("AETHER_OSTREE_TRANSACTION_STATE",
-                           "/var/lib/aether/ostree-transaction.json"))
+STATE = Path(os.environ.get("AETHER_OSTREE_TRANSACTION_STATE", "/var/lib/aether/ostree-transaction.json"))
 TOKEN = re.compile(r"^[A-Za-z0-9_.+/-]{1,256}$")
 CHECKSUM = re.compile(r"^[0-9a-f]{64}$")
 
@@ -27,13 +27,12 @@ class TransactionError(RuntimeError):
 
 def run(*args):
     try:
-        result = subprocess.run(args, check=True, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = subprocess.run(args, check=True, text=True, capture_output=True)
     except FileNotFoundError as exc:
         raise TransactionError("required command is missing: " + args[0]) from exc
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or "").strip()[-2000:]
-        raise TransactionError("{} failed: {}".format(args[0], detail)) from exc
+        raise TransactionError(f"{args[0]} failed: {detail}") from exc
     return result.stdout
 
 
@@ -83,12 +82,11 @@ def read_state():
     try:
         value = json.loads(STATE.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise TransactionError("no recorded OSTree transaction exists")
+        raise TransactionError("no recorded OSTree transaction exists") from None
     except (OSError, json.JSONDecodeError) as exc:
         raise TransactionError("OSTree transaction state is unreadable") from exc
     if not isinstance(value, dict) or not all(
-        isinstance(value.get(key), str) and value[key]
-        for key in ("previous_checksum", "target", "staged_checksum")
+        isinstance(value.get(key), str) and value[key] for key in ("previous_checksum", "target", "staged_checksum")
     ):
         raise TransactionError("OSTree transaction state is invalid")
     return value
@@ -104,19 +102,13 @@ def stage(remote, ref):
     with lock_path.open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         existing = read_state() if STATE.exists() else None
-        if existing is not None and existing.get("status") not in (
-            "rolled_back_before_reboot", "rollback_staged"
-        ):
-            raise TransactionError(
-                "an OSTree transaction is still active; inspect status or rollback it first"
-            )
+        if existing is not None and existing.get("status") not in ("rolled_back_before_reboot", "rollback_staged"):
+            raise TransactionError("an OSTree transaction is still active; inspect status or rollback it first")
         before, booted = deployments()
         previous = booted["checksum"]
         if existing is not None:
             if previous != existing["previous_checksum"]:
-                raise TransactionError(
-                    "rollback is not complete on the booted deployment; refusing a new update"
-                )
+                raise TransactionError("rollback is not complete on the booted deployment; refusing a new update")
             if existing.get("status") == "rollback_staged":
                 existing["status"] = "rollback_completed"
                 write_state(existing)
@@ -127,22 +119,24 @@ def stage(remote, ref):
             raise TransactionError("OSTree ref did not resolve to a full SHA-256 commit")
         if expected_checksum == previous:
             raise TransactionError("target ref already matches the booted deployment; refusing an empty update")
-        if any(item.get("checksum") == expected_checksum and item.get("booted") is not True
-               for item in before):
-            raise TransactionError("target commit already has a staged deployment; refusing to claim pre-existing state")
+        if any(item.get("checksum") == expected_checksum and item.get("booted") is not True for item in before):
+            raise TransactionError(
+                "target commit already has a staged deployment; refusing to claim pre-existing state"
+            )
         run("ostree", "admin", "deploy", target)
         after, current = deployments()
         if current["checksum"] != previous:
             raise TransactionError("booted deployment changed during staging; refusing to record transaction")
-        candidates = [item for item in after
-                      if item.get("checksum") == expected_checksum and item.get("booted") is not True]
+        candidates = [
+            item for item in after if item.get("checksum") == expected_checksum and item.get("booted") is not True
+        ]
         if len(candidates) != 1:
             raise TransactionError("OSTree did not expose exactly one deployment for the requested commit")
         staged = expected_checksum
-        write_state({"previous_checksum": previous, "target": target,
-                     "staged_checksum": staged, "status": "staged"})
-        print(json.dumps({"status": "staged", "previous": previous,
-                          "target": target, "staged": staged}, sort_keys=True))
+        write_state({"previous_checksum": previous, "target": target, "staged_checksum": staged, "status": "staged"})
+        print(
+            json.dumps({"status": "staged", "previous": previous, "target": target, "staged": staged}, sort_keys=True)
+        )
 
 
 def rollback():
@@ -156,35 +150,45 @@ def rollback():
         current_list, current_booted = deployments()
         booted_checksum = current_booted["checksum"]
         if booted_checksum == transaction["previous_checksum"]:
-            staged_indices = [str(index) for index, item in enumerate(current_list)
-                              if item.get("checksum") == transaction["staged_checksum"]
-                              and item.get("booted") is not True]
+            staged_indices = [
+                str(index)
+                for index, item in enumerate(current_list)
+                if item.get("checksum") == transaction["staged_checksum"] and item.get("booted") is not True
+            ]
             if not staged_indices:
                 raise TransactionError("staged update is absent; refusing rollback mutation")
             run("ostree", "admin", "undeploy", staged_indices[0])
             after, verified_booted = deployments()
             if verified_booted["checksum"] != transaction["previous_checksum"]:
                 raise TransactionError("booted deployment changed during rollback")
-            if any(item.get("checksum") == transaction["staged_checksum"]
-                   and item.get("booted") is not True for item in after):
+            if any(
+                item.get("checksum") == transaction["staged_checksum"] and item.get("booted") is not True
+                for item in after
+            ):
                 raise TransactionError("staged update remains after undeploy")
             transaction["status"] = "rolled_back_before_reboot"
             write_state(transaction)
-            print(json.dumps({"status": transaction["status"],
-                              "booted": transaction["previous_checksum"]}, sort_keys=True))
+            print(
+                json.dumps(
+                    {"status": transaction["status"], "booted": transaction["previous_checksum"]}, sort_keys=True
+                )
+            )
             return
         if booted_checksum == transaction["staged_checksum"]:
             run("ostree", "admin", "deploy", transaction["previous_checksum"])
             after, verified_booted = deployments()
             if verified_booted["checksum"] != transaction["staged_checksum"]:
                 raise TransactionError("booted deployment changed unexpectedly during rollback staging")
-            if not any(item.get("checksum") == transaction["previous_checksum"]
-                       and item.get("booted") is not True for item in after):
+            if not any(
+                item.get("checksum") == transaction["previous_checksum"] and item.get("booted") is not True
+                for item in after
+            ):
                 raise TransactionError("previous deployment was not staged for next boot")
             transaction["status"] = "rollback_staged"
             write_state(transaction)
-            print(json.dumps({"status": "rollback_staged",
-                              "next_boot": transaction["previous_checksum"]}, sort_keys=True))
+            print(
+                json.dumps({"status": "rollback_staged", "next_boot": transaction["previous_checksum"]}, sort_keys=True)
+            )
             return
         raise TransactionError("booted deployment matches neither recorded version; refusing rollback")
 
@@ -192,9 +196,7 @@ def rollback():
 def status():
     value, booted = deployments()
     transaction = read_state() if STATE.exists() else None
-    print(json.dumps({"booted": booted["checksum"],
-                      "deployments": value, "transaction": transaction},
-                     sort_keys=True))
+    print(json.dumps({"booted": booted["checksum"], "deployments": value, "transaction": transaction}, sort_keys=True))
 
 
 def main():

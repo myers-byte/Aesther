@@ -1,4 +1,5 @@
 """End-to-end JetStream publisher -> CPU worker -> result and DLQ acceptance."""
+
 import asyncio
 import hashlib
 import json
@@ -10,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+
 from aether.nats_bus import BusError, JetStreamBus
 
 
@@ -28,7 +30,10 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
     env = dict(os.environ, NATS_URL=nats_url, PYTHONPATH=pythonpath)
     worker = subprocess.Popen(
         [sys.executable, str(root / "workers/cpu/worker.py")],
-        cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+        cwd=str(root),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
     )
     bus = JetStreamBus(nats_url)
     try:
@@ -38,7 +43,7 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
                 if bus.status()["available"]:
                     break
             except Exception:
-                time.sleep(.25)
+                time.sleep(0.25)
         else:
             pytest.fail("NATS JetStream did not become available")
 
@@ -56,11 +61,12 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
                     break
             if completed:
                 break
-            time.sleep(.25)
+            time.sleep(0.25)
         assert completed, "CPU worker did not publish the matching JetStream result"
 
         async def publish_invalid_task():
             from nats.aio.client import Client as NATS
+
             nc = NATS()
             await nc.connect(servers=[nats_url], **nats_auth_options())
             try:
@@ -84,7 +90,7 @@ def test_cpu_worker_round_trip_and_dead_letter_through_jetstream():
                     break
             if dead_lettered:
                 break
-            time.sleep(.25)
+            time.sleep(0.25)
         assert dead_lettered, "invalid CPU task was not persisted to the JetStream dead-letter stream"
     finally:
         worker.terminate()
@@ -110,12 +116,16 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
     )
     worker = subprocess.Popen(
         [sys.executable, str(root / "agents" / "orchestrator.py")],
-        cwd=str(root), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+        cwd=str(root),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
     )
     bus = JetStreamBus(nats_url)
 
     async def publish_task(task):
         from nats.aio.client import Client as NATS
+
         nc = NATS()
         await nc.connect(servers=[nats_url], **nats_auth_options())
         try:
@@ -132,7 +142,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
                     break
             except Exception:
                 pass
-            time.sleep(.25)
+            time.sleep(0.25)
         else:
             pytest.fail("agent JetStream streams did not become ready")
 
@@ -150,7 +160,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
                     approved_event = True
             if approved_event:
                 break
-            time.sleep(.25)
+            time.sleep(0.25)
         assert approved_event, "privileged agent task did not emit an approval-only result"
 
         await_denied = {"id": "denied-proof", "tool": "shell", "args": {"cmd": "id"}}
@@ -166,7 +176,7 @@ def test_agent_worker_preserves_approval_and_dead_letters_denied_tools():
                     dead_lettered = True
             if dead_lettered:
                 break
-            time.sleep(.25)
+            time.sleep(0.25)
         assert dead_lettered, "denied agent tool was not persisted to the dead-letter stream"
     finally:
         worker.terminate()
@@ -184,11 +194,14 @@ def test_remote_nats_requires_authentication(monkeypatch):
         bus._auth_options()
 
 
-@pytest.mark.parametrize("url", [
-    "nats://127.0.0.1:4222",
-    "nats://localhost:4222",
-    "nats://[::1]:4222",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "nats://127.0.0.1:4222",
+        "nats://localhost:4222",
+        "nats://[::1]:4222",
+    ],
+)
 def test_loopback_nats_also_requires_explicit_token(monkeypatch, url):
     monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
     with pytest.raises(BusError, match="AETHER_NATS_TOKEN is required for all NATS connections"):
@@ -207,23 +220,29 @@ def test_nats_url_without_hostname_is_rejected():
         JetStreamBus("nats:///4222")._auth_options()
 
 
-@pytest.mark.parametrize("url", [
-    "http://localhost:4222",
-    "nats://localhost:not-a-port",
-    "nats://[invalid-ipv6]:4222",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:4222",
+        "nats://localhost:not-a-port",
+        "nats://[invalid-ipv6]:4222",
+    ],
+)
 def test_malformed_nats_endpoint_is_rejected(monkeypatch, url):
     monkeypatch.delenv("AETHER_NATS_TOKEN", raising=False)
-    with pytest.raises(BusError, match="valid hostname and port|scheme must be nats or tls"):
+    with pytest.raises(BusError, match=r"valid hostname and port|scheme must be nats or tls"):
         JetStreamBus(url)._auth_options()
 
 
-@pytest.mark.parametrize("url", [
-    "nats://localhost:0",
-    "nats://localhost:65536",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "nats://localhost:0",
+        "nats://localhost:65536",
+    ],
+)
 def test_nats_endpoint_rejects_out_of_range_port(url):
-    with pytest.raises(BusError, match="valid hostname and port|port must be between"):
+    with pytest.raises(BusError, match=r"valid hostname and port|port must be between"):
         JetStreamBus(url)._auth_options()
 
 
@@ -233,7 +252,7 @@ def test_nats_server_rejects_missing_and_invalid_tokens():
     from nats.aio.client import Client as NATS
 
     parsed = urlsplit(os.environ["AETHER_NATS_URL"])
-    bare_url = "{0}://{1}:{2}".format(parsed.scheme, parsed.hostname, parsed.port or 4222)
+    bare_url = f"{parsed.scheme}://{parsed.hostname}:{parsed.port or 4222}"
 
     async def expect_rejection(token=None):
         client = NATS()
@@ -246,7 +265,7 @@ def test_nats_server_rejects_missing_and_invalid_tokens():
         if token is not None:
             options["token"] = token
         try:
-            with pytest.raises(Exception):
+            with pytest.raises(Exception):  # noqa: B017 - nats-py raises differing types per server version
                 await client.connect(**options)
         finally:
             if client.is_connected:

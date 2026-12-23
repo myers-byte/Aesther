@@ -2,7 +2,6 @@ from pathlib import Path
 
 import yaml
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -14,7 +13,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     ollama = base["services"]["ollama"]
     assert ollama["image"] == "aether-ollama:local"
     ollama_dockerfile = (ROOT / "ollama/Dockerfile").read_text(encoding="utf-8")
-    assert "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5" in ollama_dockerfile
+    assert (
+        "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5"
+        in ollama_dockerfile
+    )
     assert "ollama-linux-amd64.tar.zst" in ollama_dockerfile
     assert "ollama-linux-arm64.tar.zst" in ollama_dockerfile
     assert "sha256sum --check --strict" in ollama_dockerfile
@@ -27,7 +29,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert base["services"]["ollama-data-init"]["volumes"] == ["ollama-models:/data"]
     assert base["services"]["control-center"]["cpus"] == "${AETHER_CONTROL_CPU_LIMIT:-2}"
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
-    assert "compose-ai:\n\tdocker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d --build" in makefile
+    assert (
+        "compose-ai:\n\tdocker compose -f compose.yaml -f compose.hardening.yaml --profile ai-cpu up -d --build"
+        in makefile
+    )
     assert "OLLAMA_MODELS=/home/ollama/.ollama/models" in ollama_dockerfile
     assert "OLLAMA_HOST=0.0.0.0:11434" in ollama_dockerfile
     assert 'ENTRYPOINT ["/bin/ollama"]' in ollama_dockerfile
@@ -35,15 +40,24 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "USER ollama" in ollama_dockerfile
     assert "apt-get" not in ollama_dockerfile
     grafana_dockerfile = (ROOT / "grafana/Dockerfile").read_text(encoding="utf-8")
-    assert "grafana/grafana:nightly-distroless-slim@sha256:69e3cbd6633def3b4e72f5d4d27eecbfd39113099cc446e3c9665522fc85ed6f" in grafana_dockerfile
+    assert (
+        "grafana/grafana:nightly-distroless-slim@sha256:69e3cbd6633def3b4e72f5d4d27eecbfd39113099cc446e3c9665522fc85ed6f"
+        in grafana_dockerfile
+    )
     assert "USER 472" in grafana_dockerfile
     grafana_arm64 = (ROOT / "grafana/arm64/Dockerfile").read_text(encoding="utf-8")
-    assert "grafana/grafana:nightly-distroless-slim@sha256:81e3b6e90fb17c3c772a8b5df34d2478bed88daa58e7a54b4e8701b1cccb61ac" in grafana_arm64
+    assert (
+        "grafana/grafana:nightly-distroless-slim@sha256:81e3b6e90fb17c3c772a8b5df34d2478bed88daa58e7a54b4e8701b1cccb61ac"
+        in grafana_arm64
+    )
     assert "USER 472" in grafana_arm64
     assert base["services"]["grafana"]["build"]["context"] == "./grafana"
     assert base["services"]["loki"]["build"]["context"] == "./loki"
     loki_dockerfile = (ROOT / "loki/Dockerfile").read_text(encoding="utf-8")
-    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in loki_dockerfile
+    assert (
+        "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9"
+        in loki_dockerfile
+    )
     assert "mkdir -p /out" in loki_dockerfile
     assert "go mod edit -require=golang.org/x/net@v0.64.0" in loki_dockerfile
     assert "go build -mod=mod" in loki_dockerfile
@@ -54,7 +68,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "56f8c86a518e652c21f4d13db10e193b729115d8" in loki_dockerfile
     assert base["services"]["tempo"]["build"]["context"] == "./tempo"
     tempo_dockerfile = (ROOT / "tempo/Dockerfile").read_text(encoding="utf-8")
-    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in tempo_dockerfile
+    assert (
+        "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9"
+        in tempo_dockerfile
+    )
     assert "mkdir -p /out" in tempo_dockerfile
     # Tempo now builds from a pinned upstream revision whose go.mod carries
     # the coherent Collector v1.71.0 family and x/net v0.64.0 security fix.
@@ -66,7 +83,10 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     assert "go mod edit" not in tempo_dockerfile
     assert base["services"]["prometheus"]["build"]["context"] == "./prometheus"
     prometheus_dockerfile = (ROOT / "prometheus/Dockerfile").read_text(encoding="utf-8")
-    assert "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9" in prometheus_dockerfile
+    assert (
+        "chainguard/go:latest-dev@sha256:1c1d3794da25f441e757eedaf8257d54db1913aa2e7e6c8c80a91c2b7440b6f9"
+        in prometheus_dockerfile
+    )
     assert "mkdir -p /out" in prometheus_dockerfile
     assert "golang.org/x/net@v0.64.0" in prometheus_dockerfile
     assert "make assets-compress" in prometheus_dockerfile
@@ -83,17 +103,28 @@ def test_compose_enforces_nats_auth_in_base_and_hardening_overlay_only_adds_netw
     # environment entry passes NATS_TOKEN only when supplied; an absent token
     # remains undefined and makes NATS config parsing fail closed.
     nats = base["services"]["nats"]
-    assert nats["command"] == ["--config", "/etc/nats/nats-server.conf", "--jetstream", "--store_dir=/data", "--http_port=8222"]
+    assert nats["command"] == [
+        "--config",
+        "/etc/nats/nats-server.conf",
+        "--jetstream",
+        "--store_dir=/data",
+        "--http_port=8222",
+    ]
     assert nats["environment"] == ["NATS_TOKEN"]
     nats_config = (ROOT / "nats/nats-server.conf").read_text(encoding="utf-8")
     assert "authorization" in nats_config
     assert "token: $NATS_TOKEN" in nats_config
     nats_dockerfile = (ROOT / "nats/Dockerfile").read_text(encoding="utf-8")
-    assert "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in nats_dockerfile
+    assert (
+        "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f" in nats_dockerfile
+    )
     assert "COPY --chown=1000:1000 nats-server.conf /etc/nats/nats-server.conf" in nats_dockerfile
     assert "USER 1000:1000" in nats_dockerfile
     assert "COPY --chown=1000:1000 data/.keep /tmp/.keep" in nats_dockerfile
-    assert "HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD [\"/nats-healthcheck\"]" in nats_dockerfile
+    assert (
+        'HEALTHCHECK --interval=5s --timeout=3s --retries=20 --start-period=5s CMD ["/nats-healthcheck"]'
+        in nats_dockerfile
+    )
     assert "healthcheck" not in nats
     assert base["services"]["control-center"]["environment"]["AETHER_NATS_TOKEN"] == "${NATS_TOKEN:-}"
     for service in ("agent-orchestrator", "cpu-worker"):

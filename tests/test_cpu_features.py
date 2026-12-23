@@ -1,4 +1,4 @@
-from aether.cpu_features import parse_cpuinfo, snapshot
+from aether.cpu_features import snapshot
 
 
 def test_parse_cpuinfo_and_intersect_features_across_allowed_cpus(tmp_path):
@@ -43,7 +43,6 @@ def test_global_cpuinfo_features_are_supported(tmp_path):
     assert result["per_cpu_feature_counts"] == {"global": 2}
 
 
-
 def test_missing_allowed_cpu_record_fails_closed_on_common_features(tmp_path):
     path = tmp_path / "cpuinfo"
     path.write_text("processor : 0\nFeatures : asimd sve2\n")
@@ -52,7 +51,6 @@ def test_missing_allowed_cpu_record_fails_closed_on_common_features(tmp_path):
     assert result["recognized_isa"] == []
     assert result["observed_cpu_ids"] == [0]
     assert result["per_cpu_feature_counts"] == {"0": 2, "1": 0}
-
 
 
 def test_empty_allowed_cpu_set_does_not_fall_back_to_all_host_features(tmp_path):

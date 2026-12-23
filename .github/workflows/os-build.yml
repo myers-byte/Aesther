@@ -1,6 +1,7 @@
 name: AetherOS image build
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main, "integration/**"]
     paths:
@@ -24,7 +25,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: aetheros-x86-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   build:

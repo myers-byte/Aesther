@@ -24,7 +24,10 @@ def test_dockerfile_from_parser_handles_platform_and_multistage_aliases():
     import runpy
 
     parse_from_image = runpy.run_path(str(CHECKER))["parse_from_image"]
-    assert parse_from_image("FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:" + "a" * 64 + " AS build") == "golang:1.27.5-alpine3.25@sha256:" + "a" * 64
+    assert (
+        parse_from_image("FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:" + "a" * 64 + " AS build")
+        == "golang:1.27.5-alpine3.25@sha256:" + "a" * 64
+    )
     assert parse_from_image("FROM grafana/loki:3.7.11@sha256:" + "b" * 64) == "grafana/loki:3.7.11@sha256:" + "b" * 64
 
 
@@ -52,7 +55,10 @@ def test_devcontainer_uses_pinned_wolfi_vm_toolchain():
     assert "image" not in config
     assert config["build"]["dockerfile"] == "Dockerfile"
     assert config["remoteUser"] == "vscode"
-    assert "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5" in dockerfile
+    assert (
+        "chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5"
+        in dockerfile
+    )
     assert "qemu-system-x86_64" in dockerfile
     assert "qemu-utils" in dockerfile
     assert "python-3.12" in dockerfile

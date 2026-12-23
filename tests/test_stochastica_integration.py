@@ -3,23 +3,33 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_stochastica_suite_and_legacy_sources_are_present():
+def test_stochastica_suite_sources_are_present():
     assert (ROOT / "stochastica" / "index.html").is_file()
     assert (ROOT / "stochastica" / "secure-rng.html").is_file()
-    v6 = (ROOT / "stochastica" / "legacy" / "stochastica-v6.html").read_text()
-    omega = (ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html").read_text()
-    assert "STOCHASTICA-Ω v6 // CONVERGENCE" in v6
-    assert "STOCHASTICA-Ω v6 // AUTONOM" in omega
+    convergence = (ROOT / "stochastica" / "engines" / "convergence.html").read_text()
+    autonomous = (ROOT / "stochastica" / "engines" / "autonomous.html").read_text()
+    assert "STOCHASTICA-Ω v7 SAFE // CONVERGENCE" in convergence
+    assert "STOCHASTICA-Ω v7 SAFE // AUTONOM" in autonomous
 
 
 def test_suite_exposes_fifteen_runtime_technology_probes():
     source = (ROOT / "stochastica" / "index.html").read_text()
     expected = [
-        "WebCrypto CSPRNG", "SHA-256 digest", "HKDF-SHA-256", "AES-256-GCM",
-        "Ed25519 signatures", "Dedicated Web Worker", "IndexedDB",
-        "Merkle audit primitive", "BroadcastChannel", "Web Locks API",
-        "PerformanceObserver", "WebAssembly", "WebAssembly SIMD",
-        "WebGPU compute smoke test", "AudioWorklet",
+        "WebCrypto CSPRNG",
+        "SHA-256 digest",
+        "HKDF-SHA-256",
+        "AES-256-GCM",
+        "Ed25519 signatures",
+        "Dedicated Web Worker",
+        "IndexedDB",
+        "Merkle audit primitive",
+        "BroadcastChannel",
+        "Web Locks API",
+        "PerformanceObserver",
+        "WebAssembly",
+        "WebAssembly SIMD",
+        "WebGPU compute smoke test",
+        "AudioWorklet",
     ]
     assert all(label in source for label in expected)
     assert "techs.length" in source
@@ -27,18 +37,8 @@ def test_suite_exposes_fifteen_runtime_technology_probes():
 
 def test_crypto_lab_uses_webcrypto_and_no_physical_entropy_credit():
     source = (ROOT / "stochastica" / "secure-rng.html").read_text()
-    for primitive in ("crypto.getRandomValues", "HKDF", "AES-GCM", "Ed25519",
-                      "indexedDB", "new Worker", "merkleRoot"):
+    for primitive in ("crypto.getRandomValues", "HKDF", "AES-GCM", "Ed25519", "indexedDB", "new Worker", "merkleRoot"):
         assert primitive in source
-
-
-def test_api_static_route_is_confined_and_dashboard_embeds_suite():
-    api = (ROOT / "src" / "aether" / "api.py").read_text()
-    ui = (ROOT / "ui" / "index.html").read_text()
-    assert 'path=="/stochastica" or path.startswith("/stochastica/")' in api
-    assert "root not in target.parents" in api
-    assert 'href="#stochastica"' in ui
-    assert 'src="/stochastica/"' in ui
 
 
 def test_all_stochastica_inline_javascript_parses():
@@ -71,8 +71,8 @@ def test_all_stochastica_inline_javascript_parses():
     pages = [
         ROOT / "stochastica" / "index.html",
         ROOT / "stochastica" / "secure-rng.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-v6.html",
-        ROOT / "stochastica" / "legacy" / "stochastica-omega-v6.html",
+        ROOT / "stochastica" / "engines" / "convergence.html",
+        ROOT / "stochastica" / "engines" / "autonomous.html",
     ]
     for page in pages:
         parser = ScriptCollector()
@@ -89,15 +89,19 @@ def test_all_stochastica_inline_javascript_parses():
                     check=False,
                 )
             assert result.returncode == 0, f"{page.name} script {index}: {result.stderr}"
-    result = subprocess.run(["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
-                            text=True, capture_output=True, check=False)
+    result = subprocess.run(
+        ["node", "--check", str(ROOT / "stochastica" / "runtime-adapter.js")],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
     assert result.returncode == 0, f"runtime-adapter.js: {result.stderr}"
 
 
 def test_shared_runtime_contract_is_wired_into_both_engines():
     shell = (ROOT / "stochastica/index.html").read_text()
-    convergence = (ROOT / "stochastica/legacy/stochastica-v6.html").read_text()
-    autonomous = (ROOT / "stochastica/legacy/stochastica-omega-v6.html").read_text()
+    convergence = (ROOT / "stochastica/engines/convergence.html").read_text()
+    autonomous = (ROOT / "stochastica/engines/autonomous.html").read_text()
     assert "stochastica.runtime.v1" in shell
     assert 'id="shared-runtime"' in shell
     assert 'id="frame-convergence"' in shell and 'id="frame-autonomous"' in shell
@@ -116,10 +120,13 @@ def test_shared_runtime_contract_is_wired_into_both_engines():
 
 def test_external_harvester_provider_parses_and_runtime_contract_ack_is_wired():
     import subprocess
-    result=subprocess.run(["node","--check",str(ROOT/"stochastica"/"harvester-secure.js")],text=True,capture_output=True)
-    assert result.returncode==0,result.stderr
-    adapter=(ROOT/"stochastica"/"runtime-adapter.js").read_text()
-    shell=(ROOT/"stochastica"/"index.html").read_text()
+
+    result = subprocess.run(
+        ["node", "--check", str(ROOT / "stochastica" / "harvester-secure.js")], text=True, capture_output=True
+    )
+    assert result.returncode == 0, result.stderr
+    adapter = (ROOT / "stochastica" / "runtime-adapter.js").read_text()
+    shell = (ROOT / "stochastica" / "index.html").read_text()
     assert "command-result" in adapter and "command-result" in shell
     assert "seen.has(d.id)" in adapter and "validSnapshot" in adapter
 
@@ -131,42 +138,3 @@ def test_secure_lab_never_displays_raw_csprng_seed_and_zeroizes_after_derivation
     assert "Raw seed bytes are never displayed or copied." in source
     assert "finally{material.fill(0)}" in source
     assert "const material=seed;seed=null" in source
-
-
-def test_complete_v82_html_bundle_embeds_all_modules_and_valid_javascript():
-    import base64
-    import json
-    import re
-    import subprocess
-    import tempfile
-
-    bundle = (ROOT / "stochastica" / "releases" / "stochastica-omega-v8.2-complete.html").read_text()
-    match = re.search(r"const PAYLOADS=(\{.*?\});const loaded", bundle, re.S)
-    assert match, "embedded module payload registry missing"
-    payloads = json.loads(match.group(1))
-    assert set(payloads) == {"unified", "harvester", "mesh", "temporal"}
-    pages = {name: base64.b64decode(value).decode("utf-8") for name, value in payloads.items()}
-    assert "STOCHASTICA-Ω v8.1 // UNIFIED CONVERGENCE" in pages["unified"]
-    assert "async function estimateWindow" in pages["harvester"]
-    assert "entropy_credit_bits:0" in pages["harvester"]
-    assert "STOCHASTICA-Ω · Acoustic Mesh" in pages["mesh"]
-    assert "addModule(workletUrl)" in pages["mesh"]
-    assert "STOCHASTICA-Ω · Temporal Observatory" in pages["temporal"]
-    assert "/stochastica/runtime-status" in bundle
-
-    scripts = re.findall(r"<script>(.*?)</script>", bundle, re.S)
-    assert len(scripts) == 1
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
-        handle.write(scripts[0])
-        handle.flush()
-        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr
-
-    worklet_literal = re.search(r"const WORKLET_SOURCE=(.*?);\nconst \$=", pages["mesh"], re.S)
-    assert worklet_literal, "embedded AudioWorklet source missing"
-    worklet_source = json.loads(worklet_literal.group(1))
-    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
-        handle.write(worklet_source)
-        handle.flush()
-        result = subprocess.run(["node", "--check", handle.name], text=True, capture_output=True)
-    assert result.returncode == 0, result.stderr

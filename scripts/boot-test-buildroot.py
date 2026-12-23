@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Boot the Buildroot image under QEMU TCG and verify its AETHER control plane assets."""
+
 import argparse
 import json
-import socket
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
 from pathlib import Path
-
 
 ROOTFS_ASSETS = (
     "/usr/bin/aether-control",
@@ -31,7 +31,9 @@ def verify_rootfs_assets(rootfs, required=False):
     for asset in ROOTFS_ASSETS:
         result = subprocess.run(
             [debugfs, "-R", "stat " + asset, str(rootfs)],
-            text=True, capture_output=True, check=False,
+            text=True,
+            capture_output=True,
+            check=False,
         )
         if result.returncode != 0 or "Inode:" not in result.stdout:
             missing.append(asset)
@@ -103,9 +105,15 @@ def verify_control_api(socket_path, timeout=60):
         "data = s.recv(4096); s.close(); "
         "assert b' 200 ' in data.split(b'\\r\\n', 1)[0], data"
     )
-    result = qga_request(socket_path, "guest-exec", {
-        "path": "/usr/bin/python3", "arg": ["-c", command], "capture-output": True,
-    })
+    result = qga_request(
+        socket_path,
+        "guest-exec",
+        {
+            "path": "/usr/bin/python3",
+            "arg": ["-c", command],
+            "capture-output": True,
+        },
+    )
     pid = result.get("pid") if isinstance(result, dict) else None
     if not isinstance(pid, int):
         raise RuntimeError("guest-exec did not return a process identifier")
@@ -139,20 +147,48 @@ def main():
         qemu_log = Path(temp) / "qemu.stderr.log"
         agent_socket = Path(temp) / "qga.sock"
         cmd = [
-            qemu, "-name", "aether-buildroot-boot-test", "-machine", "q35",
-            "-accel", "tcg", "-cpu", "max", "-m", "1024", "-smp", "2", "-kernel",
-            str(kernel.resolve()), "-append",
+            qemu,
+            "-name",
+            "aether-buildroot-boot-test",
+            "-machine",
+            "q35",
+            "-accel",
+            "tcg",
+            "-cpu",
+            "max",
+            "-m",
+            "1024",
+            "-smp",
+            "2",
+            "-kernel",
+            str(kernel.resolve()),
+            "-append",
             "root=/dev/vda rootwait rw console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200 loglevel=4 module_blacklist=kvm,kvm_intel,kvm_amd modprobe.blacklist=kvm,kvm_intel,kvm_amd",
-            "-drive", "file={0},if=virtio,format=raw".format(rootfs.resolve()),
-            "-chardev", "socket,path={0},server=on,wait=off,id=qga0".format(agent_socket),
-            "-device", "virtio-serial-pci", "-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
-            "-nic", "none", "-display", "none", "-serial", "file:{0}".format(log),
-            "-monitor", "none", "-no-reboot",
+            "-drive",
+            f"file={rootfs.resolve()},if=virtio,format=raw",
+            "-chardev",
+            f"socket,path={agent_socket},server=on,wait=off,id=qga0",
+            "-device",
+            "virtio-serial-pci",
+            "-device",
+            "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
+            "-nic",
+            "none",
+            "-display",
+            "none",
+            "-serial",
+            f"file:{log}",
+            "-monitor",
+            "none",
+            "-no-reboot",
         ]
         with qemu_log.open("w", encoding="utf-8") as diagnostics:
             process = subprocess.Popen(
-                cmd, stdin=subprocess.DEVNULL, stdout=diagnostics,
-                stderr=subprocess.STDOUT, start_new_session=True,
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=diagnostics,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
             )
         deadline = time.monotonic() + max(30, min(args.timeout, 600))
         last_error = "guest-agent socket has not appeared"
@@ -161,19 +197,23 @@ def main():
                 try:
                     guest_info = wait_for_guest_agent(agent_socket, min(15, args.timeout))
                     verify_control_api(agent_socket, timeout=min(60, args.timeout))
-                    print("PASS: Buildroot kernel booted; QGA guest-ping/guest-info and the in-guest AETHER HTTP health probe succeeded (version {0}).".format(guest_info["version"]))
+                    print(
+                        "PASS: Buildroot kernel booted; QGA guest-ping/guest-info and the in-guest AETHER HTTP health probe succeeded (version {}).".format(
+                            guest_info["version"]
+                        )
+                    )
                     break
                 except (OSError, ValueError, RuntimeError, TimeoutError) as error:
                     last_error = str(error)
                     time.sleep(1)
             else:
                 tail = log.read_text(errors="replace")[-12000:] if log.exists() else "(no serial output)"
-                qemu_tail = qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                qemu_tail = (
+                    qemu_log.read_text(errors="replace")[-12000:] if qemu_log.exists() else "(no QEMU diagnostics)"
+                )
                 raise SystemExit(
-                    "AetherOS TCG boot/service acceptance failed (QEMU exit status: {0}).\n"
-                    "Last QGA error: {1}\nQEMU diagnostic tail:\n{2}\nGuest serial log tail:\n{3}".format(
-                        process.poll(), last_error, qemu_tail, tail
-                    )
+                    f"AetherOS TCG boot/service acceptance failed (QEMU exit status: {process.poll()}).\n"
+                    f"Last QGA error: {last_error}\nQEMU diagnostic tail:\n{qemu_tail}\nGuest serial log tail:\n{tail}"
                 )
         finally:
             if process.poll() is None:

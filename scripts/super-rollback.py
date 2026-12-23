@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Safely stop only the SUPER process recorded in its own state directory."""
+
 import os
 import select
 import signal
@@ -38,7 +39,7 @@ if not pidfile.exists():
 try:
     pid = int(pidfile.read_text(encoding="ascii").strip())
 except (OSError, ValueError):
-    raise SystemExit("refusing rollback: invalid SUPER PID file")
+    raise SystemExit("refusing rollback: invalid SUPER PID file") from None
 if pid <= 1:
     raise SystemExit("refusing rollback: PID 1 and low PIDs are never signalled")
 if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -48,7 +49,7 @@ try:
     pidfd = os.pidfd_open(pid)
 except ProcessLookupError:
     cleanup_owned_state()
-    raise SystemExit(0)
+    raise SystemExit(0) from None
 
 try:
     cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\\0")

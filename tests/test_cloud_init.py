@@ -10,8 +10,8 @@ def fake_cloud_localds(bin_dir: Path):
     tool.write_text(
         "#!/usr/bin/env bash\n"
         "set -euo pipefail\n"
-        "while [[ \"$1\" == --* ]]; do shift; done\n"
-        "out=\"$1\"\n"
+        'while [[ "$1" == --* ]]; do shift; done\n'
+        'out="$1"\n'
         "printf 'AETHER-CIDATA' > \"$out\"\n",
         encoding="utf-8",
     )
@@ -30,7 +30,10 @@ def test_cloud_init_seed_builds_nocloud_iso(tmp_path):
     env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(output)],
-        env=env, text=True, capture_output=True, check=True,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=True,
     )
     assert output.read_bytes() == b"AETHER-CIDATA"
     assert "Cloud-init NoCloud seed created" in result.stdout
@@ -42,7 +45,8 @@ def test_cloud_init_requires_user_data(tmp_path):
     source.mkdir()
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(tmp_path / "seed.iso")],
-        text=True, capture_output=True,
+        text=True,
+        capture_output=True,
     )
     assert result.returncode == 2
     assert "user-data" in result.stderr
@@ -56,7 +60,8 @@ def test_cloud_init_rejects_symlink_inputs(tmp_path):
     (source / "user-data").symlink_to(target)
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(tmp_path / "seed.iso")],
-        text=True, capture_output=True,
+        text=True,
+        capture_output=True,
     )
     assert result.returncode == 2
     assert "symlink" in result.stderr
@@ -68,7 +73,8 @@ def test_cloud_init_rejects_oversized_user_data(tmp_path):
     (source / "user-data").write_bytes(b"x" * (262144 + 1))
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(tmp_path / "seed.iso")],
-        text=True, capture_output=True,
+        text=True,
+        capture_output=True,
     )
     assert result.returncode == 2
     assert "256 KiB" in result.stderr
@@ -83,8 +89,7 @@ def test_run_vm_attaches_read_only_cloud_init_seed_when_configured(tmp_path):
     fake_cloud_localds(bin_dir)
     qemu = bin_dir / "qemu-system-x86_64"
     qemu.write_text(
-        "#!/usr/bin/env bash\n"
-        "printf '%s\\n' \"$@\" > \"$AETHER_QEMU_CAPTURE\"\n",
+        '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$AETHER_QEMU_CAPTURE"\n',
         encoding="utf-8",
     )
     qemu.chmod(0o755)
@@ -107,13 +112,15 @@ def test_run_vm_attaches_read_only_cloud_init_seed_when_configured(tmp_path):
     assert str(seed) in cloud_drive
     assert "readonly=on" in cloud_drive
 
+
 def test_cloud_init_rejects_output_inside_input_directory(tmp_path):
     source = tmp_path / "seed"
     source.mkdir()
     (source / "user-data").write_text("#cloud-config\\n", encoding="utf-8")
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(source / "seed.iso")],
-        text=True, capture_output=True,
+        text=True,
+        capture_output=True,
     )
     assert result.returncode == 2
     assert "outside" in result.stderr
@@ -126,7 +133,8 @@ def test_cloud_init_rejects_non_file_network_config(tmp_path):
     (source / "network-config").mkdir()
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/cloud-init-seed.sh"), str(source), str(tmp_path / "seed.iso")],
-        text=True, capture_output=True,
+        text=True,
+        capture_output=True,
     )
     assert result.returncode == 2
     assert "regular file" in result.stderr
