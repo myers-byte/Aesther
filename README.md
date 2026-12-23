@@ -3,7 +3,10 @@
 A local control plane for QEMU/KVM virtual machines, with a browser dashboard, buildable Linux images and optional services around it.
 
 - **Control Center:** a Python API and dashboard for guests, jobs, audit history and host telemetry.
-- **[Timelines](docs/TIMELINES.md):** fork a running guest, try several changes at once, and promote the best one without a reboot.
+- **[The virtual machine](docs/VIRTUAL-MACHINE.md):** 30 technologies for guests, from live branching and a virtual TPM to microVMs that restore in milliseconds.
+- **Studio:** write pages, games and scripts with a live preview, run code in a throwaway copy of a guest, use a guest's screen, and chat with a local AI model.
+- **[Trusted boot](docs/TRUSTED-BOOT.md):** an AetherOS image that starts only if nobody has changed it, and can prove what it started.
+- **[Microkernel](microkernel/README.md):** a standalone ARM64 kernel in Rust, separate from AetherOS.
 - **AetherOS:** Buildroot appliance images (x86_64, AArch64) and a Debian/XFCE live desktop ISO.
 - **STOCHASTICA Ω v19:** a browser workspace with a small time-series model and local LLM chat.
 - **Optional services:** NATS task queue, CPU worker, agent orchestrator, Ollama, observability, Kubernetes and KubeVirt.
@@ -61,6 +64,25 @@ Android does not give apps access to hardware virtualisation, so guests run in s
 
 On ARM64 Linux, use the quick start above with `qemu-system-arm`, `qemu-efi-aarch64` and `qemu-utils` installed. Guests use the host architecture by default; set `AETHER_VM_ARCH` to choose another.
 
+## Technologies
+
+Everything here is in the code and can be switched on. The [status table](#status) says how each was tested.
+
+| Area | What you can use |
+|---|---|
+| Guest control | Live checkpoint, copy, trial, promote and rewind; CPU hot-add; memory balloon; live disk growth; incremental backup; virtual network cable |
+| Guest hardware | virtio-gpu screen, host-GPU rendering, random numbers, generation ID, watchdog, crash notice, shared folder, dedicated disk thread, TRIM |
+| Guest security | TPM 2.0, Secure Boot, encrypted disks, isolated network, eBPF network fence |
+| Resource slicing | CPU caps and pinning, disk speed limits, GPU and PCI passthrough, SR-IOV, NVIDIA MIG |
+| MicroVMs | Managed Firecracker: start, pause, snapshot, restore, recover |
+| Trusted boot | Signed kernel image, dm-verity root, measured boot, remote attestation |
+| [AI](docs/AI-ENGINE.md) | Local models on CPU, NVIDIA CUDA, AMD ROCm or Vulkan, with measured automatic choice |
+| Development and games | Studio with 2D and 3D starters, live preview, code runs in guest copies, live guest screen |
+| [Several machines](docs/SEVERAL-MACHINES.md) | Pairing over mutual TLS 1.3; jobs move when a machine disappears |
+| Real time | PREEMPT_RT kernels, and `aether latency` to measure wake-up delays |
+| Observation | `aether watch`: eBPF counters for every process |
+| Planning | [Realm fabric](docs/ADAPTIVE-REALM-FABRIC.md) chooses a guest backend from what the host offers; [HYDRA](docs/AETHER-NATIVE-STACK.md) schedules small cooperative tasks |
+
 ## Optional services
 
 ```bash
@@ -91,20 +113,24 @@ Published ports bind to loopback. Do not expose these services to the internet.
 
 | Area | Evidence | Still depends on you |
 |---|---|---|
-| API, dashboard, job queue, workspace, audit | Automated tests against a live server | |
+| API, dashboard, Studio, job queue, workspace, audit | Automated tests against a live server and browser | |
 | Linux package | Installed, upgraded and removed on clean Ubuntu 24.04 machines, x86_64 and ARM64 | Other distributions |
-| VM create, start, pause, resume, stop, snapshot | Automated tests and QEMU emulation | KVM performance, your guest OS |
-| Timelines: fork, trial, promote and rewind a running VM | Live AetherOS guests in emulation | KVM, large guests |
-| Task queue, agent, CPU worker | Automated tests against live NATS | Your models |
-| Buildroot and desktop images | CI build and emulated boot | Real hardware |
-| ARM64 guests | AetherOS image booted through the VM manager, with networking, in emulation | A real phone; KVM on ARM64 hardware |
+| Guests on KVM | Booted, branched and promoted on x86_64; a processor loop ran within 5% of host speed | ARM64 KVM, your guest OS |
+| Guest hardware and live controls | Real QEMU guests in CI | |
+| Firecracker | Full lifecycle on KVM | Guest networking |
+| Trusted boot and attestation | Real firmware and kernel, software TPM, five attacks | A physical TPM; your signing key |
+| AI engine | Real model on CPU, and on Vulkan with a software driver | An NVIDIA, AMD or other GPU |
+| Several machines | Complete nodes on one computer | A real network |
+| Microkernel | Boots in QEMU and contains six attacks | A physical board |
+| Buildroot and desktop images | CI build and boot | Real hardware |
+| GPU passthrough, SR-IOV, MIG | Checks tested against stand-ins | The hardware itself |
+| Real-time delays | The tool works; cloud machines are not a fair test | A tuned physical machine |
+| NATS queue, agent, CPU worker | Automated tests against live NATS | Your models |
 | Observability | CI builds and scans the images | Dashboards and alerting |
 | Kubernetes, KubeVirt | Manifests and client tests only | A live cluster with KVM |
-| GPU passthrough, real-time latency | Preflight checks only | Matching hardware |
-| Secure Boot, TPM, dm-verity, LUKS, OSTree updates | Helpers only | Keys, devices and acceptance testing |
 | Android app and Termux setup | App build, unit tests; launcher tested on Linux | Testing on your device |
 
-Not provided: GPU inference, SR-IOV or MIG slicing, and managed Firecracker guests. STOCHASTICA sensor data earns zero cryptographic entropy credit, and no certification is claimed.
+**Not provided:** memory encryption (AMD SEV-SNP, Intel TDX), certified real-time guarantees, a certified entropy source, an energy-harvesting device, and CPU mining. The [engineering register](docs/ENGINEERING-REGISTER.md) explains each. A guest cannot be faster than the computer it runs on. STOCHASTICA sensor data earns zero cryptographic entropy credit.
 
 `GET /api/coverage` lists the status of every feature.
 
@@ -112,8 +138,9 @@ Not provided: GPU inference, SR-IOV or MIG slicing, and managed Firecracker gues
 
 | Path | Contents |
 |---|---|
-| `src/aether/` | Control plane: `api.py` (HTTP), `routes.py`, `vm.py`, `vmfleet.py`, `timelines.py`, `jobs.py`, `workers.py`, `workspace.py` |
-| `ui/`, `stochastica/` | Dashboard and STOCHASTICA workspace |
+| `src/aether/` | Control plane: HTTP API, guests, Timelines, jobs, AI engine, pairing, attestation, observation |
+| `ui/`, `stochastica/` | Dashboard, Studio and STOCHASTICA workspace |
+| `microkernel/` | Standalone ARM64 kernel |
 | `os/` | Buildroot and Debian image definitions |
 | `agents/`, `workers/` | JetStream services |
 | `k8s/`, `compose.yaml` | Deployment |

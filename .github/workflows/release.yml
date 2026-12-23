@@ -60,8 +60,12 @@ jobs:
     needs: verify
     uses: ./.github/workflows/package.yml
 
+  platform:
+    needs: verify
+    uses: ./.github/workflows/platform.yml
+
   publish:
-    needs: [verify, android, arm64, x86, desktop, packages]
+    needs: [verify, android, arm64, x86, desktop, packages, platform]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -95,6 +99,7 @@ jobs:
 
           cp artifacts/aetheros-desktop-amd64/aetheros-desktop-amd64.iso dist/
           cp artifacts/aether-linux-packages/*.deb dist/
+          cp artifacts/aether-microkernel/aether-mk-kernel dist/aether-microkernel-arm64.elf
           cp LICENSE docs/THIRD-PARTY-SOFTWARE.md dist/
 
           git archive --format=tar --prefix="Aesther-${TAG}/" "$GITHUB_SHA" | gzip -n > "dist/Aesther-${TAG}-source.tar.gz"

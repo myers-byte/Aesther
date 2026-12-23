@@ -12,8 +12,8 @@ FEATURES = [
     ),
     (
         "QEMU/KVM acceleration",
-        "partial",
-        "Launcher selects KVM when /dev/kvm is accessible; no successful KVM runner evidence yet.",
+        "implemented",
+        "CI boots, branches and promotes guests on /dev/kvm and compares speed with the host. Not tested on ARM64 KVM.",
     ),
     (
         "KubeVirt Kubernetes-native guest",
@@ -47,8 +47,8 @@ FEATURES = [
     ),
     (
         "Guest serial console and QMP inspection",
-        "partial",
-        "Dedicated serial log plus authenticated QMP lifecycle/vCPU/block observations are exposed in the UI; interactive serial input and browser-native graphical console are not implemented.",
+        "implemented",
+        "Serial log and live QMP observations, plus a live screen with keyboard and mouse in Studio. The serial console is read-only.",
     ),
     (
         "Read-only QEMU guest-agent channel",
@@ -83,9 +83,13 @@ FEATURES = [
     (
         "VFIO GPU passthrough",
         "hardware_gated",
-        "Gaming VM launcher accepts explicit PCI IDs and verifies every member of each IOMMU group is bound to vfio-pci; no hardware assignment/guest driver validation has been recorded.",
+        "aether host assign and release check isolation groups, disks in use and the active screen before binding vfio-pci; no physical device has been assigned.",
     ),
-    ("SR-IOV/MIG/vGPU", "not_implemented", "No device partitioning integration."),
+    (
+        "SR-IOV/MIG/vGPU",
+        "hardware_gated",
+        "aether host slice and mig drive the kernel and nvidia-smi; tested against stand-ins only.",
+    ),
     (
         "Buildroot AetherOS",
         "partial",
@@ -98,10 +102,14 @@ FEATURES = [
     ),
     (
         "PREEMPT_RT kernel",
-        "partial",
-        "Linux 6.12.y PREEMPT_RT config fragment is wired into the Buildroot defconfig; final Kconfig and booted-kernel validation remain outstanding.",
+        "implemented",
+        "Both AetherOS kernels are built with PREEMPT_RT, and the build fails if it is dropped. Delays on physical hardware are not measured.",
     ),
-    ("CPU isolation and IRQ affinity", "not_implemented", "No safe host configuration controller."),
+    (
+        "CPU isolation and IRQ affinity",
+        "partial",
+        "Guests can be pinned to host CPUs and capped with cpu.max. Interrupt routing and isolated CPUs are not managed.",
+    ),
     (
         "cyclictest validation",
         "hardware_gated",
@@ -109,11 +117,19 @@ FEATURES = [
     ),
     (
         "Secure Boot, signed UKI and dm-verity",
-        "partial",
-        "UKI signing and guarded dm-verity formatting helpers require operator keys/devices; TPM quote verification and LUKS provisioning remain unimplemented.",
+        "implemented",
+        "scripts/build-trusted-image.py signs and seals AetherOS; CI boots it with enforced Secure Boot and confirms that a foreign signature and a changed block stop the boot. No physical machine tested.",
     ),
-    ("TPM measured boot", "partial", "TPM device presence detection only; no quote verification or attestation."),
-    ("LUKS data encryption", "not_implemented", "No provisioning workflow."),
+    (
+        "TPM measured boot",
+        "implemented",
+        "aether attest signs and verifies boot measurements; CI detects a changed image, a replay and another TPM, using a software TPM. Manufacturer certificates are not checked.",
+    ),
+    (
+        "LUKS data encryption",
+        "implemented",
+        "Per-guest encrypted disks. The key is stored beside the guest state on the host.",
+    ),
     (
         "Control-center dashboard",
         "implemented",
@@ -175,7 +191,7 @@ FEATURES = [
     (
         "GPU worker queue",
         "not_implemented",
-        "GPU inference execution has been retired; ONNX inference runs through CPUExecutionProvider. GPU passthrough remains a separate, explicit VFIO hardware-gated feature.",
+        "The JetStream worker is CPU-only. GPU inference runs through the AI engine instead.",
     ),
     (
         "NATS JetStream",
@@ -210,8 +226,8 @@ FEATURES = [
     ),
     (
         "eBPF self-observation",
-        "partial",
-        "CO-RE exec tracepoint example and capability checks exist; no loader, production collector or adaptive scheduler.",
+        "implemented",
+        "aether watch counts system calls and switches per process; aether fence drops a guest's traffic. CI runs both on a real kernel. Nothing adapts by itself.",
     ),
     (
         "Digital twin simulation",
@@ -250,8 +266,8 @@ FEATURES = [
     ),
     (
         "Firecracker microVM",
-        "partial",
-        "KVM-gated standalone API-socket launcher plus unified inventory capability probe; fleet-managed lifecycle, process supervision, networking, storage/snapshot and recovery acceptance remain outstanding.",
+        "implemented",
+        "Managed start, pause, resume, snapshot, restore, stop and recovery of one microVM, tested on KVM in CI. No guest network.",
     ),
     (
         "Virtio-fs",
@@ -302,6 +318,43 @@ FEATURES = [
         "Worker resource isolation enforcement",
         "partial",
         "Advisory interactive, balanced, batch and real-time profiles; no cgroup writes or process placement are enabled.",
+    ),
+    (
+        "Standalone microkernel",
+        "implemented",
+        "Rust ARM64 kernel with capabilities, message passing, memory isolation and CPU budgets; boots in QEMU in CI and contains six attacks. It does not run Linux programs, and no board has been tested.",
+    ),
+    (
+        "Guest hardware options and live controls",
+        "implemented",
+        "Hardware choices and live changes to memory, CPU, disk, network and screen are tested on real QEMU guests; see docs/VIRTUAL-MACHINE.md.",
+    ),
+    (
+        "AI engine with CUDA, ROCm and Vulkan",
+        "partial",
+        "CPU and Vulkan ran a real model with llama.cpp in CI, Vulkan on a software driver. CUDA and ROCm have not run on a card.",
+    ),
+    (
+        "AETHER Studio",
+        "implemented",
+        "Editor with live preview, code runs in guest copies, guest screen and local AI chat; driven in a browser against a live guest.",
+    ),
+    (
+        "Paired machines",
+        "partial",
+        "Mutual TLS with pinned certificates and jobs that move when a machine disappears; tested with several nodes on one computer, not across a network.",
+    ),
+    ("Trusted execution environment", "not_implemented", "Needs an AMD SEV-SNP or Intel TDX server to build and test."),
+    (
+        "CPU mining",
+        "not_implemented",
+        "Deliberately absent: it costs more in electricity than it earns, and app stores and code hosts restrict it.",
+    ),
+    ("Energy harvesting device", "not_implemented", "A physical device cannot be delivered as software."),
+    (
+        "Certified entropy source",
+        "not_implemented",
+        "Needs a hardware noise source and accredited laboratory testing. Guests use the host kernel's random numbers.",
     ),
 ]
 

@@ -278,10 +278,9 @@ def latency(seconds=10.0, budget_us=None, period_us=1000):
     finally:
         (folder / "current_tracer").write_text("nop")
         folder.rmdir()
-    realtime = Path("/sys/kernel/realtime")
     return {
         "kernel": platform.release(),
-        "preempt_rt": realtime.exists() and realtime.read_text().strip() == "1",
+        "preempt_rt": "PREEMPT_RT" in platform.version(),
         "seconds": seconds,
         "microseconds": summarise(samples, budget_us),
     }
