@@ -2,6 +2,7 @@
 """Boot AetherOS, then trial, promote and rewind it live. Evidence comes from inside the guest."""
 
 import argparse
+import base64
 import json
 import os
 import socket
@@ -14,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from aether import guest_ops  # noqa: E402
+from aether.guardian import Guardian  # noqa: E402
+from aether.guest_agent import GuestAgentClient  # noqa: E402
 from aether.jobs import JobStore  # noqa: E402
-from aether.timelines import Timelines  # noqa: E402
+from aether.timelines import AS_SERVICE, Timelines  # noqa: E402
 from aether.vm import VMManager  # noqa: E402
 from aether.vmfleet import VMFleet  # noqa: E402
 from aether.workers import JobRunner  # noqa: E402
@@ -156,6 +159,48 @@ def run_jobs(timelines):
     require(not timelines.overview()["branches"], "no branch was left behind")
 
 
+def check_self_healing(timelines):
+    """Crash the guest's kernel for real, and let the guardian bring it back."""
+    manager = timelines.fleet.default_manager
+    client = GuestAgentClient(manager.agent_dir / "agent.sock", timeout=10)
+
+    def inside(text):
+        """Run in the original guest, which the product itself never does."""
+        pid = Timelines._spawn(client, [*AS_SERVICE, *shell(text)])
+        state = wait_for(
+            "the guest to finish", lambda: (s := client.exchange("guest-exec-status", {"pid": pid}))["exited"] and s, 60
+        )
+        return base64.b64decode(state.get("out-data", "")).decode().strip()
+
+    guardian = Guardian(timelines)
+    guardian.guard("default", {"every_s": 30, "hang_after_s": 15})
+    inside("echo precious > /run/precious")
+    guardian.tick()
+    require(guardian._moments("default"), "a healthy guest is remembered")
+    started = inside("cat /proc/sys/kernel/random/boot_id")
+    eat = "import itertools; kept = [bytearray(b'x' * (1 << 24)) for _ in itertools.count()]"
+    crash = shell(f'echo 2 > /proc/sys/vm/panic_on_oom; python3 -c "{eat}"')
+    Timelines._spawn(client, [*AS_SERVICE, *crash])  # out of memory, and told to panic when that happens
+    wait_for("the kernel to crash", lambda: manager._qmp("query-status")["status"] == "guest-panicked", 60)
+    begun = time.monotonic()
+    guardian.tick()
+    spent = round(time.monotonic() - begun, 1)
+    state = guardian.overview()["guests"]["default"]
+    require(
+        state["healed"] == 1, f"a crashed kernel was noticed and healed in {spent} s: {state['events'][-1]['what']}"
+    )
+    same = inside("cat /proc/sys/kernel/random/boot_id") == started and inside("cat /run/precious") == "precious"
+    require(same, "the guest carried on without a reboot, with its memory intact")
+    require(any(name.startswith("crash-default-") for name in timelines._names()), "the crash was kept for study")
+    guardian.release("default")
+
+    timelines.checkpoint("default", "good")
+    inside("touch /run/broken-by-this")
+    timelines.checkpoint("default", "bad")
+    found = timelines.when_broken("default", shell("test ! -e /run/broken-by-this"), 60)
+    require(found["first_broken"] == "bad", f"the moment it broke was found: {json.dumps(found['tried'])}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boot-timeout", type=int, default=360)
@@ -169,6 +214,7 @@ def main():
         timelines = Timelines(VMFleet(source))
         try:
             report = run(timelines, args.boot_timeout)
+            check_self_healing(timelines)
         except BaseException:
             print(source.serial_tail()["log"][-4000:], source.log_tail()["log"][-2000:], file=sys.stderr)
             raise

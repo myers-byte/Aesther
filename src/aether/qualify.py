@@ -189,7 +189,7 @@ def guest():
     if not (os.path.exists(kernel) and os.path.exists(rootfs)):
         raise Absent("the AetherOS image is not installed")
     begun = time.monotonic()
-    lines = _script("scripts/timeline-acceptance.py", "--kernel", kernel, "--rootfs", rootfs, timeout=3600)
+    lines = _script("scripts/timeline-acceptance.py", "--boot-timeout", "1800", timeout=7200)
     return f"{len(lines)} live checks passed", {"seconds": round(time.monotonic() - begun), "checks": lines}
 
 

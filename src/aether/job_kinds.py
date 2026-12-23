@@ -56,6 +56,15 @@ KINDS = {
         {"kind": (str, True), "payload": (dict, False), "machine": (str, False)},
         private=True,
     ),
+    "vm_teleport": Kind(
+        2, "Send a checkpoint to a paired machine", {"checkpoint": (str, True), "machine": (str, True)}
+    ),
+    "vm_when_broken": Kind(
+        2,
+        "Find the first of a guest's checkpoints in which a command fails",
+        {"vm": (str, True), "command": (list, True), "timeout_s": (int, False)},
+        private=True,
+    ),
     "vm_checkpoint": Kind(3, "Checkpoint a running guest", {"vm": (str, True), "name": (str, True)}),
     "os_build_request": Kind(3, "Ask the host operator to build AetherOS", runnable=False),
 }

@@ -156,6 +156,7 @@ GET_ROUTES = {
     "/api/nodes": lambda h: (200, h.federation.overview()),
     "/api/realm-fabric": realm_fabric,
     "/api/resources": lambda h: (200, resource_snapshot()),
+    "/api/guardian": lambda h: (200, h.guardian.overview()),
     "/api/timelines": lambda h: (200, h.timelines.overview()),
     "/api/topology": lambda h: (200, cpu_topology()),
     "/api/vm": lambda h: (200, h.vm.status()),
@@ -421,6 +422,8 @@ VM_ACTIONS = {
     "resume": lambda h, vm_id, vm, data: vm.resume(),
     "snapshot": lambda h, vm_id, vm, data: vm.snapshot(data.get("name", "")),
     "restore": lambda h, vm_id, vm, data: vm.restore_snapshot(data.get("name", ""), data.get("confirmation", "")),
+    "guard": lambda h, vm_id, vm, data: h.guardian.guard(vm_id, data),
+    "unguard": lambda h, vm_id, vm, data: h.guardian.release(vm_id),
     "checkpoint": lambda h, vm_id, vm, data: h.timelines.checkpoint(vm_id, data.get("name", "")),
     "rewind": lambda h, vm_id, vm, data: h.timelines.rewind(
         vm_id, data.get("checkpoint", ""), data.get("confirmation", "")

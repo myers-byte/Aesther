@@ -25,11 +25,13 @@ from pathlib import Path
 
 from . import __version__
 from .jobs import JobNotFound
+from .vm import VMError
 
 NAME = re.compile(r"[a-z][a-z0-9-]{0,30}")
 ALWAYS = frozenset({"host_snapshot", "capacity_estimate", "vm_preflight", "gaming_preflight"})
-OPTIONAL = frozenset({"branch_command"})
+OPTIONAL = frozenset({"branch_command", "receive_checkpoint"})
 MAX_BYTES = 256 * 1024
+MAX_PIECE = (4 << 20) + (64 << 10)  # one piece of a checkpoint, already compressed
 MAX_PEERS = 64
 CHECK_SECONDS = 5.0
 OFFLINE_AFTER = 3  # failed checks in a row
@@ -63,6 +65,7 @@ class Federation:
         self.peers_file = self.root / "peers.json"
         self._lock = threading.Lock()
         self._seen, self._stop = {}, threading.Event()
+        self.teleport = None  # set where this machine keeps its checkpoints
         self._server = self._context = None
         self._threads = []
 
@@ -144,7 +147,7 @@ class Federation:
             context.load_verify_locations(cadata=peer["certificate"])
         return context
 
-    def call(self, name, method, path, body=None, timeout=10):
+    def call(self, name, method, path, body=None, timeout=10, raw=None):
         peer = self.peers().get(name)
         if peer is None:
             raise NodeError("no such machine")
@@ -154,7 +157,7 @@ class Federation:
             host, port, timeout=timeout, context=self._tls(ssl.PROTOCOL_TLS_CLIENT, [peer])
         )
         try:
-            data = None if body is None else json.dumps(body).encode()
+            data = raw if raw is not None else None if body is None else json.dumps(body).encode()
             link.request(method, path, data, {"Content-Type": "application/json"} if data else {})
             response = link.getresponse()
             content = response.read(MAX_BYTES + 1)
@@ -281,6 +284,10 @@ class Federation:
             if not job.get("duplicate"):
                 self.store.audit(f"node:{peer}", "job_requested", kind, {"job_id": job["id"]})
             return 202, {"id": job["id"]}
+        if path.startswith("/node/teleport"):
+            if "receive_checkpoint" not in self.accept or self.teleport is None:
+                return 403, {"error": "this machine does not accept checkpoints"}
+            return self._receive(peer, method, path, body)
         job_id = body.get("id", "") if path == "/node/cancel" else path.removeprefix("/node/jobs/")
         if re.fullmatch(r"[0-9a-f]{32}", str(job_id)):
             job = self.store.get(job_id)
@@ -289,6 +296,21 @@ class Federation:
                     return 200, self.store.cancel(job_id, actor=f"node:{peer}")
                 if method == "GET":
                     return 200, {name: job.get(name) for name in ("status", "result", "error")}
+        return 404, {"error": "not found"}
+
+    def _receive(self, peer, method, path, body):
+        try:
+            if (method, path) == ("POST", "/node/teleport"):
+                return 200, self.teleport.begin(peer, body)
+            if (method, path) == ("POST", "/node/teleport/finish"):
+                landed = self.teleport.finish(peer, body.get("id"))
+                self.store.audit(f"node:{peer}", "checkpoint_received", landed["name"], {})
+                return 200, landed
+            piece = re.fullmatch(r"/node/teleport/([0-9a-f]{32})/([a-z0-9.]{1,20})/(\d{1,6})", path)
+            if method == "PUT" and piece:
+                return 200, self.teleport.receive(peer, piece[1], piece[2], int(piece[3]), body)
+        except (VMError, KeyError, TypeError) as error:
+            return 400, {"error": str(error)}
         return 404, {"error": "not found"}
 
     def _server_context(self):
@@ -322,11 +344,12 @@ class Federation:
                     size = int(self.headers.get("Content-Length") or 0)
                     if peer is None:
                         status, answer = 403, {"error": "this machine is not paired"}
-                    elif not 0 <= size <= MAX_BYTES:
+                    elif not 0 <= size <= (MAX_PIECE if method == "PUT" else MAX_BYTES):
                         status, answer = 413, {"error": "the request is too large"}
                     else:
-                        body = json.loads(self.rfile.read(size)) if size else {}
-                        if not isinstance(body, dict):
+                        body = self.rfile.read(size)
+                        body = body if method == "PUT" else json.loads(body) if size else {}
+                        if not isinstance(body, dict) and method != "PUT":
                             raise ValueError("the request must be an object")
                         status, answer = federation.handle(peer, method, self.path, body)
                 except JobNotFound:
@@ -346,6 +369,9 @@ class Federation:
 
             def do_GET(self):
                 self._answer("GET")
+
+            def do_PUT(self):
+                self._answer("PUT")
 
             def do_POST(self):
                 self._answer("POST")

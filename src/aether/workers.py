@@ -181,6 +181,24 @@ def vm_checkpoint(context, payload):
     return timelines.checkpoint(payload["vm"], payload["name"])
 
 
+def vm_teleport(context, payload):
+    federation = context.runner.service("federation")
+    if federation.teleport is None:
+        raise ValueError("this machine keeps no checkpoints")
+    return federation.teleport.send(
+        federation, payload["machine"], payload["checkpoint"], context.check, context.save_progress
+    )
+
+
+def vm_when_broken(context, payload):
+    timeout = payload.get("timeout_s", 60)
+    if not 1 <= timeout <= 600:
+        raise ValueError("timeout_s must be from 1 to 600")
+    return context.runner.service("timelines").when_broken(
+        payload["vm"], payload["command"], timeout, context.check, prefix=f"b-{context.job['id'][:8]}-"
+    )
+
+
 def remote_job(context, payload):
     result = context.runner.service("federation").run(
         context, payload["kind"], payload.get("payload", {}), payload.get("machine")
@@ -204,11 +222,13 @@ HANDLERS = {
     "queue_backup": lambda context, payload: context.store.backup(),
     "branch_command": branch_command,
     "remote_job": remote_job,
+    "vm_teleport": vm_teleport,
+    "vm_when_broken": vm_when_broken,
     "vm_checkpoint": vm_checkpoint,
 }
 # These wait for other machines, so they have their own workers. Sharing them could leave two
 # machines waiting for each other for ever.
-WAITING_KINDS = ("remote_job",)
+WAITING_KINDS = ("remote_job", "vm_teleport")
 # Repeating these cannot succeed: the request itself is wrong.
 PERMANENT = (ValueError, VMNotFoundError)
 
