@@ -15,8 +15,8 @@ paths are preserved.
 - Provisioning is serialized with a host-side file lock. A failed provision
   remains visible for inspection; the system does not silently delete partial
   disk artifacts.
-- The API deliberately does not expose guest deletion. Disk destruction and
-  retention need a separately reviewed operator workflow.
+- The API does not delete original guests. Only branches made with
+  [Timelines](TIMELINES.md) can be erased.
 
 ## Authenticated API
 
@@ -143,7 +143,7 @@ Both AetherOS image build paths now include the guest agent: Debian Live install
 `BR2_PACKAGE_QEMU_GUEST_AGENT` and installs a systemd unit bound to the virtio
 port device. An absent or unresponsive agent is reported as unavailable; it does
 not fail VM boot. The client has a bounded timeout and response size.
-Arbitrary `guest-exec`, file transfer, guest shutdown, and filesystem
+`guest-exec` runs only inside [Timelines](TIMELINES.md) branches, never in an original guest. File transfer, guest shutdown, and filesystem
 freeze/thaw commands are intentionally not exposed. This is host-channel
 integration and image-build configuration. The Debian Live and Buildroot QEMU TCG boot-acceptance scripts now attach the
 same virtio-serial channel and require successful `guest-ping` and `guest-info`

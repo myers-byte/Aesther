@@ -136,6 +136,7 @@ GET_ROUTES = {
     "/api/preflight": lambda h: (200, h.vm.preflight()),
     "/api/realm-fabric": realm_fabric,
     "/api/resources": lambda h: (200, resource_snapshot()),
+    "/api/timelines": lambda h: (200, h.timelines.overview()),
     "/api/topology": lambda h: (200, cpu_topology()),
     "/api/vm": lambda h: (200, h.vm.status()),
     "/api/vm/inspect": lambda h: (200, h.vm.inspect()),
@@ -330,7 +331,17 @@ VM_ACTIONS = {
     "resume": lambda h, vm_id, vm, data: vm.resume(),
     "snapshot": lambda h, vm_id, vm, data: vm.snapshot(data.get("name", "")),
     "restore": lambda h, vm_id, vm, data: vm.restore_snapshot(data.get("name", ""), data.get("confirmation", "")),
+    "checkpoint": lambda h, vm_id, vm, data: h.timelines.checkpoint(vm_id, data.get("name", "")),
+    "rewind": lambda h, vm_id, vm, data: h.timelines.rewind(
+        vm_id, data.get("checkpoint", ""), data.get("confirmation", "")
+    ),
+    "promote": lambda h, vm_id, vm, data: h.timelines.promote(vm_id, data.get("confirmation", "")),
+    "discard": lambda h, vm_id, vm, data: h.timelines.discard(vm_id, data.get("confirmation", "")),
+    "trial": lambda h, vm_id, vm, data: h.timelines.start_trial(
+        vm_id, data.get("candidates"), data.get("check"), data.get("timeout_s", 120)
+    ),
 }
+ACTION_STATUS = {"disk": 201, "snapshot": 201, "checkpoint": 201, "trial": 202}
 
 
 def match_vm_action(path):
@@ -348,7 +359,19 @@ def run_vm_action(h, path, vm_id, action, data):
     vm = h.vm if vm_id == "default" else h.vmfleet.get(vm_id)
     result = vm.create_disk(data.get("size_gib", 16)) if action == "disk" else VM_ACTIONS[action](h, vm_id, vm, data)
     h.store.audit(OPERATOR, "vm_action", path, {"result": result})
-    return (201 if action in ("disk", "snapshot") else 200), result
+    return ACTION_STATUS.get(action, 200), result
+
+
+def fork_checkpoint(h, data):
+    result = h.timelines.fork(data.get("checkpoint", ""), data.get("id", ""))
+    h.store.audit(OPERATOR, "vm_action", "/api/timelines/fork", {"result": result})
+    return 201, result
+
+
+def delete_checkpoint(h, data):
+    result = h.timelines.delete_checkpoint(data.get("checkpoint", ""), data.get("confirmation", ""))
+    h.store.audit(OPERATOR, "vm_action", "/api/timelines/delete", {"result": result})
+    return 200, result
 
 
 POST_ROUTES = {
@@ -371,6 +394,8 @@ POST_ROUTES = {
     "/api/native/reconcile": _requires_native(reconcile_native),
     "/api/native/step": _requires_native(step_native),
     "/api/placement/plan": plan_cpu_placement,
+    "/api/timelines/delete": delete_checkpoint,
+    "/api/timelines/fork": fork_checkpoint,
     "/api/vms/create": create_guest,
     "/api/vms/reconcile": reconcile_fleet,
 }

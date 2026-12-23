@@ -5,6 +5,7 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
 ### Added in this release
+- [Timelines](docs/TIMELINES.md): checkpoint a running guest, fork it, trial several changes in parallel, promote the winner into the original without a reboot, and rewind.
 - The project is under the MIT licence. Releases include the source and licence texts for third-party software in the AetherOS images.
 - Guests run natively on ARM64 hosts. The VM manager picks the QEMU binary, board, CPU, console, firmware and image for the host; `AETHER_VM_ARCH` overrides it. It previously supported x86_64 only.
 - `scripts/android-termux.sh` installs and runs the Control Center and an ARM64 guest on Android, without root.

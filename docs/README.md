@@ -13,6 +13,7 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 ## Virtual machines
 
 - [VM fleet](VM-FLEET.md)
+- [Timelines](TIMELINES.md): branch, trial, promote and rewind a running guest
 - [Cloud-init provisioning](CLOUD-INIT.md)
 - [Guest integration](AETHER-GUEST-INTEGRATION.md)
 - [Hypervisor contract](HYPERVISOR-CONTRACT.md)

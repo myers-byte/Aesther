@@ -40,6 +40,9 @@ try {
     if (new URL(page.url()).hash !== href) throw new Error(`navigation did not reach ${href}`);
   }
 
+  await page.getByRole('button', { name: 'Save checkpoint' }).click();
+  await page.locator('#notice').filter({ hasText: 'Timeline action blocked' }).waitFor();
+
   // Operator actions must be blocked client-side when no token is present.
   let actionPosts = 0;
   page.on('request', request => {
@@ -55,6 +58,7 @@ try {
   await page.locator('#health').filter({ hasText: 'ONLINE' }).waitFor({ timeout: 20000 });
   await page.locator('#cpu').filter({ hasText: /[0-9]+/ }).waitFor();
   await page.locator('#resource-data').filter({ hasText: /cpu|memory|cgroup/i }).waitFor();
+  await page.locator('#timeline-status').filter({ hasText: /checkpoints · [0-9]+ branches/ }).waitFor({ timeout: 20000 });
 
   const topologyResponse = await page.request.get(`${baseURL}/api/topology`, { headers: { Authorization: `Bearer ${operatorToken}` } });
   if (!topologyResponse.ok()) throw new Error(`CPU topology API returned ${topologyResponse.status()}`);

@@ -3,6 +3,7 @@
 A local control plane for QEMU/KVM virtual machines, with a browser dashboard, buildable Linux images and optional services around it.
 
 - **Control Center:** a Python API and dashboard for guests, jobs, audit history and host telemetry.
+- **[Timelines](docs/TIMELINES.md):** fork a running guest, try several changes at once, and promote the best one without a reboot.
 - **AetherOS:** Buildroot appliance images (x86_64, AArch64) and a Debian/XFCE live desktop ISO.
 - **STOCHASTICA Ω v19:** a browser workspace with a small time-series model and local LLM chat.
 - **Optional services:** NATS task queue, CPU worker, agent orchestrator, Ollama, observability, Kubernetes and KubeVirt.
@@ -88,6 +89,7 @@ Published ports bind to loopback. Do not expose these services to the internet.
 |---|---|---|
 | API, dashboard, job queue, audit | Automated tests against a live server | |
 | VM create, start, pause, resume, stop, snapshot | Automated tests and QEMU emulation | KVM performance, your guest OS |
+| Timelines: fork, trial, promote and rewind a running VM | Live AetherOS guests in emulation | KVM, large guests |
 | Task queue, agent, CPU worker | Automated tests against live NATS | Your models |
 | Buildroot and desktop images | CI build and emulated boot | Real hardware |
 | ARM64 guests | AetherOS image booted through the VM manager, with networking, in emulation | A real phone; KVM on ARM64 hardware |
@@ -105,7 +107,7 @@ Not provided: GPU inference, SR-IOV or MIG slicing, and managed Firecracker gues
 
 | Path | Contents |
 |---|---|
-| `src/aether/` | Control plane: `api.py` (HTTP), `routes.py`, `vm.py`, `vmfleet.py`, `jobs.py` |
+| `src/aether/` | Control plane: `api.py` (HTTP), `routes.py`, `vm.py`, `vmfleet.py`, `timelines.py`, `jobs.py` |
 | `ui/`, `stochastica/` | Dashboard and STOCHASTICA workspace |
 | `os/` | Buildroot and Debian image definitions |
 | `agents/`, `workers/` | JetStream services |
