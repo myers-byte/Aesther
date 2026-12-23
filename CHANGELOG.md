@@ -32,6 +32,8 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - The release workflow builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
 
 ### Fixed
+- Branching works in folders with long names, such as Termux's on Android. It failed because Linux limits the length of socket paths.
+- A late answer from a slow guest is no longer taken for the answer to the next question.
 - Giving back memory from a guest that shares it with a checkpoint no longer damages the checkpoint.
 - The AetherOS guest agent starts even if its device appears late, and the control plane starts when `/var` is empty.
 - AetherOS kernels include the drivers for memory balloon, random numbers, TPM and screens, and use the processor's own encryption instructions.

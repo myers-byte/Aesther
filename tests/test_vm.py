@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import pytest
 
@@ -267,3 +268,20 @@ def test_legacy_pid_recovery_rejects_other_guest_disk(tmp_path, monkeypatch):
     state = manager.status()
     assert state["status"] == "stopped"
     assert state["pid"] is None
+
+
+def test_long_folder_names_get_short_private_socket_paths(tmp_path, monkeypatch):
+    """Termux's folders are long enough to push a branch's sockets past what Linux allows."""
+    short = tmp_path / "t"
+    short.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(short))
+    deep = tmp_path / ("d" * 90)
+    manager, again, other = VMManager(deep / "a", "d1"), VMManager(deep / "a", "d1"), VMManager(deep / "b", "d2")
+    assert manager.agent_dir.is_relative_to(short) and manager.qmp_path.is_relative_to(short)
+    assert manager.agent_dir == again.agent_dir != other.agent_dir
+    for folder in (manager.agent_dir, manager.agent_dir.parent):
+        assert folder.stat().st_mode & 0o777 == 0o700
+    shutil.rmtree(manager.agent_dir.parent)
+    manager.agent_dir.parent.symlink_to(tmp_path)
+    with pytest.raises(VMError, match="symbolic link"):
+        VMManager(deep / "a", "d1")

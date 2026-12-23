@@ -7,8 +7,8 @@ import pytest
 from aether.guest_agent import GuestAgentClient, GuestAgentError
 
 
-def test_guest_agent_client_sends_allowlisted_read_only_request(tmp_path):
-    path = tmp_path / "qga.sock"
+def agent(path, waiting=b""):
+    """A stand-in agent. ``waiting`` is left over from an earlier request that timed out."""
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(str(path))
     server.listen(1)
@@ -16,14 +16,28 @@ def test_guest_agent_client_sends_allowlisted_read_only_request(tmp_path):
 
     def serve():
         connection, _ = server.accept()
-        with connection:
-            stream = connection.makefile("rb")
+        with connection, connection.makefile("rb") as stream:
+            connection.sendall(waiting)
+            sync = stream.readline()
+            assert sync[:1] == b"\xff"
+            request = json.loads(sync[1:])
+            assert request["execute"] == "guest-sync-delimited"
+            connection.sendall(b"\xff" + json.dumps({"return": request["arguments"]["id"]}).encode() + b"\n")
             observed.append(json.loads(stream.readline()))
             connection.sendall(b'{"return":{"version":"8.2.0"}}\n')
         server.close()
 
     thread = threading.Thread(target=serve)
     thread.start()
+    return thread, observed
+
+
+@pytest.mark.parametrize(
+    "waiting", [b"", b'{"return":{"pid":7}}\n', b'\xff{"return":1}\n{"error":{"class":"GenericError"}}\n']
+)
+def test_a_late_answer_is_never_taken_for_this_one(tmp_path, waiting):
+    path = tmp_path / "qga.sock"
+    thread, observed = agent(path, waiting)
     result = GuestAgentClient(path).request("guest-info")
     thread.join(timeout=3)
     assert not thread.is_alive()
