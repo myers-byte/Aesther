@@ -52,19 +52,27 @@ image() {
     base="file://$(cd "$1" && pwd)"
   fi
   cd "$IMAGES"
-  for name in aetheros-arm64-SHA256SUMS "${FILES[@]}"; do
-    curl --fail --location --retry 3 --output "$name.part" "$base/$name" \
-      || fail "could not download $name. The latest release may not include ARM64 images yet: $RELEASES"
+  fetch() {
+    curl --fail --location --retry 3 --output "$1.part" "$base/$1" \
+      || fail "could not download $1. The latest release may not include ARM64 images yet: $RELEASES"
+  }
+  fetch aetheros-arm64-SHA256SUMS
+  # Releases before 0.6.0 have no hypervisor. Everything else must be there.
+  local files=("${FILES[@]:0:2}")
+  for name in "${FILES[@]:2}"; do
+    if awk -v file="$name" '$2 == file {found = 1} END {exit !found}' aetheros-arm64-SHA256SUMS.part; then files+=("$name")
+    else echo "This release does not include $name, so its test will be skipped"; fi
   done
+  for name in "${files[@]}"; do fetch "$name"; done
   mv aetheros-arm64-SHA256SUMS.part aetheros-arm64-SHA256SUMS
-  for name in "${FILES[@]}"; do
+  for name in "${files[@]}"; do
     local expected actual
     expected="$(awk -v file="$name" '$2 == file {print $1}' aetheros-arm64-SHA256SUMS)"
     actual="$(sha256sum "$name.part" | cut -d' ' -f1)"
     [[ -n "$expected" && "$expected" == "$actual" ]] || fail "checksum mismatch for $name; nothing was installed"
   done
   mv aetheros-arm64-Image.part Image
-  for name in "${FILES[@]:2}"; do mv "$name.part" "$name"; done
+  for name in "${files[@]:2}"; do mv "$name.part" "$name"; done
   gzip -dc aetheros-arm64-rootfs.ext4.gz.part > rootfs.ext4.part
   mv rootfs.ext4.part rootfs.ext4
   rm -f aetheros-arm64-rootfs.ext4.gz.part

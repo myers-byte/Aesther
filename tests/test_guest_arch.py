@@ -118,6 +118,11 @@ def test_android_launcher_verifies_downloads_and_protects_the_token(tmp_path):
     assert (home / "images/rootfs.ext4").read_bytes() == b"rootfs"
     assert all((home / "images" / name).read_bytes() == name.encode() for name in programs)
 
+    older = "".join(line for line in sums.splitlines(True) if "elf" not in line)
+    (release / "aetheros-arm64-SHA256SUMS").write_text(older)
+    result = run("image")  # 0.5.0 has no hypervisor files
+    assert result.returncode == 0 and "will be skipped" in result.stdout, result.stderr
+
     (release / "aetheros-arm64-Image").write_bytes(b"tampered")
     result = run("image")
     assert result.returncode != 0 and "checksum mismatch" in result.stderr
