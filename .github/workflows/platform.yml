@@ -80,6 +80,17 @@ jobs:
           AETHER_FIRECRACKER_BINARY=$PWD/firecracker AETHER_FIRECRACKER_KERNEL=$PWD/vmlinux AETHER_FIRECRACKER_ROOTFS=$PWD/rootfs.ext4 \
             python3 scripts/firecracker-acceptance.py
 
+  kernel-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Count system calls and fence off a control group with eBPF
+        run: |
+          pip install -e '.[dev]'
+          sudo env "PATH=$PATH" AETHER_TEST_BPF=1 python3 -m pytest -q tests/test_observe.py -rs
+          sudo env "PATH=$PATH" python3 -m aether.cli watch --seconds 2 --top 3
+          sudo env "PATH=$PATH" python3 -m aether.cli latency --seconds 5 || echo "this runner's kernel has no timerlat tracer"
   ai:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

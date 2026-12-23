@@ -103,7 +103,8 @@ class InferenceEngine:
         key_file.write_text(self._key)
         command = [self.binary, "-m", str(self.models / model), "--host", "127.0.0.1", "--port", str(self.port)]
         command += ["-c", str(context), "--api-key-file", str(key_file), "--device", devices[0]["id"]]
-        command += ["-ngl", "0" if backend == "cpu" else "999"]
+        # Level 4 includes the line that says how many layers really went to the GPU.
+        command += ["-ngl", "0" if backend == "cpu" else "999", "-lv", "4"]
         with self.log.open("wb") as log:
             self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:

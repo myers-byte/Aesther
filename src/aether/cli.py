@@ -113,6 +113,40 @@ def _running(worker):
     return worker["healthy"] and (host != socket.gethostname() or Path(f"/proc/{pid}").exists())
 
 
+def node_command(args):
+    from .federation import Federation
+
+    federation = Federation(DATA_DIR / "node", name=os.environ.get("AETHER_NODE_NAME"))
+    if args.action == "certificate":
+        return federation.identity().strip()
+    if args.action == "add":
+        result = federation.add(args.name, args.address, Path(args.certificate).read_text())
+    elif args.action == "remove":
+        result = federation.remove(args.name)
+    else:
+        for name in federation.peers():
+            federation.check(name)
+        result = federation.overview()["machines"]
+    return json.dumps(result, indent=2)
+
+
+def observe_command(args):
+    from . import observe
+
+    if args.command == "watch":
+        return observe.watch(args.seconds, args.top)
+    if args.command == "latency":
+        return observe.latency(args.seconds, args.budget_us)
+    from .vm import VMManager
+    from .vmfleet import VMFleet
+
+    fleet = VMFleet(VMManager())
+    state = (fleet.default_manager if args.guest == "default" else fleet.get(args.guest)).status()
+    if state.get("status") != "running":
+        raise ValueError("that guest is not running")
+    return observe.fence_group(observe.guest_group(args.guest, state["pid"]), args.state == "on")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aether", description="AETHER control plane")
     parser.add_argument("--version", action="version", version=__version__)
@@ -135,6 +169,24 @@ def main(argv=None):
         parsed.add_argument("--nonce", required=True, help="the challenge, in hexadecimal")
         for name in files:
             parsed.add_argument(name)
+    node = commands.add_parser("node", help="pair this machine with others")
+    pairing = node.add_subparsers(dest="action", required=True)
+    pairing.add_parser("certificate", help="print this machine's certificate, to add on the other machine")
+    pairing.add_parser("list", help="show paired machines and whether they answer")
+    pair = pairing.add_parser("add", help="trust another machine")
+    pair.add_argument("name")
+    pair.add_argument("address", help="for example studio.local:8790")
+    pair.add_argument("certificate", help="file holding the other machine's certificate")
+    pairing.add_parser("remove", help="stop trusting a machine").add_argument("name")
+    look = commands.add_parser("watch", help="count what each process asks of the kernel, with eBPF; needs root")
+    look.add_argument("--seconds", type=float, default=5)
+    look.add_argument("--top", type=int, default=15)
+    fence = commands.add_parser("fence", help="cut a running guest off every network, in the kernel; needs root")
+    fence.add_argument("guest")
+    fence.add_argument("state", choices=("on", "off"))
+    delay = commands.add_parser("latency", help="measure how late the kernel wakes real-time tasks; needs root")
+    delay.add_argument("--seconds", type=float, default=10)
+    delay.add_argument("--budget-us", type=float, help="fail if the worst delay is above this")
     host = commands.add_parser("host", help="give host hardware to guests; changes need root")
     actions = host.add_subparsers(dest="action", required=True)
     actions.add_parser("list", help="show devices that can be given to guests")
@@ -160,6 +212,12 @@ def main(argv=None):
             from . import attestation
 
             return attestation.main(args)
+        elif args.command == "node":
+            print(node_command(args))
+        elif args.command in ("watch", "fence", "latency"):
+            result = observe_command(args)
+            print(json.dumps(result, indent=2))
+            return int(result.get("microseconds", {}).get("within_budget") is False)
         elif args.command == "host":
             print(json.dumps(host_command(args), indent=2))
         elif args.command == "image":

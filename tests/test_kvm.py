@@ -21,11 +21,18 @@ if os.environ.get("AETHER_TEST_ACCEL") == "kvm":
 pytestmark = pytest.mark.skipif(not KVM, reason="this computer has no usable KVM")
 
 
-def countdown(turns):
-    """A boot sector that counts down in a register loop, then powers off through the debug-exit port."""
-    code = (
-        b"\x66\xb9" + turns.to_bytes(4, "little") + bytes.fromhex("6649" + "75fc" + "b80020" + "bafe04" + "ef" + "f4")
-    )
+def countdown(turns, bits=32):
+    """A boot sector that counts down in a register loop, then powers off through the debug-exit port.
+
+    The 32-bit one first enters flat protected mode, as every current system does.
+    """
+    count = turns.to_bytes(4, "little")
+    if bits == 16:
+        code = b"\x66\xb9" + count + bytes.fromhex("6649" + "75fc" + "b80020" + "bafe04" + "ef" + "f4")
+    else:
+        before = "fa31c08ed8660f0116407c0f20c00c010f22c066ea1b7c00000800b9"
+        after = "4975fdb80020000066bafe0466eff4900000000000000000ffff0000009acf000f00307c0000"
+        code = bytes.fromhex(before) + count + bytes.fromhex(after)
     return code.ljust(510, b"\0") + b"\x55\xaa"
 
 
@@ -58,9 +65,9 @@ def test_kvm_runs_code_at_close_to_full_speed(tmp_path):
     """Time one register loop on this computer, on KVM and emulated, without the time each guest takes to boot."""
     turns = 1 << 31
 
-    def boot(accelerator, count):
-        disk = tmp_path / f"{count}.img"
-        disk.write_bytes(countdown(count))
+    def boot(accelerator, count, bits=32):
+        disk = tmp_path / f"{count}-{bits}.img"
+        disk.write_bytes(countdown(count, bits))
         command = ["qemu-system-x86_64", "-accel", accelerator, "-display", "none", "-m", "64", "-net", "none"]
         command += ["-device", "isa-debug-exit,iobase=0x4fe,iosize=2", "-drive", f"file={disk},format=raw"]
         begun = time.monotonic()
@@ -78,5 +85,7 @@ def test_kvm_runs_code_at_close_to_full_speed(tmp_path):
         empty, full = ([boot(accelerator, count) for _ in range(3)] for count in (1, turns))
         loops[accelerator] = min(full) - min(empty)
         print(f"\n{accelerator}: boot {[round(t, 2) for t in empty]} s, boot and loop {[round(t, 2) for t in full]} s")
+    # Some AMD hosts run 16-bit code many times slower in a guest. Recorded because it surprises; nothing current uses it.
+    print(f"kvm, 16-bit real mode: boot and loop {boot('kvm', turns, 16):.2f} s")
     print(f"2^31 loop alone: this computer {host:.2f} s, KVM {loops['kvm']:.2f} s, emulated {loops['tcg']:.2f} s")
     assert loops["kvm"] < loops["tcg"]

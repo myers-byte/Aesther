@@ -12,6 +12,7 @@ from support import TOKEN, LiveServer
 import aether
 from aether import api, routes, stochastica_routes
 from aether.cloud_hypervisor import CloudHypervisorManager
+from aether.federation import Federation
 from aether.firecracker import FirecrackerManager
 from aether.hypervisors import HypervisorInventory
 from aether.inference import InferenceEngine
@@ -63,6 +64,7 @@ def live(tmp_path, monkeypatch):
     handler.ai = FakeModel()
     handler.bus = FakeBus()
     handler.engine = InferenceEngine(tmp_path / "ai", binary="")
+    handler.federation = Federation(tmp_path / "node", JobStore(tmp_path / "node.sqlite3"))
     handler.firecracker = FirecrackerManager(tmp_path / "fc")
     handler.kubevirt = KubeVirtClient()
     handler.libvirt = LibvirtProbe()

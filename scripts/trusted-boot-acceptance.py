@@ -4,6 +4,8 @@
 import argparse
 import importlib.util
 import json
+import os
+import platform
 import secrets
 import shutil
 import subprocess
@@ -16,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from aether import attestation  # noqa: E402
 from aether.guest_agent import GuestAgentClient, GuestAgentError  # noqa: E402
-from aether.timelines import Timelines  # noqa: E402
+from aether.timelines import AS_SERVICE, Timelines  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("builder", ROOT / "scripts/build-trusted-image.py")
 builder = importlib.util.module_from_spec(spec)
@@ -24,7 +26,11 @@ spec.loader.exec_module(builder)
 
 FIRMWARE = {
     "x86_64": ("/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", ["-machine", "q35,smm=on"], "tpm-crb"),
-    "aarch64": ("/usr/share/AAVMF/AAVMF_CODE.secboot.fd", ["-machine", "virt,acpi=off", "-cpu", "max"], "tpm-tis-device"),
+    "aarch64": (
+        "/usr/share/AAVMF/AAVMF_CODE.secboot.fd",
+        ["-machine", "virt,acpi=off", "-cpu", "max"],
+        "tpm-tis-device",
+    ),
 }
 
 
@@ -49,10 +55,18 @@ class Machine:
         code, machine, device = FIRMWARE[self.arch]
         variables = self.folder / "vars.fd"
         shutil.copyfile(self.image / "uefi-vars.fd", variables)
-        same = self.arch == __import__("platform").machine() and Path("/dev/kvm").exists()
+        same = self.arch == platform.machine() and os.access("/dev/kvm", os.R_OK | os.W_OK)
         self.qemu = subprocess.Popen(
             [
-                *(f"qemu-system-{self.arch}", *machine, "-accel", "kvm" if same else "tcg", "-m", "1024", "-smp", "2"),
+                *(
+                    f"qemu-system-{self.arch}",
+                    *machine,
+                    *(("-accel", "kvm", "-cpu", "host") if same else ("-accel", "tcg")),
+                    "-m",
+                    "1024",
+                    "-smp",
+                    "2",
+                ),
                 *("-display", "none", "-serial", f"file:{self.serial}", "-net", "none", "-no-reboot"),
                 *("-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}"),
                 *("-drive", f"if=pflash,format=raw,unit=1,file={variables}"),
@@ -98,7 +112,7 @@ class Machine:
         pid = problem = None
         while time.monotonic() < limit:
             try:
-                pid = pid or Timelines._spawn(client, list(argv))
+                pid = pid or Timelines._spawn(client, AS_SERVICE + list(argv))
                 state = client.exchange("guest-exec-status", {"pid": pid})
                 if state["exited"]:
                     output = base64.b64decode(state.get("out-data", "")).decode()
@@ -158,6 +172,16 @@ def main():
             evidence = machine.quote(nonce)
             policy = attestation.enrol(evidence, nonce)
             require(any(set(evidence["pcrs"][n]) != {"0"} for n in ("7", "11")), "the TPM measured the boot", machine)
+            aether = ("env", "PYTHONPATH=/usr/lib/aether", "python3", "-m", "aether.cli")
+            seen = json.loads(machine.run(*aether, "watch", "--seconds", "2"))["processes"]
+            require(bool(seen) and seen[0]["system_calls"] > 0, "eBPF counts system calls inside AetherOS", machine)
+            delays = json.loads(machine.run(*aether, "latency", "--seconds", "5"))
+            thread = delays["microseconds"].get("thread", {})
+            require(
+                thread.get("samples", 0) > 100,
+                f"the kernel measured its own wake-up delays: {json.dumps(delays)}",
+                machine,
+            )
         with Machine(work, args.arch, good, tpm) as machine:
             nonce = secrets.token_bytes(32)
             attestation.verify(machine.quote(nonce), nonce, policy)

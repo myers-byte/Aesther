@@ -20,6 +20,7 @@ from .aether_native import AetherNativeRuntime
 from .ai import AIError, OllamaClient
 from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
 from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCHASTICA_DIR, UI_FILE
+from .federation import Federation
 from .firecracker import FirecrackerError, FirecrackerManager
 from .hypervisors import HypervisorInventory
 from .inference import InferenceEngine
@@ -34,7 +35,7 @@ from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, sys
 from .timelines import Timelines
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
-from .workers import JobRunner
+from .workers import WAITING_KINDS, JobRunner
 from .workspace import Workspace
 
 DASHBOARD_POLICY = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
@@ -380,6 +381,19 @@ def main():
     )
     Handler.runner = runner
     runner.start()
+    listen = os.environ.get("AETHER_NODE_LISTEN", "")
+    Handler.federation = Federation(
+        DATA_DIR / "node",
+        Handler.store,
+        os.environ.get("AETHER_NODE_NAME"),
+        [kind.strip() for kind in os.environ.get("AETHER_NODE_ACCEPT", "").split(",") if kind.strip()],
+    )
+    sender = JobRunner(Handler.store, workers=2, kinds=WAITING_KINDS, federation=Handler.federation)
+    sender.start()
+    if listen:
+        host, _, port = listen.rpartition(":")
+        Handler.federation.start(host.strip("[]"), int(port))
+        print(f"AETHER accepts paired machines at {listen}", flush=True)
     if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
         from .mini.echo import EchoHTTPServer, EchoJournal
 
@@ -416,6 +430,8 @@ def main():
         if watchdog_thread is not None:
             watchdog_thread.join(timeout=2.0)
         server.server_close()
+        Handler.federation.stop()
+        sender.stop(timeout=5)
         runner.stop(timeout=20)  # lets a running job hand itself back
         Handler.runtime.stop()
         Handler.engine.stop()

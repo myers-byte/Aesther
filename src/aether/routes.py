@@ -153,6 +153,7 @@ GET_ROUTES = {
     "/api/meta/assessment": meta_assessment,
     "/api/native/status": native_status,
     "/api/preflight": lambda h: (200, h.vm.preflight()),
+    "/api/nodes": lambda h: (200, h.federation.overview()),
     "/api/realm-fabric": realm_fabric,
     "/api/resources": lambda h: (200, resource_snapshot()),
     "/api/timelines": lambda h: (200, h.timelines.overview()),
@@ -496,6 +497,15 @@ def _engine(operation, *names):
     return route
 
 
+def _node(operation, *names):
+    def route(h, data):
+        result = _invoke(getattr(h.federation, operation), names, data)
+        h.store.audit(OPERATOR, f"node_{operation}", str(data.get("name")), result)
+        return 200, result
+
+    return route
+
+
 POST_ROUTES = {
     "/api/actions": request_action,
     "/api/ai/benchmark": _engine("benchmark", "model"),
@@ -530,6 +540,8 @@ POST_ROUTES = {
     "/api/native/reconcile": _requires_native(reconcile_native),
     "/api/native/step": _requires_native(step_native),
     "/api/placement/plan": plan_cpu_placement,
+    "/api/nodes/add": _node("add", "name", "address", "certificate"),
+    "/api/nodes/remove": _node("remove", "name"),
     "/api/timelines/delete": delete_checkpoint,
     "/api/timelines/fork": fork_checkpoint,
     "/api/vms/create": create_guest,

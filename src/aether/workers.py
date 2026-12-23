@@ -181,6 +181,15 @@ def vm_checkpoint(context, payload):
     return timelines.checkpoint(payload["vm"], payload["name"])
 
 
+def remote_job(context, payload):
+    result = context.runner.service("federation").run(
+        context, payload["kind"], payload.get("payload", {}), payload.get("machine")
+    )
+    if result["status"] != "completed":
+        raise JobFailed(f"{result['machine']} reported: {result['error'] or result['status']}", result)
+    return result
+
+
 HANDLERS = {
     "host_snapshot": _probe(host_snapshot),
     "vm_preflight": _probe(vm_preflight),
@@ -194,8 +203,12 @@ HANDLERS = {
     "workspace_restore": _workspace("restore"),
     "queue_backup": lambda context, payload: context.store.backup(),
     "branch_command": branch_command,
+    "remote_job": remote_job,
     "vm_checkpoint": vm_checkpoint,
 }
+# These wait for other machines, so they have their own workers. Sharing them could leave two
+# machines waiting for each other for ever.
+WAITING_KINDS = ("remote_job",)
 # Repeating these cannot succeed: the request itself is wrong.
 PERMANENT = (ValueError, VMNotFoundError)
 
@@ -203,8 +216,8 @@ PERMANENT = (ValueError, VMNotFoundError)
 class JobRunner:
     IDLE_HEARTBEAT_SECONDS = 15.0
 
-    def __init__(self, store, workers=1, poll_seconds=0.5, **services):
-        self.store = store
+    def __init__(self, store, workers=1, poll_seconds=0.5, kinds=None, **services):
+        self.store, self._kinds = store, kinds
         self.services = services
         self.workers = max(1, min(int(workers), 4))
         self.poll_seconds = max(0.1, float(poll_seconds))
@@ -213,16 +226,20 @@ class JobRunner:
         self._thread_lock = threading.Lock()
         self._next_worker_id = 0
 
+    @property
+    def kinds(self):
+        return tuple(self._kinds or (kind for kind in HANDLERS if kind not in WAITING_KINDS))
+
     def service(self, name):
         if self.services.get(name) is None:
             raise ValueError(f"this worker has no {name} service")
         return self.services[name]
 
     def beat(self, worker, job_id=None):
-        self.store.heartbeat(worker, __version__, sorted(HANDLERS), job_id)
+        self.store.heartbeat(worker, __version__, sorted(self.kinds), job_id)
 
     def run_once(self, worker="worker"):
-        job = self.store.claim(worker, tuple(HANDLERS))
+        job = self.store.claim(worker, self.kinds)
         if job is None:
             return False
         key = job["id"], job["lease_token"]
