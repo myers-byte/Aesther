@@ -322,7 +322,27 @@ FEATURES = [
     (
         "Standalone microkernel",
         "implemented",
-        "Rust ARM64 kernel with capabilities, message passing, memory isolation and CPU budgets; boots in QEMU in CI and contains six attacks. It does not run Linux programs, and no board has been tested.",
+        "Rust ARM64 kernel with capabilities, message passing, memory isolation, CPU budgets and four user-mode drivers; boots in QEMU in CI, contains six attacks and restarts crashed drivers. It does not run Linux programs, and no board has been tested.",
+    ),
+    (
+        "Lattice hypervisor",
+        "implemented",
+        "ARM64 hypervisor in Rust; CI runs Linux, the microkernel and hostile machines side by side on emulated processors, and a running Linux forks six times. No disk or network devices, and no board has been tested.",
+    ),
+    (
+        "Self-healing guests",
+        "implemented",
+        "A guarded guest is rewound to its last healthy checkpoint after a kernel crash or hang; tested by crashing a real kernel.",
+    ),
+    (
+        "Moving checkpoints between machines",
+        "implemented",
+        "Content-addressed transfer over mutual TLS, off unless the receiver allows it; not tested with a live guest on two physical computers.",
+    ),
+    (
+        "Hardware qualification",
+        "implemented",
+        "aether qualify on computers and Termux, and a lab in the Android app whose report the security chip signs; run in CI on emulated Android 14, not yet on a physical phone.",
     ),
     (
         "Guest hardware options and live controls",
@@ -350,11 +370,16 @@ FEATURES = [
         "not_implemented",
         "Deliberately absent: it costs more in electricity than it earns, and app stores and code hosts restrict it.",
     ),
-    ("Energy harvesting device", "not_implemented", "A physical device cannot be delivered as software."),
+    (
+        "Energy from thermal noise",
+        "not_implemented",
+        "Physically impossible: a circuit at its source's temperature gains nothing. Battery power is measured, and signed readings from an external harvester are accepted.",
+    ),
+    ("Independent security review", "not_implemented", "Needs a reviewer who did not build this; see the guide."),
     (
         "Certified entropy source",
         "not_implemented",
-        "Needs a hardware noise source and accredited laboratory testing. Guests use the host kernel's random numbers.",
+        "Sensor and timing noise is measured with NIST SP 800-90B tests; certification needs an accredited laboratory. Guests use the host kernel's random numbers.",
     ),
 ]
 

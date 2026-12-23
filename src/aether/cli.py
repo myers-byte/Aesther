@@ -160,7 +160,7 @@ def main(argv=None):
     tests = commands.add_parser("qualify", help="test this computer's real hardware, or check a report")
     doing = tests.add_subparsers(dest="action", required=True)
     testing = doing.add_parser("run", help="test this computer and save a signed report")
-    testing.add_argument("--quick", action="store_true", help="skip the live guest")
+    testing.add_argument("--quick", action="store_true", help="skip the kernels and the live guest")
     testing.add_argument("--out", help="where to save the report")
     doing.add_parser("verify", help="check a report from a computer or the phone app").add_argument("file")
     attest = commands.add_parser("attest", help="prove what a machine booted, using its TPM")

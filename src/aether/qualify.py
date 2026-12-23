@@ -188,9 +188,68 @@ def guest():
     kernel, rootfs = os.environ.get("AETHER_KERNEL", ""), os.environ.get("AETHER_ROOTFS", "")
     if not (os.path.exists(kernel) and os.path.exists(rootfs)):
         raise Absent("the AetherOS image is not installed")
+    if (os.cpu_count() or 1) < 3:
+        raise Absent("it runs three guests at once and needs at least 3 processors")
     begun = time.monotonic()
     lines = _script("scripts/timeline-acceptance.py", "--boot-timeout", "1800", timeout=7200)
     return f"{len(lines)} live checks passed", {"seconds": round(time.monotonic() - begun), "checks": lines}
+
+
+def _own_kernel(name, *arguments, setting):
+    """Start one of AETHER's own ARM64 kernels in QEMU and return what it printed."""
+    qemu = shutil.which("qemu-system-aarch64")
+    built = REPO / "microkernel/target/aarch64-unknown-none-softfloat/release" / name
+    image = Path(os.environ.get(setting) or built)
+    if not qemu or not image.is_file():
+        raise Absent(f"needs qemu-system-aarch64 and {name}")
+    command = [qemu, "-nographic", "-cpu", "cortex-a57", "-kernel", str(image), *arguments]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+    lines = done.stdout.splitlines()
+    if not lines or not lines[-1].startswith("PASS"):
+        raise RuntimeError(f"it did not pass: {(lines or [done.stderr.strip()[-200:]])[-1]}")
+    return lines
+
+
+def microkernel():
+    """The microkernel with a disk, a network and a random device; it crashes each driver on purpose."""
+    with tempfile.TemporaryDirectory() as folder:
+        disk = Path(folder) / "disk"
+        disk.write_bytes(b"AETHER01".ljust(1 << 20, b"\0"))
+        lines = _own_kernel(
+            "aether-mk-kernel",
+            *("-machine", "virt,gic-version=2", "-m", "128", "-global", "virtio-mmio.force-legacy=false"),
+            *("-drive", f"file={disk},if=none,id=d,format=raw"),
+            *("-device", "virtio-blk-device,drive=d,bus=virtio-mmio-bus.0"),
+            *("-netdev", "user,id=n,restrict=on", "-device", "virtio-net-device,netdev=n,bus=virtio-mmio-bus.8"),
+            *("-device", "virtio-rng-device,bus=virtio-mmio-bus.16"),
+            setting="AETHER_MICROKERNEL",
+        )
+    healed = sum("driver crashed and was restarted" in line for line in lines)
+    if healed != 4:
+        raise RuntimeError(f"only {healed} of 4 drivers recovered")
+    return (
+        f"{sum(line.startswith('ok:') for line in lines)} of its own checks passed; 4 drivers crashed and recovered",
+        {"output": lines},
+    )
+
+
+def hypervisor():
+    """Lattice, with real Linux inside when the AetherOS kernel is installed."""
+    arguments = ["-nic", "none", "-machine", "virt,virtualization=on,gic-version=2", "-m", "1024"]
+    built = REPO / "microkernel/target/aarch64-unknown-none-softfloat/release/aether-lattice-guest"
+    guest_program = Path(os.environ.get("AETHER_LATTICE_GUEST") or built)
+    kernel = Path(os.environ.get("AETHER_KERNEL", ""))
+    with tempfile.TemporaryDirectory() as folder:
+        linux = kernel.is_file() and guest_program.is_file() and guest_arch().name == "aarch64"
+        if linux:
+            bundle = Path(folder) / "bundle"
+            pack = [sys.executable, REPO / "microkernel/lattice/bundle.py", kernel, guest_program, bundle]
+            subprocess.run([str(item) for item in pack], check=True, capture_output=True, timeout=120)
+            arguments += ["-device", f"loader,file={bundle},addr=0x48000000,force-raw=on"]
+        lines = _own_kernel("aether-lattice", *arguments, setting="AETHER_LATTICE")
+    forks = [line for line in lines if " forked into " in line]
+    found = f"Linux ran and was forked {len(forks)} times" if forks else "hostile machines were contained"
+    return found, {"output": lines}
 
 
 CHECKS = {
@@ -200,6 +259,8 @@ CHECKS = {
     "energy": energy,
     "virtualisation": virtualisation,
     "security chip": security_chip,
+    "microkernel": microkernel,
+    "hypervisor": hypervisor,
     "guest": guest,
 }
 
@@ -295,7 +356,7 @@ def main(args):
         print(json.dumps(verify(args.file), indent=2))
         return 0
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    report = run(skip=("guest",) if args.quick else ())
+    report = run(skip=("microkernel", "hypervisor", "guest") if args.quick else ())
     target = Path(args.out or f"aether-report-{int(time.time())}.json")
     target.write_text(json.dumps(sign(report)))
     print(f"Report saved to {target}")

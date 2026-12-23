@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-debug-apk:
+  android-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -40,13 +40,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582
         with:
           gradle-version: "8.9"
-      - name: Build ARM64 debug APK (retry transient Maven throttling)
+      - name: Build the app (retry transient Maven throttling)
         shell: bash
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
             echo "APK build attempt ${attempt}/5"
-            if gradle -p android --no-daemon --max-workers=2 assembleDebug; then
+            if gradle -p android --no-daemon --max-workers=2 assembleRelease; then
               exit 0
             fi
             if [ "${attempt}" -lt 5 ]; then
@@ -63,7 +63,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
             echo "Unit-test attempt ${attempt}/5"
-            if gradle -p android --no-daemon --max-workers=2 testDebugUnitTest; then
+            if gradle -p android --no-daemon --max-workers=2 testReleaseUnitTest; then
               exit 0
             fi
             if [ "${attempt}" -lt 5 ]; then
@@ -76,12 +76,12 @@ jobs:
           exit 1
       - name: Verify APK ABI and contents
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -c 'lib/\(arm64-v8a\|x86_64\)/libaether_device.so' | grep -qx 2
+          test -s android/app/build/outputs/apk/release/app-release.apk
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -c 'lib/\(arm64-v8a\|x86_64\)/libaether_device.so' | grep -qx 2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-device-arm64-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: aether-device-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -115,7 +115,7 @@ jobs:
       - name: Test the hardware from inside the app
         run: |
           adb logcat -c
-          gradle -p android --no-daemon connectedDebugAndroidTest || { adb logcat -d -s AetherLab AndroidRuntime TestRunner | tail -60; exit 1; }
+          gradle -p android --no-daemon connectedReleaseAndroidTest || { adb logcat -d -s AetherLab AndroidRuntime TestRunner | tail -60; exit 1; }
           adb logcat -d -s AetherLab:I
       - name: Check the signed report on another computer
         run: |

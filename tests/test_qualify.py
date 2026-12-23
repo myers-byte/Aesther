@@ -125,7 +125,7 @@ def test_damaged_certificates_never_crash_the_reader():
 @needs_openssl
 def test_this_computer_can_be_tested_and_its_report_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(qualify, "DATA_DIR", tmp_path)
-    report = qualify.run(skip=("guest", "energy"), report=lambda _: None)
+    report = qualify.run(skip=("guest", "energy", "microkernel", "hypervisor"), report=lambda _: None)
     states = {item["name"]: item["state"] for item in report["results"]}
     assert states["processor"] in ("pass", "absent") and states["storage"] == "pass"
     path = tmp_path / "report.json"

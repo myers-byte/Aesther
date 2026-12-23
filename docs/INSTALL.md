@@ -15,6 +15,8 @@ sudo grep ^AETHER_OPERATOR_TOKEN /etc/aether/aether.env
 
 Open **http://127.0.0.1:8787**, paste the token and choose **Boot AetherOS**.
 
+To check the download first, see [signed releases](SECURITY-REVIEW.md#signed-releases). To test this computer, run `sudo aether qualify run`.
+
 ## Where things are
 
 | Path | Contents |

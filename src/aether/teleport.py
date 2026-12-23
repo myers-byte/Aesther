@@ -26,17 +26,18 @@ FILES = ("ram.img", "device.state", "disk.qcow2", "kernel")
 MAX_PIECES = 3000  # just under 12 GiB
 SCHEMA = "aether.teleport.v1"
 
-PLAIN = r"[A-Za-z0-9_.,=+:-]*"
 DEVICES = (
     "virtio-net-pci|virtio-serial-pci|virtserialport|virtio-rng-pci|virtio-balloon-pci|vmgenid|virtio-vga|"
     "virtio-gpu-pci|qemu-xhci|usb-tablet|usb-kbd|i6300esb|pvpanic-pci"
 )
+SETTINGS = "id|netdev|chardev|name|rng|guid|free-page-reporting|deflate-on-oom|mac"
 FLAGS = {"-no-user-config", "-nodefaults", "-no-reboot"}
 OPTIONS = {
     "-name": r"aether-[a-z0-9-]+",
-    "-machine": r"(q35|virt)" + PLAIN,
-    "-cpu": PLAIN,
-    "-accel": r"(tcg|kvm)" + PLAIN,
+    # Only properties AETHER sets. Others can write files (dumpdtb) or load them (firmware, kernel).
+    "-machine": r"(q35|virt)(,(smm|gic-version|virtualization|vmport|memory-backend)=[a-z0-9-]+)*",
+    "-cpu": r"[A-Za-z0-9][A-Za-z0-9_-]*(,[+-]?[a-z0-9_.-]+(=(on|off))?)*",
+    "-accel": r"(tcg|kvm)(,(thread|tb-size)=[a-z0-9]+)*",
     "-m": r"\d{2,7}",
     "-smp": r"\d{1,3}(,maxcpus=\d{1,3})?",
     "-append": r"[ -~]{0,2000}",
@@ -45,7 +46,7 @@ OPTIONS = {
     "-action": r"(panic=pause|watchdog=reset)",
     "-global": r"virtio-blk-pci\.iothread=disk-io",
     "-object": r"(iothread,id=disk-io|rng-random,id=rng0,filename=/dev/urandom)",
-    "-device": rf"({DEVICES})(,{PLAIN})?",
+    "-device": rf"({DEVICES})(,romfile=|,({SETTINGS})=[A-Za-z0-9_.:-]+)*",
 }
 
 

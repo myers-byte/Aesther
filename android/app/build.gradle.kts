@@ -20,10 +20,12 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Not shrunk, so the app that is tested is the app that is released. The release workflow
+            // replaces this throwaway signature with the owner's.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
+    testBuildType = "release"
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

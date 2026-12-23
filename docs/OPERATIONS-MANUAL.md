@@ -244,9 +244,9 @@ Requirements: JDK 17, Android SDK platform 35, NDK 27.0.12077973 and CMake 3.22.
 
 ```bash
 cd android
-gradle assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.aether.device.debug/com.aether.device.MainActivity
+gradle assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell am start -n com.aether.device/com.aether.device.MainActivity
 ```
 
 Verify WebGL 2 context/renderer, refresh telemetry and run the native CPU self-test. Record device build, WebView version and renderer. Android remains the host kernel and controls scheduling, memory and thermals. The app's native capsule is cooperative in-process execution, not a VM/container. The APK does not bundle QEMU, OCI or WASM. See [Android README](../android/README.md).

@@ -5,6 +5,12 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
 ### Added in this release
+- [Lattice](docs/LATTICE.md), an ARM64 hypervisor in which a running computer, Linux included, can fork itself.
+- [Hardware tests](docs/PHONE-TEST.md): `aether qualify` for computers and Termux, and **Test this phone** in the Android app, with a report signed by the phone's security chip.
+- Guests that [heal themselves](docs/VIRTUAL-MACHINE.md#a-guest-that-heals-itself) after a crash, and a search for the checkpoint where something broke.
+- [Checkpoints that move](docs/SEVERAL-MACHINES.md#move-a-running-machine) between paired computers.
+- Microkernel drivers for disk, network, random numbers and clock, restarted when they crash.
+- [Signed releases](docs/SECURITY-REVIEW.md#signed-releases), CodeQL, fuzzing and a guide for an independent reviewer.
 - [Guest hardware and live controls](docs/VIRTUAL-MACHINE.md): TPM, Secure Boot, encrypted disks, screen, CPU and disk limits, hot-add, balloon, disk growth, incremental backup, network isolation and more.
 - Studio: an editor with live preview, code runs in guest copies, a live guest screen and local AI chat.
 - An [AI engine](docs/AI-ENGINE.md) that runs local models on the CPU, CUDA, ROCm or Vulkan.

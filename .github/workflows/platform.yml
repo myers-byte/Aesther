@@ -18,6 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # An Intel or AMD computer and an ARM64 one, each with its own network address, sharing work both ways.
+  mixed-processors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-user-static
+      - run: scripts/federation-acceptance.sh
+
   microkernel:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

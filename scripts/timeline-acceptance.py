@@ -209,7 +209,7 @@ def main():
     if (os.cpu_count() or 1) < 3:
         raise SystemExit("This test runs three single-CPU guests at once and needs at least 3 host CPUs")
     # Unix socket paths are short, so keep the working directory short too.
-    with tempfile.TemporaryDirectory(prefix="tl-", dir="/var/tmp") as work:
+    with tempfile.TemporaryDirectory(prefix="tl-", dir="/var/tmp" if os.path.isdir("/var/tmp") else None) as work:
         source = VMManager(Path(work) / "vms", Path(work) / "disk.qcow2")
         timelines = Timelines(VMFleet(source))
         try:

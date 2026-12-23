@@ -42,6 +42,10 @@ Open **Studio** in the Control Center for the live screen, the hardware switches
 | 28 | Debug interrupt | Make a stuck kernel say where it is stuck | Starts |
 | 29 | Shared workspace folder | Read your Studio files inside the guest | Starts |
 | 30 | Firecracker microVMs | Small guests that restore from a snapshot in milliseconds | Tested on KVM |
+| 31 | [Self-healing](#a-guest-that-heals-itself) | A crashed or hung guest goes back to its last healthy moment without a reboot | Tested with a real kernel crash |
+| 32 | [Find when it broke](#find-when-it-broke) | Searches a guest's checkpoints for the first one where a command fails | Tested |
+| 33 | [Teleport](SEVERAL-MACHINES.md#move-a-running-machine) | Send a running machine's checkpoint to another computer; only missing pieces travel | Tested between nodes; not with a live guest on two computers |
+| 34 | [Lattice](LATTICE.md) | A separate hypervisor in which a running computer forks itself | Tested on an emulated processor |
 
 ## Speed
 
@@ -69,6 +73,29 @@ curl -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" -H 'Content-Type: applica
 - `encrypted_disk` must be chosen before the disk is created. **The key is stored beside the guest's state. If you lose it, the data is gone.**
 - A guest with a TPM, Secure Boot, an encrypted disk, a shared folder or a passed-through device cannot be branched, because that state lives outside its memory and disk.
 - After a checkpoint, the guest shares memory with it. Changing its memory then needs QEMU 8.2 or later.
+
+## A guest that heals itself
+
+```bash
+curl -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"every_s": 300, "keep": 3, "hang_after_s": 60}' http://127.0.0.1:8787/api/vms/default/guard
+```
+
+AETHER checkpoints the guest at that interval while it is healthy. If its kernel crashes, or its agent stops answering, it goes back to the last healthy checkpoint and carries on. **Work since then is lost inside the guest**, and open network connections drop.
+
+- The broken state is kept as a checkpoint, so you can branch it and look.
+- If the same checkpoint fails again, the next older one is used. When none is left, healing stops and says so. It does not hide a problem by repeating it.
+- `POST …/unguard` stops it. `GET /api/guardian` shows every guarded guest and what happened.
+
+In the acceptance test, a guest that ran out of memory and panicked was running again in 7 seconds on emulated ARM64.
+
+## Find when it broke
+
+Submit a `vm_when_broken` job with a guest and a command. Each checkpoint is opened as a throwaway branch and the command runs in it, until the first failure is found.
+
+```json
+{"kind": "vm_when_broken", "payload": {"vm": "default", "command": ["test", "-f", "/etc/passwd"]}}
+```
 
 ## Give a guest a real device
 
