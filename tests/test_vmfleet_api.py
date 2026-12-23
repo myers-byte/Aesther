@@ -21,7 +21,6 @@ def test_authenticated_vm_fleet_api_provisions_and_lists_instances(tmp_path, mon
             stream.write(b"qcow2-fixture")
 
     monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
-    monkeypatch.setattr("aether.guest_features.can_protect_memory", lambda qemu: True)
     previous = (Handler.store, Handler.vm, Handler.vmfleet)
     Handler.store = JobStore(tmp_path / "api.sqlite3")
     Handler.vm = VMManager(tmp_path / "vms", tmp_path / "default.qcow2")
