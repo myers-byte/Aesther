@@ -1,16 +1,28 @@
 # Changelog
 
-All notable changes to Aesther are documented here. Entries describe the integration candidate; a release is not considered published until its tagged release workflow and required verification gates pass.
+All notable changes to Aesther are documented here.
 
-## Unreleased — AETHER-VM Ω³ integration candidate
+## 0.6.0
 
-### Added in this release
+The Android app's name for updates changed, so it installs beside version 0.5.0. Remove the old one.
+
+### Added
 - [Lattice](docs/LATTICE.md), an ARM64 hypervisor in which a running computer, Linux included, can fork itself.
 - [Hardware tests](docs/PHONE-TEST.md): `aether qualify` for computers and Termux, and **Test this phone** in the Android app, with a report signed by the phone's security chip.
 - Guests that [heal themselves](docs/VIRTUAL-MACHINE.md#a-guest-that-heals-itself) after a crash, and a search for the checkpoint where something broke.
 - [Checkpoints that move](docs/SEVERAL-MACHINES.md#move-a-running-machine) between paired computers.
 - Microkernel drivers for disk, network, random numbers and clock, restarted when they crash.
 - [Signed releases](docs/SECURITY-REVIEW.md#signed-releases), CodeQL, fuzzing and a guide for an independent reviewer.
+
+### Fixed
+- Branching works in folders with long names, such as Termux's on Android. It failed because Linux limits the length of socket paths.
+- A late answer from a slow guest is no longer taken for the answer to the next question.
+- AetherOS includes the Python module the control plane needs to start.
+- STOCHASTICA shows typed settings as text, never as markup.
+
+## 0.5.0
+
+### Added
 - [Guest hardware and live controls](docs/VIRTUAL-MACHINE.md): TPM, Secure Boot, encrypted disks, screen, CPU and disk limits, hot-add, balloon, disk growth, incremental backup, network isolation and more.
 - Studio: an editor with live preview, code runs in guest copies, a live guest screen and local AI chat.
 - An [AI engine](docs/AI-ENGINE.md) that runs local models on the CPU, CUDA, ROCm or Vulkan.
@@ -32,8 +44,6 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - The release workflow builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
 
 ### Fixed
-- Branching works in folders with long names, such as Termux's on Android. It failed because Linux limits the length of socket paths.
-- A late answer from a slow guest is no longer taken for the answer to the next question.
 - Giving back memory from a guest that shares it with a checkpoint no longer damages the checkpoint.
 - The AetherOS guest agent starts even if its device appears late, and the control plane starts when `/var` is empty.
 - AetherOS kernels include the drivers for memory balloon, random numbers, TPM and screens, and use the processor's own encryption instructions.

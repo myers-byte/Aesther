@@ -20,6 +20,8 @@ concurrency:
 jobs:
   codeql:
     runs-on: ubuntu-24.04
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false" # look at everything, not only the lines a pull request changes
     timeout-minutes: 45
     permissions:
       contents: read

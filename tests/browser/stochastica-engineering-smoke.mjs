@@ -12,6 +12,13 @@ try{
  for(let i=0;i<count;i++){const tab=tabs.nth(i),key=await tab.getAttribute('data-t');await tab.click();const active=await page.locator('main section.on').getAttribute('id');if(active!=='t-'+key)throw new Error('tab '+key+' activated '+active);}
  const duplicates=await page.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(x=>x.id);return ids.filter((v,i)=>ids.indexOf(v)!==i)});
  if(duplicates.length)throw new Error('duplicate DOM ids: '+duplicates.join(','));
+ // The page writes errors to its own log instead of raising them, so each measurement must show its result.
+ for(const [button,output,text] of [['bESP','certOut','ESP contraction'],['bMC','certOut','MC ='],['bKQ','certOut','effective rank'],['bNarma','benchOut','NMSE'],['bTune','benchOut','auto-tune']]){
+  if(button==='bTune')await page.evaluate(()=>{const o=document.createElement('option');o.value='<img src=x>';o.selected=true;document.querySelector('#tuneObj').append(o)});
+  await page.evaluate(id=>document.getElementById(id).click(),button);
+  await page.waitForFunction(([id,wanted])=>document.getElementById(id).textContent.includes(wanted),[output,text],{timeout:90000});
+ }
+ if(await page.locator('#benchOut img').count())throw new Error('a typed setting became markup');
  const safe=await page.evaluate(()=>({zero:Object.values(SRC).every(s=>s.credit===0),fortuna:window.STOCHASTICA_FORTUNA.getStatus()}));
  if(!safe.zero)throw new Error('a browser source has non-zero entropy credit');
  await page.waitForFunction(()=>window.STOCHASTICA_FORTUNA.getStatus().seeded,undefined,{timeout:15000});

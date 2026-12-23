@@ -2,7 +2,7 @@
 
 What exists, how it was checked and what is left. Update it with every milestone so that work can resume from evidence. The dashboard's coverage table lists individual features.
 
-Last updated: 23 December 2026, version 0.5.0 (not yet published).
+Last updated: 23 December 2026, version 0.6.0 (not yet published; 0.5.0 is).
 
 ## Readiness by subsystem
 
@@ -27,7 +27,7 @@ Last updated: 23 December 2026, version 0.5.0 (not yet published).
 | Android app | Integration verified on emulated Android 14 | `hardware-lab` in `android-device.yml` | Any physical phone |
 | Termux launcher | Integration verified on Linux | `tests/test_guest_arch.py`; its `test` command was run by hand | Termux on a phone |
 | Desktop ISO | Integration verified | Booted in CI | Physical hardware |
-| Release pipeline | Implemented | `release.yml` | Has never run |
+| Release pipeline | Integration verified | `release.yml` published v0.5.0 with 16 files | Installing from those files on a clean phone |
 | Release signing | Automated test verified | `tests/test_release_signing.py`; a real app signed by hand | The owner's keys do not exist yet |
 | Automated security review | Integration verified | `security-review.yml`, `supply-chain.yml` | **Independent review: not done** |
 | Kubernetes, KubeVirt, Cloud Hypervisor | Implemented | Unit tests with stand-ins | A real cluster or KVM host |
@@ -69,7 +69,7 @@ Status words, weakest first: unimplemented, implemented, build verified, automat
 
 ## Next, in order
 
-1. Create the release keys, publish v0.5.0 and check every download.
+1. Create the release keys, publish v0.6.0 and check every download.
 2. [Test a physical phone](PHONE-TEST.md) and record its signed report here. Then a computer with a GPU, and one with a TPM.
 3. Pair two physical computers and send a running machine between them.
 4. Networking for Firecracker guests and bridged networking for QEMU guests.
