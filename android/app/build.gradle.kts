@@ -12,7 +12,8 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.5.0"
-        ndk { abiFilters += listOf("arm64-v8a") }
+        // Phones, and Android on Intel or AMD.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-O2", "-fvisibility=hidden") } }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,4 +35,6 @@ android {
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
