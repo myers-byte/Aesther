@@ -10,6 +10,8 @@
 | Dependencies, images, secrets | Known vulnerabilities and leaked keys | `supply-chain.yml` |
 | Provenance | Which commit and build made each release file | `release.yml` |
 
+Serious CodeQL findings stop the build. Any that were judged wrong are listed with the reason in `scripts/list-findings.py`; a reviewer should check those first.
+
 ## Signed releases
 
 `scripts/release-keys.sh` creates your keys on your computer. You give them to GitHub as secrets and commit the public half. After that, the release workflow signs the Android app and the list of files, and **refuses to publish unsigned**. Check a download with:
