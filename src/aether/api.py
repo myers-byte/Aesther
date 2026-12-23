@@ -22,6 +22,7 @@ from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
 from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCHASTICA_DIR, UI_FILE
 from .federation import Federation
 from .firecracker import FirecrackerError, FirecrackerManager
+from .guardian import Guardian
 from .hypervisors import HypervisorInventory
 from .inference import InferenceEngine
 from .jobs import JobConflict, JobNotFound, JobQueueFull, JobStore
@@ -32,6 +33,7 @@ from .security import is_loopback, require_bind
 from .stochastica_cognition import StochasticaCognition
 from .stochastica_runtime import StochasticaRuntime
 from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, systemd_notify
+from .teleport import Teleport
 from .timelines import Timelines
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
@@ -86,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
     vm = None
     vmfleet = None
     timelines = None
+    guardian = None
     ai = None
     bus = None
     runtime = None
@@ -388,6 +391,9 @@ def main():
         os.environ.get("AETHER_NODE_NAME"),
         [kind.strip() for kind in os.environ.get("AETHER_NODE_ACCEPT", "").split(",") if kind.strip()],
     )
+    Handler.federation.teleport = Teleport(Handler.timelines)
+    Handler.guardian = Guardian(Handler.timelines, Handler.store.audit)
+    Handler.guardian.start()
     sender = JobRunner(Handler.store, workers=2, kinds=WAITING_KINDS, federation=Handler.federation)
     sender.start()
     if listen:
@@ -430,6 +436,7 @@ def main():
         if watchdog_thread is not None:
             watchdog_thread.join(timeout=2.0)
         server.server_close()
+        Handler.guardian.stop()
         Handler.federation.stop()
         sender.stop(timeout=5)
         runner.stop(timeout=20)  # lets a running job hand itself back

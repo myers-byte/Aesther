@@ -98,7 +98,10 @@ def test_android_launcher_verifies_downloads_and_protects_the_token(tmp_path):
     raw.write_bytes(b"rootfs")
     with (release / "aetheros-arm64-rootfs.ext4.gz").open("wb") as out:
         subprocess.run(["gzip", "-c", str(raw)], stdout=out, check=True)
-    names = ["aetheros-arm64-Image", "aetheros-arm64-rootfs.ext4.gz"]
+    programs = [f"aether-{name}-arm64.elf" for name in ("microkernel", "lattice", "lattice-guest")]
+    for name in programs:
+        (release / name).write_bytes(name.encode())
+    names = ["aetheros-arm64-Image", "aetheros-arm64-rootfs.ext4.gz", *programs]
     sums = subprocess.run(["sha256sum", *names], cwd=release, capture_output=True, text=True, check=True).stdout
     (release / "aetheros-arm64-SHA256SUMS").write_text(sums)
 
@@ -113,12 +116,13 @@ def test_android_launcher_verifies_downloads_and_protects_the_token(tmp_path):
     assert result.returncode == 0, result.stderr
     assert (home / "images/Image").read_bytes() == b"kernel"
     assert (home / "images/rootfs.ext4").read_bytes() == b"rootfs"
+    assert all((home / "images" / name).read_bytes() == name.encode() for name in programs)
 
     (release / "aetheros-arm64-Image").write_bytes(b"tampered")
     result = run("image")
     assert result.returncode != 0 and "checksum mismatch" in result.stderr
     assert (home / "images/Image").read_bytes() == b"kernel"
-    assert "run setup first" in run("start").stderr
+    assert "run setup first" in run("start").stderr and "run setup first" in run("test").stderr
 
 
 @pytest.mark.parametrize("config", ["linux.config", "linux-aarch64.config"])

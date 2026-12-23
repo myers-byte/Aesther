@@ -157,6 +157,12 @@ def main(argv=None):
     commands.add_parser("backup", help="back up and verify the job database")
     restore = commands.add_parser("restore", help="replace the job database; stop the service first")
     restore.add_argument("file")
+    tests = commands.add_parser("qualify", help="test this computer's real hardware, or check a report")
+    doing = tests.add_subparsers(dest="action", required=True)
+    testing = doing.add_parser("run", help="test this computer and save a signed report")
+    testing.add_argument("--quick", action="store_true", help="skip the kernels and the live guest")
+    testing.add_argument("--out", help="where to save the report")
+    doing.add_parser("verify", help="check a report from a computer or the phone app").add_argument("file")
     attest = commands.add_parser("attest", help="prove what a machine booted, using its TPM")
     steps = attest.add_subparsers(dest="step", required=True)
     steps.add_parser("challenge", help="print a random nonce")
@@ -208,6 +214,10 @@ def main(argv=None):
             serve()
         elif args.command == "doctor":
             return doctor()
+        elif args.command == "qualify":
+            from . import qualify
+
+            return qualify.main(args)
         elif args.command == "attest":
             from . import attestation
 

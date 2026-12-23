@@ -283,8 +283,8 @@ class Timelines:
 
     # --- checkpoints --------------------------------------------------------
 
-    def checkpoint(self, vm_id, name):
-        """Capture a running guest. It pauses only while its state is written."""
+    def checkpoint(self, vm_id, name, resume=True):
+        """Capture a running guest. It pauses only while its state is written. ``resume`` is false for a crashed one."""
         final = self._checkpoint_dir(name)
         if final.exists():
             raise TimelineError("Checkpoint already exists: " + name)
@@ -297,7 +297,7 @@ class Timelines:
         except FileExistsError:
             raise TimelineError("An interrupted checkpoint needs inspection: " + str(work)) from None
         try:
-            manifest = manager._locked_call(self._capture, manager, vm_id, name, work)
+            manifest = manager._locked_call(self._capture, manager, vm_id, name, work, resume)
             self._seed(manifest, work)
             manifest["files"] = {item: _digest(work / item) for item in ("ram.img", "device.state", "disk.qcow2")}
             manifest["digest"] = _manifest_digest(manifest)
@@ -308,7 +308,7 @@ class Timelines:
             raise
         return self._describe(manifest)
 
-    def _capture(self, manager, vm_id, name, work):
+    def _capture(self, manager, vm_id, name, work, resume=True):
         state = manager._read()
         if state.get("status") != "running":
             raise TimelineError("Only a running guest can be checkpointed")
@@ -335,7 +335,8 @@ class Timelines:
                 timeout=600,
             )
         finally:
-            manager._qmp("cont")
+            if resume:
+                manager._qmp("cont")
         return {
             "schema": "aether.checkpoint.v1",
             "name": name,
@@ -517,6 +518,63 @@ class Timelines:
         if confirmation != "REWIND:" + str(name):
             raise TimelineError(f"Rewind confirmation must exactly match REWIND:{name}")
         return self._replace(vm_id, self._load(name))
+
+    def heal(self, vm_id, name, kept):
+        """Return a broken guest to a checkpoint. Its broken state is kept if it can still be read."""
+        manifest, manager = self._load(name), self.fleet.get(vm_id)
+        try:
+            self.checkpoint(vm_id, kept, resume=False)
+        except (VMError, OSError):
+            pass  # healing matters more than the evidence
+        with self._fleet_lock():
+            manager._locked_call(self._swap, manager, manifest, kept)
+        return {"id": vm_id, "resumed_from": name}
+
+    @staticmethod
+    def qemu_version(binary):
+        try:
+            text = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+        found = re.search(r"version (\d+\.\d+)", text)
+        return found[1] if found else None
+
+    def when_broken(self, vm_id, command, timeout, poll=lambda: None, prefix="b-"):
+        """Search a guest's checkpoints for the first one in which ``command`` fails."""
+        command = self._argv(command, "command")
+        moments = sorted(
+            (self._load(name, verify=False) for name in self._names()), key=lambda item: item["created_at"]
+        )
+        names = [item["name"] for item in moments if item["source"] == vm_id and item["agent"]]
+        if len(names) < 2:
+            raise TimelineError("this guest needs at least two checkpoints to search")
+        tried = {}
+
+        def works(index):
+            if index not in tried:
+                branch = f"{prefix}{index}"
+                if self.is_branch(branch):  # left by an attempt that was interrupted
+                    self.discard(branch, "DISCARD:" + branch)
+                self.fork(names[index], branch, isolated=True)
+                try:
+                    tried[index] = self.run_in_branch(branch, command, timeout, poll)["exit_code"] == 0
+                finally:
+                    self.discard(branch, "DISCARD:" + branch)
+            return tried[index]
+
+        good, bad = 0, len(names) - 1
+        if not works(good):
+            raise TimelineError(f"the command already fails in the oldest checkpoint, {names[good]}")
+        if works(bad):
+            raise TimelineError(f"the command still works in the newest checkpoint, {names[bad]}")
+        while bad - good > 1:
+            middle = (good + bad) // 2
+            good, bad = (middle, bad) if works(middle) else (good, middle)
+        return {
+            "last_working": names[good],
+            "first_broken": names[bad],
+            "tried": {names[index]: answer for index, answer in sorted(tried.items())},
+        }
 
     def _replace(self, vm_id, manifest):
         manager = self.fleet.get(vm_id)

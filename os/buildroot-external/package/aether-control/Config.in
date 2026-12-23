@@ -3,6 +3,7 @@ config BR2_PACKAGE_AETHER_CONTROL
 	depends on BR2_PACKAGE_PYTHON3
 	select BR2_PACKAGE_PYTHON3_SSL
 	select BR2_PACKAGE_PYTHON3_SQLITE
+	select BR2_PACKAGE_PYTHON3_ZLIB
 	help
 	  Installs the local AETHER control API and operator dashboard.
 	  The API binds to loopback by default.

@@ -60,7 +60,7 @@ A trial takes up to four candidates. The optional check runs after each candidat
 - Branches have no loopback port forwards. Promoting or rewinding restores the original guest's configured forwards. Open network connections do not survive.
 - Checkpoints contain the guest's memory, including any secrets in it. They are stored under `$AETHER_DATA_DIR/vms/checkpoints`, readable only by the account running the Control Center.
 - A checkpoint cannot be deleted while a guest or another checkpoint uses its disk.
-- Load a checkpoint only on the machine and QEMU version that made it.
+- A checkpoint needs the QEMU version that made it. To use it on another computer, [send it](SEVERAL-MACHINES.md#move-a-running-machine).
 
 ## Test it
 

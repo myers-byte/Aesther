@@ -6,6 +6,7 @@ only ``timelines`` uses it, to run trial commands inside disposable branches.
 """
 
 import json
+import secrets
 import socket
 from pathlib import Path
 
@@ -42,8 +43,9 @@ class GuestAgentClient:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as channel:
                 channel.settimeout(self.timeout)
                 channel.connect(str(self.socket_path))
-                channel.sendall(request)
                 with channel.makefile("rb") as stream:
+                    self._synchronise(channel, stream)
+                    channel.sendall(request)
                     raw = stream.readline(MAX_RESPONSE_BYTES + 1)
             if not raw:
                 raise GuestAgentError("Guest-agent socket closed without a response")
@@ -64,3 +66,20 @@ class GuestAgentClient:
             return response["return"]
         except (OSError, UnicodeError, json.JSONDecodeError) as error:
             raise GuestAgentError(f"Guest-agent is unavailable: {error}") from None
+
+    @staticmethod
+    def _synchronise(channel, stream):
+        """Skip late answers to earlier requests that timed out, so none is taken for the answer to this one."""
+        number = secrets.randbelow(1 << 31)
+        ask = json.dumps({"execute": "guest-sync-delimited", "arguments": {"id": number}}).encode()
+        channel.sendall(b"\xff" + ask + b"\n")  # 0xFF makes the agent forget a half-sent request
+        skipped = 0
+        while skipped <= MAX_RESPONSE_BYTES:
+            line = stream.readline(MAX_RESPONSE_BYTES + 1)
+            if not line:
+                raise GuestAgentError("Guest-agent socket closed without a response")
+            skipped += len(line)
+            _, marker, answer = line.rpartition(b"\xff")
+            if marker and json.loads(answer) == {"return": number}:
+                return
+        raise GuestAgentError("Guest-agent did not answer the synchronisation request")

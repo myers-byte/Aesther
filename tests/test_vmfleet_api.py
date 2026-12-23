@@ -1,4 +1,5 @@
 import json
+import subprocess
 import threading
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -16,7 +17,11 @@ def test_authenticated_vm_fleet_api_provisions_and_lists_instances(tmp_path, mon
     monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     monkeypatch.setattr("aether.vm.shutil.which", lambda name: "/usr/bin/qemu-img" if name == "qemu-img" else None)
 
+    real_run = subprocess.run
+
     def fake_run(command, **kwargs):
+        if "qemu-img" not in command[0]:  # Python itself may run uname
+            return real_run(command, **kwargs)
         with open(command[-2], "wb") as stream:
             stream.write(b"qcow2-fixture")
         return type("Completed", (), {"returncode": 0, "stdout": ""})()

@@ -17,6 +17,8 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 - [Jobs, workers and agents](JOBS.md)
 - [Engineering register](ENGINEERING-REGISTER.md): what is verified, decided and next
 - [The virtual machine](VIRTUAL-MACHINE.md): every technology a guest can use, and measured speed
+- [Lattice](LATTICE.md): a hypervisor in which a running computer forks itself
+- [Test your phone](PHONE-TEST.md), or any computer
 - [Trusted boot](TRUSTED-BOOT.md) and attestation
 - [Several machines](SEVERAL-MACHINES.md): pair hosts and share work
 - [Timelines](TIMELINES.md): branch, trial, promote and rewind a running guest
@@ -49,4 +51,4 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 
 ## Elsewhere
 
-[Security policy](../SECURITY.md) · [Third-party software](THIRD-PARTY-SOFTWARE.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)
+[Security policy](../SECURITY.md) · [Security review](SECURITY-REVIEW.md) · [Third-party software](THIRD-PARTY-SOFTWARE.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)

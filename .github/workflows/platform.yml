@@ -18,18 +18,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # An Intel or AMD computer and an ARM64 one, each with its own network address, sharing work both ways.
+  mixed-processors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-user-static
+      - run: scripts/federation-acceptance.sh
+
   microkernel:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm device-tree-compiler
       - run: rustup target add aarch64-unknown-none-softfloat && microkernel/build.sh
-      - run: pip install pytest && AETHER_REQUIRE_MICROKERNEL=1 python3 -m pytest -q tests/test_microkernel.py
+      - run: pip install pytest && AETHER_REQUIRE_MICROKERNEL=1 python3 -m pytest -q tests/test_microkernel.py tests/test_lattice.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-microkernel
-          path: microkernel/target/aarch64-unknown-none-softfloat/release/aether-mk-kernel
+          path: |
+            microkernel/target/aarch64-unknown-none-softfloat/release/aether-mk-kernel
+            microkernel/target/aarch64-unknown-none-softfloat/release/aether-lattice
+            microkernel/target/aarch64-unknown-none-softfloat/release/aether-lattice-guest
           if-no-files-found: error
 
   guest-features:

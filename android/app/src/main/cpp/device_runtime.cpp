@@ -1,5 +1,7 @@
 #include <jni.h>
+#include <sched.h>
 #include <sys/auxv.h>
+#include <time.h>
 #include <unistd.h>
 #include <chrono>
 #include <cstdint>
@@ -40,8 +42,8 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
     out << "{\"architecture\":\""
 #if defined(__aarch64__)
         << "arm64-v8a"
-#elif defined(__arm__)
-        << "armeabi-v7a"
+#elif defined(__x86_64__)
+        << "x86_64"
 #else
         << "unknown"
 #endif
@@ -56,7 +58,7 @@ Java_com_aether_device_NativeDevice_profile(JNIEnv* env, jobject) {
             << ",\"capacity\":" << read_sysfs_long(base + "/cpu_capacity")
             << ",\"maxFreqKHz\":" << read_sysfs_long(base + "/cpufreq/cpuinfo_max_freq") << "}";
     }
-    out << "]";
+    out << "],\"hwcap\":" << getauxval(AT_HWCAP) << ",\"hwcap2\":" << getauxval(AT_HWCAP2);
 #if defined(__aarch64__)
         out << ",\"neon\":" << (has_hwcap(kHwcapAsimd) ? "true" : "false");
         out << ",\"fp16\":" << (has_hwcap(kHwcapFp16) ? "true" : "false");
@@ -122,5 +124,86 @@ Java_com_aether_device_NativeDevice_runCapsule(JNIEnv* env, jobject, jint reques
         << ",\"elapsedMicros\":" << elapsed
         << ",\"checksum\":" << checksum.load(std::memory_order_relaxed)
         << ",\"hostKernelAuthority\":\"Android\",\"rootRequired\":false}";
+    return env->NewStringUTF(out.str().c_str());
+}
+
+// The same integer and floating-point work on every core, one core at a time. Android may hide some cores.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_aether_device_NativeDevice_verifyCores(JNIEnv* env, jobject) {
+    auto work = [](double& real) {
+        uint64_t value = 1;
+        real = 0.5;
+        for (uint64_t i = 1; i <= 20'000'000; ++i) {
+            value = (value ^ i) * 0x9E3779B97F4A7C15ULL;
+            value ^= value >> 29;
+            real = real * 3.9 * (1.0 - real);
+        }
+        return value;
+    };
+    double expected_real = 0;
+    const uint64_t expected = work(expected_real);
+    cpu_set_t original;
+    sched_getaffinity(0, sizeof(original), &original);
+    int cores = 0, wrong = 0;
+    std::ostringstream detail;
+    for (int cpu = 0; cpu < 64; ++cpu) {
+        if (!CPU_ISSET(cpu, &original)) continue;
+        cpu_set_t one;
+        CPU_ZERO(&one);
+        CPU_SET(cpu, &one);
+        if (sched_setaffinity(0, sizeof(one), &one) != 0) continue;
+        const auto start = std::chrono::steady_clock::now();
+        double real = 0;
+        const bool right = work(real) == expected && real == expected_real;
+        const auto micros = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - start).count();
+        detail << (cores ? "," : "") << "{\"cpu\":" << cpu << ",\"right\":" << (right ? "true" : "false")
+               << ",\"micros\":" << micros << "}";
+        ++cores;
+        wrong += right ? 0 : 1;
+    }
+    sched_setaffinity(0, sizeof(original), &original);
+    std::ostringstream out;
+    out << "{\"cores\":" << cores << ",\"wrong\":" << wrong << ",\"each\":[" << detail.str() << "]}";
+    return env->NewStringUTF(out.str().c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_aether_device_NativeDevice_verifyMemory(JNIEnv* env, jobject, jint mebibytes) {
+    const size_t words = static_cast<size_t>(std::clamp(static_cast<int>(mebibytes), 1, 256)) << 17;
+    std::vector<uint64_t> block(words);
+    volatile uint64_t* memory = block.data();
+    uint64_t errors = 0;
+    const auto start = std::chrono::steady_clock::now();
+    for (const uint64_t pattern : {0ULL, ~0ULL, 0xAAAAAAAAAAAAAAAAULL, 0x5555555555555555ULL}) {
+        for (size_t i = 0; i < words; ++i) memory[i] = pattern ^ (i * 0x9E3779B97F4A7C15ULL);
+        for (size_t i = words; i-- > 0;) errors += memory[i] != (pattern ^ (i * 0x9E3779B97F4A7C15ULL));
+    }
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    std::ostringstream out;
+    out << "{\"errors\":" << errors << ",\"mebibytesPerSecond\":" << static_cast<long>(words / 131072.0 * 8 / seconds) << "}";
+    return env->NewStringUTF(out.str().c_str());
+}
+
+// How late the kernel wakes a thread that asked for the next millisecond.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_aether_device_NativeDevice_wakeDelays(JNIEnv* env, jobject, jint count) {
+    const int total = std::clamp(static_cast<int>(count), 100, 20000);
+    std::vector<int64_t> late;
+    late.reserve(total);
+    timespec next{};
+    clock_gettime(CLOCK_MONOTONIC, &next);
+    for (int i = 0; i < total; ++i) {
+        next.tv_nsec += 1'000'000;
+        if (next.tv_nsec >= 1'000'000'000) { next.tv_nsec -= 1'000'000'000; ++next.tv_sec; }
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, nullptr);
+        timespec now{};
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        late.push_back((now.tv_sec - next.tv_sec) * 1'000'000 + (now.tv_nsec - next.tv_nsec) / 1000);
+    }
+    std::sort(late.begin(), late.end());
+    std::ostringstream out;
+    out << "{\"samples\":" << total << ",\"p50\":" << late[total / 2] << ",\"p99\":" << late[total * 99 / 100]
+        << ",\"worst\":" << late.back() << "}";
     return env->NewStringUTF(out.str().c_str());
 }

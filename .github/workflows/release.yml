@@ -85,12 +85,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp artifacts/aether-device-arm64-debug-apk/app-debug.apk "dist/aether-device-${TAG}-arm64.apk"
+          cp artifacts/aether-device-apk/app-release.apk "dist/aether-device-${TAG}-arm64.apk"
 
           arm="$(dirname "$(find artifacts/aetheros-arm64-guest -name Image -print -quit)")"
           cp "$arm/Image" dist/aetheros-arm64-Image
           gzip -9 -n -c "$arm/rootfs.ext4" > dist/aetheros-arm64-rootfs.ext4.gz
-          (cd dist && sha256sum aetheros-arm64-Image aetheros-arm64-rootfs.ext4.gz > aetheros-arm64-SHA256SUMS)
           cp "$arm/third-party-source.tar" dist/aetheros-arm64-third-party-source.tar
 
           cp artifacts/aetheros-x86_64-images/bzImage dist/aetheros-x86_64-bzImage
@@ -100,12 +99,24 @@ jobs:
           cp artifacts/aetheros-desktop-amd64/aetheros-desktop-amd64.iso dist/
           cp artifacts/aether-linux-packages/*.deb dist/
           cp artifacts/aether-microkernel/aether-mk-kernel dist/aether-microkernel-arm64.elf
+          cp artifacts/aether-microkernel/aether-lattice dist/aether-lattice-arm64.elf
+          cp artifacts/aether-microkernel/aether-lattice-guest dist/aether-lattice-guest-arm64.elf
           cp LICENSE docs/THIRD-PARTY-SOFTWARE.md dist/
 
+          (cd dist && sha256sum aetheros-arm64-Image aetheros-arm64-rootfs.ext4.gz aether-{microkernel,lattice,lattice-guest}-arm64.elf \
+            > aetheros-arm64-SHA256SUMS)
+
           git archive --format=tar --prefix="Aesther-${TAG}/" "$GITHUB_SHA" | gzip -n > "dist/Aesther-${TAG}-source.tar.gz"
-          (cd dist && sha256sum -- * > SHA256SUMS && sha256sum --check SHA256SUMS)
           # GitHub rejects release files of 2 GiB or more.
           test -z "$(find dist -size +2047M -print)"
+      # The owner's keys come from scripts/release-keys.sh. Without them a release still works, marked as unsigned.
+      - name: Sign the app and the list of files
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.AETHER_ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.AETHER_ANDROID_PASSWORD }}
+          RELEASE_KEY: ${{ secrets.AETHER_RELEASE_KEY }}
+        run: scripts/sign-release.sh dist "dist/aether-device-${TAG}-arm64.apk"
       - name: Record which build made these files
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
         with:

@@ -4,6 +4,8 @@
 #![no_std]
 #![no_main]
 
+mod drivers;
+
 use core::arch::asm;
 use core::fmt::Write;
 
@@ -173,7 +175,7 @@ fn hog() -> ! {
     }
 }
 
-fn supervisor() -> ! {
+fn supervisor(devices: u64) -> ! {
     let mut out = Console;
     let names = [
         "read kernel memory",
@@ -184,11 +186,12 @@ fn supervisor() -> ! {
         "overflowed its stack",
     ];
     let (mut contained, mut finished, mut failed) = (0usize, false, false);
+    let mut tested = devices == 0;
     let _ = writeln!(
         out,
         "AETHER microkernel: console driver is running in user mode"
     );
-    while !(finished && contained == names.len()) && !failed {
+    while !(finished && tested && contained == names.len()) && !failed {
         let message = receive(0);
         let [kind, value, address, _] = message.words;
         match (message.badge, kind) {
@@ -203,6 +206,12 @@ fn supervisor() -> ! {
                     system(8, [3, 0, 0, 0, 0, 0]);
                 }
             }
+            (0xFA17, 6..=9) => {
+                let name = drivers::NAMES[kind as usize - 6];
+                let _ = writeln!(out, "ok: the {name} driver crashed and was restarted");
+                system(8, [kind, 0, 0, 0, 0, 0]);
+            }
+            (10, 5) => tested = true,
             (3, 1) => {
                 // The badge tells the server who is calling, and the caller cannot change it.
                 copy(2, 5, 1 | 4, 33);
@@ -243,9 +252,14 @@ fn supervisor() -> ! {
 }
 
 #[no_mangle]
-extern "C" fn main(id: u64, starts: u64) -> ! {
+extern "C" fn main(id: u64, starts: u64, first: u64, second: u64) -> ! {
     match id {
-        0 => supervisor(),
+        0 => supervisor(first),
+        6 => drivers::disk(first, second),
+        7 => drivers::network(first, second),
+        8 => drivers::random(first, second),
+        9 => drivers::clock(),
+        10 => drivers::tester(first),
         1 => console_driver(),
         2 => server(),
         3 => client(),

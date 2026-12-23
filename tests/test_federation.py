@@ -86,6 +86,7 @@ def test_a_stranger_is_refused_before_it_can_ask_anything(machines, tmp_path):
     with pytest.raises(NodeError):
         stranger.node.call("a", "GET", "/node/state")
     plain = ssl.create_default_context()
+    plain.minimum_version = ssl.TLSVersion.TLSv1_2
     plain.check_hostname, plain.verify_mode = False, ssl.CERT_NONE
     with pytest.raises(OSError), plain.wrap_socket(socket.create_connection(("127.0.0.1", a.port), 5)) as link:
         link.sendall(b"GET /node/state HTTP/1.1\r\n\r\n")

@@ -7,6 +7,8 @@
 <header class="top"><div class="mark">AETHER / DEVICE</div><div class="pill" id="state">INITIALISING</div></header>
 <section class="hero"><div class="muted">ARM64 DEVICE RUNTIME · WEBGL VISUAL CONTROL PLANE</div><h1>One device.<br>One coherent system.</h1><p>A local-first AETHER control surface. Native CPU diagnostics, adaptive workload ceilings and a GPU-rendered live system view. Android remains the trusted host kernel.</p></section>
 <section class="grid">
+<article class="card wide"><h2>TEST THIS PHONE</h2><p class="small">Checks the real processor, memory, GPU, sensors, battery and security chip, then saves a signed report to Downloads. It takes about a minute. Put the phone down while it runs.</p><div class="actions"><button id="labStart" onclick="startLab()">Test this phone</button><button onclick="AetherDevice.allowMicrophone()">Also use the microphone</button></div><div class="value" id="labStep" role="status">Ready</div><div id="labResults"></div></article>
+<article class="card wide"><h2>POWER</h2><div class="value" id="watts">—</div><div class="small" id="wattsSub"></div></article>
 <article class="card"><h2>PROCESSOR</h2><div class="value" id="cpu">Detecting…</div><div class="small" id="features">Native feature probe</div></article>
 <article class="card"><h2>MEMORY</h2><div class="value" id="memory">—</div><div class="small" id="memorySub">Available / total</div></article>
 <article class="card"><h2>WEBGL GPU PATH</h2><div class="value" id="gpu">Testing…</div><div class="small" id="gpuSub">WebGL 2 context probe</div></article>
@@ -59,6 +61,17 @@ function refresh(){
   document.getElementById('state').textContent='DEVICE ONLINE';
  }catch(e){document.getElementById('state').textContent='BRIDGE ERROR';document.getElementById('test').textContent=String(e)}
 }
+const MARK={pass:'✓',fail:'✗',absent:'–'};
+function startLab(){if(AetherDevice.startLab(10))showLab()}
+function showLab(){
+ const s=JSON.parse(AetherDevice.labStatus()),list=document.getElementById('labResults');
+ document.getElementById('labStart').disabled=s.running;
+ document.getElementById('labStep').textContent=s.saved?'Saved to Downloads as '+s.saved:s.step;
+ list.replaceChildren(...s.results.map(r=>{const p=document.createElement('p');p.className='small';p.textContent=MARK[r.state]+' '+r.name+': '+r.summary;return p}));
+ if(s.running)setTimeout(showLab,500);
+}
+function power(){try{const e=JSON.parse(AetherDevice.energyNow());document.getElementById('watts').textContent=e.milliwatts===null?'This phone does not report its current':(e.milliwatts/1000).toFixed(2)+' W '+(e.milliwatts>0?'into':'out of')+' the battery';document.getElementById('wattsSub').textContent=e.percent+'% · '+e.celsius+' °C · '+(e.heavyWorkWaits?'heavy work waits: '+e.heavyWorkWaits:'power to spare: heavy work may run')}catch(e){document.getElementById('wattsSub').textContent=String(e)}}
+power();setInterval(power,2000);
 function openControlCenter(){const out=document.getElementById('controlCenter');try{const r=AetherDevice.openControlCenter();out.textContent=r==='opened'?'Opened in your browser. If the page does not load, start the Control Center in Termux first.':r}catch(e){out.textContent=String(e)}}
 function selfTest(){try{document.getElementById('test').textContent=JSON.stringify(JSON.parse(AetherDevice.runCpuSelfTest()),null,2)}catch(e){document.getElementById('test').textContent=String(e)}}
 function runCapsule(){try{document.getElementById("test").textContent=JSON.stringify(JSON.parse(AetherDevice.runDeviceCapsule()),null,2)}catch(e){document.getElementById("test").textContent=String(e)}}

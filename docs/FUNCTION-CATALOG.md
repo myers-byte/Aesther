@@ -47,5 +47,10 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Trusted boot image | Sign a kernel and seal a root filesystem; see [trusted boot](TRUSTED-BOOT.md) | Boot disk, root disk, firmware settings | `scripts/build-trusted-image.py` | ukify, sbsign, veritysetup | You hold the signing key |
 | Attestation | Challenge, quote, enrol, verify | Trusted or not | `aether attest ...` | TPM 2.0 | Quoting needs root |
 | Kernel observation | Count system calls, fence a guest's network, measure wake-up delays | JSON | `sudo aether watch`, `fence`, `latency` | eBPF; timerlat tracer | Root on the host |
+| Hardware test | Check this computer or phone, or verify a report | Signed or plain JSON report | `aether qualify run`; `aether qualify verify FILE` | Some checks need QEMU or root | Reads hardware; changes nothing |
+| Self-healing guest | Guard, stop guarding, list | Healing history | POST `/api/vms/NAME/guard`, `/unguard`; GET `/api/guardian` | Running guest | Operator token |
+| Find when it broke | Job `vm_when_broken`: guest and command | First failing checkpoint | POST `/api/jobs` | Checkpoints | Runs only in throwaway branches |
+| Move a machine | Job `vm_teleport`: checkpoint and machine | Checkpoint on the other computer | POST `/api/jobs` | Same QEMU version | Receiver must opt in |
+| Release signing | Create keys, sign, verify | Signed app and file list | `scripts/release-keys.sh`, `scripts/verify-release.sh` | Java, OpenSSH | Keys stay with you |
 
 Not available: signed operating system updates with rollback, native Microsoft desktop apps, CAD installation profiles, memory encryption (SEV-SNP, TDX) and a snapshot-replay digital twin.

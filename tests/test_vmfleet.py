@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,11 @@ def test_fleet_provisions_isolated_named_guests(tmp_path, monkeypatch):
     def fake_which(name):
         return "/usr/bin/qemu-img" if name == "qemu-img" else None
 
+    real_run = subprocess.run
+
     def fake_run(command, **kwargs):
+        if "qemu-img" not in command[0]:  # Python itself may run uname
+            return real_run(command, **kwargs)
         disk = command[-2]
         with open(disk, "wb") as stream:
             stream.write(b"qcow2-fixture")

@@ -15,6 +15,23 @@ class DeviceBridge(private val context: Context) {
     }
 
     private val realmJournal = RealmJournal()
+    private val lab = DeviceLab(context)
+
+    /** Test the real hardware. Poll [labStatus] for progress. */
+    @JavascriptInterface
+    fun startLab(seconds: Int): Boolean = lab.start(seconds)
+
+    @JavascriptInterface
+    fun labStatus(): String = lab.status()
+
+    @JavascriptInterface
+    fun energyNow(): String = lab.energyNow()
+
+    @JavascriptInterface
+    fun allowMicrophone() {
+        (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 1)
+    }
+
     @JavascriptInterface
     fun getDeviceProfile(): String {
         val memory = ActivityManager.MemoryInfo()
@@ -174,5 +191,8 @@ internal object NativeDevice {
     init { System.loadLibrary("aether_device") }
     external fun profile(): String
     external fun selfTest(): String
+    external fun verifyCores(): String
+    external fun verifyMemory(mebibytes: Int): String
+    external fun wakeDelays(count: Int): String
     external fun runCapsule(workers: Int, operationsPerWorker: Long): String
 }

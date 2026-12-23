@@ -1,5 +1,5 @@
 [workspace]
-members = ["kernel", "user"]
+members = ["kernel", "user", "lattice", "lattice/guest"]
 resolver = "2"
 
 [profile.release]

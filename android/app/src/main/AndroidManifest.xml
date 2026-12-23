@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- No INTERNET permission: nothing measured here can leave the phone by itself. -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="false" />
     <application android:allowBackup="false" android:label="AETHER Device OS"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"

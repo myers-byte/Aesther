@@ -8,6 +8,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +16,8 @@ from .config import DATA_DIR, DEFAULT_DISK, ROOT, VM_DIR
 from .guest_agent import GuestAgentClient, GuestAgentError
 from .guest_arch import PROFILES, guest_arch
 from .guest_features import FeatureError, GuestFeatures
+
+MAX_SOCKET_PATH = 100
 
 
 class VMError(RuntimeError):
@@ -26,12 +29,24 @@ class VMManager:
         self.vm_dir, self.disk = Path(vm_dir), Path(disk)
         self.network_forwards_env = network_forwards_env
         self.vm_dir.mkdir(parents=True, exist_ok=True)
-        self.agent_dir = self.vm_dir / "guest-agent"
-        if self.agent_dir.is_symlink():
+        self.agent_dir, self.qmp_path = self.vm_dir / "guest-agent", self.vm_dir / "default.qmp"
+        if len(os.fsencode(self.agent_dir / "agent.sock")) > MAX_SOCKET_PATH:
+            # Linux limits socket paths to 107 bytes, and Termux's own folders use half of that.
+            private = Path(tempfile.gettempdir()) / f"aether-{os.getuid()}"
+            self._private_dir(private)
+            name = hashlib.sha256(os.fsencode(self.vm_dir.resolve())).hexdigest()[:16]
+            self.agent_dir, self.qmp_path = private / name, private / name / "qmp"
+        self._private_dir(self.agent_dir)
+
+    @staticmethod
+    def _private_dir(path):
+        if path.is_symlink():
             raise VMError("Guest-agent directory must not be a symbolic link")
-        self.agent_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if path.stat().st_uid != os.getuid():
+            raise VMError("Guest-agent directory belongs to another user")
         try:
-            self.agent_dir.chmod(0o700)
+            path.chmod(0o700)
         except OSError:
             pass
 
@@ -234,7 +249,7 @@ class VMManager:
         if status == "stopped":
             # Only remove sockets at manager-owned paths, and only after _read()
             # has established that no recorded QEMU process remains.
-            qmp_path = self.vm_dir / "default.qmp"
+            qmp_path = self.qmp_path
             agent_path = self.agent_dir / "agent.sock"
             qmp_path.unlink(missing_ok=True)
             agent_path.unlink(missing_ok=True)
@@ -269,7 +284,7 @@ class VMManager:
     def _guest_agent_args(self):
         """Attach the optional QEMU guest-agent virtio-serial channel."""
         socket_path = self.agent_dir / "agent.sock"
-        if len(str(socket_path).encode("utf-8")) > 100:
+        if len(os.fsencode(socket_path)) > MAX_SOCKET_PATH:
             raise VMError("Guest-agent socket path is too long for a Unix-domain socket")
         return [
             "-chardev",
@@ -531,7 +546,7 @@ class VMManager:
         if extra and extra.get("guest_agent_socket"):
             Path(extra["guest_agent_socket"]).unlink(missing_ok=True)
         _, log_path = self._paths("default")
-        qmp_path = self.vm_dir / "default.qmp"
+        qmp_path = self.qmp_path
         if qmp_path.exists():
             qmp_path.unlink()
         cmd = [*list(cmd), "-qmp", f"unix:{qmp_path},server=on,wait=off"]

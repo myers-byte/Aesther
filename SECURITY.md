@@ -34,6 +34,10 @@
 - The control plane does not grant arbitrary shell execution. Host-mutating actions remain operator-controlled; worker task payloads are validated at the service boundary.
 - Never commit real credentials, private keys, access tokens, or production environment files. Use `.env.example` placeholders and deployment secret stores.
 
+## Review
+
+[Security review](docs/SECURITY-REVIEW.md) lists the automated checks, how releases are signed, known weaknesses and a guide for an independent reviewer. No independent review has been done.
+
 ## Reporting a vulnerability
 
 Please do not publish exploitable details in a public issue. Report suspected vulnerabilities privately to the repository maintainers and include the affected commit, reproduction conditions, impact, and any available mitigation. Do not include live credentials or personal data in a report.
