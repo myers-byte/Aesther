@@ -40,6 +40,9 @@ class GuestArch:
             # `virt` defaults to a 32-bit CPU. The implementation-defined pointer
             # authentication algorithm avoids a large software-emulation penalty.
             args += ["-cpu", "host" if accelerator == "kvm" else "max,pauth-impdef=on"]
+        else:
+            # QEMU's default x86 model hides AES, AVX and other instructions the CPU has.
+            args += ["-cpu", "host" if accelerator == "kvm" else "max"]
         return args
 
     def firmware_args(self):

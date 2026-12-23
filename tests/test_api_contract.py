@@ -12,7 +12,10 @@ from support import TOKEN, LiveServer
 import aether
 from aether import api, routes, stochastica_routes
 from aether.cloud_hypervisor import CloudHypervisorManager
+from aether.federation import Federation
+from aether.firecracker import FirecrackerManager
 from aether.hypervisors import HypervisorInventory
+from aether.inference import InferenceEngine
 from aether.jobs import JobStore
 from aether.kubevirt import KubeVirtClient
 from aether.libvirt_probe import LibvirtProbe
@@ -60,6 +63,9 @@ def live(tmp_path, monkeypatch):
     handler.timelines = Timelines(handler.vmfleet)
     handler.ai = FakeModel()
     handler.bus = FakeBus()
+    handler.engine = InferenceEngine(tmp_path / "ai", binary="")
+    handler.federation = Federation(tmp_path / "node", JobStore(tmp_path / "node.sqlite3"))
+    handler.firecracker = FirecrackerManager(tmp_path / "fc")
     handler.kubevirt = KubeVirtClient()
     handler.libvirt = LibvirtProbe()
     handler.cloud_hypervisor = CloudHypervisorManager(tmp_path / "cloud-hypervisor")
@@ -144,7 +150,7 @@ def test_unknown_actions_are_404(live, path):
 
 
 def test_pages_are_served_with_security_headers(live):
-    for path in ("/", "/stochastica/", "/stochastica/engineering.html", "/stochastica/engines/convergence.html"):
+    for path in ("/", "/stochastica/", "/stochastica/engineering.html", "/stochastica/harvester.html"):
         status, headers, body = live.request("GET", path)
         assert status == 200 and body
         assert headers["Content-Security-Policy"].startswith("default-src 'self'")

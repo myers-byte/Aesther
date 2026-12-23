@@ -4,17 +4,21 @@ Every route is a plain function returning ``(status, payload)``. The handler in
 ``api.py`` owns transport, host/origin checks, authentication and error mapping.
 """
 
+import inspect
 import os
 import re
 import time
 from pathlib import Path
 
+from . import guest_ops
 from .aether_capsule import Genome
 from .architecture import registry
 from .coverage import coverage
 from .cpu_features import snapshot as cpu_features
 from .diagnostics import diagnostic_snapshot, health_snapshot, runtime_is_live
+from .guest_features import CATALOGUE
 from .host import snapshot
+from .hostctl import HostDevices, mig_status
 from .job_kinds import KINDS
 from .jobs import JobNotFound
 from .meta import MetaEngine
@@ -125,6 +129,7 @@ def metrics_text(store):
 
 
 GET_ROUTES = {
+    "/api/ai/engine": lambda h: (200, h.engine.status()),
     "/api/ai/status": lambda h: (200, h.ai.status()),
     "/api/architecture": lambda h: (200, registry()),
     "/api/audit": lambda h: (200, {"events": h.store.list_audit()}),
@@ -136,8 +141,10 @@ GET_ROUTES = {
     "/api/coverage": lambda h: (200, coverage()),
     "/api/cpu/features": isa_features,
     "/api/diagnostics": diagnostics,
+    "/api/firecracker": lambda h: (200, h.firecracker.status()),
     "/api/health": health,
     "/api/host": lambda h: (200, snapshot()),
+    "/api/host/devices": lambda h: (200, {"devices": HostDevices().list(), "mig": mig_status()}),
     "/api/hypervisors": lambda h: (200, h.hypervisors.snapshot()),
     "/api/jobs": lambda h: (200, {"jobs": h.store.list(), **h.store.stats()}),
     "/api/jobs/kinds": lambda h: (200, {"kinds": job_catalogue()}),
@@ -146,6 +153,7 @@ GET_ROUTES = {
     "/api/meta/assessment": meta_assessment,
     "/api/native/status": native_status,
     "/api/preflight": lambda h: (200, h.vm.preflight()),
+    "/api/nodes": lambda h: (200, h.federation.overview()),
     "/api/realm-fabric": realm_fabric,
     "/api/resources": lambda h: (200, resource_snapshot()),
     "/api/timelines": lambda h: (200, h.timelines.overview()),
@@ -193,14 +201,25 @@ def read_job(h, job_id, actor):
 FLEET_READS = {
     None: lambda manager: manager.status(),
     "inspect": lambda manager: manager.inspect(),
+    "features": lambda manager: feature_choices(manager),
     "serial": lambda manager: manager.serial_tail(),
     "agent": lambda manager: manager.guest_agent("guest-info"),
 }
 
 
+def feature_choices(manager):
+    chosen = manager.features().load()
+    return {
+        "features": {
+            name: {"value": chosen[name], "choices": allowed, "summary": summary}
+            for name, (_, allowed, summary) in CATALOGUE.items()
+        }
+    }
+
+
 def match_fleet_read(path):
     """Return ``(vm_id, view)`` for a named-guest read, or ``None``."""
-    match = re.fullmatch(rf"/api/vms/{VM_ID}(?:/(inspect|serial|agent))?", path)
+    match = re.fullmatch(rf"/api/vms/{VM_ID}(?:/(inspect|serial|agent|features))?", path)
     return match.groups() if match else None
 
 
@@ -407,11 +426,14 @@ VM_ACTIONS = {
         vm_id, data.get("checkpoint", ""), data.get("confirmation", "")
     ),
     "promote": lambda h, vm_id, vm, data: h.timelines.promote(vm_id, data.get("confirmation", "")),
+    "features": lambda h, vm_id, vm, data: vm.set_features(data),
     "discard": lambda h, vm_id, vm, data: h.timelines.discard(vm_id, data.get("confirmation", "")),
     "trial": lambda h, vm_id, vm, data: h.timelines.start_trial(
         vm_id, data.get("candidates"), data.get("check"), data.get("timeout_s", 120)
     ),
 }
+for _operation in guest_ops.OPERATIONS:
+    VM_ACTIONS[_operation] = lambda h, vm_id, vm, data, operation=_operation: guest_ops.run(vm, operation, data)
 ACTION_STATUS = {"disk": 201, "snapshot": 201, "checkpoint": 201, "trial": 202}
 
 
@@ -429,7 +451,8 @@ def match_vm_action(path):
 def run_vm_action(h, path, vm_id, action, data):
     vm = h.vm if vm_id == "default" else h.vmfleet.get(vm_id)
     result = vm.create_disk(data.get("size_gib", 16)) if action == "disk" else VM_ACTIONS[action](h, vm_id, vm, data)
-    h.store.audit(OPERATOR, "vm_action", path, {"result": result})
+    if action not in ("screen", "input"):  # frames and keystrokes are private, and too many to log
+        h.store.audit(OPERATOR, "vm_action", path, {"result": result})
     return ACTION_STATUS.get(action, 200), result
 
 
@@ -445,9 +468,51 @@ def delete_checkpoint(h, data):
     return 200, result
 
 
+def _invoke(function, names, data):
+    """Call a manager with the fields it accepts, and name any that are missing."""
+    given = {name: data[name] for name in names if name in data}
+    try:
+        inspect.signature(function).bind(**given)
+    except TypeError as error:
+        raise ValueError(str(error).replace("argument", "field")) from None
+    return function(**given)
+
+
+def _firecracker(operation, *names):
+    def route(h, data):
+        result = _invoke(getattr(h.firecracker, operation), names, data)
+        h.store.audit(OPERATOR, "firecracker_" + operation, "firecracker", {"result": result})
+        return 200, result
+
+    return route
+
+
+def _engine(operation, *names):
+    def route(h, data):
+        result = _invoke(getattr(h.engine, operation), names, data)
+        if operation != "chat":  # conversations stay out of the audit trail
+            h.store.audit(OPERATOR, "ai_" + operation, "engine", {"result": result})
+        return 200, result
+
+    return route
+
+
+def _node(operation, *names):
+    def route(h, data):
+        result = _invoke(getattr(h.federation, operation), names, data)
+        h.store.audit(OPERATOR, f"node_{operation}", str(data.get("name")), result)
+        return 200, result
+
+    return route
+
+
 POST_ROUTES = {
     "/api/actions": request_action,
+    "/api/ai/benchmark": _engine("benchmark", "model"),
+    "/api/ai/chat": _engine("chat", "messages", "max_tokens"),
     "/api/ai/generate": generate_text,
+    "/api/ai/start": _engine("start", "model", "backend", "context"),
+    "/api/ai/stop": _engine("stop"),
     "/api/bus/agent": _publish("agent"),
     "/api/bus/cpu": _publish("cpu"),
     "/api/bus/gpu": _publish("gpu"),  # deprecated alias; forwards to the CPU lane
@@ -457,6 +522,12 @@ POST_ROUTES = {
     "/api/cloud-hypervisor/start": start_cloud_hypervisor,
     "/api/cloud-hypervisor/stop": _cloud_hypervisor("stop"),
     "/api/diagnostics/repair": repair,
+    "/api/firecracker/pause": _firecracker("pause"),
+    "/api/firecracker/restore": _firecracker("restore", "name", "confirmation"),
+    "/api/firecracker/resume": _firecracker("resume"),
+    "/api/firecracker/snapshot": _firecracker("snapshot", "name"),
+    "/api/firecracker/start": _firecracker("start", "memory_mib", "cpus"),
+    "/api/firecracker/stop": _firecracker("stop"),
     "/api/jobs": submit_job,
     "/api/jobs/approve": _job_action("approve"),
     "/api/jobs/cancel": _job_action("cancel"),
@@ -469,6 +540,8 @@ POST_ROUTES = {
     "/api/native/reconcile": _requires_native(reconcile_native),
     "/api/native/step": _requires_native(step_native),
     "/api/placement/plan": plan_cpu_placement,
+    "/api/nodes/add": _node("add", "name", "address", "certificate"),
+    "/api/nodes/remove": _node("remove", "name"),
     "/api/timelines/delete": delete_checkpoint,
     "/api/timelines/fork": fork_checkpoint,
     "/api/vms/create": create_guest,

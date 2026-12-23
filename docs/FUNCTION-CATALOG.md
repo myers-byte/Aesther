@@ -37,5 +37,15 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | AI CPU runtime | Start Ollama | Local inference endpoint | `make compose-ai` | Docker, model download | Loopback-only |
 | Security verification | Inspect host security capabilities | Capability report | `make host-check` | Host tools/devices | Read-only |
 | Supply-chain SBOM | Generate SPDX and provenance attestation | SBOM artifact/attestation | Supply-chain Actions workflow | Syft action, GitHub OIDC | CI identity scoped |
+| Guest hardware | Choose TPM, Secure Boot, encryption, screen, limits and more; see [the virtual machine](VIRTUAL-MACHINE.md) | Saved choices | GET/POST `/api/vms/NAME/features` | QEMU; some choices need swtpm, OVMF or hardware | Operator token; guest must be stopped |
+| Live guest controls | `screen`, `input`, `set-memory`, `add-cpu`, `grow-disk`, `limit-disk`, `cable`, `interrupt`, `set-cpu`, `backup` | New state | POST `/api/vms/NAME/ACTION` | Running guest | Operator token; screen and input are not logged |
+| Studio | Edit files, preview pages, run code in a guest copy, use a guest's screen, chat with a local model | Web page | GET `/studio` | Browser | Previews run in a sandbox without network access |
+| AI engine | Start, stop, chat, compare processors; see [AI engine](AI-ENGINE.md) | Answer and speed | `/api/ai/engine`, `/api/ai/start`, `/stop`, `/chat`, `/benchmark` | llama.cpp, a GGUF model | Operator token; conversations are not logged |
+| Firecracker | Start, pause, resume, snapshot, restore, stop | microVM state | `/api/firecracker` and `/api/firecracker/ACTION` | Firecracker, KVM | Operator token |
+| Host devices | List, assign, release, slice, partition | Device state | `sudo aether host ...`; GET `/api/host/devices` | IOMMU, SR-IOV or MIG hardware | Changes need root on the host |
+| Paired machines | Add, remove, list; run `remote_job`; see [several machines](SEVERAL-MACHINES.md) | Machine states | `aether node ...`; `/api/nodes`, `/add`, `/remove` | openssl | Mutual TLS 1.3 with pinned certificates |
+| Trusted boot image | Sign a kernel and seal a root filesystem; see [trusted boot](TRUSTED-BOOT.md) | Boot disk, root disk, firmware settings | `scripts/build-trusted-image.py` | ukify, sbsign, veritysetup | You hold the signing key |
+| Attestation | Challenge, quote, enrol, verify | Trusted or not | `aether attest ...` | TPM 2.0 | Quoting needs root |
+| Kernel observation | Count system calls, fence a guest's network, measure wake-up delays | JSON | `sudo aether watch`, `fence`, `latency` | eBPF; timerlat tracer | Root on the host |
 
-Not yet available as operational functions: GPU inference worker (retired; ONNX inference is CPUExecutionProvider-only), Cloud Hypervisor/Firecracker lifecycle, SR-IOV/MIG slicing, signed OS update/rollback, TPM quote verification, browser-embedded VNC console, native Microsoft desktop apps, full CAD/BIM installation orchestration and QEMU snapshot-replay digital twin. KubeVirt VNC currently uses the operator workstation virtctl client.
+Not available: signed operating system updates with rollback, native Microsoft desktop apps, CAD installation profiles, memory encryption (SEV-SNP, TDX) and a snapshot-replay digital twin.

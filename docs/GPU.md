@@ -1,17 +1,11 @@
-# GPU hardware boundary
+# GPUs
 
-AETHER model and tensor inference is CPU-only. The JetStream inference worker
-uses ONNX Runtime with the provider list fixed to
-`["CPUExecutionProvider"]`; it does not select, probe, or dispatch CUDA,
-ROCm, Vulkan, OpenVINO, or other GPU execution providers.
+A GPU can be used in three ways. Each is separate, and nothing takes a GPU from the host by itself.
 
-GPU references elsewhere in the VM project concern host capability observation,
-gaming preflight, or explicitly operator-managed VFIO passthrough. They are not
-model execution paths. No host GPU device is detached, rebound, or assigned by
-the CPU inference integration.
+| Use | How | Checked |
+|---|---|---|
+| Run a language model | [AI engine](AI-ENGINE.md) with CUDA, ROCm or Vulkan | Vulkan ran in CI on a software driver; no physical GPU yet |
+| Draw a guest's screen | Set `gpu` to `virtio`, or `gl` to render on the host's GPU | `virtio` tested; `gl` needs hardware |
+| Give a guest the whole GPU, or a slice | [`sudo aether host`](VIRTUAL-MACHINE.md#give-a-guest-a-real-device) with VFIO, SR-IOV or MIG | Needs hardware |
 
-The former GPU worker and NVIDIA Compose overlay have been retired. The
-`/api/bus/gpu` endpoint remains temporarily as a deprecated compatibility
-alias and forwards accepted tasks to the CPU stream only. New clients must use
-`/api/bus/cpu`. Remove the legacy alias only in a separately versioned API
-change after clients have migrated.
+The older JetStream worker for ONNX models runs on the CPU only. `/api/bus/gpu` is a deprecated alias that sends work to it; use `/api/bus/cpu`.

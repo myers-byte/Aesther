@@ -1,8 +1,8 @@
 """Command line for an installed control plane: ``aether serve | doctor | image | backup | restore``."""
 
 import argparse
-import gzip
 import hashlib
+import json
 import os
 import shutil
 import socket
@@ -12,9 +12,10 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from . import __version__
+from . import __version__, hostctl
 from .config import API_PORT, DATA_DIR, DB_PATH
 from .guest_arch import guest_arch
+from .hostctl import HostDevices
 from .jobs import JobStore, restore_database
 
 MIN_FREE_GIB = 8
@@ -23,6 +24,8 @@ RELEASES = "https://github.com/myers-byte/Aesther/releases/latest/download"
 
 def fetch_image():
     """Download the published AetherOS image for this architecture and verify it before use."""
+    import gzip  # AetherOS leaves out zlib, and only this command needs it
+
     arch, source = guest_arch(), os.environ.get("AETHER_IMAGE_SOURCE", RELEASES).rstrip("/")
     prefix = "arm64" if arch.name == "aarch64" else arch.name
     folder = arch.download_dir
@@ -88,10 +91,60 @@ def doctor():
     return 1 if "fail" in checks else 0
 
 
+def host_command(args):
+    devices = HostDevices()
+    if args.action == "list":
+        return devices.list()
+    if args.action == "mig" and args.gpu is None:
+        return hostctl.mig_status()
+    if os.geteuid() != 0:
+        raise ValueError("this changes the computer's hardware setup; run it with sudo")
+    if args.action == "assign":
+        return devices.assign(args.address, args.screen, owner="aether")
+    if args.action == "release":
+        return devices.release(args.address)
+    if args.action == "slice":
+        return devices.slice(args.address, args.count)
+    return hostctl.mig_split(args.gpu, args.profiles)
+
+
 def _running(worker):
     """A crashed worker leaves a recent heartbeat, so on this machine also check its process."""
     host, pid = worker["id"].split(":")[:2]
     return worker["healthy"] and (host != socket.gethostname() or Path(f"/proc/{pid}").exists())
+
+
+def node_command(args):
+    from .federation import Federation
+
+    federation = Federation(DATA_DIR / "node", name=os.environ.get("AETHER_NODE_NAME"))
+    if args.action == "certificate":
+        return federation.identity().strip()
+    if args.action == "add":
+        result = federation.add(args.name, args.address, Path(args.certificate).read_text())
+    elif args.action == "remove":
+        result = federation.remove(args.name)
+    else:
+        for name in federation.peers():
+            federation.check(name)
+        result = federation.overview()["machines"]
+    return json.dumps(result, indent=2)
+
+
+def observe_command(args):
+    from . import observe
+
+    if args.command == "watch":
+        return observe.watch(args.seconds, args.top)
+    if args.command == "latency":
+        return observe.latency(args.seconds, args.budget_us)
+    # Ask the service, because opening its files as root could change who owns them.
+    with urlopen(f"http://127.0.0.1:{API_PORT}/api/vms", timeout=10) as answer:
+        guests = json.load(answer)["instances"]
+    state = next((item for item in guests if item["id"] == args.guest and item["status"] == "running"), None)
+    if state is None:
+        raise ValueError("that guest is not running")
+    return observe.fence_group(observe.guest_group(args.guest, state["pid"]), args.state == "on")
 
 
 def main(argv=None):
@@ -104,6 +157,49 @@ def main(argv=None):
     commands.add_parser("backup", help="back up and verify the job database")
     restore = commands.add_parser("restore", help="replace the job database; stop the service first")
     restore.add_argument("file")
+    attest = commands.add_parser("attest", help="prove what a machine booted, using its TPM")
+    steps = attest.add_subparsers(dest="step", required=True)
+    steps.add_parser("challenge", help="print a random nonce")
+    for step, text, files in (
+        ("quote", "sign this machine's boot measurements; needs root", ()),
+        ("enrol", "record a quote from a known good machine as the policy", ("quote",)),
+        ("verify", "check a quote against an enrolled policy", ("quote", "policy")),
+    ):
+        parsed = steps.add_parser(step, help=text)
+        parsed.add_argument("--nonce", required=True, help="the challenge, in hexadecimal")
+        for name in files:
+            parsed.add_argument(name)
+    node = commands.add_parser("node", help="pair this machine with others")
+    pairing = node.add_subparsers(dest="action", required=True)
+    pairing.add_parser("certificate", help="print this machine's certificate, to add on the other machine")
+    pairing.add_parser("list", help="show paired machines and whether they answer")
+    pair = pairing.add_parser("add", help="trust another machine")
+    pair.add_argument("name")
+    pair.add_argument("address", help="for example studio.local:8790")
+    pair.add_argument("certificate", help="file holding the other machine's certificate")
+    pairing.add_parser("remove", help="stop trusting a machine").add_argument("name")
+    look = commands.add_parser("watch", help="count what each process asks of the kernel, with eBPF; needs root")
+    look.add_argument("--seconds", type=float, default=5)
+    look.add_argument("--top", type=int, default=15)
+    fence = commands.add_parser("fence", help="cut a running guest off every network, in the kernel; needs root")
+    fence.add_argument("guest")
+    fence.add_argument("state", choices=("on", "off"))
+    delay = commands.add_parser("latency", help="measure how late the kernel wakes real-time tasks; needs root")
+    delay.add_argument("--seconds", type=float, default=10)
+    delay.add_argument("--budget-us", type=float, help="fail if the worst delay is above this")
+    host = commands.add_parser("host", help="give host hardware to guests; changes need root")
+    actions = host.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="show devices that can be given to guests")
+    assign = actions.add_parser("assign", help="detach a device from the host for a guest")
+    assign.add_argument("address")
+    assign.add_argument("--screen", action="store_true", help="allow the GPU that drives this computer's screen")
+    actions.add_parser("release", help="give a device back to the host").add_argument("address")
+    split = actions.add_parser("slice", help="split an SR-IOV device into virtual functions")
+    split.add_argument("address")
+    split.add_argument("count", type=int)
+    mig = actions.add_parser("mig", help="show or set NVIDIA MIG partitions")
+    mig.add_argument("--gpu", type=int)
+    mig.add_argument("profiles", nargs="*", help="for example 3g.20gb 3g.20gb; none turns MIG off")
     args = parser.parse_args(argv)
     try:
         if args.command == "serve":
@@ -112,6 +208,18 @@ def main(argv=None):
             serve()
         elif args.command == "doctor":
             return doctor()
+        elif args.command == "attest":
+            from . import attestation
+
+            return attestation.main(args)
+        elif args.command == "node":
+            print(node_command(args))
+        elif args.command in ("watch", "fence", "latency"):
+            result = observe_command(args)
+            print(json.dumps(result, indent=2))
+            return int(result.get("microseconds", {}).get("within_budget") is False)
+        elif args.command == "host":
+            print(json.dumps(host_command(args), indent=2))
         elif args.command == "image":
             fetch_image()
         elif args.command == "backup":

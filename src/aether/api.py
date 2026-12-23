@@ -20,7 +20,10 @@ from .aether_native import AetherNativeRuntime
 from .ai import AIError, OllamaClient
 from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
 from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCHASTICA_DIR, UI_FILE
+from .federation import Federation
+from .firecracker import FirecrackerError, FirecrackerManager
 from .hypervisors import HypervisorInventory
+from .inference import InferenceEngine
 from .jobs import JobConflict, JobNotFound, JobQueueFull, JobStore
 from .kubevirt import KubeVirtClient, KubeVirtError
 from .libvirt_probe import LibvirtProbe
@@ -32,15 +35,18 @@ from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, sys
 from .timelines import Timelines
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
-from .workers import JobRunner
+from .workers import WAITING_KINDS, JobRunner
 from .workspace import Workspace
 
 DASHBOARD_POLICY = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+STUDIO_POLICY = DASHBOARD_POLICY + "; img-src data: blob:; media-src data: blob:; frame-ancestors 'none'"
 STOCHASTICA_POLICY = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; "
     "frame-ancestors 'self'"
 )
+
+PAGES = {"/": (UI_FILE, DASHBOARD_POLICY), "/studio": (UI_FILE.with_name("studio.html"), STUDIO_POLICY)}
 
 # Most specific first. (exception, fixed status or None to use error.status, audit event)
 ERROR_MAP = (
@@ -51,6 +57,7 @@ ERROR_MAP = (
     (VMError, 400, "request_rejected"),
     (ValueError, 400, "request_rejected"),
     (CloudHypervisorError, 409, "cloud_hypervisor_request_rejected"),
+    (FirecrackerError, 409, "firecracker_request_rejected"),
     (KubeVirtError, None, "kubevirt_request_rejected"),
     (BusError, None, "bus_request_rejected"),
     (AIError, None, "ai_request_rejected"),
@@ -88,6 +95,8 @@ class Handler(BaseHTTPRequestHandler):
     libvirt = None
     cloud_hypervisor = None
     hypervisors = None
+    firecracker = None
+    engine = None
     native = None
     actor = routes.OPERATOR
 
@@ -242,12 +251,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/stochastica" or path.startswith("/stochastica/"):
             return self._send_stochastica_file(path)
-        if path == "/":
+        if path in PAGES:
+            page, policy = PAGES[path]
             return self.send_body(
-                200,
-                "text/html; charset=utf-8",
-                UI_FILE.read_bytes(),
-                (("Content-Security-Policy", DASHBOARD_POLICY),),
+                200, "text/html; charset=utf-8", page.read_bytes(), (("Content-Security-Policy", policy),)
             )
         if path == "/metrics":
             return self.send_body(
@@ -335,6 +342,8 @@ def main():
     Handler.timelines = Timelines(Handler.vmfleet)
     Handler.timelines.recover()
     Handler.ai = OllamaClient()
+    Handler.engine = InferenceEngine(DATA_DIR / "ai")
+    Handler.firecracker = FirecrackerManager(DATA_DIR / "firecracker")
     Handler.bus = JetStreamBus()
     Handler.kubevirt = KubeVirtClient()
     Handler.libvirt = LibvirtProbe()
@@ -372,6 +381,19 @@ def main():
     )
     Handler.runner = runner
     runner.start()
+    listen = os.environ.get("AETHER_NODE_LISTEN", "")
+    Handler.federation = Federation(
+        DATA_DIR / "node",
+        Handler.store,
+        os.environ.get("AETHER_NODE_NAME"),
+        [kind.strip() for kind in os.environ.get("AETHER_NODE_ACCEPT", "").split(",") if kind.strip()],
+    )
+    sender = JobRunner(Handler.store, workers=2, kinds=WAITING_KINDS, federation=Handler.federation)
+    sender.start()
+    if listen:
+        host, _, port = listen.rpartition(":")
+        Handler.federation.start(host.strip("[]"), int(port))
+        print(f"AETHER accepts paired machines at {listen}", flush=True)
     if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
         from .mini.echo import EchoHTTPServer, EchoJournal
 
@@ -408,8 +430,11 @@ def main():
         if watchdog_thread is not None:
             watchdog_thread.join(timeout=2.0)
         server.server_close()
+        Handler.federation.stop()
+        sender.stop(timeout=5)
         runner.stop(timeout=20)  # lets a running job hand itself back
         Handler.runtime.stop()
+        Handler.engine.stop()
 
 
 if __name__ == "__main__":

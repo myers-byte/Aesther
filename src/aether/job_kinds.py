@@ -50,6 +50,12 @@ KINDS = {
         {"checkpoint": (str, True), "command": (list, True), "timeout_s": (int, False)},
         private=True,
     ),
+    "remote_job": Kind(
+        2,
+        "Run a job on another paired machine; it moves if that machine goes away",
+        {"kind": (str, True), "payload": (dict, False), "machine": (str, False)},
+        private=True,
+    ),
     "vm_checkpoint": Kind(3, "Checkpoint a running guest", {"vm": (str, True), "name": (str, True)}),
     "os_build_request": Kind(3, "Ask the host operator to build AetherOS", runnable=False),
 }
@@ -71,6 +77,10 @@ def validate(kind, payload):
                 raise ValueError(f"{kind} needs {name}")
         elif type(payload[name]) is not expected:
             raise ValueError(f"{name} must be a {expected.__name__}")
+    if kind == "remote_job":
+        if payload["kind"] == kind:
+            raise ValueError("a remote job cannot send another remote job")
+        validate(payload["kind"], payload.get("payload", {}))
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     if len(text.encode()) > MAX_PAYLOAD_BYTES:
         raise ValueError(f"payload is larger than {MAX_PAYLOAD_BYTES} bytes")

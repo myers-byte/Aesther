@@ -4,22 +4,6 @@ ROOT = Path(__file__).resolve().parents[1]
 STO = ROOT / "stochastica"
 
 
-def test_active_engines_never_credit_sensor_entropy():
-    shell = (STO / "index.html").read_text()
-    conv = (STO / "engines/convergence.html").read_text()
-    auto = (STO / "engines/autonomous.html").read_text()
-    assert 'src="engines/convergence.html"' in shell
-    assert 'src="engines/autonomous.html"' in shell
-    assert "credit: 0" in conv
-    assert "credited entropy rate · disabled" in conv
-    assert "Physical-source cryptographic credit is disabled." in conv
-    assert "return; await LED.ready" in conv
-    assert 'id="bKeyG" disabled' in conv and 'id="bOtp" disabled' in conv
-    assert "credit=0" in auto
-    assert "return;await ready" in auto
-    assert 'id="bKeyG" disabled' in auto and 'id="bOtp" disabled' in auto
-
-
 def test_harvester_is_diagnostic_only_and_audit_is_serialized():
     page = (STO / "harvester.html").read_text()
     shell = (STO / "index.html").read_text()

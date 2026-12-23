@@ -91,6 +91,9 @@ def test_rewrite_moves_host_paths_and_keeps_devices():
     assert "/a/" not in text and "hostfwd" not in text and "-qmp" not in text
     assert "-machine q35,memory-backend=pc.ram" in text
     assert "id=pc.ram,size=512M,mem-path=/c/ram.img,share=off" in text
+    # A branch must not be able to change the checkpoint; the file being saved to must stay writable.
+    assert "readonly=on,rom=off" in " ".join(rewrite(protect=True))
+    assert "readonly" not in " ".join(rewrite(protect=True, share=True))
     assert text.endswith("-incoming defer -S")
 
 

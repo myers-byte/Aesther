@@ -1,0 +1,5 @@
+#!/bin/sh
+# The aether command inside AetherOS, using the same data as the control plane service.
+export PYTHONPATH=/usr/lib/aether PYTHONDONTWRITEBYTECODE=1
+export AETHER_DATA_DIR=/var/lib/aether AETHER_BUILD_DIR=/var/lib/aether/build
+exec python3 -m aether.cli "$@"

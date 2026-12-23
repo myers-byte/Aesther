@@ -14,8 +14,9 @@ existing virtualization planes:
   plus Linux process start-time identity, verifies the VMM API state, and
   performs identity-checked shutdown and reconciliation. Starts share the
   VMFleet admission lock and memory/vCPU/host-headroom policy.
-- **Firecracker** remains an optional standalone launcher. It is not
-  VMFleet-managed and no guest inventory or lifecycle is claimed.
+- **Firecracker** has its own managed lifecycle for one microVM: start, pause,
+  resume, snapshot, restore, stop and recovery after a restart. It is not part
+  of VMFleet and has no guest network.
 
 The control-center endpoint `GET /api/hypervisors` returns
 `aether.hypervisor.inventory.v1`. Each backend is isolated: a failed observer
@@ -34,8 +35,8 @@ is represented as unavailable without hiding healthy backends.
 
 ## Next adapter gates
 
-Cloud Hypervisor and Firecracker remain opt-in standalone launchers, not
-managed adapters behind this contract. Before either can join the managed fleet, each needs a
+Cloud Hypervisor and Firecracker have their own managers and are not
+adapters behind this contract. Before either can join the managed fleet, each needs a
 dedicated lifecycle adapter, process/socket identity verification, resource
 admission integration, storage/snapshot semantics, network policy, guest
 observability, crash recovery and backend-specific acceptance tests. Until

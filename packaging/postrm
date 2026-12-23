@@ -1,6 +1,10 @@
 #!/bin/sh
 set -e
 if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  rules=/etc/apparmor.d/local/usr.bin.swtpm
+  if [ -e "$rules" ]; then sed -i '/^# aether begin$/,/^# aether end$/d' "$rules"; fi
+fi
 if [ "$1" = purge ]; then
   rm -rf /etc/aether
   if [ -d /var/lib/aether ]; then

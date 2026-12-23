@@ -138,7 +138,7 @@ The guest must already contain cloud-init with NoCloud enabled. A seed ISO does 
 - libvirt is a read-only external observer.
 - KubeVirt remains controlled by Kubernetes and its scoped adapter.
 - Cloud Hypervisor has an optional limited single-instance adapter requiring KVM, executable, kernel and raw rootfs; networking, snapshots and migration are not provided by that adapter.
-- Firecracker remains a standalone preflight/launcher path, not a VMFleet-managed backend.
+- Firecracker has a managed single-microVM lifecycle, separate from VMFleet, without a guest network.
 
 Inventory does not imply adoption, cross-backend migration or shared lifecycle authority. See [Hypervisor contract](HYPERVISOR-CONTRACT.md).
 
@@ -221,7 +221,7 @@ make kubevirt-guest
 make kubevirt-verify
 ```
 
-Use `virtctl vnc aetheros-desktop -n aether-vms` for local VNC access and `virtctl console aetheros-desktop -n aether-vms` for serial console. Browser-embedded VNC is not implemented. Do not publish VNC, SSH or CDI upload endpoints.
+Use `virtctl vnc aetheros-desktop -n aether-vms` for local VNC access and `virtctl console aetheros-desktop -n aether-vms` for serial console. For QEMU guests, use the live screen in Studio; KubeVirt guests have no browser screen. Do not publish VNC, SSH or CDI upload endpoints.
 
 Live migration is disabled by default and requires at least two eligible KVM nodes, shared RWX storage, compatible CPU/machine settings and node-to-node migration networking. Single-node clusters cannot meet this gate. See [Kubernetes](KUBERNETES.md) and [KubeVirt](KUBEVIRT.md).
 
@@ -297,8 +297,8 @@ The OSTree transaction commands are integration surfaces; production signed remo
 | Ollama, ONNX Runtime | Optional local Ollama and CPU-only ONNX worker |
 | Prometheus, Grafana, Loki, Tempo, OpenTelemetry | Optional local observability stack |
 | PREEMPT_RT, cyclictest, cgroup v2, NUMA | RT measurement and read-only host discovery; no automatic placement actuation |
-| VFIO, IOMMU, Vulkan, CUDA, ROCm, SR-IOV, MIG, vGPU | Platform-dependent; no GPU inference or MIG/SR-IOV orchestration |
-| Cloud Hypervisor, Firecracker, libvirt | Limited Cloud Hypervisor adapter, standalone Firecracker path, read-only libvirt observer |
+| VFIO, IOMMU, Vulkan, CUDA, ROCm, SR-IOV, MIG, vGPU | Implemented; needs matching hardware, and none has been tested. See [GPUs](GPU.md) |
+| Cloud Hypervisor, Firecracker, libvirt | Limited Cloud Hypervisor adapter, managed Firecracker microVM, read-only libvirt observer |
 | OSTree, RAUC, dm-verity, UKI, Secure Boot, TPM, LUKS | Integration/architecture work; production provisioning and attestation gates remain |
 | seccomp, Landlock, SELinux, AppArmor, eBPF | Selective security integration and architecture; do not assume all are enabled |
 | Fortuna, OS CSPRNG, SHA-3, temporal reservoir, RLS | STOCHASTICA integration; no formal entropy/cryptographic certification |

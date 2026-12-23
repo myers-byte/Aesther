@@ -70,8 +70,6 @@ jobs:
               Path("stochastica/index.html"),
               Path("stochastica/harvester.html"),
               Path("stochastica/secure-rng.html"),
-              Path("stochastica/engines/convergence.html"),
-              Path("stochastica/engines/autonomous.html"),
           ]
           out = Path("/tmp/stochastica-js")
           out.mkdir(exist_ok=True)
@@ -82,8 +80,8 @@ jobs:
                   target = out / f"script-{index}.js"
                   target.write_text(script, encoding="utf-8")
                   index += 1
-          if index < 5:
-              raise SystemExit(f"expected at least 5 inline scripts, found {index}")
+          if index < 3:
+              raise SystemExit(f"expected at least 3 inline scripts, found {index}")
           PY
           for file in /tmp/stochastica-js/*.js; do node --check "$file"; done
       - name: Validate local model registry policy (no model weights are committed)

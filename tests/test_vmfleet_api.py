@@ -19,6 +19,7 @@ def test_authenticated_vm_fleet_api_provisions_and_lists_instances(tmp_path, mon
     def fake_run(command, **kwargs):
         with open(command[-2], "wb") as stream:
             stream.write(b"qcow2-fixture")
+        return type("Completed", (), {"returncode": 0, "stdout": ""})()
 
     monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
     previous = (Handler.store, Handler.vm, Handler.vmfleet)

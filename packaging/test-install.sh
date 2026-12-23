@@ -4,14 +4,18 @@ set -euo pipefail
 [ "${AETHER_DISPOSABLE_MACHINE:-}" = 1 ] || { echo "This removes any installed aether package. Set AETHER_DISPOSABLE_MACHINE=1 on a throwaway machine." >&2; exit 2; }
 DEB="$(realpath "$1")"
 API=http://127.0.0.1:8787
-trap 'status=$?; [ $status = 0 ] || sudo journalctl -u aether-control --no-pager -n 60; exit $status' EXIT
+trap 'status=$?; [ $status = 0 ] || { sudo journalctl -u aether-control --no-pager -n 60; sudo cat /var/lib/aether/vms/features/tpm.log /var/lib/aether/vms/*/tpm.log 2>/dev/null; sudo dmesg | grep -i apparmor | tail -5; }; exit $status' EXIT
 
 ok() { echo "ok: $*"; }
 field() { python3 -c 'import json,sys; value=json.load(sys.stdin)
 for key in sys.argv[1].split("."): value=value[key]
 print(value)' "$1"; }
 healthy() { curl --silent --fail --retry 30 --retry-delay 1 --retry-all-errors "$API/api/health" >/dev/null; }
-post() { curl --silent --show-error --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$2" "$API$1"; }
+post() {
+  local answer
+  answer="$(curl --silent --show-error --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$2" "$API$1")" || { echo "$1 was refused: $answer" >&2; return 1; }
+  echo "$answer"
+}
 run_job() {
   local id status
   id="$(post /api/jobs "$1" | field id)"
@@ -40,9 +44,17 @@ run_job '{"kind":"workspace_write","payload":{"path":"kept.txt","content":"kept"
 ok "a job wrote a file"
 post /api/vms/default/start '{}' >/dev/null 2>&1 && { echo "a guest started without a disk" >&2; exit 1; }
 post /api/vm/disk '{"size_gib":4}' >/dev/null
+post /api/vms/default/features '{"tpm":true}' >/dev/null
 post /api/vms/default/start '{"memory_mib":512,"cpus":1}' >/dev/null
 GUEST="$(curl --silent "$API/api/vm" | field pid)"
-ok "a guest is running as process $GUEST"
+ok "a guest with its own TPM is running as process $GUEST"
+post /api/vms/default/set-cpu '{"cpu_percent":50}' >/dev/null
+GROUP="/sys/fs/cgroup$(cut -d: -f3 "/proc/$GUEST/cgroup")"
+test "$(basename "$GROUP") $(sudo cat "$GROUP/cpu.max")" = "guest-default 50000 100000"
+ok "the kernel limits the guest to half a processor"
+sudo aether fence default on | grep -q '"fenced": true'
+sudo aether fence default off | grep -q '"fenced": false'
+ok "the guest's network can be fenced off and restored"
 
 sudo systemctl kill --kill-whom=main --signal=KILL aether-control
 sleep 3
@@ -81,6 +93,7 @@ sudo apt-get remove -y aether
 sudo test -f /var/lib/aether/workspace/files/kept.txt
 sudo apt-get purge -y aether
 ! test -e /etc/aether
+! grep -qs aether /etc/apparmor.d/local/usr.bin.swtpm
 sudo test -f /var/lib/aether/workspace/files/kept.txt
 ok "removed; user data kept until deleted by hand"
 echo "PASS: install, crash recovery, upgrade, rollback, restore and removal"

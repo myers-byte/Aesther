@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .guest_agent import GuestAgentClient, GuestAgentError
+from .guest_features import can_protect_memory
 from .vm import VMError
 from .vmfleet import VMFleetError, VMNotFoundError
 
@@ -73,7 +74,9 @@ def _overlay(path, backing):
     _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
 
 
-def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards, isolated=False):
+def rewrite_command(
+    argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards, isolated=False, protect=False
+):
     """Turn a running guest's command line into one that resumes its state elsewhere.
 
     Devices must match exactly for the state to load, so only host-side paths, the
@@ -117,12 +120,15 @@ def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share
             result.append(value + ",restrict=on" if isolated else value)
     if memory is None or block is None:
         raise TimelineError("the running guest's command line is not one AETHER started")
-    if f"file={new_disk},if=virtio,format=qcow2" not in result:
+    if not any(item.startswith(f"file={new_disk},if=virtio,format=qcow2") for item in result):
         raise TimelineError("the running guest does not use its recorded disk")
     backend = (
         f"memory-backend-file,id={block},size={memory}M,mem-path={ram},share={'on' if share else 'off'},"
         "x-use-canonical-path-for-ramblock-id=off"
     )
+    if protect and not share:
+        # Otherwise QEMU punches holes in the checkpoint's file when the guest gives memory back.
+        backend += ",readonly=on,rom=off"
     return [*result, "-object", backend, "-incoming", "defer", "-S"]
 
 
@@ -247,6 +253,7 @@ class Timelines:
             share=share,
             keep_forwards=False,
             isolated=isolated,
+            protect=can_protect_memory(manifest["command"][0]),
         )
         if forwards:
             command[command.index("-netdev") + 1] = forwards
@@ -305,6 +312,8 @@ class Timelines:
         state = manager._read()
         if state.get("status") != "running":
             raise TimelineError("Only a running guest can be checkpointed")
+        if state.get("branch_blockers"):
+            raise TimelineError("This guest cannot be branched while it uses: " + ", ".join(state["branch_blockers"]))
         disk = Path(state["disk"])
         needed = 2 * state["memory_mib"] * 1024 * 1024 + disk.stat().st_blocks * 512
         if shutil.disk_usage(self.root).free < needed:

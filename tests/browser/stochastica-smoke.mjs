@@ -9,15 +9,9 @@ try {
  if(!ready)throw new Error('local HTTP server did not become ready');
  browser=await chromium.launch({headless:true});const page=await browser.newPage();
  await page.goto('http://127.0.0.1:8765/stochastica/',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>document.querySelector('#rt-convergence')?.textContent.includes('LIVE')&&document.querySelector('#rt-autonomous')?.textContent.includes('LIVE'),null,{timeout:30000});
- const conv=page.frameLocator('iframe[title="STOCHASTICA Convergence v7-safe"]');
- const auto=page.frameLocator('iframe[title="STOCHASTICA Autonomous v7-safe"]');
- if(!(await conv.locator('#bKeyG').isDisabled())||!(await conv.locator('#bOtp').isDisabled()))throw new Error('Convergence legacy vault controls are not disabled');
- if(!(await auto.locator('#bKeyG').isDisabled())||!(await auto.locator('#bOtp').isDisabled()))throw new Error('Autonomous legacy vault controls are not disabled');
- await page.locator('#rt-arm').click();
- await page.waitForFunction(()=>document.querySelector('#rt-control-status')?.textContent.includes('Command acknowledged'),null,{timeout:10000});
- await page.locator('#rt-disarm').click();
- await page.waitForFunction(()=>document.querySelector('#rt-control-status')?.textContent.includes('Command acknowledged'),null,{timeout:10000});
+ if(await page.locator('iframe[title*="v7"]').count())throw new Error('a retired engine is still loaded');
+ const v19=page.frameLocator('iframe[title="STOCHASTICA Engineering Control"]');
+ await v19.locator('nav[role="tablist"] button').nth(28).waitFor({timeout:30000});
  await page.locator('[data-view="crypto"]').click();
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('iframe')).some(f=>/secure-rng\.html/.test(f.src)),null,{timeout:10000});
  const cryptoFrame=page.frameLocator('iframe[src*="secure-rng.html"]');
@@ -37,5 +31,5 @@ try {
  await page.locator('[data-view="platform"]').click();
  await page.locator('#run-probes').click();
  await page.waitForFunction(()=>document.querySelector('#probe-summary')?.textContent.includes('/30 available'),null,{timeout:30000});
- console.log('Chromium E2E passed: both engines, arm/disarm acknowledgements, CSPRNG, HARVESTER audit, 30-capability matrix');
+ console.log('Chromium E2E passed: v19 workspace, CSPRNG, HARVESTER audit, 30-capability matrix');
 } finally {if(browser)await browser.close();server.kill('SIGTERM');}

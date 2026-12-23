@@ -149,7 +149,7 @@ def test_aether_control_state_paths_exist_before_systemd_sandbox_starts():
     assert "$(TARGET_DIR)/var/lib/aether/build" in package
     assert "$(TARGET_DIR)/var/lib/aether/vms" in package
     assert "ProtectSystem=strict" in service
-    assert "ReadWritePaths=/var/lib/aether /var/log" in service
+    assert "StateDirectory=aether\nReadWritePaths=-/var/log" in service
 
 
 def test_arm64_build_fails_early_if_api_python_modules_are_missing():

@@ -8,6 +8,7 @@ on:
       - "scripts/build-os-arm64.sh"
       - "scripts/boot-test-buildroot-arm64.py"
       - "scripts/timeline-acceptance.py"
+      - "scripts/*trusted*"
       - "tests/test_boot_test_buildroot.py"
       - "tests/test_boot_test_buildroot_arm64.py"
       - ".github/workflows/ci.yml"
@@ -21,6 +22,7 @@ on:
       - "scripts/build-os-arm64.sh"
       - "scripts/boot-test-buildroot-arm64.py"
       - "scripts/timeline-acceptance.py"
+      - "scripts/*trusted*"
       - "src/aether/**"
       - "ui/**"
       - ".github/workflows/aether-arm64-guest.yml"
@@ -72,6 +74,21 @@ jobs:
         env:
           AETHER_VM_ARCH: aarch64
         run: python3 scripts/timeline-acceptance.py  # also runs queued commands in branches
+      - name: Boot a signed and verified ARM64 image, then attack it
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends systemd-ukify sbsigntool mtools dosfstools cryptsetup-bin swtpm python3-virt-firmware openssl qemu-efi-aarch64
+          # The stub that starts a unified kernel image is packaged per architecture.
+          mkdir stub && cd stub
+          echo "deb [arch=arm64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://ports.ubuntu.com/ubuntu-ports noble-updates main universe" > ports.list
+          mkdir -p state/lists/partial cache/archives/partial
+          options=(-o Dir::Etc::sourcelist="$PWD/ports.list" -o Dir::Etc::sourceparts=- -o Dir::State::lists="$PWD/state/lists" -o Dir::Cache="$PWD/cache" -o APT::Architectures::=arm64 -o APT::Sandbox::User=root)
+          sudo apt-get "${options[@]}" update
+          sudo apt-get "${options[@]}" download systemd-boot-efi:arm64
+          dpkg-deb -x systemd-boot-efi_*_arm64.deb root
+          cd ..
+          images=build/buildroot-arm64/output/images
+          python3 scripts/trusted-boot-acceptance.py --arch aarch64 --kernel "$images/Image" --rootfs "$images/rootfs.ext4" --stub stub/root/usr/lib/systemd/boot/efi/linuxaa64.efi.stub --timeout 600
       - name: Upload ARM64 guest image
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

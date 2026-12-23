@@ -4,30 +4,14 @@
 :root{color-scheme:dark;--bg:#050a11;--panel:#0b1420;--line:#1d3044;--fg:#e2edf7;--muted:#8aa0b8;--teal:#42e5c3;--green:#4bd48b;--amber:#f6c45b;--red:#ff647b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.5 ui-monospace,monospace}header{padding:16px;border-bottom:1px solid var(--line);background:#08111c;position:sticky;top:0;z-index:5}h1{font-size:17px;letter-spacing:.13em;color:var(--teal);margin:0}small,.muted{color:var(--muted)}main{padding:12px;max-width:1500px;margin:auto}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.tabs button,button{font:inherit;border:1px solid #2d5365;border-radius:8px;background:#0e2b29;color:var(--teal);padding:9px 12px;cursor:pointer}.tabs button[aria-selected=true]{background:var(--teal);color:#03100d}.tabs button.secondary{background:#111d2b;border-color:var(--line);color:var(--fg)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.frame{width:100%;height:min(78vh,950px);min-height:620px;border:1px solid var(--line);border-radius:8px;background:#04060a}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}.tech{padding:9px;border:1px solid var(--line);border-radius:8px;background:#09111c}.status{float:right;color:var(--muted)}.pass{color:var(--green)}.warn{color:var(--amber)}.fail{color:var(--red)}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;color:#b8d8d1}.note{border-left:3px solid var(--amber);padding:9px 12px;background:#1a1710;color:#ecd8a4}.hidden{display:none!important}
 </style></head><body>
-<header><h1>STOCHASTICA-Ω // V19 COGNITION ENGINEERING SUITE</h1><div class="muted">Aesther subsystem · preserved v7 engines · integrated engineering, harvester and runtime qualification</div>
+<header><h1>STOCHASTICA-Ω // V19 COGNITION ENGINEERING SUITE</h1><div class="muted">Aesther subsystem · integrated engineering, cognition, harvester and runtime qualification</div>
 <nav class="tabs" aria-label="Subsystem navigation">
-<button data-view="convergence" aria-selected="false" class="secondary">Convergence</button><button data-view="autonomous" aria-selected="false" class="secondary">Autonomous Ω v7-safe</button><button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="engineering" aria-selected="true">STOCHASTICA v19 + Cognition</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">30 technology matrix</button>
+<button data-view="harvester" aria-selected="false" class="secondary">HARVESTER diagnostics</button><button data-view="engineering" aria-selected="true">STOCHASTICA v19 + Cognition</button><button data-view="crypto" aria-selected="false" class="secondary">Secure entropy / crypto</button><button data-view="platform" aria-selected="false" class="secondary">30 technology matrix</button>
 </nav></header><main>
 <div class="note"><b>Security boundary:</b> the sensor/timing harvesters are research telemetry, not certified entropy sources. Physical sensor samples receive zero cryptographic entropy credit. Use the separate OS-CSPRNG/WebCrypto lab for cryptographic operations. No SP 800-90B or FIPS certification is claimed.</div>
 
-<section class="panel" id="shared-runtime" aria-live="polite">
- <h2>Unified runtime control plane</h2>
- <p class="muted">Shared, bounded telemetry and coordinated sentinel control. Raw sensor streams and model state remain inside their originating engines.</p>
- <div class="grid">
-  <div class="tech"><b>Convergence v6</b><div id="rt-convergence" class="muted">Waiting for engine telemetry…</div></div>
-  <div class="tech"><b>Autonomous Ω v6</b><div id="rt-autonomous" class="muted">Waiting for engine telemetry…</div></div>
- </div>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-  <button id="rt-arm">Arm both sentinels</button><button id="rt-disarm" class="secondary">Disarm both</button>
-  <span id="rt-control-status" class="muted" role="status">Control plane starting…</span>
- </div>
- <pre id="rt-events">Shared runtime event journal ready.</pre>
-</section>
-
-<section id="view-convergence" class="panel hidden"><p class="muted">Diagnostic engine. Sensor data is never credited as cryptographic entropy.</p><iframe id="frame-convergence" class="frame" title="STOCHASTICA Convergence v7-safe" src="engines/convergence.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
-<section id="view-autonomous" class="panel hidden"><p class="muted">Diagnostic engine. Sensor data is never credited as cryptographic entropy.</p><iframe id="frame-autonomous" class="frame" title="STOCHASTICA Autonomous v7-safe" src="engines/autonomous.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-harvester" class="panel hidden"><p class="muted">Live physical-signal diagnostics, source health alarms and tamper-evident telemetry audit. Sensor data is never credited as cryptographic entropy.</p><iframe class="frame" title="HARVESTER safe diagnostics" src="harvester.html"></iframe></section>
-<section id="view-engineering" class="panel"><p class="muted">Integrated v19 engineering workspace with native temporal cognition. The original Convergence, Autonomous, Harvester and Crypto views remain available and unchanged.</p><iframe class="frame" title="STOCHASTICA Engineering Control" src="engineering.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
+<section id="view-engineering" class="panel"><p class="muted">Integrated v19 engineering workspace with native temporal cognition.</p><iframe class="frame" title="STOCHASTICA Engineering Control" src="engineering.html" allow="microphone; camera; accelerometer; gyroscope"></iframe></section>
 <section id="view-crypto" class="panel hidden"><iframe class="frame" title="Secure entropy and cryptography lab" src="secure-rng.html"></iframe></section>
 <section id="view-platform" class="panel hidden"><h2>Runtime technology verification</h2><p class="muted">Live feature probes. “Available” means the browser exposes the API; it does not imply hardware acceleration or production certification.</p><button id="run-probes">Run all probes</button> <span id="probe-summary" class="muted">Not run</span><div id="probe-grid" class="grid" style="margin-top:10px"></div><pre id="probe-log">Ready.</pre></section>
 </main>
@@ -36,67 +20,8 @@
 const $=id=>document.getElementById(id);
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('[data-view]').forEach(x=>{const on=x===b;x.setAttribute('aria-selected',String(on));x.classList.toggle('secondary',!on)});
-  ['convergence','autonomous','harvester','engineering','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
+  ['harvester','engineering','crypto','platform'].forEach(k=>$('view-'+k).classList.toggle('hidden',k!==b.dataset.view));
 }));
-
-/* Shared runtime coordinator: telemetry-only bridge; model state remains engine-owned. */
-const RUNTIME_PROTOCOL='stochastica.runtime.v1', runtimeApps=['convergence','autonomous'];
-const runtimeFrames={convergence:$('frame-convergence'),autonomous:$('frame-autonomous')};
-const runtimeLatest={convergence:null,autonomous:null}, runtimeSeq={convergence:0,autonomous:0}, runtimePersistAt={convergence:0,autonomous:0};
-const runtimePending=new Map();
-const runtimeLog=(s)=>{const el=$('rt-events');el.textContent+='\n'+new Date().toLocaleTimeString()+' '+s;const a=el.textContent.split('\n');if(a.length>80)el.textContent=a.slice(-80).join('\n');};
-const finite=v=>typeof v==='number'&&Number.isFinite(v);
-function validRuntimeMessage(d){
- if(!d||d.protocol!==RUNTIME_PROTOCOL||d.kind!=='telemetry'||!runtimeApps.includes(d.app)||!Number.isSafeInteger(d.seq)||d.seq<1||!finite(d.at)||!d.payload||typeof d.payload!=='object')return false;
- const p=d.payload;return ['div','grip','err','rate','pool','samples','ledger','perm'].every(k=>finite(p[k]))&&typeof p.armed==='boolean'&&typeof p.scene==='string'&&p.sources&&typeof p.sources==='object';
-}
-function renderRuntime(app,p,at){
- const el=$('rt-'+app);const age=Math.max(0,Date.now()-at);
- const sources=Object.entries(p.sources).map(([k,v])=>k+':'+String(v)).join(' · ');
- el.textContent='LIVE · '+(p.armed?'ARMED':'disarmed')+' · Δ '+p.div.toFixed(2)+' · grip '+p.grip.toFixed(2)+' · err '+p.err.toFixed(2)+' · pool '+Math.round(p.pool)+' · samples '+Math.round(p.samples)+' · ledger '+Math.round(p.ledger)+' · scene '+(p.scene||'—')+' · '+age+' ms ago'+(sources?' · '+sources:'');
-}
-let runtimeDb=null;
-const runtimeDbReady=new Promise(resolve=>{
- if(!('indexedDB'in window)){resolve(null);return;}
- const req=indexedDB.open('stochastica-shared-runtime-v1',1);
- req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('telemetry'))db.createObjectStore('telemetry',{keyPath:'id',autoIncrement:true});};
- req.onsuccess=()=>{runtimeDb=req.result;resolve(runtimeDb);};
- req.onerror=()=>resolve(null);
-});
-async function persistRuntime(app,snapshot){
- const db=await runtimeDbReady;if(!db)return;
- const write=()=>new Promise(resolve=>{try{const tx=db.transaction('telemetry','readwrite');const store=tx.objectStore('telemetry');store.add({app,at:snapshot.at,seq:snapshot.seq,payload:snapshot.payload});const keys=store.getAllKeys();keys.onsuccess=()=>{const excess=keys.result.length-512;if(excess>0)keys.result.slice(0,excess).forEach(k=>store.delete(k));};tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);}catch(_){resolve(false)}});
- if(navigator.locks&&navigator.locks.request){try{await navigator.locks.request('stochastica-runtime-journal',{mode:'exclusive',ifAvailable:true},lock=>lock?write():false);}catch(_){}}
- else await write();
-}
-window.addEventListener('message',e=>{
- const d=e.data;
- if(d&&d.protocol===RUNTIME_PROTOCOL&&d.kind==='command-result'&&runtimeApps.includes(d.app)){
-  const expected=runtimeFrames[d.app];if(e.source!==expected.contentWindow||e.origin!==location.origin)return;
-  const waiting=runtimePending.get(d.id);if(waiting){waiting.delete(d.app);if(!waiting.size){runtimePending.delete(d.id);$('rt-control-status').textContent=(d.ok?'Command acknowledged':'Command failed')+' · '+d.action+' · '+d.app+(d.error?' · '+d.error:'');}}
-  runtimeLog('command '+d.action+' '+(d.ok?'acknowledged':'failed')+' by '+d.app);return;
- }
- if(!validRuntimeMessage(d))return;
- const expected=runtimeFrames[d.app];if(!expected||e.source!==expected.contentWindow||e.origin!==location.origin)return;
- if(d.seq<=runtimeSeq[d.app])return;
- runtimeSeq[d.app]=d.seq;runtimeLatest[d.app]={app:d.app,at:d.at,seq:d.seq,payload:d.payload};
- renderRuntime(d.app,d.payload,d.at);
- if(typeof BroadcastChannel!=='undefined'){try{if(runtimeBus)runtimeBus.postMessage({type:'engine-telemetry',app:d.app,at:d.at,seq:d.seq,payload:d.payload});}catch(_){}}
- if(d.at - runtimePersistAt[d.app]>=2000){runtimePersistAt[d.app]=d.at;persistRuntime(d.app,runtimeLatest[d.app]);}
-});
-let runtimeBus=null;try{runtimeBus=new BroadcastChannel('stochastica-suite-runtime-v1');runtimeBus.onmessage=e=>{if(e.data&&e.data.type==='operator-event')runtimeLog('cross-tab '+String(e.data.event||'event'));};}catch(_){}
-function commandBoth(action){
- const id=crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2);
- for(const app of runtimeApps){const f=runtimeFrames[app];if(f&&f.contentWindow)f.contentWindow.postMessage({protocol:RUNTIME_PROTOCOL,kind:'command',action,id},location.origin);}
- runtimePending.set(id,new Set(runtimeApps));
- $('rt-control-status').textContent='Sent '+action+' command · awaiting acknowledgements from both engines';
- runtimeLog('command '+action+' issued to both engine adapters');
- if(runtimeBus)runtimeBus.postMessage({type:'operator-event',event:'sentinel-'+action});
-}
-$('rt-arm').addEventListener('click',()=>commandBoth('arm'));
-$('rt-disarm').addEventListener('click',()=>commandBoth('disarm'));
-if(window.PerformanceObserver){try{const po=new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.duration>50)runtimeLog('main-thread long task '+e.duration.toFixed(1)+' ms');});po.observe({entryTypes:['longtask']});}catch(_){}}
-document.addEventListener('visibilitychange',()=>{runtimeLog(document.hidden?'operator tab hidden':'operator tab visible');});
 
 const techs=[
  ['WebCrypto CSPRNG',()=>!!(crypto&&crypto.getRandomValues&&crypto.subtle),'Secure random bytes via browser OS-backed CSPRNG.'],
@@ -108,7 +33,7 @@ const techs=[
  ['IndexedDB',async()=>!!window.indexedDB,'Persistent browser database API.'],
  ['Merkle audit primitive',async()=>{const a=await crypto.subtle.digest('SHA-256',new Uint8Array([0]));const b=await crypto.subtle.digest('SHA-256',new Uint8Array([1]));await crypto.subtle.digest('SHA-256',new Uint8Array([...new Uint8Array(a),...new Uint8Array(b)]));return true},'Hash-tree building primitive; audit records live in crypto lab.'],
  ['BroadcastChannel',async()=>{if(!('BroadcastChannel'in window))return false;const c=new BroadcastChannel('stochastica-probe');c.close();return true},'Cross-module event transport.'],
- ['Web Locks API',async()=>{if(!navigator.locks)return false;let ran=false;await navigator.locks.request('stochastica-v7-probe',()=>{ran=true});return ran},'Executes a short exclusive cross-tab lock operation.'],
+ ['Web Locks API',async()=>{if(!navigator.locks)return false;let ran=false;await navigator.locks.request('stochastica-probe-lock',()=>{ran=true});return ran},'Executes a short exclusive cross-tab lock operation.'],
  ['PerformanceObserver',async()=>!!window.PerformanceObserver,'Runtime long-task/latency telemetry API.'],
  ['WebAssembly',async()=>{const b=new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);const m=await WebAssembly.instantiate(b);return m.instance.exports.add(20,22)===42},'Instantiates and executes a real WebAssembly integer-add smoke test.'],
  ['WebAssembly SIMD',async()=>{const b=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);return WebAssembly.validate(b)},'SIMD module validation probe; not a benchmark.'],

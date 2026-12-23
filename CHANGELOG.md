@@ -5,6 +5,14 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
 ### Added in this release
+- [Guest hardware and live controls](docs/VIRTUAL-MACHINE.md): TPM, Secure Boot, encrypted disks, screen, CPU and disk limits, hot-add, balloon, disk growth, incremental backup, network isolation and more.
+- Studio: an editor with live preview, code runs in guest copies, a live guest screen and local AI chat.
+- An [AI engine](docs/AI-ENGINE.md) that runs local models on the CPU, CUDA, ROCm or Vulkan.
+- [Trusted boot images](docs/TRUSTED-BOOT.md) and TPM attestation.
+- A standalone [microkernel](microkernel/README.md) for ARM64.
+- Managed Firecracker microVMs with snapshots.
+- [Paired machines](docs/SEVERAL-MACHINES.md) that share work over mutual TLS.
+- `aether host`, `watch`, `fence`, `latency`, `attest` and `node`. The `aether` command is now also inside AetherOS.
 - [Jobs](docs/JOBS.md) accept details, priorities, delays, deadlines, dependencies and idempotency keys, and can be cancelled, approved and retried. Running jobs renew their lease, stop on request and return to the queue on shutdown. Existing job databases are copied, then upgraded.
 - Workers can read and change files in a private workspace, and run commands in a disposable VM branch.
 - An optional agent token can submit jobs but cannot approve them or control guests.
@@ -18,6 +26,9 @@ All notable changes to Aesther are documented here. Entries describe the integra
 - The release workflow builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
 
 ### Fixed
+- Giving back memory from a guest that shares it with a checkpoint no longer damages the checkpoint.
+- The AetherOS guest agent starts even if its device appears late, and the control plane starts when `/var` is empty.
+- AetherOS kernels include the drivers for memory balloon, random numbers, TPM and screens, and use the processor's own encryption instructions.
 - **Boot AetherOS** works on x86_64 and ARM64. Both shipped kernels lacked PCI, so guests waited forever for their disk; Kconfig had dropped the driver silently. CI missed it because the x86_64 test kernel enables PCI separately and the ARM64 test attached the disk differently. Builds now fail if a boot driver is dropped.
 - Guests start on minimal QEMU installs that omit the network-boot ROM files, which guests do not use.
 - AetherOS guests have networking: the kernels include the network driver and packet sockets, and the image requests an address by DHCP.
@@ -34,9 +45,9 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ### Changed
 - The API is split into transport (`api.py`), routes, STOCHASTICA routes, diagnostics and supervision.
 - Lint, formatting, endpoint, link and command checks run in `make verify`.
-- `stochastica/legacy/` is now `stochastica/engines/`, because those pages are the active engines.
 
 ### Removed
+- The STOCHASTICA v7 engines. Version 19 is the only one shipped.
 - Superseded STOCHASTICA v6 and v8.2 HTML, README-only directories, an unused kernel fragment and example policy, duplicate preflight and closure scripts, redundant workflows, and documentation that duplicated or contradicted the operations manual. All remain in Git history.
 
 ### Added

@@ -14,7 +14,7 @@ def test_fleet_provisions_isolated_named_guests(tmp_path, monkeypatch):
         disk = command[-2]
         with open(disk, "wb") as stream:
             stream.write(b"qcow2-fixture")
-        return type("Completed", (), {"returncode": 0})()
+        return type("Completed", (), {"returncode": 0, "stdout": ""})()
 
     monkeypatch.setattr("aether.vm.shutil.which", fake_which)
     monkeypatch.setattr("aether.vm.subprocess.run", fake_run)

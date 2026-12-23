@@ -15,7 +15,9 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/aether /var/log
+# /var starts empty when the root filesystem is verified and read-only.
+StateDirectory=aether
+ReadWritePaths=-/var/log
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 CapabilityBoundingSet=
 AmbientCapabilities=

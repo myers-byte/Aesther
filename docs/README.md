@@ -16,6 +16,9 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 - [Install on Linux](INSTALL.md)
 - [Jobs, workers and agents](JOBS.md)
 - [Engineering register](ENGINEERING-REGISTER.md): what is verified, decided and next
+- [The virtual machine](VIRTUAL-MACHINE.md): every technology a guest can use, and measured speed
+- [Trusted boot](TRUSTED-BOOT.md) and attestation
+- [Several machines](SEVERAL-MACHINES.md): pair hosts and share work
 - [Timelines](TIMELINES.md): branch, trial, promote and rewind a running guest
 - [Cloud-init provisioning](CLOUD-INIT.md)
 - [Guest integration](AETHER-GUEST-INTEGRATION.md)
@@ -29,8 +32,10 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 ## Compute and operations
 
 - [CPU execution](AETHER-CPU-EXECUTION.md)
-- [GPU boundary](GPU.md)
-- [Native stack](AETHER-NATIVE-STACK.md)
+- [AI engine](AI-ENGINE.md): CPU, CUDA, ROCm or Vulkan
+- [GPUs](GPU.md)
+- [Native stack](AETHER-NATIVE-STACK.md), including HYDRA
+- [Microkernel](../microkernel/README.md)
 - [Real-time](REALTIME.md)
 - [Meta-agent](META-AGENT.md)
 - [Kubernetes](KUBERNETES.md) and [KubeVirt](KUBEVIRT.md)
