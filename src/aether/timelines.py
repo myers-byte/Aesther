@@ -442,6 +442,16 @@ class Timelines:
         except GuestAgentError:
             pass
 
+    def is_branch(self, vm_id):
+        return self._branch_info(vm_id) is not None
+
+    def find(self, name):
+        """Describe a checkpoint, or return ``None`` when there is none by that name."""
+        return self._describe(self._load(name, verify=False)) if name in self._names() else None
+
+    def validate_command(self, command):
+        return self._argv(command, "command")
+
     def usage(self, vm_id):
         """Measure what a branch has changed since it was forked."""
         info = self._branch_info(vm_id)
@@ -542,8 +552,8 @@ class Timelines:
 
     # --- trials -------------------------------------------------------------
 
-    def run_in_branch(self, vm_id, argv, timeout):
-        """Run a command in a branch. Original guests never accept commands."""
+    def run_in_branch(self, vm_id, argv, timeout, poll=lambda: None):
+        """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
         client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=10)
@@ -555,6 +565,7 @@ class Timelines:
                 raise
             pid = self._spawn(client, argv)  # a guest without systemd
         while True:
+            poll()
             status = client.exchange("guest-exec-status", {"pid": pid})
             elapsed = time.monotonic() - started
             if status["exited"]:

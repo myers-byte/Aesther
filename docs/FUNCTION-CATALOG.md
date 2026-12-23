@@ -12,7 +12,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | CPU ISA discovery | Per-CPU ISA flags intersected across allowed CPUs | Safe common ISA capability list | GET `/api/cpu/features` | Linux procfs | Read-only; no instruction dispatch |
 | Architecture registry | 21 plane catalogue | JSON registry | GET `/api/architecture` | Python | Read-only |
 | Coverage audit | Evidence-based implementation status | JSON matrix/counts | GET `/api/coverage` | Python | Read-only |
-| Job queue | Submit bounded read-only job kinds | Job ID/status | POST `/api/jobs` | SQLite, operator token | Authenticated |
+| Job queue | Submit allowlisted jobs and workflows; see [Jobs](JOBS.md) | Job ID/status | POST `/api/jobs`, `/api/workflows` | SQLite, operator or agent token | Authenticated |
 | Action request | Queue allowlisted host/VM/gaming/meta request | Audit + queue record | POST `/api/actions` | SQLite, operator token | Authenticated; no privileged executor |
 | KubeVirt guest status | Read one allowlisted VM, VMI and CDI DataVolumes | JSON status | GET /api/kubevirt | KubeVirt, CDI, projected service-account token | Bearer-authenticated; namespace Role read-only |
 | KubeVirt guest lifecycle | Start, stop or migrate AetherOS VirtualMachine | Accepted lifecycle action | POST /api/kubevirt/start, /api/kubevirt/stop, /api/kubevirt/migrate | KubeVirt subresource API | Bearer-authenticated; narrow Role update on lifecycle subresources |

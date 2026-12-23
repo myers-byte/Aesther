@@ -60,7 +60,7 @@ jobs:
       - name: Trial, promote and rewind a live x86_64 guest
         env:
           AETHER_KERNEL: build/buildroot/output/images/bzImage.tcg
-        run: python3 scripts/timeline-acceptance.py
+        run: python3 scripts/timeline-acceptance.py  # also runs queued commands in branches
       - name: Verify and checksum generated images
         run: |
           cd build/buildroot/output/images

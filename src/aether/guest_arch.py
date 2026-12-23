@@ -10,6 +10,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from .config import DATA_DIR
+
 ALIASES = {"amd64": "x86_64", "arm64": "aarch64", "armv8l": "aarch64"}
 
 
@@ -47,11 +49,22 @@ class GuestArch:
         firmware = find_arm_firmware()
         return ["-bios", str(firmware)] if firmware else None
 
+    @property
+    def download_dir(self):
+        return DATA_DIR / "images" / self.name
+
+    def _image(self, variable, root, name):
+        """An explicit setting wins, then a local build, then an image fetched with ``aether image``."""
+        if os.environ.get(variable):
+            return Path(os.environ[variable])
+        built, downloaded = root / self.image_dir / name, self.download_dir / name
+        return downloaded if downloaded.is_file() and not built.is_file() else built
+
     def kernel_path(self, root):
-        return Path(os.environ.get("AETHER_KERNEL", root / self.image_dir / self.kernel_name))
+        return self._image("AETHER_KERNEL", root, self.kernel_name)
 
     def rootfs_path(self, root):
-        return Path(os.environ.get("AETHER_ROOTFS", root / self.image_dir / "rootfs.ext4"))
+        return self._image("AETHER_ROOTFS", root, "rootfs.ext4")
 
 
 PROFILES = {

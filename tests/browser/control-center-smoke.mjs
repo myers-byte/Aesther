@@ -40,6 +40,8 @@ try {
     if (new URL(page.url()).hash !== href) throw new Error(`navigation did not reach ${href}`);
   }
 
+  await page.getByRole('button', { name: 'Submit job' }).click();
+  await page.locator('#notice').filter({ hasText: 'Job action blocked' }).waitFor();
   await page.getByRole('button', { name: 'Save checkpoint' }).click();
   await page.locator('#notice').filter({ hasText: 'Timeline action blocked' }).waitFor();
 

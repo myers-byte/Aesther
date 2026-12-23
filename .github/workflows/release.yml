@@ -1,7 +1,9 @@
 name: Release
 
-# Tag a commit on main with v<version> to build, boot-test and publish everything.
+# Builds, tests and publishes everything as v<package version>. Start it from the Actions page
+# (Run workflow, on main), or push a v<version> tag that points at a commit on main.
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -9,14 +11,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - name: Require tag commit to be on main
+      - name: Require the commit to be on main
         run: |
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
@@ -24,8 +32,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --disable-pip-version-check -e '.[dev]'
-      - name: Require the tag to match the package version
-        run: test "$GITHUB_REF_NAME" = "v$(python -c 'import aether; print(aether.__version__)')"
+      - name: Require a new version, and a pushed tag to match it
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(python -c 'import aether; print(aether.__version__)')"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "$tag"; fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is already published" >&2; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: make verify
 
   android:
@@ -41,12 +56,20 @@ jobs:
     needs: verify
     uses: ./.github/workflows/desktop-image.yml
 
+  packages:
+    needs: verify
+    uses: ./.github/workflows/package.yml
+
   publish:
-    needs: [android, arm64, x86, desktop]
+    needs: [verify, android, arm64, x86, desktop, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       actions: read # download this run's artifacts
+      id-token: write # sign the provenance statement
+      attestations: write
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Collect the boot-tested artifacts
@@ -58,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp artifacts/aether-device-arm64-debug-apk/app-debug.apk "dist/aether-device-${GITHUB_REF_NAME}-arm64.apk"
+          cp artifacts/aether-device-arm64-debug-apk/app-debug.apk "dist/aether-device-${TAG}-arm64.apk"
 
           arm="$(dirname "$(find artifacts/aetheros-arm64-guest -name Image -print -quit)")"
           cp "$arm/Image" dist/aetheros-arm64-Image
@@ -71,13 +94,18 @@ jobs:
           cp artifacts/aetheros-x86_64-images/third-party-source.tar dist/aetheros-x86_64-third-party-source.tar
 
           cp artifacts/aetheros-desktop-amd64/aetheros-desktop-amd64.iso dist/
+          cp artifacts/aether-linux-packages/*.deb dist/
           cp LICENSE docs/THIRD-PARTY-SOFTWARE.md dist/
 
-          git archive --format=tar --prefix="Aesther-${GITHUB_REF_NAME}/" "$GITHUB_SHA" | gzip -n > "dist/Aesther-${GITHUB_REF_NAME}-source.tar.gz"
+          git archive --format=tar --prefix="Aesther-${TAG}/" "$GITHUB_SHA" | gzip -n > "dist/Aesther-${TAG}-source.tar.gz"
           (cd dist && sha256sum -- * > SHA256SUMS && sha256sum --check SHA256SUMS)
           # GitHub rejects release files of 2 GiB or more.
           test -z "$(find dist -size +2047M -print)"
+      - name: Record which build made these files
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-path: dist/*
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --notes-file CHANGELOG.md

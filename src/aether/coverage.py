@@ -122,14 +122,34 @@ FEATURES = [
     (
         "SQLite operator job queue",
         "partial",
-        "Expiring worker leases, bounded exponential retries, stale-worker fencing and terminal-record retention are implemented; privileged host execution remains disabled pending capability-scoped approval.",
+        "Priorities, delays, deadlines, dependency graphs, idempotency keys, renewed leases with fencing, cancellation, approval, retries and verified backups are implemented and tested with competing and killed processes. Runs on one machine; long-running load has not been tested.",
     ),
     (
         "Authenticated UI operations",
         "implemented",
         "Operator POST actions require a constant-time checked Bearer token; cross-origin POSTs are rejected and job/action/authentication events are recorded in the bounded SQLite audit feed. Non-loopback binds require TLS 1.2+ and remote API/metrics reads are authenticated. Privileged host execution remains disabled pending capability-scoped approval.",
     ),
-    ("Privileged action execution", "not_implemented", "Requests are queued only; no privileged executor is exposed."),
+    ("Privileged host execution", "not_implemented", "Deliberately absent: no job runs a command on the host."),
+    (
+        "Agent-scoped access",
+        "implemented",
+        "An optional agent token may submit jobs and read its own; approval, retry and guest control stay with the operator, and guest-changing jobs from an agent wait for approval.",
+    ),
+    (
+        "Workspace file jobs",
+        "implemented",
+        "Path-bounded, link-refusing, atomic UTF-8 file changes with conflict detection and restorable history.",
+    ),
+    (
+        "Commands in disposable VM branches",
+        "partial",
+        "branch_command forks a checkpoint, runs one command and erases the copy. The live AetherOS acceptance test covers x86_64 and AArch64 in emulation; KVM has not been tested.",
+    ),
+    (
+        "Linux package and service",
+        "partial",
+        "Debian packages for amd64 and arm64 run the control plane under its own account; CI installs, upgrades, rolls back and removes them on Ubuntu 24.04. Other distributions are untested and packages are not signed.",
+    ),
     (
         "AI CPU inference",
         "partial",

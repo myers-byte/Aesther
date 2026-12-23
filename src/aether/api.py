@@ -21,7 +21,7 @@ from .ai import AIError, OllamaClient
 from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
 from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCHASTICA_DIR, UI_FILE
 from .hypervisors import HypervisorInventory
-from .jobs import JobQueueFull, JobStore
+from .jobs import JobConflict, JobNotFound, JobQueueFull, JobStore
 from .kubevirt import KubeVirtClient, KubeVirtError
 from .libvirt_probe import LibvirtProbe
 from .nats_bus import BusError, JetStreamBus
@@ -33,6 +33,7 @@ from .timelines import Timelines
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
 from .workers import JobRunner
+from .workspace import Workspace
 
 DASHBOARD_POLICY = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
 STOCHASTICA_POLICY = (
@@ -44,6 +45,8 @@ STOCHASTICA_POLICY = (
 # Most specific first. (exception, fixed status or None to use error.status, audit event)
 ERROR_MAP = (
     (JobQueueFull, 429, "request_rejected"),
+    (JobNotFound, 404, "request_rejected"),
+    (JobConflict, 409, "request_rejected"),
     (VMNotFoundError, 404, "request_rejected"),
     (VMError, 400, "request_rejected"),
     (ValueError, 400, "request_rejected"),
@@ -86,6 +89,7 @@ class Handler(BaseHTTPRequestHandler):
     cloud_hypervisor = None
     hypervisors = None
     native = None
+    actor = routes.OPERATOR
 
     def log_message(self, fmt, *args):
         print("aether-api:", fmt % args)
@@ -157,6 +161,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _reject_remote_cognition(self):
         self.send_json(403, {"error": "STOCHASTICA cognition is available only through the loopback control plane"})
+
+    def _is_agent(self):
+        """An agent token may submit jobs and read its own. It never counts as the operator."""
+        expected = os.environ.get("AETHER_AGENT_TOKEN", "")
+        if len(expected) < 16 or expected == os.environ.get("AETHER_OPERATOR_TOKEN", ""):
+            return False
+        scheme, _, supplied = self.headers.get("Authorization", "").partition(" ")
+        return scheme.lower() == "bearer" and hmac.compare_digest(supplied.encode(), expected.encode())
 
     def _authorized_operator(self):
         path = urlparse(self.path).path
@@ -238,9 +250,18 @@ class Handler(BaseHTTPRequestHandler):
                 (("Content-Security-Policy", DASHBOARD_POLICY),),
             )
         if path == "/metrics":
-            return self.send_body(200, "text/plain; version=0.0.4; charset=utf-8", routes.metrics_text().encode())
+            return self.send_body(
+                200, "text/plain; version=0.0.4; charset=utf-8", routes.metrics_text(self.store).encode()
+            )
         if path in routes.GET_ROUTES:
             return self.send_json(*routes.GET_ROUTES[path](self))
+        job_id = routes.match_job(path)
+        if job_id:
+            # Payloads and results can hold file contents, so one job's detail always needs a token.
+            agent = self._is_agent()
+            if not agent and not remote_bind and not self._authorized_operator():
+                return None
+            return self.send_json(*routes.read_job(self, job_id, "agent" if agent else routes.OPERATOR))
         fleet_read = routes.match_fleet_read(path)
         if fleet_read:
             vm_id, view = fleet_read
@@ -273,8 +294,10 @@ class Handler(BaseHTTPRequestHandler):
         vm_action = None if route else routes.match_vm_action(path)
         if route is None and vm_action is None:
             return self.send_json(404, {"error": "not found"})
-        if not self._authorized_operator():
+        actor = "agent" if path in routes.AGENT_ROUTES and self._is_agent() else routes.OPERATOR
+        if actor != "agent" and not self._authorized_operator():
             return None
+        self.actor = actor
         try:
             data = self._read_json()
             response = route(self, data) if route else routes.run_vm_action(self, path, *vm_action, data)
@@ -282,11 +305,11 @@ class Handler(BaseHTTPRequestHandler):
             known = classify_error(error)
             if known:
                 status, event = known
-                self.store.audit(routes.OPERATOR, event, path, {"reason": str(error)})
+                self.store.audit(actor, event, path, {"reason": str(error)})
                 return self.send_json(status, {"error": str(error)})
             traceback.print_exc()
             detail = f"{type(error).__name__}: {error}"
-            self.store.audit(routes.OPERATOR, "request_failed", path, {"error": detail})
+            self.store.audit(actor, "request_failed", path, {"error": detail})
             return self.send_json(500, {"error": detail})
         return self.send_json(*response)
 
@@ -341,7 +364,12 @@ def main():
     )
     Handler.runtime.start()
     Handler.cognition = StochasticaCognition(DATA_DIR / "stochastica-cognition.json")
-    runner = JobRunner(Handler.store, workers=int(os.environ.get("AETHER_WORKERS", "1")))
+    runner = JobRunner(
+        Handler.store,
+        workers=int(os.environ.get("AETHER_WORKERS", "1")),
+        timelines=Handler.timelines,
+        workspace=Workspace(DATA_DIR / "workspace"),
+    )
     Handler.runner = runner
     runner.start()
     if os.environ.get("AETHER_ENABLED") == "1" and os.environ.get("AETHER_ECHO_SHADOW") == "1":
@@ -380,7 +408,7 @@ def main():
         if watchdog_thread is not None:
             watchdog_thread.join(timeout=2.0)
         server.server_close()
-        runner.stop()
+        runner.stop(timeout=20)  # lets a running job hand itself back
         Handler.runtime.stop()
 
 

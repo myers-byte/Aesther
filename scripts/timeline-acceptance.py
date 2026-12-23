@@ -12,9 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from aether.jobs import JobStore  # noqa: E402
 from aether.timelines import Timelines  # noqa: E402
 from aether.vm import VMManager  # noqa: E402
 from aether.vmfleet import VMFleet  # noqa: E402
+from aether.workers import JobRunner  # noqa: E402
 
 MARKER = "/var/lib/timeline-marker"
 
@@ -83,8 +85,37 @@ def run(timelines, boot_timeout):
     require(read_source("probe-after") == ["good", boot_id], "promotion changed the guest without a reboot")
     timelines.rewind("default", promoted["undo_checkpoint"], "REWIND:" + promoted["undo_checkpoint"])
     require(read_source("probe-undo") == [boot_id], "rewind restored the guest as it was, without a reboot")
+    run_jobs(timelines)
     require(source.reconcile()["action"] == "verified", "the guest is still managed")
     return {"trial": trial, "promoted": promoted}
+
+
+def run_jobs(timelines):
+    """Run queued commands in branches of the live guest."""
+    store = JobStore(timelines.root.parent / "jobs.sqlite3")
+    runner = JobRunner(store, timelines=timelines)
+
+    def command(text, after):
+        payload = {"checkpoint": "jobs", "command": shell(text)}
+        return {"kind": "branch_command", "payload": payload, "after": [after]}
+
+    jobs = store.submit_workflow(
+        {
+            "save": {"kind": "vm_checkpoint", "payload": {"vm": "default", "name": "jobs"}},
+            "pass": command("echo from-a-branch", "save"),
+            "fail": command("exit 7", "pass"),
+            "skipped": {"kind": "host_snapshot", "after": ["fail"]},
+        }
+    )["jobs"]
+    while runner.run_once():
+        pass
+    outcome = {name: store.get(job_id) for name, job_id in jobs.items()}
+    states = {name: job["status"] for name, job in outcome.items()}
+    print(json.dumps({name: [job["status"], job["error"]] for name, job in outcome.items()}), flush=True)
+    require(outcome["pass"]["status"] == "completed", "a queued command ran inside a branch")
+    require(outcome["pass"]["result"]["output"].strip() == "from-a-branch", "its output came back")
+    require(states["fail"] == "failed" and states["skipped"] == "cancelled", "a failing command stopped the next job")
+    require(not timelines.overview()["branches"], "no branch was left behind")
 
 
 def main():
