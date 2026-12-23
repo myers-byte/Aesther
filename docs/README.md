@@ -13,6 +13,9 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 ## Virtual machines
 
 - [VM fleet](VM-FLEET.md)
+- [Install on Linux](INSTALL.md)
+- [Jobs, workers and agents](JOBS.md)
+- [Engineering register](ENGINEERING-REGISTER.md): what is verified, decided and next
 - [Timelines](TIMELINES.md): branch, trial, promote and rewind a running guest
 - [Cloud-init provisioning](CLOUD-INIT.md)
 - [Guest integration](AETHER-GUEST-INTEGRATION.md)

@@ -1,0 +1,77 @@
+"""The job catalogue: what each kind may do, what it accepts and how far it is trusted.
+
+Levels: 0 observes, 1 changes the private workspace, 2 runs commands in a disposable
+VM branch, 3 changes a guest or the host. An agent's level 3 jobs wait for the operator.
+"""
+
+import json
+from types import MappingProxyType
+from typing import NamedTuple
+
+MAX_PAYLOAD_BYTES = 16384
+APPROVAL_LEVEL = 3
+
+
+class Kind(NamedTuple):
+    level: int
+    summary: str
+    fields: MappingProxyType = MappingProxyType({})  # name -> (type, required)
+    private: bool = False  # payload and result stay out of the public job list
+    runnable: bool = True
+
+
+KINDS = {
+    "host_snapshot": Kind(0, "Record host capabilities and load"),
+    "vm_preflight": Kind(0, "Check whether a guest can start"),
+    "capacity_estimate": Kind(0, "Record CPU and memory limits"),
+    "gaming_preflight": Kind(0, "Check for gaming tools"),
+    "meta_observe": Kind(0, "Summarise host and queue state"),
+    "workspace_list": Kind(0, "List workspace files", {"path": (str, False)}, private=True),
+    "workspace_read": Kind(0, "Read a workspace file", {"path": (str, True)}, private=True),
+    "workspace_write": Kind(
+        1,
+        "Replace a workspace file atomically",
+        {"path": (str, True), "content": (str, True), "expected_sha256": (str, False)},
+        private=True,
+    ),
+    "workspace_delete": Kind(
+        1, "Delete a workspace file", {"path": (str, True), "expected_sha256": (str, True)}, private=True
+    ),
+    "workspace_restore": Kind(
+        1,
+        "Return a workspace file to an earlier version",
+        {"path": (str, True), "sha256": (str, True)},
+        private=True,
+    ),
+    "queue_backup": Kind(1, "Back up and verify the job database"),
+    "branch_command": Kind(
+        2,
+        "Run a command in a disposable copy of a checkpointed guest",
+        {"checkpoint": (str, True), "command": (list, True), "timeout_s": (int, False)},
+        private=True,
+    ),
+    "vm_checkpoint": Kind(3, "Checkpoint a running guest", {"vm": (str, True), "name": (str, True)}),
+    "os_build_request": Kind(3, "Ask the host operator to build AetherOS", runnable=False),
+}
+
+
+def validate(kind, payload):
+    """Return the canonical JSON payload, or raise ``ValueError``."""
+    if kind not in KINDS:
+        raise ValueError("job kind is not allowlisted")
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be an object")
+    fields = KINDS[kind].fields
+    unknown = sorted(set(payload) - set(fields))
+    if unknown:
+        raise ValueError(f"{kind} does not accept: {', '.join(unknown)}")
+    for name, (expected, required) in fields.items():
+        if name not in payload:
+            if required:
+                raise ValueError(f"{kind} needs {name}")
+        elif type(payload[name]) is not expected:
+            raise ValueError(f"{name} must be a {expected.__name__}")
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    if len(text.encode()) > MAX_PAYLOAD_BYTES:
+        raise ValueError(f"payload is larger than {MAX_PAYLOAD_BYTES} bytes")
+    return text

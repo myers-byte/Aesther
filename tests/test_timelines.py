@@ -94,6 +94,13 @@ def test_rewrite_moves_host_paths_and_keeps_devices():
     assert text.endswith("-incoming defer -S")
 
 
+def test_isolated_branches_have_no_network():
+    isolated = rewrite(isolated=True)
+    assert isolated[isolated.index("-netdev") + 1] == "user,id=net0,restrict=on"
+    again = rewrite(isolated, disk="/b/disk.qcow2")
+    assert again[again.index("-netdev") + 1] == "user,id=net0"
+
+
 def test_rewrite_of_a_branch_replaces_its_memory_backend():
     again = rewrite(rewrite(), disk="/b/disk.qcow2", share=True)
     assert again.count("-object") == again.count("-incoming") == again.count("-S") == 1

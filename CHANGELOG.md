@@ -5,12 +5,17 @@ All notable changes to Aesther are documented here. Entries describe the integra
 ## Unreleased — AETHER-VM Ω³ integration candidate
 
 ### Added in this release
+- [Jobs](docs/JOBS.md) accept details, priorities, delays, deadlines, dependencies and idempotency keys, and can be cancelled, approved and retried. Running jobs renew their lease, stop on request and return to the queue on shutdown. Existing job databases are copied, then upgraded.
+- Workers can read and change files in a private workspace, and run commands in a disposable VM branch.
+- An optional agent token can submit jobs but cannot approve them or control guests.
+- A [Linux package](docs/INSTALL.md) for x86_64 and ARM64 with a system service, and the `aether` command: `doctor`, `image`, `backup` and `restore`.
+- Releases can be started from the Actions page and carry build provenance.
 - [Timelines](docs/TIMELINES.md): checkpoint a running guest, fork it, trial several changes in parallel, promote the winner into the original without a reboot, and rewind.
 - The project is under the MIT licence. Releases include the source and licence texts for third-party software in the AetherOS images.
 - Guests run natively on ARM64 hosts. The VM manager picks the QEMU binary, board, CPU, console, firmware and image for the host; `AETHER_VM_ARCH` overrides it. It previously supported x86_64 only.
 - `scripts/android-termux.sh` installs and runs the Control Center and an ARM64 guest on Android, without root.
 - The Android app opens the Control Center running on the same device.
-- Tagging `v<version>` builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
+- The release workflow builds, boot-tests and publishes the Android app, ARM64 and x86_64 images, desktop ISO and source, with checksums.
 
 ### Fixed
 - **Boot AetherOS** works on x86_64 and ARM64. Both shipped kernels lacked PCI, so guests waited forever for their disk; Kconfig had dropped the driver silently. CI missed it because the x86_64 test kernel enables PCI separately and the ARM64 test attached the disk differently. Builds now fail if a boot driver is dropped.

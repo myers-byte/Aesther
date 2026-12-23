@@ -71,7 +71,7 @@ jobs:
       - name: Trial, promote and rewind a live ARM64 guest
         env:
           AETHER_VM_ARCH: aarch64
-        run: python3 scripts/timeline-acceptance.py
+        run: python3 scripts/timeline-acceptance.py  # also runs queued commands in branches
       - name: Upload ARM64 guest image
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

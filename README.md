@@ -38,6 +38,10 @@ make vm-run
 
 QEMU uses KVM when `/dev/kvm` is accessible. Otherwise it falls back to software emulation, which is much slower.
 
+## Install on Linux
+
+Releases include a package that runs the Control Center as a service. See [Install on Linux](docs/INSTALL.md).
+
 ## Android and other ARM64 devices
 
 The Control Center runs in [Termux](https://termux.dev) without root. Install Termux from F-Droid, then:
@@ -87,7 +91,8 @@ Published ports bind to loopback. Do not expose these services to the internet.
 
 | Area | Evidence | Still depends on you |
 |---|---|---|
-| API, dashboard, job queue, audit | Automated tests against a live server | |
+| API, dashboard, job queue, workspace, audit | Automated tests against a live server | |
+| Linux package | Installed, upgraded and removed on clean Ubuntu 24.04 machines, x86_64 and ARM64 | Other distributions |
 | VM create, start, pause, resume, stop, snapshot | Automated tests and QEMU emulation | KVM performance, your guest OS |
 | Timelines: fork, trial, promote and rewind a running VM | Live AetherOS guests in emulation | KVM, large guests |
 | Task queue, agent, CPU worker | Automated tests against live NATS | Your models |
@@ -107,7 +112,7 @@ Not provided: GPU inference, SR-IOV or MIG slicing, and managed Firecracker gues
 
 | Path | Contents |
 |---|---|
-| `src/aether/` | Control plane: `api.py` (HTTP), `routes.py`, `vm.py`, `vmfleet.py`, `timelines.py`, `jobs.py` |
+| `src/aether/` | Control plane: `api.py` (HTTP), `routes.py`, `vm.py`, `vmfleet.py`, `timelines.py`, `jobs.py`, `workers.py`, `workspace.py` |
 | `ui/`, `stochastica/` | Dashboard and STOCHASTICA workspace |
 | `os/` | Buildroot and Debian image definitions |
 | `agents/`, `workers/` | JetStream services |

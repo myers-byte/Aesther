@@ -1,14 +1,21 @@
-"""Bounded read-only job workers. No shell or privileged execution is permitted."""
+"""Job workers.
+
+Workers run only the kinds in ``job_kinds``. None gives access to a host shell: commands
+run inside a disposable VM branch, and file changes stay inside the private workspace.
+"""
 
 import os
 import shutil
+import socket
 import threading
-from typing import ClassVar
+import time
 
+from . import __version__, jobs
 from .architecture import registry
 from .host import snapshot as host_snapshot
 from .resources import snapshot as resource_snapshot
 from .vm import VMManager
+from .vmfleet import VMNotFoundError
 
 
 def vm_preflight():
@@ -52,16 +59,153 @@ def gaming_preflight():
     }
 
 
-class JobRunner:
-    HANDLERS: ClassVar = {
-        "host_snapshot": host_snapshot,
-        "vm_preflight": vm_preflight,
-        "capacity_estimate": resource_snapshot,
-        "gaming_preflight": gaming_preflight,
+class JobStopped(Exception):
+    """Raised inside a handler that must stop. ``reason`` is cancelled, deadline, lost or shutdown."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+class JobFailed(Exception):
+    """The work ran and did not succeed. Its result is kept, and it is not tried again."""
+
+    def __init__(self, message, result):
+        super().__init__(message)
+        self.result = result
+
+
+class JobContext:
+    """What a handler receives: its job, the services it may use and a way to notice it must stop."""
+
+    POLL_SECONDS = 1.0
+    HEARTBEAT_SECONDS = 15.0
+
+    def __init__(self, runner, job, worker):
+        self.runner, self.store, self.job, self.worker = runner, runner.store, job, worker
+        self.stop_reason = None
+        self._done = threading.Event()
+        self._keeper = threading.Thread(target=self._keep, name=f"{worker}-lease", daemon=True)
+
+    def __enter__(self):
+        self._keeper.start()
+        return self
+
+    def __exit__(self, *_):
+        self._done.set()
+        self._keeper.join()
+
+    def _keep(self):
+        """Renew the lease and watch for cancellation while the handler works."""
+        renewed = beat = time.monotonic()
+        while self.stop_reason is None and not self._done.wait(self.POLL_SECONDS):
+            now = time.monotonic()
+            try:
+                if self.store.cancel_requested(self.job["id"]):
+                    self.stop_reason = "cancelled"
+                elif self.job["deadline"] and time.time() >= self.job["deadline"]:
+                    self.stop_reason = "deadline"
+                elif now - renewed >= jobs.JOB_LEASE_SECONDS / 3:
+                    if not self.store.renew(self.job["id"], self.job["lease_token"]):
+                        self.stop_reason = "lost"
+                    renewed = now
+                if now - beat >= self.HEARTBEAT_SECONDS:
+                    self.runner.beat(self.worker, self.job["id"])
+                    beat = now
+            except Exception as error:
+                # The lease expires by itself if the database stays unavailable.
+                print(f"aether-worker: lease upkeep failed for {self.job['id']}: {error}", flush=True)
+
+    def check(self):
+        """Handlers call this between steps."""
+        if self.runner.stop_event.is_set():
+            raise JobStopped("shutdown")
+        if self.stop_reason:
+            raise JobStopped(self.stop_reason)
+
+    def save_progress(self, progress):
+        if not self.store.save_progress(self.job["id"], self.job["lease_token"], progress):
+            raise JobStopped("lost")
+
+
+def _probe(function):
+    return lambda context, payload: function()
+
+
+def _workspace(operation):
+    def handler(context, payload):
+        return getattr(context.runner.service("workspace"), operation)(**payload)
+
+    return handler
+
+
+def meta_observe(context, payload):
+    return {
+        "host": host_snapshot(),
+        "resources": resource_snapshot(),
+        "recent_job_counts": context.store.stats()["counts"],
+        "architecture_registry": registry()["counts"],
+        "mode": "observe_only_no_adaptive_changes",
     }
 
-    def __init__(self, store, workers=1, poll_seconds=0.5):
+
+def branch_command(context, payload):
+    """Fork a checkpoint without a network, run one command in the copy and erase it, whatever happens."""
+    timelines = context.runner.service("timelines")
+    timeout = payload.get("timeout_s", 120)
+    if not 1 <= timeout <= 3600:
+        raise ValueError("timeout_s must be from 1 to 3600")
+    command = timelines.validate_command(payload["command"])
+    branch = "j-" + context.job["id"][:8]
+    confirmation = "DISCARD:" + branch
+    if timelines.is_branch(branch):  # left by an attempt that crashed
+        timelines.discard(branch, confirmation)
+    context.check()
+    timelines.fork(payload["checkpoint"], branch, isolated=True)
+    try:
+        result = timelines.run_in_branch(branch, command, timeout, poll=context.check)
+    finally:
+        timelines.discard(branch, confirmation)
+    if result["exit_code"] != 0:
+        reason = "timed out" if result["timed_out"] else f"exited with {result['exit_code']}"
+        raise JobFailed(f"the command {reason}", result)
+    return result
+
+
+def vm_checkpoint(context, payload):
+    timelines = context.runner.service("timelines")
+    if context.job["attempt"] > 1:
+        existing = timelines.find(payload["name"])
+        if existing and existing["source"] == payload["vm"]:
+            return existing  # an earlier attempt finished but could not report it
+    return timelines.checkpoint(payload["vm"], payload["name"])
+
+
+HANDLERS = {
+    "host_snapshot": _probe(host_snapshot),
+    "vm_preflight": _probe(vm_preflight),
+    "capacity_estimate": _probe(resource_snapshot),
+    "gaming_preflight": _probe(gaming_preflight),
+    "meta_observe": meta_observe,
+    "workspace_list": _workspace("list"),
+    "workspace_read": _workspace("read"),
+    "workspace_write": _workspace("write"),
+    "workspace_delete": _workspace("delete"),
+    "workspace_restore": _workspace("restore"),
+    "queue_backup": lambda context, payload: context.store.backup(),
+    "branch_command": branch_command,
+    "vm_checkpoint": vm_checkpoint,
+}
+# Repeating these cannot succeed: the request itself is wrong.
+PERMANENT = (ValueError, VMNotFoundError)
+
+
+class JobRunner:
+    IDLE_HEARTBEAT_SECONDS = 15.0
+
+    def __init__(self, store, workers=1, poll_seconds=0.5, **services):
         self.store = store
+        self.services = services
         self.workers = max(1, min(int(workers), 4))
         self.poll_seconds = max(0.1, float(poll_seconds))
         self.stop_event = threading.Event()
@@ -69,34 +213,52 @@ class JobRunner:
         self._thread_lock = threading.Lock()
         self._next_worker_id = 0
 
-    def meta_observe(self):
-        jobs = self.store.list()
-        counts = {}
-        for item in jobs:
-            counts[item["status"]] = counts.get(item["status"], 0) + 1
-        return {
-            "host": host_snapshot(),
-            "resources": resource_snapshot(),
-            "recent_job_counts": counts,
-            "architecture_registry": registry()["counts"],
-            "mode": "observe_only_no_adaptive_changes",
-        }
+    def service(self, name):
+        if self.services.get(name) is None:
+            raise ValueError(f"this worker has no {name} service")
+        return self.services[name]
 
-    def run_once(self):
-        job = self.store.claim()
+    def beat(self, worker, job_id=None):
+        self.store.heartbeat(worker, __version__, sorted(HANDLERS), job_id)
+
+    def run_once(self, worker="worker"):
+        job = self.store.claim(worker, tuple(HANDLERS))
         if job is None:
             return False
+        key = job["id"], job["lease_token"]
         try:
-            handler = self.meta_observe if job["kind"] == "meta_observe" else self.HANDLERS[job["kind"]]
-            self.store.complete(job["id"], job["lease_token"], handler())
+            with JobContext(self, job, worker) as context:
+                result = HANDLERS[job["kind"]](context, job["payload"])
+            self.store.complete(*key, result)
+        except JobStopped as stopped:
+            if stopped.reason == "shutdown":
+                self.store.release(*key)
+            elif stopped.reason != "lost":
+                # The store records this as cancelled when a cancellation was requested.
+                reason = "cancelled by request" if stopped.reason == "cancelled" else "deadline passed while running"
+                self.store.fail(*key, reason, permanent=True)
+        except JobFailed as error:
+            self.store.fail(*key, str(error), permanent=True, result=error.result)
         except Exception as error:
-            self.store.fail(job["id"], job["lease_token"], f"{type(error).__name__}: {error}")
+            self.store.fail(*key, f"{type(error).__name__}: {error}", permanent=isinstance(error, PERMANENT))
         return True
 
     def _worker_loop(self):
+        worker = f"{socket.gethostname()}:{os.getpid()}:{threading.current_thread().name}"
+        beat = None
         while not self.stop_event.is_set():
-            if not self.run_once():
-                self.stop_event.wait(self.poll_seconds)
+            try:
+                if beat is None or time.monotonic() - beat >= self.IDLE_HEARTBEAT_SECONDS:
+                    self.beat(worker)
+                    beat = time.monotonic()
+                if self.run_once(worker):
+                    beat = None  # show at once that this worker is free again
+                    continue
+            except Exception as error:
+                # A full disk or locked database must not end the worker; health checks report it.
+                print(f"aether-worker: {type(error).__name__}: {error}", flush=True)
+            self.stop_event.wait(self.poll_seconds)
+        self.store.deregister(worker)
 
     def reconcile(self):
         """Restore missing worker threads without duplicating live workers."""

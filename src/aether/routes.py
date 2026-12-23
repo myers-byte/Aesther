@@ -15,6 +15,8 @@ from .coverage import coverage
 from .cpu_features import snapshot as cpu_features
 from .diagnostics import diagnostic_snapshot, health_snapshot, runtime_is_live
 from .host import snapshot
+from .job_kinds import KINDS
+from .jobs import JobNotFound
 from .meta import MetaEngine
 from .placement import plan_placement
 from .realm_fabric import AdaptiveRealmFabric
@@ -99,7 +101,7 @@ def meta_assessment(h):
     return 200, result
 
 
-def metrics_text():
+def metrics_text(store):
     state = snapshot()
     capabilities = state.get("capabilities", {})
     gauges = (
@@ -107,9 +109,18 @@ def metrics_text():
         ("aether_kvm_available", "Whether KVM is accessible.", int(bool(capabilities.get("kvm")))),
         ("aether_vfio_available", "Whether VFIO is present.", int(bool(capabilities.get("vfio")))),
     )
+    queue = store.stats()
     lines = []
     for name, description, value in gauges:
         lines += [f"# HELP {name} {description}", f"# TYPE {name} gauge", f"{name} {value}"]
+    lines += ["# HELP aether_jobs Stored jobs by state.", "# TYPE aether_jobs gauge"]
+    for status in ("blocked", "awaiting_operator", "queued", "running", "completed", "failed", "cancelled"):
+        lines.append(f'aether_jobs{{status="{status}"}} {queue["counts"].get(status, 0)}')
+    lines += [
+        "# HELP aether_job_oldest_ready_seconds How long the oldest ready job has waited.",
+        "# TYPE aether_job_oldest_ready_seconds gauge",
+        f"aether_job_oldest_ready_seconds {queue['oldest_ready_seconds']}",
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -128,7 +139,8 @@ GET_ROUTES = {
     "/api/health": health,
     "/api/host": lambda h: (200, snapshot()),
     "/api/hypervisors": lambda h: (200, h.hypervisors.snapshot()),
-    "/api/jobs": lambda h: (200, {"jobs": h.store.list()}),
+    "/api/jobs": lambda h: (200, {"jobs": h.store.list(), **h.store.stats()}),
+    "/api/jobs/kinds": lambda h: (200, {"kinds": job_catalogue()}),
     "/api/kubevirt": lambda h: (200, h.kubevirt.status()),
     "/api/libvirt": lambda h: (200, h.libvirt.snapshot()),
     "/api/meta/assessment": meta_assessment,
@@ -145,7 +157,38 @@ GET_ROUTES = {
     "/api/vm/snapshots": lambda h: (200, h.vm.list_snapshots()),
     "/api/vms": lambda h: (200, h.vmfleet.list_instances()),
     "/api/vms/default": lambda h: (200, h.vm.status()),
+    "/api/workers": lambda h: (200, {"workers": h.store.list_workers()}),
 }
+
+
+def job_catalogue():
+    return {
+        name: {
+            "level": kind.level,
+            "summary": kind.summary,
+            "runnable": kind.runnable,
+            "fields": {field: {"type": t.__name__, "required": need} for field, (t, need) in kind.fields.items()},
+        }
+        for name, kind in KINDS.items()
+    }
+
+
+def match_job(path):
+    match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})", path)
+    return match.group(1) if match else None
+
+
+def _own_job(h, job_id, actor):
+    """Return a job the caller may see. To an agent, other jobs do not exist."""
+    job = h.store.get(job_id)
+    if actor == "agent" and job["actor"] != "agent":
+        raise JobNotFound("job does not exist")
+    return job
+
+
+def read_job(h, job_id, actor):
+    return 200, _own_job(h, job_id, actor)
+
 
 FLEET_READS = {
     None: lambda manager: manager.status(),
@@ -271,10 +314,38 @@ def _kubevirt(operation):
     return route
 
 
+JOB_OPTIONS = ("priority", "delay_s", "deadline_s", "max_attempts", "after", "idempotency_key")
+
+
 def submit_job(h, data):
-    result = h.store.submit(str(data.get("kind", "")))
-    h.store.audit(OPERATOR, "job_requested", result["kind"], {"job_id": result["id"]})
-    return 202, result
+    unknown = sorted(set(data) - {"kind", "payload", *JOB_OPTIONS})
+    if unknown:
+        raise ValueError("unknown job options: " + ", ".join(unknown))
+    options = {name: data[name] for name in JOB_OPTIONS if name in data}
+    if h.actor == "agent":
+        for dependency in options.get("after") or ():
+            _own_job(h, dependency, h.actor)
+    result = h.store.submit(str(data.get("kind", "")), data.get("payload"), **options, actor=h.actor)
+    h.store.audit(h.actor, "job_requested", result["kind"], {"job_id": result["id"]})
+    return (200 if result.get("duplicate") else 202), result
+
+
+def submit_workflow(h, data):
+    return 202, h.store.submit_workflow(data.get("jobs"), actor=h.actor)
+
+
+def _job_action(operation):
+    def route(h, data):
+        job_id = str(data.get("id", ""))
+        if operation == "cancel":
+            _own_job(h, job_id, h.actor)
+            result = h.store.cancel(job_id, actor=h.actor)
+        else:
+            result = getattr(h.store, operation)(job_id)
+        h.store.audit(h.actor, f"job_{operation}", job_id, result)
+        return 200, result
+
+    return route
 
 
 def request_action(h, data):
@@ -387,6 +458,10 @@ POST_ROUTES = {
     "/api/cloud-hypervisor/stop": _cloud_hypervisor("stop"),
     "/api/diagnostics/repair": repair,
     "/api/jobs": submit_job,
+    "/api/jobs/approve": _job_action("approve"),
+    "/api/jobs/cancel": _job_action("cancel"),
+    "/api/jobs/retry": _job_action("retry"),
+    "/api/workflows": submit_workflow,
     "/api/kubevirt/migrate": _kubevirt("migrate"),
     "/api/kubevirt/start": _kubevirt("start"),
     "/api/kubevirt/stop": _kubevirt("stop"),
@@ -399,3 +474,6 @@ POST_ROUTES = {
     "/api/vms/create": create_guest,
     "/api/vms/reconcile": reconcile_fleet,
 }
+
+# The only changes an agent token may request. Approving and retrying stay with the operator.
+AGENT_ROUTES = frozenset({"/api/jobs", "/api/jobs/cancel", "/api/workflows"})
