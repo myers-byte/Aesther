@@ -1,0 +1,108 @@
+name: Platform technologies
+
+# Real programs on real interfaces: KVM, Firecracker, llama.cpp on Vulkan, vTPM, Secure Boot and the microkernel.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths: ["src/**", "scripts/**", "microkernel/**", "tests/**", ".github/workflows/platform.yml"]
+  push:
+    branches: [main]
+    paths: ["src/**", "scripts/**", "microkernel/**", "tests/**", ".github/workflows/platform.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  microkernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm
+      - run: rustup target add aarch64-unknown-none-softfloat && microkernel/build.sh
+      - run: pip install pytest && AETHER_REQUIRE_MICROKERNEL=1 python3 -m pytest -q tests/test_microkernel.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-microkernel
+          path: microkernel/target/aarch64-unknown-none-softfloat/release/aether-mk-kernel
+          if-no-files-found: error
+
+  guest-features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils ovmf swtpm
+      - run: pip install -e '.[dev]' && AETHER_REQUIRE_GUEST_FEATURES=1 python3 -m pytest -q tests/test_guest_features.py tests/test_timelines.py
+
+  kvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Require KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm && sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+          grep -m1 "model name" /proc/cpuinfo
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils
+      - name: Run and branch guests on KVM
+        env:
+          AETHER_TEST_ACCEL: kvm
+        run: pip install -e '.[dev]' && python3 -m pytest -q tests/test_kvm.py -rs -s
+      - name: Fetch Firecracker, its test kernel and root filesystem
+        run: |
+          set -euo pipefail
+          asset() { gh api repos/firecracker-microvm/firecracker/releases/latest --jq ".assets[]|select(.name|test(\"$1\"))|[.name,.browser_download_url,.digest]|@tsv" | head -1; }
+          read -r name url digest <<< "$(asset '^firecracker-v[0-9.]+-x86_64\\.tgz$')"
+          echo "$name $digest"
+          curl -fsSL "$url" -o fc.tgz
+          echo "${digest#sha256:}  fc.tgz" | sha256sum --check
+          mkdir fc && tar -xzf fc.tgz -C fc && cp "$(find fc -name 'firecracker-v*-x86_64' -type f)" firecracker && chmod +x firecracker
+          base=https://s3.amazonaws.com/spec.ccfc.min
+          list() { curl -fsSL "$base/?prefix=$1&list-type=2${2:-}" | grep -oP "(?<=<$3>)[^<]+"; }
+          folder="$(list firecracker-ci/ '&delimiter=/' Prefix | grep -E 'firecracker-ci/[0-9]{8}' | sort | tail -1)"
+          kernel="$(list "${folder}x86_64/vmlinux-" '' Key | grep -E 'vmlinux-[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          rootfs="$(list "${folder}x86_64/ubuntu-" '' Key | grep -E '\.squashfs$' | sort -V | tail -1)"
+          echo "$kernel $rootfs"
+          curl -fsSL "$base/$kernel" -o vmlinux && curl -fsSL "$base/$rootfs" -o rootfs.squashfs
+          sudo unsquashfs -q -d tree rootfs.squashfs && truncate -s 1G rootfs.ext4 && sudo mkfs.ext4 -q -d tree -F rootfs.ext4 && sudo chown "$USER" rootfs.ext4
+      - name: Managed Firecracker lifecycle
+        run: |
+          AETHER_FIRECRACKER_BINARY=$PWD/firecracker AETHER_FIRECRACKER_KERNEL=$PWD/vmlinux AETHER_FIRECRACKER_ROOTFS=$PWD/rootfs.ext4 \
+            python3 scripts/firecracker-acceptance.py
+
+  ai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 vulkan-tools libgomp1
+      - name: Fetch llama.cpp with its Vulkan backend, and a tiny model
+        run: |
+          set -euo pipefail
+          gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].name' | grep -i ubuntu
+          read -r name url digest <<< "$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[]|select(.name|test("ubuntu-vulkan-x64"))|[.name,.browser_download_url,.digest]|@tsv' | head -1)"
+          echo "$name $digest"
+          curl -fsSL "$url" -o llama.archive
+          echo "${digest#sha256:}  llama.archive" | sha256sum --check
+          mkdir llama models && { tar -xf llama.archive -C llama 2>/dev/null || unzip -q llama.archive -d llama; }
+          curl -fsSL https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf -o models/tiny.gguf
+          vulkaninfo --summary | grep -i devicename
+      - name: Run the model on the CPU and through Vulkan
+        run: |
+          export AETHER_LLAMA_SERVER="$(find "$PWD/llama" -name llama-server -type f)"
+          export LD_LIBRARY_PATH="$(dirname "$AETHER_LLAMA_SERVER")"
+          "$AETHER_LLAMA_SERVER" --list-devices
+          pip install pytest
+          AETHER_TEST_MODEL=$PWD/models/tiny.gguf AETHER_TEST_BACKENDS=cpu,vulkan python3 -m pytest -q -s tests/test_inference.py

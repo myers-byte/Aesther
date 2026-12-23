@@ -47,6 +47,9 @@ IMAGE_DIR="$BUILDROOT/output/images"
 mapfile -t configs < <(find "$BUILDROOT/output/build" -mindepth 2 -maxdepth 2 -type f -path '*/linux-*/.config' -print)
 [[ "${#configs[@]}" -eq 1 ]] || fail "expected one configured Linux kernel, found ${#configs[@]}"
 KCONFIG="${configs[0]}"
+while read -r line; do
+  grep -qx "$line" "$KCONFIG" || fail "the kernel dropped $line"
+done < <(grep '^CONFIG_' "$EXTERNAL/kernel/aether-guest.fragment")
 grep -qx 'CONFIG_ARM64=y' "$KCONFIG" || fail "final kernel config is not ARM64"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KCONFIG" || fail "final ARM64 kernel config did not select PREEMPT_RT"
 # Kconfig drops unmet symbols without an error, so check the ones a guest cannot run without.

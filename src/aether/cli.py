@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import hashlib
+import json
 import os
 import shutil
 import socket
@@ -12,9 +13,10 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from . import __version__
+from . import __version__, hostctl
 from .config import API_PORT, DATA_DIR, DB_PATH
 from .guest_arch import guest_arch
+from .hostctl import HostDevices
 from .jobs import JobStore, restore_database
 
 MIN_FREE_GIB = 8
@@ -88,6 +90,23 @@ def doctor():
     return 1 if "fail" in checks else 0
 
 
+def host_command(args):
+    devices = HostDevices()
+    if args.action == "list":
+        return devices.list()
+    if args.action == "mig" and args.gpu is None:
+        return hostctl.mig_status()
+    if os.geteuid() != 0:
+        raise ValueError("this changes the computer's hardware setup; run it with sudo")
+    if args.action == "assign":
+        return devices.assign(args.address, args.screen, owner="aether")
+    if args.action == "release":
+        return devices.release(args.address)
+    if args.action == "slice":
+        return devices.slice(args.address, args.count)
+    return hostctl.mig_split(args.gpu, args.profiles)
+
+
 def _running(worker):
     """A crashed worker leaves a recent heartbeat, so on this machine also check its process."""
     host, pid = worker["id"].split(":")[:2]
@@ -104,6 +123,19 @@ def main(argv=None):
     commands.add_parser("backup", help="back up and verify the job database")
     restore = commands.add_parser("restore", help="replace the job database; stop the service first")
     restore.add_argument("file")
+    host = commands.add_parser("host", help="give host hardware to guests; changes need root")
+    actions = host.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="show devices that can be given to guests")
+    assign = actions.add_parser("assign", help="detach a device from the host for a guest")
+    assign.add_argument("address")
+    assign.add_argument("--screen", action="store_true", help="allow the GPU that drives this computer's screen")
+    actions.add_parser("release", help="give a device back to the host").add_argument("address")
+    split = actions.add_parser("slice", help="split an SR-IOV device into virtual functions")
+    split.add_argument("address")
+    split.add_argument("count", type=int)
+    mig = actions.add_parser("mig", help="show or set NVIDIA MIG partitions")
+    mig.add_argument("--gpu", type=int)
+    mig.add_argument("profiles", nargs="*", help="for example 3g.20gb 3g.20gb; none turns MIG off")
     args = parser.parse_args(argv)
     try:
         if args.command == "serve":
@@ -112,6 +144,8 @@ def main(argv=None):
             serve()
         elif args.command == "doctor":
             return doctor()
+        elif args.command == "host":
+            print(json.dumps(host_command(args), indent=2))
         elif args.command == "image":
             fetch_image()
         elif args.command == "backup":

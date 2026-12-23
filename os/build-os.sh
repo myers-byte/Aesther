@@ -67,6 +67,9 @@ KERNEL_CONFIG="${kernel_configs[0]}"
 for symbol in PCI VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE PACKET KVM; do
   grep -qx "CONFIG_$symbol=y" "$KERNEL_CONFIG" || fail "final kernel .config dropped CONFIG_$symbol"
 done
+while read -r line; do
+  grep -qx "$line" "$KERNEL_CONFIG" || fail "the kernel dropped $line"
+done < <(grep '^CONFIG_' "$EXTERNAL/kernel/aether-guest.fragment")
 grep -qx 'CONFIG_EXPERT=y' "$KERNEL_CONFIG" || fail "final kernel .config does not contain CONFIG_EXPERT=y"
 grep -qx 'CONFIG_PREEMPT_RT=y' "$KERNEL_CONFIG" || {
   echo "Final kernel configuration did not enable PREEMPT_RT: $KERNEL_CONFIG" >&2

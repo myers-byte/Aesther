@@ -117,7 +117,7 @@ def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share
             result.append(value + ",restrict=on" if isolated else value)
     if memory is None or block is None:
         raise TimelineError("the running guest's command line is not one AETHER started")
-    if f"file={new_disk},if=virtio,format=qcow2" not in result:
+    if not any(item.startswith(f"file={new_disk},if=virtio,format=qcow2") for item in result):
         raise TimelineError("the running guest does not use its recorded disk")
     backend = (
         f"memory-backend-file,id={block},size={memory}M,mem-path={ram},share={'on' if share else 'off'},"
@@ -305,6 +305,8 @@ class Timelines:
         state = manager._read()
         if state.get("status") != "running":
             raise TimelineError("Only a running guest can be checkpointed")
+        if state.get("branch_blockers"):
+            raise TimelineError("This guest cannot be branched while it uses: " + ", ".join(state["branch_blockers"]))
         disk = Path(state["disk"])
         needed = 2 * state["memory_mib"] * 1024 * 1024 + disk.stat().st_blocks * 512
         if shutil.disk_usage(self.root).free < needed:

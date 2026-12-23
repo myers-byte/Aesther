@@ -1,0 +1,73 @@
+"""Guests on real hardware virtualisation. Skipped, and reported as skipped, without /dev/kvm."""
+
+import os
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+from aether import guest_ops
+from aether.timelines import Timelines
+from aether.vm import VMManager
+from aether.vmfleet import VMFleet
+
+KVM = os.access("/dev/kvm", os.R_OK | os.W_OK) and shutil.which("qemu-system-x86_64")
+if os.environ.get("AETHER_TEST_ACCEL") == "kvm":
+    assert KVM, "KVM was required but is not usable"
+pytestmark = pytest.mark.skipif(not KVM, reason="this computer has no usable KVM")
+
+# A boot sector that counts down 2^31 in a register loop, then powers off through the debug-exit port.
+COUNT = bytes.fromhex("66b900000080" + "6649" + "75fc" + "b80020" + "bafe04" + "ef" + "f4")
+
+
+def test_guest_runs_on_kvm_and_branches(monkeypatch):
+    capacity = {"effective_memory_mib": 8192, "effective_vcpus": 8, "memory_reserve_mib": 0}
+    monkeypatch.setattr(VMFleet, "_host_capacity", lambda self: capacity)
+    with tempfile.TemporaryDirectory(prefix="kv-", dir="/tmp") as folder:
+        fleet = VMFleet(VMManager(Path(folder) / "v", Path(folder) / "d.qcow2"), max_memory_mib=8192, max_vcpus=8)
+        timelines, source = Timelines(fleet), fleet.default_manager
+        source.create_disk(4)
+        try:
+            assert source.start(1024, 2, "auto")["accelerator"] == "kvm"
+            assert source._qmp("query-kvm") == {"enabled": True, "present": True}
+            pause = timelines.checkpoint("default", "base")["pause_ms"]
+            forks = [timelines.fork("base", f"b{n}")["fork_ms"] for n in range(3)]
+            for n in range(3):
+                assert fleet.get(f"b{n}")._qmp("query-kvm")["enabled"]
+            guest_ops.run(source, "backup", {})
+            promoted = timelines.promote("b0", "PROMOTE:b0")
+            print(
+                f"\nKVM, 1 GiB guest: pause {pause} ms, fork {statistics.median(forks)} ms, switch {promoted['switch_ms']} ms"
+            )
+        finally:
+            for item in fleet.list_instances()["instances"]:
+                manager = fleet.get(item["id"])
+                manager._locked_call(timelines._quit, manager)
+
+
+def test_kvm_runs_code_far_faster_than_emulation(tmp_path):
+    """Time identical guest code, and compare with the same loop run directly on this computer."""
+    disk = tmp_path / "boot.img"
+    disk.write_bytes(COUNT.ljust(510, b"\0") + b"\x55\xaa")
+
+    def run(accelerator):
+        command = ["qemu-system-x86_64", "-accel", accelerator, "-display", "none", "-m", "64", "-net", "none"]
+        command += ["-device", "isa-debug-exit,iobase=0x4fe,iosize=2", "-drive", f"file={disk},format=raw"]
+        begun = time.monotonic()
+        subprocess.run(command, timeout=300, check=False)
+        return time.monotonic() - begun
+
+    source = tmp_path / "loop.c"
+    source.write_text('int main(){unsigned c=1u<<31;__asm__ volatile("1: dec %0; jnz 1b":"+r"(c));return 0;}')
+    subprocess.run(["gcc", "-O1", source, "-o", tmp_path / "loop"], check=True)
+    begun = time.monotonic()
+    subprocess.run([tmp_path / "loop"], check=True)
+    host, kvm, emulated = time.monotonic() - begun, run("kvm"), run("tcg")
+    print(
+        f"\n2^31 loop: this computer {host:.2f} s, KVM guest {kvm:.2f} s with boot, emulated guest {emulated:.2f} s with boot"
+    )
+    assert kvm < emulated

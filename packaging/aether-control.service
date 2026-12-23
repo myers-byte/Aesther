@@ -14,6 +14,10 @@ RestartSec=2
 WatchdogSec=60
 # Guests are separate processes. They keep running while the control plane restarts or upgrades.
 KillMode=process
+# Guests get their own control groups, so their CPU time can be limited.
+Delegate=cpu
+DelegateSubgroup=supervisor
+LimitMEMLOCK=infinity
 StateDirectory=aether
 StateDirectoryMode=0750
 UMask=0077
@@ -23,7 +27,6 @@ ProtectSystem=strict
 ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectControlGroups=yes
 PrivateTmp=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes

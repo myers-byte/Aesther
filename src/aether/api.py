@@ -20,7 +20,9 @@ from .aether_native import AetherNativeRuntime
 from .ai import AIError, OllamaClient
 from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
 from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCHASTICA_DIR, UI_FILE
+from .firecracker import FirecrackerError, FirecrackerManager
 from .hypervisors import HypervisorInventory
+from .inference import InferenceEngine
 from .jobs import JobConflict, JobNotFound, JobQueueFull, JobStore
 from .kubevirt import KubeVirtClient, KubeVirtError
 from .libvirt_probe import LibvirtProbe
@@ -51,6 +53,7 @@ ERROR_MAP = (
     (VMError, 400, "request_rejected"),
     (ValueError, 400, "request_rejected"),
     (CloudHypervisorError, 409, "cloud_hypervisor_request_rejected"),
+    (FirecrackerError, 409, "firecracker_request_rejected"),
     (KubeVirtError, None, "kubevirt_request_rejected"),
     (BusError, None, "bus_request_rejected"),
     (AIError, None, "ai_request_rejected"),
@@ -88,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
     libvirt = None
     cloud_hypervisor = None
     hypervisors = None
+    firecracker = None
+    engine = None
     native = None
     actor = routes.OPERATOR
 
@@ -335,6 +340,8 @@ def main():
     Handler.timelines = Timelines(Handler.vmfleet)
     Handler.timelines.recover()
     Handler.ai = OllamaClient()
+    Handler.engine = InferenceEngine(DATA_DIR / "ai")
+    Handler.firecracker = FirecrackerManager(DATA_DIR / "firecracker")
     Handler.bus = JetStreamBus()
     Handler.kubevirt = KubeVirtClient()
     Handler.libvirt = LibvirtProbe()
@@ -410,6 +417,7 @@ def main():
         server.server_close()
         runner.stop(timeout=20)  # lets a running job hand itself back
         Handler.runtime.stop()
+        Handler.engine.stop()
 
 
 if __name__ == "__main__":

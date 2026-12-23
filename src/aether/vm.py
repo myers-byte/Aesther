@@ -11,9 +11,10 @@ import subprocess
 import time
 from pathlib import Path
 
-from .config import DEFAULT_DISK, ROOT, VM_DIR
+from .config import DATA_DIR, DEFAULT_DISK, ROOT, VM_DIR
 from .guest_agent import GuestAgentClient, GuestAgentError
 from .guest_arch import PROFILES, guest_arch
+from .guest_features import FeatureError, GuestFeatures
 
 
 class VMError(RuntimeError):
@@ -339,7 +340,7 @@ class VMManager:
         if self.disk.exists():
             raise VMError("Refusing to overwrite an existing virtual disk")
         subprocess.run(
-            [tool, "create", "-f", "qcow2", str(self.disk), str(size_gib) + "G"],
+            [tool, "create", "-f", "qcow2", *self.features().create_options(), str(self.disk), str(size_gib) + "G"],
             check=True,
             capture_output=True,
             text=True,
@@ -402,6 +403,19 @@ class VMManager:
         except ValueError as error:
             raise VMError(str(error)) from None
 
+    def features(self):
+        return GuestFeatures(self.vm_dir, self._arch())
+
+    def set_features(self, changes):
+        """Choose optional hardware for the next start."""
+
+        def save():
+            if self._read().get("status") != "stopped":
+                raise VMError("stop the guest before changing its hardware")
+            return {"features": self.features().save(changes, self.disk)}
+
+        return self._locked_call(save)
+
     def _qemu_command(self, qemu, accelerator, memory_mib, cpus, boot_args, disk):
         """Build the command shared by every boot mode; only ``boot_args`` differ."""
         network_args, host_forwards = self._network_args()
@@ -431,7 +445,11 @@ class VMManager:
             "none",
             "-no-reboot",
         ]
-        return command, {"host_forwards": host_forwards, "guest_agent_socket": agent_socket}
+        try:
+            command, chosen = self.features().apply(command, disk == self.disk, DATA_DIR / "workspace" / "files")
+        except FeatureError as error:
+            raise VMError(str(error)) from error
+        return command, {"host_forwards": host_forwards, "guest_agent_socket": agent_socket, **chosen}
 
     def _validate_resources(self, memory_mib, cpus, accelerator):
         if type(memory_mib) is not int or not 512 <= memory_mib <= 65536:
@@ -634,11 +652,11 @@ class VMManager:
         if not self.disk.is_file():
             raise VMError("Virtual disk missing; create it first")
         qemu, selected = self._validate_resources(memory_mib, cpus, accelerator)
-        firmware = self._arch().firmware_args()
+        firmware = self.features().firmware() or self._arch().firmware_args()
         if firmware is None:
             raise VMError("ARM64 disk boot needs UEFI firmware; install it or set AETHER_ARM_FIRMWARE")
         cmd, details = self._qemu_command(qemu, selected, memory_mib, cpus, firmware, self.disk)
-        return self._launch_unlocked(cmd, selected, memory_mib, cpus, self.disk, "disk", details)
+        return self._limited(self._launch_unlocked(cmd, selected, memory_mib, cpus, self.disk, "disk", details))
 
     def start_aetheros(self, memory_mib=2048, cpus=2, accelerator="auto"):
         return self._locked_call(self._start_aetheros_unlocked, memory_mib, cpus, accelerator)
@@ -666,7 +684,19 @@ class VMManager:
         boot = ["-kernel", str(kernel), "-append", f"root=/dev/vda rootwait rw console={arch.console}"]
         cmd, details = self._qemu_command(qemu, selected, memory_mib, cpus, boot, overlay)
         details.update(kernel=str(kernel), rootfs=str(rootfs))
-        return self._launch_unlocked(cmd, selected, memory_mib, cpus, overlay, "aetheros-image", details)
+        return self._limited(self._launch_unlocked(cmd, selected, memory_mib, cpus, overlay, "aetheros-image", details))
+
+    def _limited(self, record):
+        """Apply CPU limits, and do not leave a guest running without the ones it was given."""
+        from .guest_ops import apply_cpu
+
+        features = record.get("features", {})
+        chosen = {name: features[name] for name in ("cpu_percent", "cpu_pins") if features.get(name)}
+        try:
+            return {**record, **({"cpu": apply_cpu(self, chosen)} if chosen else {})}
+        except Exception:
+            self._qmp("quit")
+            raise
 
     def pause(self):
         return self._locked_call(self._pause_unlocked)
@@ -897,6 +927,8 @@ class VMManager:
         return self._locked_call(self._snapshot_unlocked, name)
 
     def _snapshot_unlocked(self, name):
+        if self.features().load()["encrypted_disk"]:
+            raise VMError("Snapshots of encrypted disks are not supported, because the copy would not be protected")
         if (
             not isinstance(name, str)
             or not name

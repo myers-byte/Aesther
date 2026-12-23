@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from aether import guest_ops  # noqa: E402
 from aether.jobs import JobStore  # noqa: E402
 from aether.timelines import Timelines  # noqa: E402
 from aether.vm import VMManager  # noqa: E402
@@ -91,6 +92,28 @@ def run(timelines, boot_timeout):
     return {"trial": trial, "promoted": promoted}
 
 
+def check_live_controls(timelines):
+    """Change a running guest from outside and confirm from inside that it noticed."""
+    guest = timelines.fleet.get("networked")
+
+    def inside(text):
+        return timelines.run_in_branch("networked", shell(text), 90)["output"].strip()
+
+    carrier = "cat /sys/class/net/e*/carrier 2>/dev/null || echo 0"
+    require(inside(carrier) == "1", "the guest sees its network cable")
+    guest_ops.run(guest, "cable", {"connected": False})
+    require(inside(carrier) != "1", "the guest noticed the cable was unplugged")
+    guest_ops.run(guest, "cable", {"connected": True})
+    before = guest_ops.run(guest, "set-memory", {"memory_mib": 512})["present_mib"]
+    guest_ops.run(guest, "set-memory", {"memory_mib": 384})
+    wait_for("the guest to hand back memory", lambda: guest._qmp("query-balloon")["actual"] < 400 << 20, 60)
+    print(f"ok: the guest handed back memory, from {before} MiB to under 400 MiB", flush=True)
+    guest_ops.run(guest, "set-memory", {"memory_mib": 512})
+    require(
+        "virtio_rng" in inside("cat /sys/class/misc/hw_random/rng_available"), "the guest has a random number device"
+    )
+
+
 def run_jobs(timelines):
     """Run queued commands in branches of the live guest."""
     store = JobStore(timelines.root.parent / "jobs.sqlite3")
@@ -121,6 +144,7 @@ def run_jobs(timelines):
     states = {name: job["status"] for name, job in outcome.items()}
     print(json.dumps({name: [job["status"], job["error"]] for name, job in outcome.items()}), flush=True)
     timelines.fork("jobs", "networked")
+    check_live_controls(timelines)
     reachable = timelines.run_in_branch("networked", shell(reach_host), 90)
     timelines.discard("networked", "DISCARD:networked")
     require(reachable["exit_code"] == 0, "an ordinary branch can reach this host")
