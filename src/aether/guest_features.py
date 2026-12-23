@@ -6,6 +6,7 @@ import secrets
 import shutil
 import subprocess
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from . import slicing
@@ -45,6 +46,18 @@ NOT_BRANCHABLE = ("tpm", "secure_boot", "encrypted_disk", "shared_folder", "pci_
 
 class FeatureError(ValueError):
     pass
+
+
+@lru_cache(maxsize=8)
+def can_protect_memory(qemu):
+    """Whether this QEMU can map a memory file privately without being able to change it (8.2 and later)."""
+    try:
+        listed = subprocess.run(
+            [qemu, "-object", "memory-backend-file,help"], capture_output=True, text=True, timeout=20
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "rom=" in listed.stdout
 
 
 def _first(paths):
@@ -184,7 +197,9 @@ class GuestFeatures:
         if chosen["generation_id"] and x86:
             add("-device", "vmgenid,guid=auto,id=generation0")
         if chosen["balloon"]:
-            add("-device", "virtio-balloon-pci,id=balloon0,free-page-reporting=on,deflate-on-oom=on")
+            # A guest that returns pages by itself would damage a checkpoint it shares memory with on older QEMU.
+            reporting = "on" if can_protect_memory(command[0]) else "off"
+            add("-device", f"virtio-balloon-pci,id=balloon0,free-page-reporting={reporting},deflate-on-oom=on")
         if chosen["gpu"] != "none":
             device = ("virtio-vga" if x86 else "virtio-gpu") + ("-gl" if chosen["gpu"] == "gl" else "")
             device += "" if x86 else "-pci"

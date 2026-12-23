@@ -123,6 +123,18 @@ def main(argv=None):
     commands.add_parser("backup", help="back up and verify the job database")
     restore = commands.add_parser("restore", help="replace the job database; stop the service first")
     restore.add_argument("file")
+    attest = commands.add_parser("attest", help="prove what a machine booted, using its TPM")
+    steps = attest.add_subparsers(dest="step", required=True)
+    steps.add_parser("challenge", help="print a random nonce")
+    for step, text, files in (
+        ("quote", "sign this machine's boot measurements; needs root", ()),
+        ("enrol", "record a quote from a known good machine as the policy", ("quote",)),
+        ("verify", "check a quote against an enrolled policy", ("quote", "policy")),
+    ):
+        parsed = steps.add_parser(step, help=text)
+        parsed.add_argument("--nonce", required=True, help="the challenge, in hexadecimal")
+        for name in files:
+            parsed.add_argument(name)
     host = commands.add_parser("host", help="give host hardware to guests; changes need root")
     actions = host.add_subparsers(dest="action", required=True)
     actions.add_parser("list", help="show devices that can be given to guests")
@@ -144,6 +156,10 @@ def main(argv=None):
             serve()
         elif args.command == "doctor":
             return doctor()
+        elif args.command == "attest":
+            from . import attestation
+
+            return attestation.main(args)
         elif args.command == "host":
             print(json.dumps(host_command(args), indent=2))
         elif args.command == "image":

@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .guest_agent import GuestAgentClient, GuestAgentError
+from .guest_features import can_protect_memory
 from .vm import VMError
 from .vmfleet import VMFleetError, VMNotFoundError
 
@@ -71,17 +72,6 @@ def _qemu_img(*args, timeout=600):
 
 def _overlay(path, backing):
     _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
-
-
-def _can_protect(qemu):
-    """Whether this QEMU can map a memory file privately without being able to change it (8.2 and later)."""
-    try:
-        listed = subprocess.run(
-            [qemu, "-object", "memory-backend-file,help"], capture_output=True, text=True, timeout=20
-        )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return "rom=" in listed.stdout
 
 
 def rewrite_command(
@@ -263,7 +253,7 @@ class Timelines:
             share=share,
             keep_forwards=False,
             isolated=isolated,
-            protect=_can_protect(manifest["command"][0]),
+            protect=can_protect_memory(manifest["command"][0]),
         )
         if forwards:
             command[command.index("-netdev") + 1] = forwards

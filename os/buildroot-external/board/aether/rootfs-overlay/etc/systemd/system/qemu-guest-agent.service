@@ -19,4 +19,5 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 
 [Install]
-WantedBy=multi-user.target
+# Start whenever the device appears; a boot-time dependency would give up on a slow machine.
+WantedBy=dev-virtio\x2dports-org.qemu.guest_agent.0.device
