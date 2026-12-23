@@ -40,9 +40,17 @@ run_job '{"kind":"workspace_write","payload":{"path":"kept.txt","content":"kept"
 ok "a job wrote a file"
 post /api/vms/default/start '{}' >/dev/null 2>&1 && { echo "a guest started without a disk" >&2; exit 1; }
 post /api/vm/disk '{"size_gib":4}' >/dev/null
+post /api/vms/default/features '{"tpm":true}' >/dev/null
 post /api/vms/default/start '{"memory_mib":512,"cpus":1}' >/dev/null
 GUEST="$(curl --silent "$API/api/vm" | field pid)"
-ok "a guest is running as process $GUEST"
+ok "a guest with its own TPM is running as process $GUEST"
+post /api/vms/default/set-cpu '{"cpu_percent":50}' >/dev/null
+GROUP="/sys/fs/cgroup$(cut -d: -f3 "/proc/$GUEST/cgroup")"
+test "$(basename "$GROUP") $(cat "$GROUP/cpu.max")" = "guest-default 50000 100000"
+ok "the kernel limits the guest to half a processor"
+sudo aether fence default on | grep -q '"fenced": true'
+sudo aether fence default off | grep -q '"fenced": false'
+ok "the guest's network can be fenced off and restored"
 
 sudo systemctl kill --kill-whom=main --signal=KILL aether-control
 sleep 3

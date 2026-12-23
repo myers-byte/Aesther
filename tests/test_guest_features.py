@@ -82,6 +82,29 @@ def test_default_devices_and_a_changed_choice(vm):
         vm.set_features({"rng": False})
 
 
+def test_optional_devices_reach_a_running_guest(vm):
+    vm.set_features({"watchdog": True, "shared_folder": True, "gpu": "virtio", "network": "isolated"})
+    vm.create_disk(4)
+    vm.start(512, 1, "tcg")
+    present = devices(vm)
+    for name in ("i6300esb", "virtio-9p-pci", "virtio-vga", "usb-tablet"):
+        assert any(name in item for item in present), present
+    assert "restrict=on" in monitor(vm, "info network")
+    block = next(item["inserted"] for item in vm._qmp("query-block") if item["device"] == "virtio0")
+    assert block["detect_zeroes"] == "unmap"
+
+
+def test_trim_gives_space_back_to_the_host(vm):
+    vm.create_disk(4)
+    disk = Path(vm.start(512, 1, "tcg")["disk"])
+    monitor(vm, 'qemu-io virtio0 "write -P 0x5a 0 32M"')
+    monitor(vm, 'qemu-io virtio0 "flush"')
+    full = disk.stat().st_blocks
+    monitor(vm, 'qemu-io virtio0 "discard 0 32M"')
+    monitor(vm, 'qemu-io virtio0 "flush"')
+    assert disk.stat().st_blocks < full - 50_000  # 512-byte blocks
+
+
 def test_secured_guest_has_tpm_secure_boot_and_an_encrypted_disk(vm):
     need("swtpm", guest_features._first(guest_features.OVMF_CODE) or "/no/ovmf")
     vm.set_features({"tpm": True, "secure_boot": True, "encrypted_disk": True})

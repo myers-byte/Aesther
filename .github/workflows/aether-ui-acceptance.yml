@@ -64,7 +64,7 @@ jobs:
         env:
           AETHER_BASE_URL: http://127.0.0.1:8787
           AETHER_OPERATOR_TOKEN: ci-control-center-acceptance-token
-        run: node tests/browser/control-center-smoke.mjs
+        run: node tests/browser/control-center-smoke.mjs && node tests/browser/studio-smoke.mjs
       - name: Stop control plane
         if: always()
         run: |

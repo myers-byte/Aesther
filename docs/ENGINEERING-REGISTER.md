@@ -17,7 +17,7 @@ Last updated: 23 December 2026, version 0.5.0 (not yet published).
 | AI engine | Integration verified on CPU and software Vulkan | `tests/test_inference.py` with real llama.cpp | CUDA, ROCm, any physical GPU |
 | Paired machines | Automated test verified | `tests/test_federation.py` | Separate computers on a network |
 | eBPF watch and fence | Hardware verified, x86_64 | `tests/test_observe.py` as root | Load over days |
-| Studio | Integration verified | Driven in a browser against a live ARM64 guest | Screen-reader testing |
+| Studio | Integration verified | `tests/browser/studio-smoke.mjs`; the guest screen was used by hand on ARM64 | Screen-reader testing |
 | Job queue, workers, workspace, agent token | Integration verified | `tests/test_job_engine.py`, `test_workspace.py`, `test_job_api.py` | Independent security review |
 | Linux package | Integration verified | `packaging/test-install.sh` on clean machines | Distributions other than Ubuntu 24.04 |
 | Android app and Termux launcher | Build verified | APK built, unit-tested and linted in CI | Any physical phone |

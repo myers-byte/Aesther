@@ -32,7 +32,7 @@ Priority: optional
 Homepage: https://github.com/myers-byte/Aesther
 Installed-Size: $(du -sk "$tree/usr" | cut -f1)
 Depends: python3 (>= 3.11), adduser, util-linux, procps, qemu-utils, openssl
-Recommends: $qemu
+Recommends: $qemu, swtpm
 Suggests: python3-nats
 Description: local control plane for QEMU/KVM virtual machines
  Runs, checkpoints and branches virtual machines from a local dashboard and API,
@@ -43,5 +43,5 @@ CONTROL
   echo "$OUT/aether_${VERSION}_$arch.deb"
 }
 
-build amd64 "qemu-system-x86"
+build amd64 "qemu-system-x86, ovmf"
 build arm64 "qemu-system-arm, qemu-efi-aarch64"

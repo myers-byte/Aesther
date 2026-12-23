@@ -6,7 +6,9 @@ Open **Studio** in the Control Center for the live screen, the hardware switches
 
 ## Technologies
 
-"Tested" means an automated test ran the real thing. "Needs hardware" means the code exists and its checks are tested against stand-ins, but nobody has run it on that hardware.
+- **Tested:** an automated test ran the real thing and saw it work.
+- **Starts:** an automated test starts a guest with it, but does not check its effect inside the guest.
+- **Needs hardware:** the code exists and its checks are tested against stand-ins. Nobody has run it on that hardware.
 
 | # | Technology | What it gives you | Checked |
 |---|---|---|---|
@@ -16,29 +18,29 @@ Open **Studio** in the Control Center for the live screen, the hardware switches
 | 4 | Encrypted disk (LUKS) | The host sees only ciphertext in the disk file | Tested |
 | 5 | Signed, verified AetherOS ([trusted boot](TRUSTED-BOOT.md)) | One changed disk block stops the boot | Tested |
 | 6 | Remote attestation | A guest proves what it booted | Tested |
-| 7 | Live screen, keyboard and mouse in the browser | Use a guest without a separate viewer | Tested |
-| 8 | virtio-gpu display | A fast virtual screen | Tested |
+| 7 | Live screen, keyboard and mouse in the browser | Use a guest without a separate viewer | Tested by hand on ARM64; screen capture and input tested |
+| 8 | virtio-gpu display | A fast virtual screen | Starts; login screen used by hand on ARM64 |
 | 9 | Host-GPU rendering (`gpu: gl`) | The host's GPU draws the guest's 3D | Needs hardware |
 | 10 | GPU and PCI passthrough (VFIO) | A guest owns a real device | Needs hardware |
 | 11 | SR-IOV slices | Split one network card or GPU between guests | Needs hardware |
 | 12 | NVIDIA MIG partitions | Split one GPU into isolated parts | Needs hardware |
 | 13 | CPU hot-add | More processors without a restart (x86_64) | Tested |
 | 14 | Memory balloon | Take unused memory back, live | Tested |
-| 15 | Free page return | The guest hands back memory by itself (QEMU 8.2+) | Tested |
+| 15 | Free page return | The guest hands back memory by itself (QEMU 8.2+) | Starts |
 | 16 | Live disk growth | A bigger disk without a restart | Tested |
 | 17 | Disk speed limits | Stop one guest from starving others | Tested |
 | 18 | Incremental backup | Copies only changed blocks, while running | Tested |
 | 19 | Disk space return (TRIM) | Deleted files free host space | Tested |
-| 20 | Dedicated disk thread | Disk work off the main loop | Tested |
+| 20 | Dedicated disk thread | Disk work off the main loop | Starts |
 | 21 | CPU share limits | A hard cap on host CPU time | Tested |
 | 22 | CPU pinning | Fixed host processors for steady timing | Tested |
 | 23 | Isolated network and virtual cable | Cut a guest off, or unplug it live | Tested |
 | 24 | eBPF network fence | The host kernel drops a guest's traffic | Tested |
 | 25 | Hardware random numbers | Good randomness from the first second | Tested |
-| 26 | Generation ID | A copied guest knows to renew its random numbers | Tested |
-| 27 | Watchdog and crash notice | Restart a hung guest; report a kernel crash | Tested |
-| 28 | Debug interrupt | Make a stuck kernel say where it is stuck | Tested |
-| 29 | Shared workspace folder | Read your Studio files inside the guest | Tested |
+| 26 | Generation ID | A copied guest knows to renew its random numbers | Starts |
+| 27 | Watchdog and crash notice | Restart a hung guest; report a kernel crash | Starts |
+| 28 | Debug interrupt | Make a stuck kernel say where it is stuck | Starts |
+| 29 | Shared workspace folder | Read your Studio files inside the guest | Starts |
 | 30 | Firecracker microVMs | Small guests that restore from a snapshot in milliseconds | Tested on KVM |
 
 ## Speed

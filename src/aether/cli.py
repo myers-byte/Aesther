@@ -138,12 +138,11 @@ def observe_command(args):
         return observe.watch(args.seconds, args.top)
     if args.command == "latency":
         return observe.latency(args.seconds, args.budget_us)
-    from .vm import VMManager
-    from .vmfleet import VMFleet
-
-    fleet = VMFleet(VMManager())
-    state = (fleet.default_manager if args.guest == "default" else fleet.get(args.guest)).status()
-    if state.get("status") != "running":
+    # Ask the service, because opening its files as root could change who owns them.
+    with urlopen(f"http://127.0.0.1:{API_PORT}/api/vms", timeout=10) as answer:
+        guests = json.load(answer)["instances"]
+    state = next((item for item in guests if item["id"] == args.guest and item["status"] == "running"), None)
+    if state is None:
         raise ValueError("that guest is not running")
     return observe.fence_group(observe.guest_group(args.guest, state["pid"]), args.state == "on")
 
