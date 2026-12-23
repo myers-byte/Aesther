@@ -64,7 +64,7 @@ jobs:
           asset() { gh api repos/firecracker-microvm/firecracker/releases/latest --jq ".assets[]|select(.name|test(\"$1\"))|[.name,.browser_download_url,.digest]|@tsv" | head -1; }
           read -r name url digest <<< "$(asset '^firecracker-v[0-9.]+-x86_64\\.tgz$')"
           echo "$name $digest"
-          curl -fsSL "$url" -o fc.tgz
+          curl -fsSL --retry 6 --retry-all-errors "$url" -o fc.tgz
           echo "${digest#sha256:}  fc.tgz" | sha256sum --check
           mkdir fc && tar -xzf fc.tgz -C fc && cp "$(find fc -name 'firecracker-v*-x86_64' -type f)" firecracker && chmod +x firecracker
           base=https://s3.amazonaws.com/spec.ccfc.min
@@ -98,10 +98,10 @@ jobs:
           read -r name url digest < asset.tsv
           test -n "$url" && [[ "$digest" == sha256:* ]]
           echo "$name $digest"
-          curl -fsSL "$url" -o llama.archive
+          curl -fsSL --retry 6 --retry-all-errors "$url" -o llama.archive
           echo "${digest#sha256:}  llama.archive" | sha256sum --check
           mkdir llama models && { tar -xf llama.archive -C llama 2>/dev/null || unzip -q llama.archive -d llama; }
-          curl -fsSL https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf -o models/tiny.gguf
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf -o models/tiny.gguf
           vulkaninfo --summary | grep -i devicename
       - name: Run the model on the CPU and through Vulkan
         run: |
