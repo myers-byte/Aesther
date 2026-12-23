@@ -518,6 +518,9 @@ impl Lattice {
                 {
                     return self.device(reason, place);
                 }
+                if !instruction && (0x0901_0000..0x0A00_4000).contains(&place) {
+                    return self.nothing_there(reason);
+                }
                 let writing = !instruction && (reason >> 6 & 1 != 0 || reason & 0x3C == 0xC);
                 match machine.space.fault(place, writing) {
                     Fault::Handled => {}
@@ -587,6 +590,16 @@ impl Lattice {
         };
         if reading && register != 31 {
             machine.registers.x[register] = answer;
+        }
+    }
+
+    /// Where a board might have a clock or a disk. Reading zero is how a system learns there is none.
+    fn nothing_there(&mut self, reason: u64) {
+        let machine = &mut self.machines[self.current];
+        machine.registers.pc += 4;
+        let register = (reason >> 16 & 31) as usize;
+        if reason & (1 << 24 | 1 << 6) == 1 << 24 && register != 31 {
+            machine.registers.x[register] = 0;
         }
     }
 

@@ -12,21 +12,23 @@ mod machine;
 
 use core::fmt::Write;
 use core::ptr::addr_of_mut;
-use machine::{Access, Space, PAGE, STACK_TOP, USER_BASE, USER_SPAN};
+use machine::{Access, Found, Interrupt, Space, PAGE, STACK_TOP, USER_BASE, USER_SPAN};
 
 core::arch::global_asm!(include_str!("boot.s"));
 
 static USER: &[u8] = include_bytes!(env!("AETHER_MK_USER"));
 
-const TASKS: usize = 6;
+const TASKS: usize = 11;
+const LINES: usize = 96;
 const SLOTS: usize = 16;
-const ENDPOINTS: usize = 4;
+const ENDPOINTS: usize = 7;
 const STACK_PAGES: usize = 4;
 
 pub const OK: u64 = 0;
 const E_CAP: u64 = 1; // the slot does not hold what the call needs
 const E_ARG: u64 = 2;
 const E_GONE: u64 = 3; // the other side was stopped
+const E_LATE: u64 = 4; // the device did not answer in time
 
 const SEND: u8 = 1;
 const RECEIVE: u8 = 2;
@@ -36,6 +38,7 @@ const GRANT: u8 = 4; // the holder may pass this capability on, once
 enum Object {
     Endpoint { id: usize, badge: u64 },
     Task { id: usize },
+    Interrupt { line: usize },
     Power,
 }
 
@@ -65,6 +68,10 @@ enum State {
     },
     AwaitingReply {
         from: usize,
+    },
+    AwaitingInterrupt {
+        line: usize,
+        until: u64,
     },
 }
 
@@ -100,6 +107,7 @@ struct Task {
     refill_at: u64,
     last_run: u64,
     starts: u64,
+    hints: [u64; 2], // passed to the program each time it starts
 }
 
 const NO_MESSAGE: Message = Message {
@@ -127,6 +135,7 @@ const NO_TASK: Task = Task {
     refill_at: 0,
     last_run: 0,
     starts: 0,
+    hints: [0; 2],
 };
 
 struct Kernel {
@@ -135,6 +144,7 @@ struct Kernel {
     now: u64,
     order: u64,
     next_cap: u32,
+    rang: [bool; LINES], // interrupts that arrived while nobody was waiting
 }
 
 static mut KERNEL: Kernel = Kernel {
@@ -143,6 +153,7 @@ static mut KERNEL: Kernel = Kernel {
     now: 0,
     order: 0,
     next_cap: 1,
+    rang: [false; LINES],
 };
 
 /// One core, and interrupts stay masked in the kernel, so this reference is always unique.
@@ -216,6 +227,7 @@ impl Kernel {
         };
         task.context.x[0] = id as u64;
         task.context.x[1] = task.starts;
+        task.context.x[2..4].copy_from_slice(&task.hints);
         task.starts += 1;
         task.reply_to = None;
         task.faulted = false;
@@ -290,8 +302,13 @@ impl Kernel {
                 task.refill_at = now + task.period as u64;
                 task.left = task.budget;
             }
-            if matches!(task.state, State::Sleeping { until } if until <= now) {
-                task.state = State::Ready;
+            match task.state {
+                State::Sleeping { until } if until <= now => task.state = State::Ready,
+                State::AwaitingInterrupt { until, .. } if until <= now => {
+                    task.state = State::Ready;
+                    task.context.x[0] = E_LATE;
+                }
+                _ => {}
             }
         }
     }
@@ -315,8 +332,25 @@ impl Kernel {
                 return &mut self.tasks[id].context;
             }
             machine::wait_for_interrupt();
-            if machine::take_interrupt() {
-                self.tick();
+            self.interrupt();
+        }
+    }
+
+    fn interrupt(&mut self) {
+        match machine::take_interrupt() {
+            Interrupt::None => {}
+            Interrupt::Tick => self.tick(),
+            Interrupt::Device(line) => {
+                let waiting = self.tasks.iter_mut().find(
+                    |task| matches!(task.state, State::AwaitingInterrupt { line: wanted, .. } if wanted == line),
+                );
+                match waiting {
+                    Some(task) => {
+                        task.state = State::Ready;
+                        task.context.x[0] = OK;
+                    }
+                    None => self.rang[line] = true,
+                }
             }
         }
     }
@@ -550,6 +584,24 @@ impl Kernel {
                 }) => machine::power_off(),
                 _ => E_CAP,
             },
+            // wait for a device's interrupt, for at most x1 ticks
+            10 => match self.cap(x[0]) {
+                Some(Capability {
+                    object: Object::Interrupt { line },
+                    ..
+                }) => {
+                    if core::mem::take(&mut self.rang[line]) {
+                        OK
+                    } else {
+                        self.tasks[me].state = State::AwaitingInterrupt {
+                            line,
+                            until: self.now + x[1].clamp(1, 1 << 32),
+                        };
+                        return machine::open_line(line, true);
+                    }
+                }
+                _ => E_CAP,
+            },
             _ => E_ARG,
         };
         self.tasks[me].context.x[0] = result;
@@ -571,6 +623,45 @@ impl Kernel {
     }
 }
 
+impl Kernel {
+    /// Start a driver with exactly one device: its registers, its interrupt and some memory to share with it.
+    fn add_driver(&mut self, id: usize, endpoint: usize, device: Found) {
+        self.create(id, 5, 10, 10);
+        let space = self.tasks[id].space;
+        space.map(machine::DEVICE_VA, device.page, Access::Device);
+        let memory = machine::frame();
+        for page in 0..machine::DMA_PAGES {
+            let real = if page == 0 { memory } else { machine::frame() };
+            assert!(real == memory + page * PAGE); // devices need it in one piece
+            space.map(machine::DMA_VA + page * PAGE, real, Access::ReadWrite);
+        }
+        self.tasks[id].hints = [memory as u64, device.offset as u64];
+        self.tasks[id].context.x[2..4].copy_from_slice(&[memory as u64, device.offset as u64]);
+        self.give(
+            id,
+            0,
+            Object::Endpoint {
+                id: endpoint,
+                badge: 0,
+            },
+            RECEIVE,
+        );
+        self.give(id, 2, Object::Interrupt { line: device.line }, RECEIVE);
+        self.give(
+            TESTER,
+            id - DRIVERS + 2,
+            Object::Endpoint {
+                id: endpoint,
+                badge: 0,
+            },
+            SEND,
+        );
+        self.give(0, id, Object::Task { id }, SEND);
+    }
+}
+
+const DRIVERS: usize = 6; // the first driver's task number; disk, network, random numbers, clock
+const TESTER: usize = 10;
 const FAULTS: usize = 0;
 const CONSOLE: usize = 1;
 const SERVICE: usize = 2;
@@ -580,7 +671,7 @@ const FAULT_BADGE: u64 = 0xFA17;
 extern "C" fn kernel_main() -> *mut Context {
     let kernel = kernel();
     assert!(ENDPOINTS > SERVICE);
-    // id: 0 supervisor, 1 console driver, 2 server, 3 client, 4 intruder, 5 hog
+    // id: 0 supervisor, 1 console driver, 2 server, 3 client, 4 intruder, 5 hog, 6 to 9 drivers, 10 tester
     for (id, priority, budget, period) in [
         (0, 4, 10, 10),
         (1, 5, 10, 10),
@@ -654,6 +745,44 @@ extern "C" fn kernel_main() -> *mut Context {
             SEND,
         );
     }
+    let mut found = 0;
+    for (index, device) in [
+        machine::find_device(2),
+        machine::find_device(1),
+        machine::find_device(4),
+        machine::find_clock(),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if let Some(device) = device {
+            kernel.add_driver(DRIVERS + index, SERVICE + 1 + index, device);
+            found |= 1 << index;
+        }
+    }
+    if found != 0 {
+        kernel.create(TESTER, 3, 10, 10);
+        kernel.tasks[TESTER].context.x[2] = found;
+        kernel.give(
+            TESTER,
+            0,
+            Object::Endpoint {
+                id: FAULTS,
+                badge: TESTER as u64,
+            },
+            SEND,
+        );
+        kernel.give(
+            TESTER,
+            1,
+            Object::Endpoint {
+                id: CONSOLE,
+                badge: TESTER as u64,
+            },
+            SEND,
+        );
+    }
+    kernel.tasks[0].context.x[2] = found;
     machine::start_memory(&kernel.tasks[0].space);
     machine::start_timer();
     kernel.schedule()
@@ -672,9 +801,7 @@ extern "C" fn on_sync(esr: u64, far: u64) -> *mut Context {
 #[no_mangle]
 extern "C" fn on_irq() -> *mut Context {
     let kernel = kernel();
-    if machine::take_interrupt() {
-        kernel.tick();
-    }
+    kernel.interrupt();
     kernel.schedule()
 }
 

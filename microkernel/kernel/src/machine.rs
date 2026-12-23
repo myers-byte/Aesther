@@ -14,6 +14,8 @@ pub const USER_BASE: usize = 0x10_0000_0000;
 pub const USER_SPAN: usize = 0x20_0000; // one L3 table
 pub const STACK_TOP: usize = USER_BASE + USER_SPAN;
 pub const DEVICE_VA: usize = USER_BASE + 0x18_0000;
+pub const DMA_VA: usize = USER_BASE + 0x1A_0000;
+pub const DMA_PAGES: usize = 4;
 
 const VALID: u64 = 1;
 const TABLE: u64 = 0b11;
@@ -37,7 +39,7 @@ pub enum Access {
 #[derive(Clone, Copy)]
 struct Frame([u64; 512]);
 
-const FRAMES: usize = 512;
+const FRAMES: usize = 1024;
 static mut POOL: [Frame; FRAMES] = [Frame([0; 512]); FRAMES];
 static mut USED: usize = 0;
 static mut KERNEL_L2: Frame = Frame([0; 512]);
@@ -173,20 +175,81 @@ fn rearm() {
     }
 }
 
-/// Acknowledge a pending interrupt. True when it was the timer.
-pub fn take_interrupt() -> bool {
+pub enum Interrupt {
+    None,
+    Tick,
+    Device(usize),
+}
+
+/// Acknowledge a pending interrupt. A device's line stays closed until its driver waits again.
+pub fn take_interrupt() -> Interrupt {
     unsafe {
         let id = read_volatile(reg(GICC + 0xC));
-        if id & 0x3FF >= 1020 {
-            return false;
+        let line = id & 0x3FF;
+        if line >= 1020 {
+            return Interrupt::None;
         }
-        let timer = id & 0x3FF == TIMER_IRQ;
-        if timer {
+        let what = if line == TIMER_IRQ {
             rearm();
-        }
+            Interrupt::Tick
+        } else {
+            open_line(line as usize, false);
+            Interrupt::Device(line as usize)
+        };
         write_volatile(reg(GICC + 0x10), id);
-        timer
+        what
     }
+}
+
+pub fn open_line(line: usize, open: bool) {
+    let set = if open { 0x100 } else { 0x180 };
+    unsafe {
+        let target = reg(GICD + 0x800 + line / 4 * 4);
+        write_volatile(target, read_volatile(target) | 1 << (line % 4 * 8));
+        write_volatile(reg(GICD + set + line / 32 * 4), 1 << (line % 32));
+        asm!("dsb sy");
+    }
+}
+
+/// One device found on this board, and the only things its driver will be given.
+#[derive(Clone, Copy)]
+pub struct Found {
+    pub page: usize,
+    pub offset: usize,
+    pub line: usize,
+}
+
+/// Ask the board what is there instead of assuming it. Kinds: 1 network, 2 disk, 4 random numbers.
+/// Memory protection works in pages, so a device that shares its page with another is not used.
+pub fn find_device(kind: u32) -> Option<Found> {
+    const BUS: usize = 0x0A00_0000;
+    let look =
+        |slot: usize, offset: usize| unsafe { read_volatile(reg(BUS + slot * 0x200 + offset)) };
+    let present = |slot: usize| look(slot, 0) == 0x7472_6976 && look(slot, 8) != 0;
+    (0..32)
+        .find(|&slot| present(slot) && look(slot, 4) == 2 && look(slot, 8) == kind)
+        .filter(|&slot| {
+            (slot / 8 * 8..slot / 8 * 8 + 8)
+                .filter(|&other| present(other))
+                .count()
+                == 1
+        })
+        .map(|slot| Found {
+            page: BUS + slot / 8 * PAGE,
+            offset: slot % 8 * 0x200,
+            line: 48 + slot,
+        })
+}
+
+/// The battery-backed clock, recognised by the maker's number every such part carries.
+pub fn find_clock() -> Option<Found> {
+    const CLOCK: usize = 0x0901_0000;
+    let part = unsafe { read_volatile(reg(CLOCK + 0xFE0)) };
+    (part & 0xFF == 0x31).then_some(Found {
+        page: CLOCK,
+        offset: 0,
+        line: 34,
+    })
 }
 
 pub fn wait_for_interrupt() {

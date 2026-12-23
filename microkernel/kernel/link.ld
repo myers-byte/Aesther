@@ -10,6 +10,6 @@ SECTIONS {
   .data : { *(.data .data.*) } :data
   .bss (NOLOAD) : ALIGN(16) { __bss_start = .; *(.bss .bss.*) *(COMMON) . = ALIGN(16); __bss_end = .; } :data
   .stack (NOLOAD) : ALIGN(16) { . += 0x10000; __stack_top = .; } :data
-  ASSERT(. <= 0x40800000, "kernel data exceeds its mapping")
+  ASSERT(. <= 0x41000000, "kernel data exceeds its mapping")
   /DISCARD/ : { *(.eh_frame*) *(.comment) }
 }
