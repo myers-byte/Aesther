@@ -13,7 +13,7 @@ REQUIRED = os.environ.get("AETHER_REQUIRE_MICROKERNEL") == "1"
 
 
 @pytest.mark.parametrize("cpu", ["cortex-a57", "max"])
-@pytest.mark.parametrize("speed", [[], ["-icount", "shift=7"]], ids=["normal", "slow-cpu"])
+@pytest.mark.parametrize("speed", [[], ["-icount", "shift=7", "-rtc", "clock=vm"]], ids=["normal", "slow-cpu"])
 def test_microkernel_contains_hostile_programs(cpu, speed):
     qemu = shutil.which("qemu-system-aarch64")
     if not (qemu and IMAGE.is_file()):
