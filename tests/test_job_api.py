@@ -26,7 +26,8 @@ class FakeTimelines:
     def is_branch(self, name):
         return name in self.live
 
-    def fork(self, checkpoint, name):
+    def fork(self, checkpoint, name, isolated):
+        assert isolated
         if self.fail_forks:
             self.fail_forks -= 1
             raise VMFleetError("no capacity")

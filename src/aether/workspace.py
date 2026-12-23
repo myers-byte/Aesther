@@ -18,6 +18,8 @@ from pathlib import Path
 MAX_FILE_BYTES = 1024 * 1024
 MAX_HISTORY_BYTES = 256 * 1024 * 1024
 MAX_ENTRIES = 1000
+MAX_WORKSPACE_BYTES = 1024 * 1024 * 1024
+MAX_WORKSPACE_FILES = 10000
 MAX_DEPTH = 16
 ABSENT = "absent"
 
@@ -140,6 +142,10 @@ class Workspace:
             total -= info.st_size
         return name
 
+    def _usage(self):
+        sizes = [os.lstat(os.path.join(base, name)).st_size for base, _, names in os.walk(self.root) for name in names]
+        return len(sizes), sum(sizes)
+
     @staticmethod
     def _expect(path, current, expected):
         found = ABSENT if current is None else digest(current)
@@ -170,6 +176,11 @@ class Workspace:
             if current == data:
                 return {**result, "changed": False}
             self._expect(path, current, expected_sha256)
+            files, used = self._usage()
+            if current is None and files >= MAX_WORKSPACE_FILES:
+                raise WorkspaceError(f"the workspace already holds {files} files")
+            if used + len(data) - len(current or b"") > MAX_WORKSPACE_BYTES:
+                raise WorkspaceError(f"the workspace is limited to {MAX_WORKSPACE_BYTES} bytes")
             previous = None if current is None else self._remember(current)
             self._replace(folder, name, data)
             return {**result, "changed": True, "previous_sha256": previous}

@@ -114,6 +114,19 @@ def test_history_is_bounded_and_verified(workspace, monkeypatch):
         workspace.restore("a", versions[3])
 
 
+def test_total_size_and_file_count_are_limited(workspace, monkeypatch):
+    monkeypatch.setattr(module, "MAX_WORKSPACE_BYTES", 10)
+    monkeypatch.setattr(module, "MAX_WORKSPACE_FILES", 2)
+    workspace.write("a", "x" * 8)
+    with pytest.raises(WorkspaceError, match="limited to 10 bytes"):
+        workspace.write("b", "x" * 3)
+    workspace.write("a", "x" * 10)  # replacing counts only the difference
+    workspace.write("a", "x")
+    workspace.write("b", "x")
+    with pytest.raises(WorkspaceError, match="already holds 2 files"):
+        workspace.write("c", "x")
+
+
 def test_size_and_encoding_limits(workspace):
     with pytest.raises(WorkspaceError, match="larger"):
         workspace.write("a", "x" * (module.MAX_FILE_BYTES + 1))

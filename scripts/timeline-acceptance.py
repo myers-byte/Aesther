@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import socket
 import sys
 import tempfile
 import time
@@ -95,6 +96,13 @@ def run_jobs(timelines):
     store = JobStore(timelines.root.parent / "jobs.sqlite3")
     runner = JobRunner(store, timelines=timelines)
 
+    # QEMU's own router answers pings, so only a connection to a real service proves anything.
+    listener = socket.create_server(("127.0.0.1", 0))
+    address = ("10.0.2.2", listener.getsockname()[1])
+    reach_host = f"python3 -c 'import socket; socket.create_connection({address}, 10)' 2>/dev/null".replace(
+        "'10.0.2.2'", '"10.0.2.2"'
+    )
+
     def command(text, after):
         payload = {"checkpoint": "jobs", "command": shell(text)}
         return {"kind": "branch_command", "payload": payload, "after": [after]}
@@ -102,7 +110,7 @@ def run_jobs(timelines):
     jobs = store.submit_workflow(
         {
             "save": {"kind": "vm_checkpoint", "payload": {"vm": "default", "name": "jobs"}},
-            "pass": command("echo from-a-branch", "save"),
+            "pass": command(f"{reach_host} || echo from-a-branch", "save"),
             "fail": command("exit 7", "pass"),
             "skipped": {"kind": "host_snapshot", "after": ["fail"]},
         }
@@ -112,8 +120,12 @@ def run_jobs(timelines):
     outcome = {name: store.get(job_id) for name, job_id in jobs.items()}
     states = {name: job["status"] for name, job in outcome.items()}
     print(json.dumps({name: [job["status"], job["error"]] for name, job in outcome.items()}), flush=True)
+    timelines.fork("jobs", "networked")
+    reachable = timelines.run_in_branch("networked", shell(reach_host), 90)
+    timelines.discard("networked", "DISCARD:networked")
+    require(reachable["exit_code"] == 0, "an ordinary branch can reach this host")
     require(outcome["pass"]["status"] == "completed", "a queued command ran inside a branch")
-    require(outcome["pass"]["result"]["output"].strip() == "from-a-branch", "its output came back")
+    require(outcome["pass"]["result"]["output"].strip() == "from-a-branch", "it could not reach this host")
     require(states["fail"] == "failed" and states["skipped"] == "cancelled", "a failing command stopped the next job")
     require(not timelines.overview()["branches"], "no branch was left behind")
 

@@ -11,7 +11,7 @@ The Control Center runs background work through a SQLite queue on the same machi
 | 2 | Run a command in a disposable copy of a checkpointed guest | `branch_command` |
 | 3 | Change a guest or the host | `vm_checkpoint`, `os_build_request` |
 
-No kind runs a command on the host. `os_build_request` only records a request; its operator runs `os/build-os.sh`.
+Commands run as root inside the copy, which has no network and is erased afterwards. No kind runs a command on the host. `os_build_request` only records a request; its operator runs `os/build-os.sh`.
 
 `GET /api/jobs/kinds` returns every kind with its fields.
 
@@ -66,6 +66,7 @@ File jobs work only inside `$AETHER_DATA_DIR/workspace/files`. Paths cannot leav
 - Writes replace the whole file atomically.
 - `expected_sha256` makes a write or delete fail if the file changed. Use `absent` to require a new file.
 - Replaced and deleted versions are kept, up to 256 MiB. `workspace_restore` brings one back by its digest.
+- The workspace holds up to 1 GiB in 10,000 files.
 - Files are UTF-8 text up to 1 MiB. A request, including its content, is limited to 16 KiB.
 
 ## Backup and restore

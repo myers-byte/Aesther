@@ -150,7 +150,7 @@ def meta_observe(context, payload):
 
 
 def branch_command(context, payload):
-    """Fork a checkpoint, run one command in the copy and erase the copy, whatever happens."""
+    """Fork a checkpoint without a network, run one command in the copy and erase it, whatever happens."""
     timelines = context.runner.service("timelines")
     timeout = payload.get("timeout_s", 120)
     if not 1 <= timeout <= 3600:
@@ -161,7 +161,7 @@ def branch_command(context, payload):
     if timelines.is_branch(branch):  # left by an attempt that crashed
         timelines.discard(branch, confirmation)
     context.check()
-    timelines.fork(payload["checkpoint"], branch)
+    timelines.fork(payload["checkpoint"], branch, isolated=True)
     try:
         result = timelines.run_in_branch(branch, command, timeout, poll=context.check)
     finally:

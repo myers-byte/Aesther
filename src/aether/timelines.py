@@ -73,7 +73,7 @@ def _overlay(path, backing):
     _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
 
 
-def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards):
+def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards, isolated=False):
     """Turn a running guest's command line into one that resumes its state elsewhere.
 
     Devices must match exactly for the state to load, so only host-side paths, the
@@ -111,8 +111,10 @@ def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share
         elif item == "-chardev":
             result.append(re.sub(r"path=[^,]+", lambda _: f"path={agent_socket}", next(items)))
         elif item == "-netdev":
-            value = next(items)
-            result.append(value if keep_forwards else re.sub(r",hostfwd=[^,]+", "", value))
+            value = next(items).replace(",restrict=on", "")
+            if not keep_forwards:
+                value = re.sub(r",hostfwd=[^,]+", "", value)
+            result.append(value + ",restrict=on" if isolated else value)
     if memory is None or block is None:
         raise TimelineError("the running guest's command line is not one AETHER started")
     if f"file={new_disk},if=virtio,format=qcow2" not in result:
@@ -233,7 +235,7 @@ class Timelines:
                 raise TimelineError("The guest process did not exit")
         manager._read()  # records the stopped state
 
-    def _launch(self, manager, manifest, base, disk, *, device_state, share=False, forwards=None):
+    def _launch(self, manager, manifest, base, disk, *, device_state, share=False, forwards=None, isolated=False):
         """Start QEMU from saved state and leave it paused with that state loaded."""
         command = rewrite_command(
             manifest["command"],
@@ -244,6 +246,7 @@ class Timelines:
             ram=base / "ram.img",
             share=share,
             keep_forwards=False,
+            isolated=isolated,
         )
         if forwards:
             command[command.index("-netdev") + 1] = forwards
@@ -389,8 +392,8 @@ class Timelines:
 
     # --- branches -----------------------------------------------------------
 
-    def fork(self, name, branch_id):
-        """Resume a checkpoint as a new fleet guest."""
+    def fork(self, name, branch_id, isolated=False):
+        """Resume a checkpoint as a new fleet guest. An isolated branch has no network, not even to this host."""
         branch_id = self.fleet.validate_id(branch_id)
         manifest = self._load(name)
         started = time.monotonic()
@@ -413,7 +416,7 @@ class Timelines:
                     if manifest["boot_mode"] == "aetheros-image"
                     else manager.disk
                 )
-                manager._locked_call(self._resume_into, manager, manifest, disk)
+                manager._locked_call(self._resume_into, manager, manifest, disk, isolated=isolated)
             except BaseException:
                 shutil.rmtree(target, ignore_errors=True)
                 raise
@@ -424,10 +427,10 @@ class Timelines:
             "fork_ms": round((time.monotonic() - started) * 1000),
         }
 
-    def _resume_into(self, manager, manifest, disk, forwards=None):
+    def _resume_into(self, manager, manifest, disk, forwards=None, isolated=False):
         base = self.root / manifest["name"]
         _overlay(disk, base / "disk.qcow2")
-        self._launch(manager, manifest, base, disk, device_state=True, forwards=forwards)
+        self._launch(manager, manifest, base, disk, device_state=True, forwards=forwards, isolated=isolated)
         manager._qmp("cont")
         if manifest["agent"]:
             self._set_clock(manager)
