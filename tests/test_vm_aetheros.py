@@ -9,6 +9,7 @@ def test_start_aetheros_uses_kernel_and_writable_overlay(tmp_path, monkeypatch):
     rootfs.write_bytes(b"rootfs")
     monkeypatch.setenv("AETHER_KERNEL", str(kernel))
     monkeypatch.setenv("AETHER_ROOTFS", str(rootfs))
+    monkeypatch.setattr("aether.guest_features.can_protect_memory", lambda qemu: True)
     monkeypatch.setattr("aether.vm.shutil.which", lambda name: "/usr/bin/" + name)
     calls = []
 
