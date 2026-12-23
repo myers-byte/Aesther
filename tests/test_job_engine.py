@@ -4,6 +4,7 @@ import json
 import multiprocessing
 import os
 import signal
+import socket
 import sqlite3
 import threading
 import time
@@ -428,8 +429,10 @@ def test_cli_restore_refuses_while_the_service_is_active(store, monkeypatch, cap
     monkeypatch.setattr(cli, "DB_PATH", type(cli.DB_PATH)(store.path))
     assert cli.main(["backup"]) == 0
     backup = capsys.readouterr().out.strip()
-    store.heartbeat("w", "1")
+    host = socket.gethostname()
+    store.heartbeat(f"{host}:999999999:crashed", "1")
+    store.heartbeat(f"{host}:{os.getpid()}:live", "1")
     assert cli.main(["restore", backup]) == 1
     assert "stop it first" in capsys.readouterr().err
-    store.deregister("w")
+    store.deregister(f"{host}:{os.getpid()}:live")
     assert cli.main(["restore", backup]) == 0

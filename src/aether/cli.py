@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import os
 import shutil
+import socket
 import sqlite3
 import sys
 import tempfile
@@ -87,6 +88,12 @@ def doctor():
     return 1 if "fail" in checks else 0
 
 
+def _running(worker):
+    """A crashed worker leaves a recent heartbeat, so on this machine also check its process."""
+    host, pid = worker["id"].split(":")[:2]
+    return worker["healthy"] and (host != socket.gethostname() or Path(f"/proc/{pid}").exists())
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aether", description="AETHER control plane")
     parser.add_argument("--version", action="version", version=__version__)
@@ -110,8 +117,8 @@ def main(argv=None):
         elif args.command == "backup":
             print(JobStore(DB_PATH).backup()["file"])
         elif args.command == "restore":
-            if DB_PATH.exists() and any(worker["healthy"] for worker in JobStore(DB_PATH).list_workers()):
-                raise ValueError("the control plane was active in the last minute; stop it first")
+            if DB_PATH.exists() and any(map(_running, JobStore(DB_PATH).list_workers())):
+                raise ValueError("the control plane is running; stop it first")
             previous = restore_database(args.file, DB_PATH)
             print(f"Restored {DB_PATH}." + (f" The database it replaced is {previous}." if previous else ""))
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
