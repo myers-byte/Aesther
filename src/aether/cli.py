@@ -1,7 +1,6 @@
 """Command line for an installed control plane: ``aether serve | doctor | image | backup | restore``."""
 
 import argparse
-import gzip
 import hashlib
 import json
 import os
@@ -25,6 +24,8 @@ RELEASES = "https://github.com/myers-byte/Aesther/releases/latest/download"
 
 def fetch_image():
     """Download the published AetherOS image for this architecture and verify it before use."""
+    import gzip  # AetherOS leaves out zlib, and only this command needs it
+
     arch, source = guest_arch(), os.environ.get("AETHER_IMAGE_SOURCE", RELEASES).rstrip("/")
     prefix = "arm64" if arch.name == "aarch64" else arch.name
     folder = arch.download_dir

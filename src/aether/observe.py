@@ -87,12 +87,6 @@ def _counter(table):
     )
 
 
-def expand(text):
-    """``0-2,5`` becomes ``[0, 1, 2, 5]``."""
-    ends = [part.split("-") for part in text.strip().split(",") if part]
-    return [cpu for part in ends for cpu in range(int(part[0]), int(part[-1]) + 1)]
-
-
 def tracing():
     if not (TRACING / "events").is_dir():
         if os.geteuid():
@@ -116,12 +110,12 @@ class Counters:
                 self.tables[name] = table
                 program = _load(TRACEPOINT, _counter(table))
                 self.files.append(program)
-                for cpu in expand(Path("/sys/devices/system/cpu/online").read_text()):
-                    settings = struct.pack("<IIQQQQQ", 2, 128, number, 1, 0, 0, 0).ljust(128, b"\0")
-                    probe = _syscall(1, ctypes.create_string_buffer(settings, 128), -1, cpu, -1, ctypes.c_ulong(8))
-                    self.files.append(probe)
-                    fcntl.ioctl(probe, 0x40042408, program)  # attach the program
-                    fcntl.ioctl(probe, 0x2400, 0)  # start
+                # The kernel attaches a program to the event itself, so one probe covers every CPU.
+                settings = struct.pack("<IIQQQQQ", 2, 128, number, 1, 0, 0, 0).ljust(128, b"\0")
+                probe = _syscall(1, ctypes.create_string_buffer(settings, 128), -1, 0, -1, ctypes.c_ulong(8))
+                self.files.append(probe)
+                fcntl.ioctl(probe, 0x40042408, program)  # attach the program
+                fcntl.ioctl(probe, 0x2400, 0)  # start
         except FileNotFoundError as error:
             self.close()
             raise ObserveError(f"this kernel does not offer {error.filename}") from None

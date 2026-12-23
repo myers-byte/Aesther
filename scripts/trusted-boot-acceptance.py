@@ -168,10 +168,9 @@ def main():
             evidence = machine.quote(nonce)
             policy = attestation.enrol(evidence, nonce)
             require(any(set(evidence["pcrs"][n]) != {"0"} for n in ("7", "11")), "the TPM measured the boot", machine)
-            aether = ("env", "PYTHONPATH=/usr/lib/aether", "python3", "-m", "aether.cli")
-            seen = json.loads(machine.run(*aether, "watch", "--seconds", "2"))["processes"]
+            seen = json.loads(machine.run("aether", "watch", "--seconds", "2"))["processes"]
             require(bool(seen) and seen[0]["system_calls"] > 0, "eBPF counts system calls inside AetherOS", machine)
-            delays = json.loads(machine.run(*aether, "latency", "--seconds", "5"))
+            delays = json.loads(machine.run("aether", "latency", "--seconds", "5"))
             thread = delays["microseconds"].get("thread", {})
             require(
                 thread.get("samples", 0) > 100,
