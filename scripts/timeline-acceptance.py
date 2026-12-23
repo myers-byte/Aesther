@@ -108,6 +108,8 @@ def check_live_controls(timelines):
     guest_ops.run(guest, "set-memory", {"memory_mib": 384})
     wait_for("the guest to hand back memory", lambda: guest._qmp("query-balloon")["actual"] < 400 << 20, 60)
     print(f"ok: the guest handed back memory, from {before} MiB to under 400 MiB", flush=True)
+    timelines._load("jobs", verify=True)  # raises if giving memory back changed the shared file
+    print("ok: the checkpoint it shares memory with is undamaged", flush=True)
     guest_ops.run(guest, "set-memory", {"memory_mib": 512})
     require(
         "virtio_rng" in inside("cat /sys/class/misc/hw_random/rng_available"), "the guest has a random number device"

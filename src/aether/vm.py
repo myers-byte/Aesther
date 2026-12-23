@@ -681,7 +681,9 @@ class VMManager:
                 text=True,
                 timeout=60,
             )
-        boot = ["-kernel", str(kernel), "-append", f"root=/dev/vda rootwait rw console={arch.console}"]
+        # The last console is the main one, so the serial log stays complete when there is also a screen.
+        screen = "console=tty0 systemd.wants=getty@tty1.service " if self.features().load()["gpu"] != "none" else ""
+        boot = ["-kernel", str(kernel), "-append", f"root=/dev/vda rootwait rw {screen}console={arch.console}"]
         cmd, details = self._qemu_command(qemu, selected, memory_mib, cpus, boot, overlay)
         details.update(kernel=str(kernel), rootfs=str(rootfs))
         return self._limited(self._launch_unlocked(cmd, selected, memory_mib, cpus, overlay, "aetheros-image", details))

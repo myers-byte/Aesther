@@ -16,6 +16,7 @@ ROOTFS_ASSETS = (
     "/etc/systemd/system/qemu-guest-agent.service",
     "/etc/systemd/system/multi-user.target.wants/qemu-guest-agent.service",
     "/usr/share/aether/index.html",
+    "/usr/share/aether/studio.html",
     "/usr/share/aether/stochastica/index.html",
 )
 

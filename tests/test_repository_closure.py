@@ -32,7 +32,9 @@ def is_routed(path):
     )
 
 
-@pytest.mark.parametrize("page", ["ui/index.html", "stochastica/index.html", "stochastica/engineering.html"])
+@pytest.mark.parametrize(
+    "page", ["ui/index.html", "ui/studio.html", "stochastica/index.html", "stochastica/engineering.html"]
+)
 def test_every_endpoint_a_page_calls_is_routed(page):
     source = (ROOT / page).read_text(encoding="utf-8")
     called = set(re.findall(r"""['"`](/(?:api|stochastica)/[a-z0-9/-]*[a-z0-9])['"`]""", source))

@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#070d18;--panel:#0b1526;--line:#263752;--text:#e9f0ff;--dim:#92a5c1;--go:#9be2d0;font:15px system-ui;background:var(--bg);color:var(--text)}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+header b{font-size:18px}
+header a{color:var(--dim)}
+header input{margin-left:auto;width:230px}
+button,input,select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid #45617e;border-radius:7px;padding:8px 11px;min-width:0}
+button{cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:#06221e;font-weight:650}
+button[aria-selected=true]{border-color:var(--go);color:var(--go)}
+:focus-visible{outline:2px solid var(--go);outline-offset:1px}
+main{flex:1;min-height:0}
+section{height:100%;overflow:auto}
+[hidden]{display:none!important}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;padding:10px 16px}
+label{color:var(--dim);font-size:13px;display:grid;gap:4px}
+#code{display:grid;grid-template:auto 1fr auto/190px 1fr 1fr;overflow:hidden}
+#code .bar{grid-column:1/-1;border-bottom:1px solid var(--line)}
+#files{overflow:auto;padding:8px;border-right:1px solid var(--line)}
+#files button{display:block;width:100%;text-align:left;border:0;background:none;overflow-wrap:anywhere}
+#files button[aria-current=true]{background:#1a2941;color:var(--go)}
+#editor{border:0;border-radius:0;resize:none;font:14px/1.5 ui-monospace,monospace;tab-size:2;padding:14px;border-right:1px solid var(--line);white-space:pre;overflow:auto}
+#preview{width:100%;height:100%;border:0;background:#fff}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#bed0e8;font:13px/1.5 ui-monospace,monospace}
+#output{grid-column:1/-1;max-height:26vh;overflow:auto;padding:10px 16px;border-top:1px solid var(--line)}
+#screen{display:block;max-width:100%;max-height:68vh;margin:0 16px;background:#000;border:1px solid var(--line);touch-action:none}
+#features{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;padding:12px 16px}
+#features p{margin:0;font-size:13px;color:var(--dim)}
+#features label{color:var(--text);font-size:15px}
+h2{font-size:17px;margin:18px 16px 0}
+.note{color:var(--dim);margin:6px 16px;max-width:75ch}
+#talk{padding:0 16px;display:grid;gap:12px;max-width:80ch}
+#talk .user{color:var(--go)}
+#status{padding:6px 16px;border-top:1px solid var(--line);color:var(--dim);min-height:32px;overflow-wrap:anywhere}
+#status.bad{color:#ffb4a8}
+@media(max-width:800px){header input{margin-left:0;flex:1}#code{grid-template:auto auto 42vh 42vh auto/1fr;overflow:auto}#files{border-right:0;max-height:120px}#editor{border-right:0;border-block:1px solid var(--line)}button,input,select,textarea{min-height:44px;font-size:16px}}
+</style>
+</head>
+<body>
+<header>
+  <b>AETHER Studio</b>
+  <div role="tablist" aria-label="Studio views">
+    <button role="tab" data-tab="code" aria-selected="true">Code</button>
+    <button role="tab" data-tab="machine" aria-selected="false">Machine</button>
+    <button role="tab" data-tab="ai" aria-selected="false">AI</button>
+  </div>
+  <a href="/">Control center</a>
+  <input id="token" type="password" autocomplete="off" placeholder="Operator token" aria-label="Operator token">
+</header>
+<main>
+  <section id="code">
+    <div class="bar">
+      <button class="go" id="save">Save</button>
+      <label>Start from<select id="starter"><option value="">Choose…</option><option value="game">2D game</option><option value="webgl">3D graphics</option><option value="python">Python script</option></select></label>
+      <button id="delete">Delete file</button>
+      <label>Checkpoint to run in<select id="checkpoint"></select></label>
+      <button id="run">Run in a copy of the guest</button>
+      <button id="reload">Refresh files</button>
+    </div>
+    <div id="files" aria-label="Workspace files"></div>
+    <textarea id="editor" spellcheck="false" aria-label="Editor" placeholder="Open a file, or start from an example."></textarea>
+    <iframe id="preview" title="Live preview" sandbox="allow-scripts allow-pointer-lock"></iframe>
+    <pre id="output" aria-live="polite">HTML files preview as you type. Python and shell files run inside a throwaway copy of a guest.</pre>
+  </section>
+  <section id="machine" hidden>
+    <div class="bar">
+      <label>Guest<select id="vm"></select></label>
+      <button class="go" id="watch">Show screen</button>
+      <button data-vm="pause">Pause</button><button data-vm="resume">Resume</button>
+      <span id="vm-state" class="note"></span>
+    </div>
+    <img id="screen" alt="Guest screen" tabindex="0" hidden draggable="false">
+    <p class="note" id="screen-help" hidden>Click the screen to type into the guest. Press Ctrl+Alt to let go.</p>
+    <h2>Change it while it runs</h2>
+    <div class="bar">
+      <label>Memory, MiB<input id="live-memory" type="number" min="128" value="1024"></label><button data-live="memory">Set memory</button>
+      <button data-live="cpu">Add a CPU</button>
+      <label>CPU share, %<input id="live-percent" type="number" min="0" value="100"></label><button data-live="percent">Limit CPU</button>
+      <label>Disk size, GiB<input id="live-disk" type="number" min="1" value="32"></label><button data-live="disk">Grow disk</button>
+    </div>
+    <div class="bar">
+      <button data-live="unplug">Unplug network</button><button data-live="plug">Plug network in</button>
+      <button data-live="backup">Back up changed disk blocks</button>
+    </div>
+    <h2>Hardware</h2>
+    <p class="note">Applies the next time this guest starts, so stop it before you save.</p>
+    <div id="features"></div>
+    <div class="bar"><button class="go" id="save-features">Save hardware</button></div>
+    <h2>Firecracker microVM</h2>
+    <div class="bar"><button data-fc="start">Start</button><button data-fc="pause">Pause</button><button data-fc="resume">Resume</button><button data-fc="stop">Stop</button><button data-fc="">Check status</button></div>
+    <pre id="fc" class="note"></pre>
+    <h2>Host devices</h2>
+    <p class="note">Give a device to a guest with <code>sudo aether host assign</code> on this computer.</p>
+    <div class="bar"><button id="devices">List devices</button></div>
+    <pre id="device-list" class="note"></pre>
+  </section>
+  <section id="ai" hidden>
+    <div class="bar">
+      <label>Model<select id="model"></select></label>
+      <label>Processor<select id="backend"></select></label>
+      <button class="go" id="ai-start">Start model</button><button id="ai-stop">Stop</button><button id="ai-bench">Compare speeds</button>
+    </div>
+    <p class="note" id="ai-state"></p>
+    <div id="talk" aria-live="polite"></div>
+    <div class="bar"><label style="flex:1;max-width:80ch">Message<textarea id="ask" rows="3"></textarea></label><button class="go" id="send">Send</button><button id="ask-code">Ask about the open file</button></div>
+  </section>
+</main>
+<div id="status" role="status">Enter the operator token to begin.</div>
+<script>
+const $ = id => document.getElementById(id);
+let current = null, savedHash = null, dirty = false, watching = 0, features = {}, talk = [];
+
+function say(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
+function build(tag, props, ...children) { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; }
+async function api(path, body) {
+  const headers = {Authorization: 'Bearer ' + $('token').value.trim()};
+  if (body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(path, body ? {method: 'POST', headers, body: JSON.stringify(body)} : {headers});
+  const data = await response.json();
+  if (!response.ok) throw Error(response.status === 401 ? 'The operator token is missing or wrong.' : data.error || 'Request failed: ' + response.status);
+  return data;
+}
+function on(id, action) {
+  const node = typeof id === 'string' ? $(id) : id;
+  node.addEventListener('click', async () => {
+    node.disabled = true;
+    try { await action(node); } catch (error) { say(error.message, true); } finally { node.disabled = false; }
+  });
+}
+async function job(kind, payload) {
+  let {id} = await api('/api/jobs', {kind, payload});
+  for (;;) {
+    const state = await api('/api/jobs/' + id);
+    if (state.status === 'completed') return state.result;
+    if (state.status === 'awaiting_operator') await api('/api/jobs/approve', {id});
+    if (state.status === 'failed' || state.status === 'cancelled') {
+      const error = Error(state.error || 'The job was ' + state.status + '.');
+      error.result = state.result;
+      throw error;
+    }
+    await new Promise(done => setTimeout(done, 150));
+  }
+}
+
+// --- code ---------------------------------------------------------------
+const GUARD = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:"><script>addEventListener('error',e=>parent.postMessage({error:e.message+' (line '+e.lineno+')'},'*'))<\/script>`;
+const STARTERS = {
+  game: ['game.html', `<canvas id="c" width="640" height="400"></canvas>
+<style>body{margin:0;background:#101820;display:grid;place-items:center;height:100vh}canvas{max-width:100%}</style>
+<script>
+// Move with the arrow keys or by dragging. Catch the squares.
+const c = document.getElementById('c'), g = c.getContext('2d');
+let x = 320, score = 0, last = 0, keys = {}, box = {x: 200, y: 0, speed: 150};
+addEventListener('keydown', e => keys[e.key] = true);
+addEventListener('keyup', e => keys[e.key] = false);
+c.addEventListener('pointermove', e => x = e.offsetX * c.width / c.clientWidth);
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  x += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 420 * dt;
+  x = Math.max(40, Math.min(600, x));
+  box.y += box.speed * dt;
+  if (box.y > 365 && Math.abs(box.x - x) < 52) { score++; drop(box.speed + 12); }
+  if (box.y > 400) { score = 0; drop(150); }
+  g.fillStyle = '#101820'; g.fillRect(0, 0, 640, 400);
+  g.fillStyle = '#9be2d0'; g.fillRect(x - 40, 376, 80, 12);
+  g.fillStyle = '#ffb454'; g.fillRect(box.x - 10, box.y - 10, 20, 20);
+  g.fillStyle = '#fff'; g.font = '20px system-ui'; g.fillText('Score ' + score, 16, 30);
+  requestAnimationFrame(frame);
+}
+function drop(speed) { box = {x: 40 + Math.random() * 560, y: 0, speed}; }
+requestAnimationFrame(frame);
+<\/script>
+`],
+  webgl: ['graphics.html', `<canvas id="c"></canvas>
+<style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script>
+// Edit the shader below and watch it change.
+const shader = \`precision highp float;
+uniform vec2 size; uniform float time;
+void main() {
+  vec2 p = (2.0 * gl_FragCoord.xy - size) / size.y;
+  vec3 ray = normalize(vec3(p, 1.6)), at = vec3(0, 0, -4);
+  float d = 1.0;
+  for (int i = 0; i < 64; i++) {
+    vec3 q = at; float a = time * 0.6;
+    q.xz *= mat2(cos(a), -sin(a), sin(a), cos(a));
+    d = length(vec2(length(q.xy) - 1.1, q.z)) - 0.4;
+    at += ray * d;
+    if (d < 0.001 || at.z > 6.0) break;
+  }
+  vec3 colour = d < 0.01 ? 0.5 + 0.5 * cos(at * 2.0 + vec3(0, 2, 4)) : vec3(0.03, 0.05, 0.1);
+  gl_FragColor = vec4(colour, 1);
+}\`;
+const c = document.getElementById('c'), gl = c.getContext('webgl');
+const program = gl.createProgram();
+for (const [type, source] of [[gl.VERTEX_SHADER, 'attribute vec2 p; void main(){gl_Position=vec4(p,0,1);}'], [gl.FRAGMENT_SHADER, shader]]) {
+  const part = gl.createShader(type); gl.shaderSource(part, source); gl.compileShader(part);
+  if (!gl.getShaderParameter(part, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(part));
+  gl.attachShader(program, part);
+}
+gl.linkProgram(program); gl.useProgram(program);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.bindAttribLocation(program, 0, 'p'); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+requestAnimationFrame(function draw(now) {
+  c.width = innerWidth; c.height = innerHeight; gl.viewport(0, 0, c.width, c.height);
+  gl.uniform2f(gl.getUniformLocation(program, 'size'), c.width, c.height);
+  gl.uniform1f(gl.getUniformLocation(program, 'time'), now / 1000);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(draw);
+});
+<\/script>
+`],
+  python: ['hello.py', `import os
+import platform
+
+print("Hello from inside", platform.node(), platform.machine())
+print("Kernel", platform.release(), "with", os.cpu_count(), "CPUs")
+`]
+};
+const isPage = () => /\.html?$/.test(current || '');
+let timer;
+function preview() { $('preview').srcdoc = isPage() ? GUARD + $('editor').value : ''; $('preview').hidden = !isPage(); }
+addEventListener('message', event => { if (event.source === $('preview').contentWindow && event.data?.error) $('output').textContent = String(event.data.error); });
+$('editor').addEventListener('input', () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => { if (isPage()) $('output').textContent = ''; preview(); }, 350); });
+$('editor').addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key === 's') { event.preventDefault(); $('save').click(); } });
+const leave = () => !dirty || confirm('Discard the unsaved changes to ' + (current || 'this file') + '?');
+function show(path, content, hash) { current = path; savedHash = hash; dirty = hash === null; $('editor').value = content; preview(); mark(); }
+function mark() { for (const item of $('files').children) item.setAttribute('aria-current', item.textContent === current); }
+async function listFiles() {
+  const {files} = await job('workspace_list', {});
+  $('files').replaceChildren(...files.map(({path}) => {
+    const item = build('button', {textContent: path});
+    on(item, async () => { if (!leave()) return; const file = await job('workspace_read', {path}); show(path, file.content, file.sha256); say(path + ' opened.'); });
+    return item;
+  }));
+  if (!files.length) $('files').append(build('p', {className: 'note', textContent: 'No files yet.'}));
+  mark();
+}
+async function save() {
+  const path = current || prompt('File name', 'page.html');
+  if (!path) return false;
+  const content = $('editor').value;
+  const result = await job('workspace_write', {path, content, expected_sha256: savedHash || 'absent'});
+  current = path; savedHash = result.sha256; dirty = $('editor').value !== content;
+  await listFiles(); preview(); say(path + ' saved.');
+  return true;
+}
+on('save', save);
+on('reload', async () => { await listFiles(); await listCheckpoints(); say('Files refreshed.'); });
+on('delete', async () => {
+  if (!current || !savedHash) throw Error('Open a saved file first.');
+  if (!confirm('Delete ' + current + '? Its last version stays in the workspace history.')) return;
+  const gone = current;
+  await job('workspace_delete', {path: gone, expected_sha256: savedHash});
+  show(null, '', null); dirty = false; await listFiles(); say(gone + ' deleted.');
+});
+$('starter').addEventListener('change', event => {
+  const [name, content] = STARTERS[event.target.value] || [];
+  event.target.value = '';
+  if (!name || !leave()) return;
+  const taken = new Set([...$('files').children].map(item => item.textContent));
+  let path = name;
+  for (let n = 2; taken.has(path); n++) path = name.replace('.', '-' + n + '.');
+  show(path, content, null); say(path + ' is ready to edit. Save it to keep it.');
+});
+async function listCheckpoints() {
+  const {checkpoints} = await api('/api/timelines');
+  $('checkpoint').replaceChildren(...checkpoints.filter(item => !item.error).map(item => build('option', {textContent: item.name})));
+}
+on('run', async () => {
+  const runner = {py: 'python3', sh: 'sh'}[(current || '').split('.').pop()];
+  if (!runner) throw Error('Open a .py or .sh file to run it. HTML files run in the preview.');
+  if (!$('checkpoint').value) throw Error('Save a checkpoint of a running guest first, in Timelines.');
+  if (dirty && !await save()) return;
+  $('output').textContent = 'Running ' + current + ' in a copy of the guest…';
+  let result, failure;
+  try { result = await job('branch_command', {checkpoint: $('checkpoint').value, command: [runner, '-c', $('editor').value], timeout_s: 120}); }
+  catch (error) { failure = error.message; result = error.result; }
+  $('output').textContent = [result?.output, failure].filter(Boolean).join('\n') || 'Finished with no output.';
+  say(failure ? 'The program failed.' : 'Finished. The copy was erased.', Boolean(failure));
+});
+
+// --- machine --------------------------------------------------------------
+const vmPath = action => '/api/vms/' + $('vm').value + '/' + action;
+async function listGuests() {
+  const chosen = $('vm').value, {instances} = await api('/api/vms');
+  $('vm').replaceChildren(...instances.map(item => build('option', {value: item.id, textContent: item.id + ' · ' + item.status})));
+  if (instances.some(item => item.id === chosen)) $('vm').value = chosen;
+  await showGuest();
+}
+async function showGuest() {
+  const {instances} = await api('/api/vms'), guest = instances.find(item => item.id === $('vm').value);
+  if (!guest) return;
+  $('vm-state').textContent = guest.status + (guest.status === 'running' ? ` · ${guest.cpus} CPUs · ${guest.memory_mib} MiB · ${guest.accelerator}` : '');
+  features = (await api(vmPath('features'))).features;
+  $('features').replaceChildren(...Object.entries(features).map(([name, {value, choices, summary}]) => {
+    let field;
+    if (choices && typeof choices[0] === 'boolean') field = build('input', {type: 'checkbox', checked: value});
+    else if (choices) { field = build('select', {}, ...choices.map(item => build('option', {textContent: item}))); field.value = value; }
+    else field = build('input', Array.isArray(value) ? {value: value.join(', ')} : {type: 'number', min: 0, value});
+    field.id = 'feature-' + name;
+    return build('div', {}, build('label', {}, name.replaceAll('_', ' '), field), build('p', {textContent: summary}));
+  }));
+}
+on('save-features', async () => {
+  const changes = {};
+  for (const [name, {value, choices}] of Object.entries(features)) {
+    const field = $('feature-' + name);
+    let next = field.type === 'checkbox' ? field.checked : field.type === 'number' ? Number(field.value) : field.value;
+    if (Array.isArray(value) && !choices) { next = next.split(',').map(item => item.trim()).filter(Boolean); if (name === 'cpu_pins') next = next.map(Number); }
+    if (JSON.stringify(next) !== JSON.stringify(value)) changes[name] = next;
+  }
+  if (!Object.keys(changes).length) return say('No hardware changes to save.');
+  await api(vmPath('features'), changes); await showGuest(); say('Hardware saved. It applies when the guest next starts.');
+});
+$('vm').addEventListener('change', () => { stopWatching(); showGuest().catch(error => say(error.message, true)); });
+function stopWatching() { watching++; $('screen').hidden = $('screen-help').hidden = true; $('watch').textContent = 'Show screen'; }
+on('watch', async () => {
+  if (!$('screen').hidden) return stopWatching();
+  const mine = ++watching;
+  const frame = async () => { $('screen').src = 'data:image/png;base64,' + (await api(vmPath('screen'), {})).png_base64; };
+  await frame();
+  $('screen').hidden = $('screen-help').hidden = false; $('watch').textContent = 'Hide screen';
+  (async () => {
+    while (mine === watching) {
+      await new Promise(done => setTimeout(done, document.hidden || $('machine').hidden ? 1000 : 60));
+      if (mine !== watching || $('machine').hidden) continue;
+      try { await frame(); } catch (error) { if (mine === watching) { stopWatching(); say(error.message, true); } }
+    }
+  })();
+});
+let queue = [], sending = false;
+async function flush() {
+  if (sending) return;
+  sending = true;
+  try { while (queue.length) await api(vmPath('input'), {events: queue.splice(0, 64)}); }
+  catch (error) { queue = []; say(error.message, true); }
+  sending = false;
+}
+function send(event) {
+  if (event.type === 'move' && queue.at(-1)?.type === 'move') queue.pop();
+  queue.push(event); flush();
+}
+const KEYS = {Enter: 'ret', Escape: 'esc', Backspace: 'backspace', Tab: 'tab', Space: 'spc', Minus: 'minus', Equal: 'equal', BracketLeft: 'bracket_left', BracketRight: 'bracket_right', Backslash: 'backslash', IntlBackslash: 'less', Semicolon: 'semicolon', Quote: 'apostrophe', Backquote: 'grave_accent', Comma: 'comma', Period: 'dot', Slash: 'slash', CapsLock: 'caps_lock', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn', Insert: 'insert', Delete: 'delete', ShiftLeft: 'shift', ShiftRight: 'shift_r', ControlLeft: 'ctrl', ControlRight: 'ctrl_r', AltLeft: 'alt', AltRight: 'alt_r', MetaLeft: 'meta_l'};
+const qcode = code => KEYS[code] || (/^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : /^Digit\d$/.test(code) ? code[5] : /^F\d+$/.test(code) ? code.toLowerCase() : null);
+const held = new Set();
+const release = () => { for (const key of held) send({type: 'key', key, down: false}); held.clear(); };
+for (const type of ['keydown', 'keyup']) $('screen').addEventListener(type, event => {
+  const key = qcode(event.code);
+  if (!key) return;
+  event.preventDefault();
+  if (type === 'keydown') held.add(key); else held.delete(key);
+  send({type: 'key', key, down: type === 'keydown'});
+  if (event.ctrlKey && event.altKey) { release(); $('screen').blur(); }
+});
+$('screen').addEventListener('blur', release);
+const place = event => { const box = $('screen').getBoundingClientRect(), at = (value, size) => Math.round(Math.max(0, Math.min(1, value / size)) * 32767); return {type: 'move', x: at(event.clientX - box.left, box.width), y: at(event.clientY - box.top, box.height)}; };
+$('screen').addEventListener('pointermove', event => send(place(event)));
+for (const type of ['pointerdown', 'pointerup']) $('screen').addEventListener(type, event => {
+  if (type === 'pointerdown') { $('screen').focus(); $('screen').setPointerCapture(event.pointerId); }
+  send(place(event)); send({type: 'button', button: ['left', 'middle', 'right'][event.button] || 'left', down: type === 'pointerdown'});
+});
+$('screen').addEventListener('contextmenu', event => event.preventDefault());
+for (const button of document.querySelectorAll('[data-vm]')) on(button, async () => { await api(vmPath(button.dataset.vm), {}); await listGuests(); say('Done.'); });
+const LIVE = {
+  memory: () => ['set-memory', {memory_mib: Number($('live-memory').value)}, data => `The guest now has ${data.present_mib} MiB; it was asked for ${data.requested_mib}.`],
+  cpu: () => ['add-cpu', {}, data => `The guest now has ${data.cpus} CPUs.`],
+  percent: () => ['set-cpu', {cpu_percent: Number($('live-percent').value)}, () => 'CPU limit changed.'],
+  disk: () => ['grow-disk', {size_gib: Number($('live-disk').value)}, data => `Disk is now ${data.size_gib} GiB; ${data.note}.`],
+  unplug: () => ['cable', {connected: false}, () => 'Network unplugged.'],
+  plug: () => ['cable', {connected: true}, () => 'Network plugged in.'],
+  backup: () => ['backup', {}, data => 'Backup finished: ' + JSON.stringify(data)]
+};
+for (const button of document.querySelectorAll('[data-live]')) on(button, async () => { const [action, body, text] = LIVE[button.dataset.live](); say(text(await api(vmPath(action), body))); });
+for (const button of document.querySelectorAll('[data-fc]')) on(button, async () => { const action = button.dataset.fc; $('fc').textContent = JSON.stringify(await (action ? api('/api/firecracker/' + action, {}) : api('/api/firecracker')), null, 2); });
+on('devices', async () => { $('device-list').textContent = JSON.stringify(await api('/api/host/devices'), null, 2); });
+
+// --- AI -------------------------------------------------------------------
+async function showAI() {
+  const state = await api('/api/ai/engine'), model = $('model').value, backend = $('backend').value;
+  $('model').replaceChildren(...state.models.map(name => build('option', {textContent: name})));
+  $('backend').replaceChildren(build('option', {value: 'auto', textContent: 'Fastest available'}), ...Object.entries(state.backends).map(([name, item]) => build('option', {value: name, disabled: !item.devices.length, textContent: item.label + (item.devices.length ? ' · ' + item.devices[0].name : ' · not found')})));
+  if (state.models.includes(model)) $('model').value = model;
+  if (backend) $('backend').value = backend;
+  $('ai-state').textContent = !state.installed ? 'llama-server is not installed. Set AETHER_LLAMA_SERVER to its path.'
+    : state.running ? `Running ${state.running.model} on ${state.running.device}.`
+    : state.models.length ? 'Choose a model and start it.' : 'Put a .gguf model in ' + state.model_folder + '.';
+}
+on('ai-start', async () => { say('Loading the model…'); await api('/api/ai/start', {model: $('model').value, backend: $('backend').value, context: 4096}); await showAI(); say('The model is ready.'); });
+on('ai-stop', async () => { await api('/api/ai/stop', {}); await showAI(); say('The model is stopped.'); });
+on('ai-bench', async () => {
+  say('Timing the same prompt on each processor…');
+  const result = await api('/api/ai/benchmark', {model: $('model').value});
+  await showAI();
+  say(Object.entries(result).map(([name, item]) => `${name}: ${item.error || item.tokens_per_second + ' tokens a second'}`).join(' · '));
+});
+async function ask(text) {
+  if (!text.trim()) return;
+  $('talk').append(build('pre', {className: 'user', textContent: text}));
+  say('Thinking…');
+  const messages = [...talk.slice(-20), {role: 'user', content: text}];
+  const answer = await api('/api/ai/chat', {messages, max_tokens: 1024});
+  talk = [...messages, {role: 'assistant', content: answer.text || '(no answer)'}];
+  $('talk').append(build('pre', {textContent: answer.text})); $('ask').value = '';
+  say(`${answer.tokens} tokens at ${answer.tokens_per_second} a second on ${answer.device}.`);
+}
+on('send', () => ask($('ask').value));
+on('ask-code', () => { if (!$('editor').value.trim()) throw Error('Open a file in Code first.'); return ask(($('ask').value.trim() || 'Find bugs in this file and suggest fixes.') + '\n\n' + (current || 'file') + ':\n' + $('editor').value); });
+
+// --- views ----------------------------------------------------------------
+const LOAD = {code: async () => { await listFiles(); await listCheckpoints(); }, machine: listGuests, ai: showAI};
+async function open(view) {
+  for (const tab of document.querySelectorAll('[data-tab]')) { const chosen = tab.dataset.tab === view; tab.setAttribute('aria-selected', chosen); $(tab.dataset.tab).hidden = !chosen; }
+  if (!$('token').value.trim()) return say('Enter the operator token to begin.');
+  await LOAD[view](); say('Ready.');
+}
+for (const tab of document.querySelectorAll('[data-tab]')) on(tab, () => open(tab.dataset.tab));
+$('token').addEventListener('change', () => open(document.querySelector('[aria-selected=true]').dataset.tab).catch(error => say(error.message, true)));
+addEventListener('beforeunload', event => { if (dirty) event.preventDefault(); });
+preview();
+</script>
+</body>
+</html>

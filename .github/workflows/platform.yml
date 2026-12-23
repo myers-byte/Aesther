@@ -107,6 +107,8 @@ jobs:
         run: |
           export AETHER_LLAMA_SERVER="$(find "$PWD/llama" -name llama-server -type f)"
           export LD_LIBRARY_PATH="$(dirname "$AETHER_LLAMA_SERVER")"
+          # This runner has no GPU. Mesa's software driver runs the same Vulkan code, but llama.cpp ignores it unless named.
+          export GGML_VK_VISIBLE_DEVICES=0
           "$AETHER_LLAMA_SERVER" --list-devices
           pip install pytest
           AETHER_TEST_MODEL=$PWD/models/tiny.gguf AETHER_TEST_BACKENDS=cpu,vulkan python3 -m pytest -q -s tests/test_inference.py

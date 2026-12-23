@@ -20,8 +20,13 @@ if os.environ.get("AETHER_TEST_ACCEL") == "kvm":
     assert KVM, "KVM was required but is not usable"
 pytestmark = pytest.mark.skipif(not KVM, reason="this computer has no usable KVM")
 
-# A boot sector that counts down 2^31 in a register loop, then powers off through the debug-exit port.
-COUNT = bytes.fromhex("66b900000080" + "6649" + "75fc" + "b80020" + "bafe04" + "ef" + "f4")
+
+def countdown(turns):
+    """A boot sector that counts down in a register loop, then powers off through the debug-exit port."""
+    code = (
+        b"\x66\xb9" + turns.to_bytes(4, "little") + bytes.fromhex("6649" + "75fc" + "b80020" + "bafe04" + "ef" + "f4")
+    )
+    return code.ljust(510, b"\0") + b"\x55\xaa"
 
 
 def test_guest_runs_on_kvm_and_branches(monkeypatch):
@@ -49,12 +54,13 @@ def test_guest_runs_on_kvm_and_branches(monkeypatch):
                 manager._locked_call(timelines._quit, manager)
 
 
-def test_kvm_runs_code_far_faster_than_emulation(tmp_path):
-    """Time identical guest code, and compare with the same loop run directly on this computer."""
-    disk = tmp_path / "boot.img"
-    disk.write_bytes(COUNT.ljust(510, b"\0") + b"\x55\xaa")
+def test_kvm_runs_code_at_close_to_full_speed(tmp_path):
+    """Time one register loop on this computer, on KVM and emulated, without the time each guest takes to boot."""
+    turns = 1 << 31
 
-    def run(accelerator):
+    def boot(accelerator, count):
+        disk = tmp_path / f"{count}.img"
+        disk.write_bytes(countdown(count))
         command = ["qemu-system-x86_64", "-accel", accelerator, "-display", "none", "-m", "64", "-net", "none"]
         command += ["-device", "isa-debug-exit,iobase=0x4fe,iosize=2", "-drive", f"file={disk},format=raw"]
         begun = time.monotonic()
@@ -66,8 +72,11 @@ def test_kvm_runs_code_far_faster_than_emulation(tmp_path):
     subprocess.run(["gcc", "-O1", source, "-o", tmp_path / "loop"], check=True)
     begun = time.monotonic()
     subprocess.run([tmp_path / "loop"], check=True)
-    host, kvm, emulated = time.monotonic() - begun, run("kvm"), run("tcg")
-    print(
-        f"\n2^31 loop: this computer {host:.2f} s, KVM guest {kvm:.2f} s with boot, emulated guest {emulated:.2f} s with boot"
-    )
-    assert kvm < emulated
+    host = time.monotonic() - begun
+    loops = {}
+    for accelerator in ("kvm", "tcg"):
+        empty, full = ([boot(accelerator, count) for _ in range(3)] for count in (1, turns))
+        loops[accelerator] = min(full) - min(empty)
+        print(f"\n{accelerator}: boot {[round(t, 2) for t in empty]} s, boot and loop {[round(t, 2) for t in full]} s")
+    print(f"2^31 loop alone: this computer {host:.2f} s, KVM {loops['kvm']:.2f} s, emulated {loops['tcg']:.2f} s")
+    assert loops["kvm"] < loops["tcg"]

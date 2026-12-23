@@ -73,7 +73,20 @@ def _overlay(path, backing):
     _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
 
 
-def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards, isolated=False):
+def _can_protect(qemu):
+    """Whether this QEMU can map a memory file privately without being able to change it (8.2 and later)."""
+    try:
+        listed = subprocess.run(
+            [qemu, "-object", "memory-backend-file,help"], capture_output=True, text=True, timeout=20
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "rom=" in listed.stdout
+
+
+def rewrite_command(
+    argv, *, disk, new_disk, state_dir, agent_socket, ram, share, keep_forwards, isolated=False, protect=False
+):
     """Turn a running guest's command line into one that resumes its state elsewhere.
 
     Devices must match exactly for the state to load, so only host-side paths, the
@@ -123,6 +136,9 @@ def rewrite_command(argv, *, disk, new_disk, state_dir, agent_socket, ram, share
         f"memory-backend-file,id={block},size={memory}M,mem-path={ram},share={'on' if share else 'off'},"
         "x-use-canonical-path-for-ramblock-id=off"
     )
+    if protect and not share:
+        # Otherwise QEMU punches holes in the checkpoint's file when the guest gives memory back.
+        backend += ",readonly=on,rom=off"
     return [*result, "-object", backend, "-incoming", "defer", "-S"]
 
 
@@ -247,6 +263,7 @@ class Timelines:
             share=share,
             keep_forwards=False,
             isolated=isolated,
+            protect=_can_protect(manifest["command"][0]),
         )
         if forwards:
             command[command.index("-netdev") + 1] = forwards

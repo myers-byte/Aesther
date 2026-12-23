@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 from . import slicing
 from .vm import VMError
@@ -58,6 +59,9 @@ def set_memory(vm, data):
     """Shrink or regrow memory through the balloon; the guest decides how fast."""
     limit = vm.status()["memory_mib"]
     target = _number(data, "memory_mib", 128, limit)
+    command = Path(f"/proc/{vm.status()['pid']}/cmdline").read_bytes()
+    if b",share=off," in command and b",rom=off" not in command:
+        raise VMError("this guest shares memory with a checkpoint; changing it needs QEMU 8.2 or later")
     vm._qmp("balloon", {"value": target * MIB})
     return {"requested_mib": target, "present_mib": vm._qmp("query-balloon")["actual"] // MIB}
 

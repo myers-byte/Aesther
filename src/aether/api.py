@@ -38,11 +38,14 @@ from .workers import JobRunner
 from .workspace import Workspace
 
 DASHBOARD_POLICY = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
+STUDIO_POLICY = DASHBOARD_POLICY + "; img-src data: blob:; media-src data: blob:; frame-ancestors 'none'"
 STOCHASTICA_POLICY = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; "
     "frame-ancestors 'self'"
 )
+
+PAGES = {"/": (UI_FILE, DASHBOARD_POLICY), "/studio": (UI_FILE.with_name("studio.html"), STUDIO_POLICY)}
 
 # Most specific first. (exception, fixed status or None to use error.status, audit event)
 ERROR_MAP = (
@@ -247,12 +250,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/stochastica" or path.startswith("/stochastica/"):
             return self._send_stochastica_file(path)
-        if path == "/":
+        if path in PAGES:
+            page, policy = PAGES[path]
             return self.send_body(
-                200,
-                "text/html; charset=utf-8",
-                UI_FILE.read_bytes(),
-                (("Content-Security-Policy", DASHBOARD_POLICY),),
+                200, "text/html; charset=utf-8", page.read_bytes(), (("Content-Security-Policy", policy),)
             )
         if path == "/metrics":
             return self.send_body(

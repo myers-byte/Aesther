@@ -15,7 +15,7 @@ build() {
   mkdir -p "$tree/DEBIAN" "$tree/usr/lib/aether" "$tree/usr/share/aether" "$tree/usr/share/doc/aether"
   cp -r "$ROOT/src/aether" "$ROOT/src/super_integration.py" "$tree/usr/lib/aether/"
   find "$tree/usr/lib/aether" -name __pycache__ -prune -exec rm -rf {} +
-  cp "$ROOT/ui/index.html" "$tree/usr/share/aether/"
+  cp "$ROOT/ui/index.html" "$ROOT/ui/studio.html" "$tree/usr/share/aether/"
   cp -r "$ROOT/stochastica" "$tree/usr/share/aether/"
   cp "$ROOT/LICENSE" "$tree/usr/share/doc/aether/copyright"
   install -D -m 0755 "$ROOT/packaging/aether.sh" "$tree/usr/bin/aether"
