@@ -147,7 +147,7 @@ class DeviceLab(private val context: Context) {
             return add("graphics", "absent", "OpenGL ES 3 is not available")
         }
         try {
-            val vertex = "#version 300 es\nvoid main(){gl_Position=vec4(vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3))[gl_VertexID],0,1);}"
+            val vertex = "#version 300 es\nvoid main(){gl_Position=vec4(float((gl_VertexID<<1)&2)*2.0-1.0,float(gl_VertexID&2)*2.0-1.0,0.0,1.0);}"
             // Every pixel is a small sum whose answer the CPU also knows.
             val fragment = """#version 300 es
                 precision highp float; precision highp int; out vec4 colour;
@@ -172,18 +172,22 @@ class DeviceLab(private val context: Context) {
             GLES30.glReadPixels(0, 0, 256, 256, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
             val micros = (SystemClock.elapsedRealtimeNanos() - begun) / 1000
             var wrong = 0
+            var example = ""
             for (y in 0 until 256) for (x in 0 until 256) {
                 var v = x * 31 + y * 17
                 repeat(200) { v = (v * 13 + 7) and 65535 }
                 val at = (y * 256 + x) * 4
                 val same = pixels[at].toInt() and 255 == v and 255 &&
                     pixels[at + 1].toInt() and 255 == v shr 8 && pixels[at + 2].toInt() and 255 == x xor y
-                if (!same) wrong++
+                if (!same && wrong++ == 0) {
+                    val got = (0..3).joinToString(",") { (pixels[at + it].toInt() and 255).toString() }
+                    example = "; at $x,$y got $got, expected ${v and 255},${v shr 8},${x xor y}, error ${GLES30.glGetError()}"
+                }
             }
             val renderer = GLES30.glGetString(GLES30.GL_RENDERER)
             val facts = JSONObject().put("renderer", renderer).put("version", GLES30.glGetString(GLES30.GL_VERSION))
                 .put("wrongPixels", wrong).put("micros", micros)
-            add("graphics", if (wrong == 0) "pass" else "fail", "$renderer: 65,536 pixels computed, $wrong wrong", facts)
+            add("graphics", if (wrong == 0) "pass" else "fail", "$renderer: 65,536 pixels computed, $wrong wrong$example", facts)
         } finally {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             EGL14.eglDestroySurface(display, surface)
