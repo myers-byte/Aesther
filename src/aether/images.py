@@ -446,6 +446,20 @@ class Images:
 # --- guests -----------------------------------------------------------------------
 
 
+# Red Hat systems install the agent with commands switched off. Only this computer can reach the agent, and it
+# already controls the guest completely, so switching them on gives nobody new access.
+START_AGENT = """\
+if [ -f /etc/sysconfig/qemu-ga ]; then
+  sed -i -E 's/^(FILTER_RPC_ARGS|BLACKLIST_RPC)=.*/\\1=/' /etc/sysconfig/qemu-ga
+  setsebool virt_qemu_ga_run_unconfined on 2>/dev/null
+fi
+if command -v systemctl >/dev/null; then systemctl enable qemu-guest-agent; systemctl restart qemu-guest-agent
+elif command -v rc-update >/dev/null; then rc-update add qemu-guest-agent; rc-service qemu-guest-agent restart
+elif command -v sysrc >/dev/null; then sysrc qemu_guest_agent_enable=YES; service qemu-guest-agent restart
+fi
+true"""
+
+
 def user_data(name, ssh_key="", packages=(), run=()):
     """First-boot settings that work on every system with cloud-init. Always adds the guest agent."""
     if ssh_key and not re.fullmatch(
@@ -457,13 +471,12 @@ def user_data(name, ssh_key="", packages=(), run=()):
             raise ImageError(f"not a package name: {package}")
     if not all(isinstance(line, str) and 0 < len(line) <= 2000 for line in run):
         raise ImageError("run must list commands")
-    start = "systemctl enable --now qemu-guest-agent || rc-service qemu-guest-agent start || service qemu-guest-agent start || true"
     settings = {
         "hostname": name,
         "ssh_pwauth": False,
         "package_update": True,
         "packages": ["qemu-guest-agent", *packages],
-        "runcmd": [["sh", "-c", start], *(["sh", "-c", line] for line in run)],
+        "runcmd": [["sh", "-c", START_AGENT], *(["sh", "-c", line] for line in run)],
     }
     if ssh_key:
         settings["ssh_authorized_keys"] = [ssh_key.strip()]

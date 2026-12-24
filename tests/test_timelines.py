@@ -11,9 +11,11 @@ from support import TOKEN, LiveServer
 from aether import timelines as tl
 from aether.api import Handler
 from aether.jobs import JobStore
+from aether.ledger import Ledger
 from aether.timelines import TimelineError, Timelines, rank, rewrite_command
 from aether.vm import VMError, VMManager
 from aether.vmfleet import VMFleet, VMNotFoundError
+from aether.warden import Warden
 
 COMMAND = [
     "qemu",
@@ -249,6 +251,7 @@ def test_api_requires_the_operator_and_reports_errors(timelines, tmp_path, monke
             "vm": timelines.fleet.default_manager,
             "vmfleet": timelines.fleet,
             "timelines": timelines,
+            "warden": Warden(timelines.fleet, Ledger(tmp_path / "ledger.sqlite3"), timelines.source_of),
             "log_message": lambda *a: None,
         },
     )

@@ -1,0 +1,47 @@
+name: Operating systems
+
+# Installs each system from its own publisher, then copies, changes and rewinds it while it runs.
+on:
+  pull_request:
+    paths:
+      - "src/aether/images.py"
+      - "src/aether/machine.py"
+      - "src/aether/timelines.py"
+      - "src/aether/guest_features.py"
+      - "src/aether/vm.py"
+      - "scripts/os-acceptance.py"
+      - ".github/workflows/operating-systems.yml"
+  schedule:
+    - cron: "41 3 * * 2" # publishers change their images and pages without telling us
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operating-systems-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  system:
+    name: ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [debian, ubuntu, ubuntu-24, fedora, arch, alpine, opensuse, rocky, alma, centos-stream, freebsd]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm && sudo udevadm settle
+          test -w /dev/kvm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils xz-utils
+      - run: python3 scripts/os-acceptance.py ${{ matrix.system }} report-${{ matrix.system }}.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: system-${{ matrix.system }}
+          path: report-${{ matrix.system }}.json
+          if-no-files-found: ignore

@@ -27,7 +27,7 @@ MAX_PIECES = 3000  # just under 12 GiB
 SCHEMA = "aether.teleport.v1"
 
 DEVICES = (
-    "virtio-net-pci|virtio-serial-pci|virtserialport|virtio-rng-pci|virtio-balloon-pci|vmgenid|virtio-vga|"
+    "VGA|virtio-net-pci|virtio-serial-pci|virtserialport|virtio-rng-pci|virtio-balloon-pci|vmgenid|virtio-vga|"
     "virtio-gpu-pci|qemu-xhci|usb-tablet|usb-kbd|i6300esb|pvpanic-pci"
 )
 SETTINGS = "id|netdev|chardev|name|rng|guid|free-page-reporting|deflate-on-oom|mac"

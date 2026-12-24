@@ -5,6 +5,7 @@ model may write a draft, but a draft is only text until the operator applies it.
 """
 
 import json
+import os
 import re
 import tomllib
 
@@ -90,6 +91,12 @@ class Machines:
         except FileNotFoundError:
             return None
 
+    def _keep(self, name, spec, image):
+        path = self.fleet.root / name / "machine.json"
+        partial = path.with_suffix(".tmp")
+        partial.write_text(json.dumps({"spec": spec, "image": image}, indent=2) + "\n")
+        os.replace(partial, path)
+
     def plan(self, spec):
         """What applying this file would do. Changes nothing."""
         spec = check(spec)
@@ -134,6 +141,7 @@ class Machines:
         image = plan["image"] or self.images.fetch(spec["os"], self.arch, check_cancelled)["image"]
         if not (self.fleet.root / name).exists():
             self.create(name, image, spec["disk_gib"], user_data(name, spec["ssh_key"], spec["packages"], spec["run"]))
+            self._keep(name, spec, image)  # now, so that a second try continues instead of starting over
         manager = self.fleet.get(name)
         running = manager.status()["status"] == "running"
         if not running:

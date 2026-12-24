@@ -237,6 +237,8 @@ class GuestFeatures:
                 add("-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd")
             if chosen["gpu"] == "gl":
                 edit("-display", lambda _: "egl-headless")
+        elif x86 and main_disk:
+            add("-device", "VGA")  # some systems, Debian 13 among them, never start on a PC without a graphics adapter
         for address in chosen["pci_devices"]:
             add("-device", f"vfio-pci,host={address}")
         if chosen["watchdog"]:

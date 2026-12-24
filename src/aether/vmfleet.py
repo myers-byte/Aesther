@@ -314,7 +314,7 @@ class VMFleet:
     def start_aetheros(self, vm_id, memory_mib=2048, cpus=2, accelerator="auto"):
         return self._start(vm_id, memory_mib, cpus, accelerator, True)
 
-    def create(self, vm_id, size_gib=16, base=None):
+    def create(self, vm_id, size_gib=16, image=None):
         vm_id = self.validate_id(vm_id)
         if vm_id == "default":
             raise VMFleetError("The default VM already exists")
@@ -337,7 +337,7 @@ class VMFleet:
             cloud_init_dir.mkdir(mode=0o700)
             try:
                 manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
-                result = manager.create_disk(size_gib, base)
+                result = manager.create_disk(size_gib, image)
                 return {"id": vm_id, "status": "stopped", "cloud_init_dir": str(cloud_init_dir), **result}
             except Exception:
                 # Keep failed provisioning visible for operator inspection; never

@@ -55,13 +55,13 @@ class Client:
     def get(self, path):
         return self.request("GET", path)
 
-    def post(self, path, **body):
+    def post(self, path, /, **body):
         return self.request("POST", path, body)
 
     def guests(self):
         return self.get("/api/vms")["instances"]
 
-    def guest(self, name, action, **options):
+    def guest(self, name, action, /, **options):
         return self.post(f"/api/vms/{name}/{action}", **options)
 
     def run_job(self, kind, payload=None, timeout=3600, poll=0.5, **options):
