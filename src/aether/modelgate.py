@@ -59,9 +59,13 @@ class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
 
 class ModelGate:
-    def __init__(self, fleet, engine, ledger, limit_of=lambda vm_id: None, clock=time.time):
+    def __init__(self, fleet, engine, ledger, limit_of=lambda vm_id: None, clock=time.time, secrets=None, usage=None):
         self.fleet, self.engine, self.ledger, self.limit_of, self.clock = fleet, engine, ledger, limit_of, clock
+        self.secrets, self.usage, self._ai = secrets, usage, set()
         self._servers, self._used, self._lock = {}, {}, threading.Lock()
+
+    def allows_ai(self, vm_id):
+        return vm_id in self._ai
 
     def used_today(self, vm_id):
         day, tokens = self._used.get(vm_id, (None, 0))
@@ -94,6 +98,14 @@ class ModelGate:
         usage = {"prompt_tokens": asked, "completion_tokens": result["tokens"]}
         return 200, {"object": "chat.completion", "model": "local", "choices": [choice], "usage": usage}
 
+    def look(self, vm_id, path):
+        """What a guest may read: its own secrets, and what it has used."""
+        if path.startswith("/v1/secrets/") and self.secrets:
+            return 200, {"value": self.secrets.give(vm_id, path.removeprefix("/v1/secrets/"))}
+        if path == "/v1/usage" and self.usage:
+            return 200, self.usage(vm_id)
+        return 404, {"error": {"message": "nothing is here"}}
+
     def _listen(self, vm_id, path):
         from .untrusted import read_json  # here, because QEMU runs this file by itself as the relay
 
@@ -105,9 +117,15 @@ class ModelGate:
             def log_message(self, *_):
                 pass
 
+            def do_GET(self):
+                try:
+                    self._answer(*gate.look(vm_id, self.path))
+                except ValueError as error:
+                    self._answer(403, {"error": {"message": str(error)}})
+
             def do_POST(self):
                 status, answer = 404, {"error": {"message": "only /v1/chat/completions exists here"}}
-                if self.path == "/v1/chat/completions":
+                if self.path == "/v1/chat/completions" and gate.allows_ai(vm_id):
                     try:
                         length = int(self.headers.get("Content-Length") or 0)
                         if not 0 < length <= MAX_BODY:
@@ -118,6 +136,9 @@ class ModelGate:
                         status, answer = gate.answer(vm_id, data)
                     except (ValueError, KeyError, TypeError, RuntimeError) as error:
                         status, answer = int(getattr(error, "status", 400)), {"error": {"message": str(error)}}
+                self._answer(status, answer)
+
+            def _answer(self, status, answer):
                 body = json.dumps(answer).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -133,7 +154,9 @@ class ModelGate:
 
     def refresh(self, running):
         """Open a gate for each running guest that has one, and close the others."""
-        wanted = {vm_id for vm_id, state in running.items() if state.get("features", {}).get("ai")}
+        chosen = {vm_id: state.get("features", {}) for vm_id, state in running.items()}
+        wanted = {vm_id for vm_id, features in chosen.items() if features.get("ai") or features.get("secrets")}
+        self._ai = {vm_id for vm_id in wanted if chosen[vm_id].get("ai")}
         for vm_id in set(self._servers) - wanted:
             server = self._servers.pop(vm_id)
             server.shutdown()

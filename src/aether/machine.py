@@ -8,7 +8,7 @@ import json
 import os
 import re
 
-from .guest_features import FeatureError, validate
+from .guest_features import FeatureError, mac_of, validate
 from .images import CATALOGUE, DIGEST, ImageError, user_data, write_seed
 from .ledger import GUEST
 from .untrusted import read_json, read_toml
@@ -80,6 +80,18 @@ def check(spec):
     return full
 
 
+def two_cards(network, name):
+    """Ask for an address on the ordinary card and on the private one."""
+    cards = {"outside": "52:54:00:12:34:56", "private": mac_of(network, name).hex(":")}  # the first is QEMU's usual
+    return {
+        "version": 2,
+        "ethernets": {
+            key: {"match": {"macaddress": mac}, "dhcp4": True, "dhcp6": False, "optional": key == "private"}
+            for key, mac in cards.items()
+        },
+    }
+
+
 class Machines:
     def __init__(self, fleet, images, warden, arch):
         self.fleet, self.images, self.warden, self.arch = fleet, images, warden, arch
@@ -132,15 +144,17 @@ class Machines:
             "spec": spec,
         }
 
-    def up(self, spec, check_cancelled=lambda: None):
-        """Make the guest match the file. Safe to repeat."""
+    def up(self, spec, check_cancelled=lambda: None, first=()):
+        """Make the guest match the file. Safe to repeat. ``first`` runs before the file's own commands."""
         plan = self.plan(spec)
         if plan["blocked"]:
             raise MachineError("; ".join(plan["blocked"]))
         spec, name = plan["spec"], plan["name"]
         image = plan["image"] or self.images.fetch(spec["os"], self.arch, check_cancelled)["image"]
         if not (self.fleet.root / name).exists():
-            self.create(name, image, spec["disk_gib"], user_data(name, spec["ssh_key"], spec["packages"], spec["run"]))
+            data = user_data(name, spec["ssh_key"], spec["packages"], [*first, *spec["run"]])
+            network = spec["features"].get("private_network")
+            self.create(name, image, spec["disk_gib"], data, two_cards(network, name) if network else None)
             self._keep(name, spec, image)  # now, so that a second try continues instead of starting over
         manager = self.fleet.get(name)
         running = manager.status()["status"] == "running"
@@ -159,7 +173,7 @@ class Machines:
             self.fleet.start(name, spec["memory_mib"], spec["cpus"])
         return {"id": name, "image": image, "digest": digest(locked), "started": not running}
 
-    def create(self, name, image, disk_gib, data=None):
+    def create(self, name, image, disk_gib, data=None, network=None):
         """A new stopped guest whose disk starts as ``image`` and stores only its own changes."""
         base = self.images.path(image)
         details = self.images.list()[image]
@@ -169,6 +183,8 @@ class Machines:
         result = self.fleet.create(name, disk_gib, None if disc else base)
         if data and not disc:
             write_seed(self.fleet.root / name / "cloud-init", name, data, image)
+            if network:
+                (self.fleet.root / name / "cloud-init" / "network-config").write_text(json.dumps(network) + "\n")
         if disc:
             self.fleet.get(name).set_features({"disc": image})
         made = {"result": {"id": name, "image": image}}

@@ -674,17 +674,21 @@ class Timelines:
 
     # --- trials -------------------------------------------------------------
 
-    def run_in_branch(self, vm_id, argv, timeout, poll=lambda: None):
-        """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
+    def run_in_branch(self, vm_id, argv, timeout, poll=lambda: None, keep=MAX_OUTPUT):
+        """Run a command in a branch, never in an original guest. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
-        result = self._command(vm_id, AS_SERVICE + argv, timeout, poll)
+        return self.run_in_guest(vm_id, argv, timeout, poll, keep)
+
+    def run_in_guest(self, vm_id, argv, timeout, poll=lambda: None, keep=MAX_OUTPUT):
+        """Run a command in any running guest. Only for what the operator asked for."""
+        result = self._command(vm_id, AS_SERVICE + argv, timeout, poll, keep)
         if result["exit_code"] and result["output"].startswith(NOT_STARTED):
             # SELinux systems do not let services pass their output on. There the agent is an ordinary service itself.
-            result = self._command(vm_id, argv, timeout, poll)
+            result = self._command(vm_id, argv, timeout, poll, keep)
         return result
 
-    def _command(self, vm_id, argv, timeout, poll):
+    def _command(self, vm_id, argv, timeout, poll, keep):
         client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=60)
         started = time.monotonic()
         try:
@@ -709,7 +713,7 @@ class Timelines:
             "exit_code": status.get("exitcode"),
             "timed_out": False,
             "duration_s": round(elapsed, 2),
-            "output": output[-MAX_OUTPUT:].decode("utf-8", errors="replace"),
+            "output": output[-keep:].decode("utf-8", errors="replace"),
         }
 
     @staticmethod

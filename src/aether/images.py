@@ -468,6 +468,26 @@ elif command -v sysrc >/dev/null; then sysrc qemu_guest_agent_enable=YES; servic
 fi
 true"""
 
+# Whoever may open a guest's console already controls the guest, so the console needs no second password.
+OPEN_CONSOLE = """\
+for t in ttyS0 ttyAMA0 ttyu0; do
+  [ -c /dev/$t ] || continue
+  if command -v systemctl >/dev/null; then
+    mkdir -p /etc/systemd/system/serial-getty@$t.service.d
+    printf '[Service]\\nExecStart=\\nExecStart=-/sbin/agetty --autologin root --noclear --keep-baud 115200 %%I xterm-256color\\n' \\
+      >/etc/systemd/system/serial-getty@$t.service.d/aether.conf
+    systemctl daemon-reload; systemctl enable serial-getty@$t; systemctl restart --no-block serial-getty@$t
+  elif [ -f /etc/inittab ]; then
+    mkdir -p /usr/local/sbin; printf '#!/bin/sh\\nexec /bin/login -f root\\n' >/usr/local/sbin/aether-login; chmod 755 /usr/local/sbin/aether-login
+    sed -i "/$t/d" /etc/inittab
+    echo "$t::respawn:/sbin/getty -n -l /usr/local/sbin/aether-login 115200 $t xterm-256color" >>/etc/inittab; kill -HUP 1
+  elif [ -f /etc/ttys ]; then
+    printf 'aether:\\\\\\n\\t:al=root:np:sp#115200:\\n' >>/etc/gettytab
+    sed -i '' "s|^$t.*|$t \\"/usr/libexec/getty aether\\" xterm on secure|" /etc/ttys; kill -HUP 1
+  fi
+done
+true"""
+
 
 def user_data(name, ssh_key="", packages=(), run=()):
     """First-boot settings that work on every system with cloud-init. Always adds the guest agent."""
@@ -485,7 +505,9 @@ def user_data(name, ssh_key="", packages=(), run=()):
         "ssh_pwauth": False,
         "package_update": True,
         "packages": ["qemu-guest-agent", *packages],
-        "runcmd": ["sh -c " + shlex.quote(line) for line in (START_AGENT, *run)],  # FreeBSD takes only text
+        "runcmd": [
+            "sh -c " + shlex.quote(line) for line in (START_AGENT, OPEN_CONSOLE, *run)
+        ],  # FreeBSD takes only text
     }
     if ssh_key:
         settings["ssh_authorized_keys"] = [ssh_key.strip()]
