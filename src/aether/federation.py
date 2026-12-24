@@ -25,6 +25,7 @@ from pathlib import Path
 
 from . import __version__
 from .jobs import JobNotFound
+from .untrusted import read_json
 from .vm import VMError
 
 NAME = re.compile(r"[a-z][a-z0-9-]{0,30}")
@@ -163,7 +164,7 @@ class Federation:
             content = response.read(MAX_BYTES + 1)
             if len(content) > MAX_BYTES:
                 raise NodeError(f"{name} sent too much data")
-            answer = json.loads(content)
+            answer = read_json(content)
         except (OSError, http.client.HTTPException, ValueError) as error:
             raise NodeError(f"{name} did not answer: {error}") from error
         finally:
@@ -348,7 +349,7 @@ class Federation:
                         status, answer = 413, {"error": "the request is too large"}
                     else:
                         body = self.rfile.read(size)
-                        body = body if method == "PUT" else json.loads(body) if size else {}
+                        body = body if method == "PUT" else read_json(body) if size else {}
                         if not isinstance(body, dict) and method != "PUT":
                             raise ValueError("the request must be an object")
                         status, answer = federation.handle(peer, method, self.path, body)

@@ -6,6 +6,8 @@ A local control plane for QEMU/KVM virtual machines, with a browser dashboard, b
 - **[The virtual machine](docs/VIRTUAL-MACHINE.md):** 34 technologies for guests, from live branching and self-healing to microVMs that restore in milliseconds.
 - **Studio:** write pages, games and scripts with a live preview, run code in a throwaway copy of a guest, use a guest's screen, and chat with a local AI model.
 - **[Trusted boot](docs/TRUSTED-BOOT.md):** an AetherOS image that starts only if nobody has changed it, and can prove what it started.
+- **[Any operating system](docs/MACHINE-FILES.md):** one small file describes a guest. AETHER downloads the system, checks it and starts it.
+- **[Signed history](docs/LEDGER.md):** every change to a guest is recorded, and rewriting the past can be proved.
 - **[Lattice](docs/LATTICE.md):** a new ARM64 hypervisor in Rust, in which a running computer can fork itself.
 - **[Microkernel](microkernel/README.md):** a standalone ARM64 kernel in Rust, with drivers that recover from crashes.
 - **AetherOS:** Buildroot appliance images (x86_64, AArch64) and a Debian/XFCE live desktop ISO.
@@ -75,6 +77,9 @@ Everything here is in the code and can be switched on. The [status table](#statu
 | Guest control | Live checkpoint, copy, trial, promote and rewind; self-healing; find when it broke; CPU hot-add; memory balloon; live disk growth; incremental backup; virtual network cable |
 | Guest hardware | virtio-gpu screen, host-GPU rendering, random numbers, generation ID, watchdog, crash notice, shared folder, dedicated disk thread, TRIM |
 | Guest security | TPM 2.0, Secure Boot, encrypted disks, isolated network, eBPF network fence |
+| [Operating systems](docs/MACHINE-FILES.md) | Eleven from their own publishers, installers for others, compatible hardware for Windows, import from six disk formats and OVA |
+| [Trust](docs/LEDGER.md) | Signed ledger, lineage, policies checked against the running process, usage budgets, post-quantum signatures |
+| [For developers](sdk/README.md) | OpenAPI 3.1; Python, TypeScript, Go and Rust libraries; Ansible module |
 | Resource slicing | CPU caps and pinning, disk speed limits, GPU and PCI passthrough, SR-IOV, NVIDIA MIG |
 | MicroVMs | Managed Firecracker: start, pause, snapshot, restore, recover |
 | Trusted boot | Signed kernel image, dm-verity root, measured boot, remote attestation |
@@ -124,6 +129,8 @@ Published ports bind to loopback. Do not expose these services to the internet.
 | Trusted boot and attestation | Real firmware and kernel, software TPM, five attacks | A physical TPM; your signing key |
 | AI engine | Real model on CPU, and on Vulkan with a software driver | An NVIDIA, AMD or other GPU |
 | Several machines | x86_64 and ARM64 nodes with separate network addresses, one emulated | Separate physical computers |
+| Operating systems | Installed, copied and rewound on KVM: see the [feature matrix](docs/FEATURE-MATRIX.md) | Windows, with your licence |
+| Faults | Killed, frozen, filled and corrupted while running | Power cuts on real disks |
 | Self-healing | A real kernel crash, healed without a reboot | |
 | Microkernel | Boots in QEMU, contains six attacks, restarts four crashed drivers | A physical board |
 | Lattice | Real Linux forked six times on three emulated processor types | A physical board |

@@ -2,7 +2,7 @@
 
 What exists, how it was checked and what is left. Update it with every milestone so that work can resume from evidence. The dashboard's coverage table lists individual features.
 
-Last updated: 23 December 2026, version 0.6.0 (not yet published; 0.5.0 is).
+Last updated: 23 December 2026, version 0.7.0 (not yet published; 0.5.0 is).
 
 ## Readiness by subsystem
 
@@ -28,6 +28,9 @@ Last updated: 23 December 2026, version 0.6.0 (not yet published; 0.5.0 is).
 | Termux launcher | Integration verified on Linux | `tests/test_guest_arch.py`; its `test` command was run by hand | Termux on a phone |
 | Desktop ISO | Integration verified | Booted in CI | Physical hardware |
 | Release pipeline | Integration verified | `release.yml` published v0.5.0 with 16 files | Installing from those files on a clean phone |
+| Ledger, policies, usage | Automated test verified | `tests/test_ledger.py`, `tests/test_warden.py`, `spec/Policy.tla` | Energy on a processor with counters |
+| Operating systems, machine files | Integration verified on KVM | `operating-systems.yml` | Windows; ARM64 systems |
+| Fault injection, formal models, client libraries, post-quantum | Integration verified | `chaos`, `models`, `libraries` and `post-quantum` in `platform.yml` | Longer runs |
 | Release signing | Automated test verified | `tests/test_release_signing.py`; a real app signed by hand | The owner's keys do not exist yet |
 | Automated security review | Integration verified | `security-review.yml`, `supply-chain.yml` | **Independent review: not done** |
 | Kubernetes, KubeVirt, Cloud Hypervisor | Implemented | Unit tests with stand-ins | A real cluster or KVM host |
@@ -69,7 +72,7 @@ Status words, weakest first: unimplemented, implemented, build verified, automat
 
 ## Next, in order
 
-1. Create the release keys, publish v0.6.0 and check every download.
+1. Create the release keys, publish v0.7.0 and check every download.
 2. [Test a physical phone](PHONE-TEST.md) and record its signed report here. Then a computer with a GPU, and one with a TPM.
 3. Pair two physical computers and send a running machine between them.
 4. Networking for Firecracker guests and bridged networking for QEMU guests.

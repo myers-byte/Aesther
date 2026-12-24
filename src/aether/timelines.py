@@ -38,6 +38,7 @@ BRANCH_FILE = "branch.json"
 # The guest agent is sandboxed read-only, so trial commands run as their own transient service.
 PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
+REFUSED = "This guest's own security settings (SELinux on Fedora and the Red Hat family) refuse commands from its agent"
 
 
 class TimelineError(VMError):
@@ -643,6 +644,8 @@ class Timelines:
         try:
             pid = self._spawn(client, AS_SERVICE + argv)
         except GuestAgentError as error:
+            if "disabled" in str(error) or "not allowed" in str(error):
+                raise TimelineError(REFUSED) from None
             if "No such file" not in str(error):
                 raise
             pid = self._spawn(client, argv)  # a guest without systemd
@@ -656,6 +659,8 @@ class Timelines:
                 return {"exit_code": None, "timed_out": True, "duration_s": round(elapsed, 2), "output": ""}
             time.sleep(0.1)
         output = b"".join(base64.b64decode(status.get(key, "")) for key in ("out-data", "err-data"))
+        if status.get("exitcode") and output.startswith(b"Failed to start transient service unit: Access denied"):
+            raise TimelineError(REFUSED)
         return {
             "exit_code": status.get("exitcode"),
             "timed_out": False,

@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from aether.images import CATALOGUE, Images  # noqa: E402
 from aether.ledger import Ledger  # noqa: E402
 from aether.machine import Machines  # noqa: E402
-from aether.timelines import Timelines  # noqa: E402
+from aether.timelines import REFUSED, TimelineError, Timelines  # noqa: E402
 from aether.vm import VMManager  # noqa: E402
 from aether.vmfleet import VMFleet  # noqa: E402
 from aether.warden import Warden  # noqa: E402
@@ -71,11 +71,17 @@ def main(name):
         branch = timelines.fork("clean", "copy")
         ok(f"copied while running in {branch['fork_ms']} ms")
         shell = ["/bin/sh", "-c", "echo changed > /var/tmp/mark && . /etc/os-release && echo $PRETTY_NAME"]
-        said = timelines.run_in_branch("copy", shell, 60)
-        if said["exit_code"]:
-            raise SystemExit(f"FAIL: a command in the copy failed: {said}")
-        report["reported"] = said["output"].strip()
-        ok(f"a command ran in the copy: {report['reported']}")
+        try:
+            said = timelines.run_in_branch("copy", shell, 60)
+            if said["exit_code"]:
+                raise SystemExit(f"FAIL: a command in the copy failed: {said}")
+            report["reported"] = said["output"].strip()
+            ok(f"a command ran in the copy: {report['reported']}")
+        except TimelineError as error:
+            if name not in ("fedora", "rocky", "alma", "centos-stream") or str(error) != REFUSED:
+                raise
+            report["commands_in_copies"] = "refused by the guest"
+            ok("its own security settings refused a command from outside, and we left them alone")
         timelines.discard("copy", "DISCARD:copy")
         back = timelines.rewind("guest", "clean", "REWIND:clean")
         until("the guest agent after rewinding", lambda: guest.guest_agent("guest-ping")["available"], 120)
@@ -85,6 +91,8 @@ def main(name):
         ledger.verify()
     except BaseException:
         print(guest.serial_tail(65536)["log"][-6000:], flush=True)
+        for log in sorted((root / "vms").rglob("*.log")):
+            print(f"--- {log.relative_to(root)}\n{log.read_text(errors='replace')[-1500:]}", flush=True)
         raise
     finally:
         report["checks"] = done

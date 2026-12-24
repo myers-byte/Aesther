@@ -10,6 +10,8 @@ import secrets
 import socket
 from pathlib import Path
 
+from .untrusted import read_json
+
 
 class GuestAgentError(RuntimeError):
     pass
@@ -51,7 +53,7 @@ class GuestAgentClient:
                 raise GuestAgentError("Guest-agent socket closed without a response")
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise GuestAgentError("Guest-agent response exceeded the 1 MiB limit")
-            response = json.loads(raw.decode("utf-8"))
+            response = read_json(raw.decode("utf-8"))
             if not isinstance(response, dict):
                 raise GuestAgentError("Guest-agent returned a malformed response")
             if "error" in response:
@@ -64,7 +66,7 @@ class GuestAgentClient:
             if "return" not in response:
                 raise GuestAgentError("Guest-agent response has no return value")
             return response["return"]
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        except (OSError, ValueError) as error:
             raise GuestAgentError(f"Guest-agent is unavailable: {error}") from None
 
     @staticmethod
@@ -80,6 +82,6 @@ class GuestAgentClient:
                 raise GuestAgentError("Guest-agent socket closed without a response")
             skipped += len(line)
             _, marker, answer = line.rpartition(b"\xff")
-            if marker and json.loads(answer) == {"return": number}:
+            if marker and read_json(answer) == {"return": number}:
                 return
         raise GuestAgentError("Guest-agent did not answer the synchronisation request")

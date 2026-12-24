@@ -7,11 +7,11 @@ model may write a draft, but a draft is only text until the operator applies it.
 import json
 import os
 import re
-import tomllib
 
 from .guest_features import FeatureError, validate
 from .images import CATALOGUE, DIGEST, ImageError, user_data, write_seed
 from .ledger import GUEST
+from .untrusted import read_json, read_toml
 from .warden import check_policy, digest
 
 FIELDS = {
@@ -42,7 +42,7 @@ class MachineError(ImageError):
 
 def parse(text):
     try:
-        return json.loads(text) if text.lstrip().startswith("{") else tomllib.loads(text)
+        return read_json(text) if text.lstrip().startswith("{") else read_toml(text)
     except ValueError as error:
         raise MachineError(f"the machine file cannot be read: {error}") from None
 

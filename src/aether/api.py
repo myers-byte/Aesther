@@ -42,6 +42,7 @@ from .stochastica_runtime import StochasticaRuntime
 from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, systemd_notify
 from .teleport import Teleport
 from .timelines import Timelines
+from .untrusted import read_json
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
 from .warden import PolicyError, Warden
@@ -218,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("invalid Content-Length") from None
         if not 1 <= length <= MAX_BODY_BYTES:
             raise ValueError(f"request size must be 1..{MAX_BODY_BYTES} bytes")
-        data = json.loads(self.rfile.read(length))
+        data = read_json(self.rfile.read(length))
         if not isinstance(data, dict):
             raise ValueError("JSON request body must be an object")
         return data

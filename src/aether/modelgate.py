@@ -95,6 +95,8 @@ class ModelGate:
         return 200, {"object": "chat.completion", "model": "local", "choices": [choice], "usage": usage}
 
     def _listen(self, vm_id, path):
+        from .untrusted import read_json  # here, because QEMU runs this file by itself as the relay
+
         gate = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -110,7 +112,7 @@ class ModelGate:
                         length = int(self.headers.get("Content-Length") or 0)
                         if not 0 < length <= MAX_BODY:
                             raise ValueError(f"the request must be 1 to {MAX_BODY} bytes")
-                        data = json.loads(self.rfile.read(length))
+                        data = read_json(self.rfile.read(length))
                         if not isinstance(data, dict):
                             raise ValueError("the request must be an object")
                         status, answer = gate.answer(vm_id, data)

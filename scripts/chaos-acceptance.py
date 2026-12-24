@@ -203,7 +203,7 @@ def main(service):
     backup = max((DATA / "backups").glob("jobs-*"), key=lambda item: item.stat().st_mtime)
     done = subprocess.run(
         [sys.executable, "-m", "aether.cli", "restore", str(backup)],
-        env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "AETHER_DATA_DIR": str(DATA)},
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "AETHER_DATA_DIR": str(DATA), "AETHER_API_PORT": str(PORT)},
         capture_output=True,
         text=True,
     )

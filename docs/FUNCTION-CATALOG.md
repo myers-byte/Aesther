@@ -52,5 +52,10 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Find when it broke | Job `vm_when_broken`: guest and command | First failing checkpoint | POST `/api/jobs` | Checkpoints | Runs only in throwaway branches |
 | Move a machine | Job `vm_teleport`: checkpoint and machine | Checkpoint on the other computer | POST `/api/jobs` | Same QEMU version | Receiver must opt in |
 | Release signing | Create keys, sign, verify | Signed app and file list | `scripts/release-keys.sh`, `scripts/verify-release.sh` | Java, OpenSSH | Keys stay with you |
+| Machine file | Plan, draft, apply | Guest and digest | POST `/api/machines/plan`, `/api/machines/draft`; job `machine_up` | Internet for downloads | A draft is never applied by itself |
+| Images | List, download, import | Verified, immutable image | GET `/api/images`; jobs `image_fetch`, `image_import` | qemu-img | Hostile disks are refused |
+| Policy | Set or remove | Digest in the ledger | POST `/api/vms/NAME/policy` | None | Fails closed |
+| Ledger | Signed head, verify, prove, history, lineage | Proofs | GET `/api/ledger`, `/api/lineage`, `/api/vms/NAME/history`; POST `/api/ledger/verify` | OpenSSL | Append-only |
+| Usage | Read | Processor time and energy per guest | GET `/api/usage` | Energy needs counters and root | Read-only |
 
 Not available: signed operating system updates with rollback, native Microsoft desktop apps, CAD installation profiles, memory encryption (SEV-SNP, TDX) and a snapshot-replay digital twin.

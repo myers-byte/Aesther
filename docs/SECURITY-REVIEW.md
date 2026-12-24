@@ -37,12 +37,17 @@ Read in this order. The first items hold the most risk.
 | 4 | `src/aether/timelines.py`, `jobs.py` | Can an agent token run a command outside a disposable branch? |
 | 5 | `src/aether/attestation.py`, `scripts/build-trusted-image.py` | Can an altered image pass? |
 | 6 | `microkernel/lattice/src/memory.rs` | Can a machine keep a page after it was given to another? |
-| 7 | `microkernel/user/src/drivers.rs` | There is no IOMMU. What can a hostile driver do? |
-| 8 | `android/app/src/main/java/com/aether/device/DeviceBridge.kt` | What can the page ask the app to do? |
-| 9 | `src/aether/hostctl.py` | Runs as root. Is every device address checked? |
+| 7 | `src/aether/images.py`, `add` and `inspect` | Can an imported disk or OVA make QEMU open another file? |
+| 8 | `src/aether/warden.py`, `ledger.py` | Can a guest run against its policy, or history change without a trace? |
+| 9 | `src/aether/modelgate.py` | Can a guest reach anything but its own gate? |
+| 10 | `microkernel/user/src/drivers.rs` | There is no IOMMU. What can a hostile driver do? |
+| 11 | `android/app/src/main/java/com/aether/device/DeviceBridge.kt` | What can the page ask the app to do? |
+| 12 | `src/aether/hostctl.py` | Runs as root. Is every device address checked? |
 
 Known weaknesses, stated so nobody has to find them:
 
+- Someone with full control of this computer can write a whole new ledger. Only a signed head kept elsewhere shows it.
+- `qemu-img` parses imported disks. It runs with little memory and time, but not in a sandbox.
 - A paired machine with `receive_checkpoint` can send a guest that then runs here. Its description is rebuilt from an allowlist, but the guest itself is whatever they sent.
 - Guest disk keys are stored on the same computer as the disks.
 - Checkpoints contain guest memory, including secrets.

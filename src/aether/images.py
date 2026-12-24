@@ -449,10 +449,6 @@ class Images:
 # Red Hat systems install the agent with commands switched off. Only this computer can reach the agent, and it
 # already controls the guest completely, so switching them on gives nobody new access.
 START_AGENT = """\
-if [ -f /etc/sysconfig/qemu-ga ]; then
-  sed -i -E 's/^(FILTER_RPC_ARGS|BLACKLIST_RPC)=.*/\\1=/' /etc/sysconfig/qemu-ga
-  setsebool virt_qemu_ga_run_unconfined on 2>/dev/null
-fi
 if command -v systemctl >/dev/null; then systemctl enable qemu-guest-agent; systemctl restart qemu-guest-agent
 elif command -v rc-update >/dev/null; then rc-update add qemu-guest-agent; rc-service qemu-guest-agent restart
 elif command -v sysrc >/dev/null; then sysrc qemu_guest_agent_enable=YES; service qemu-guest-agent restart

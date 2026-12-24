@@ -10,8 +10,8 @@ android {
         applicationId = "com.aether.device"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.6.0"
+        versionCode = 4
+        versionName = "0.7.0"
         // Phones, and Android on Intel or AMD.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-O2", "-fvisibility=hidden") } }

@@ -7,10 +7,11 @@ not prove which build of the app made it unless the app's signing certificate is
 
 import base64
 import hashlib
-import json
 import subprocess
 import tempfile
 from pathlib import Path
+
+from .untrusted import read_json
 
 ROOTS = Path(__file__).with_name("android_roots.pem")
 ATTESTATION = bytes.fromhex("060a2b06010401d679020111")
@@ -100,9 +101,9 @@ def _openssl(*command, **options):
 def verify(path, app_certificate=None, roots=ROOTS):
     """Return the report and what is proven about it, or raise ``ReportError``."""
     try:
-        file = json.loads(Path(path).read_text())
+        file = read_json(Path(path).read_text())
         body = file["report"].encode()
-        report = json.loads(body)
+        report = read_json(body)
         chain = [base64.b64decode(item, validate=True) for item in file.get("certificates", [])]
         signature = base64.b64decode(file.get("signature", ""), validate=True)
     except (KeyError, TypeError, AttributeError, ValueError):

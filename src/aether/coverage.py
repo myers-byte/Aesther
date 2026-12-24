@@ -4,6 +4,8 @@ A catalogue entry is not evidence of installation. Statuses describe repository
 implementation only; hardware-dependent features require host acceptance tests.
 """
 
+from .program import program
+
 FEATURES = [
     (
         "QEMU TCG fallback",
@@ -392,5 +394,6 @@ def coverage():
         "features": [{"name": name, "status": status, "evidence": evidence} for name, status, evidence in FEATURES],
         "counts": counts,
         "total": len(FEATURES),
+        "program": program(),
         "note": "Status is repository evidence, not proof of hardware deployment or production readiness.",
     }
