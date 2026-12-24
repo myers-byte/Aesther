@@ -18,7 +18,7 @@ QEMU_ARGS=(-name aether-cli -machine q35 -accel "$ACCEL" -m "$MEMORY" -smp "$CPU
 if [[ -n "${AETHER_CLOUD_INIT_DIR:-}" ]]; then
   SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
   SEED_ISO="${AETHER_CLOUD_INIT_OUTPUT:-$PWD/build/cloud-init/seed.iso}"
-  bash "$SCRIPT_DIR/cloud-init-seed.sh" "$AETHER_CLOUD_INIT_DIR" "$SEED_ISO"
+  PYTHONPATH="$SCRIPT_DIR/../src" python3 -m aether.seedimage "$AETHER_CLOUD_INIT_DIR" "$SEED_ISO"
   QEMU_ARGS+=(-drive "file=$SEED_ISO,format=raw,if=virtio,readonly=on")
 fi
 exec qemu-system-x86_64 "${QEMU_ARGS[@]}"

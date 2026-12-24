@@ -1,6 +1,3 @@
-import os
-from pathlib import Path
-
 import pytest
 
 from aether.vm import VMError, VMManager
@@ -10,15 +7,6 @@ def test_vm_manager_attaches_read_only_cloud_init_seed(tmp_path, monkeypatch):
     source = tmp_path / "cloud-init"
     source.mkdir()
     (source / "user-data").write_text("#cloud-config\nusers: []\n", encoding="utf-8")
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    cloud_localds = bin_dir / "cloud-localds"
-    cloud_localds.write_text(
-        '#!/usr/bin/env bash\nset -euo pipefail\nwhile [[ "$1" == --* ]]; do shift; done\nprintf \'CIDATA\' > "$1"\n',
-        encoding="utf-8",
-    )
-    cloud_localds.chmod(0o755)
-    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + os.environ["PATH"])
     seed = tmp_path / "seed.iso"
     monkeypatch.setenv("AETHER_CLOUD_INIT_DIR", str(source))
     monkeypatch.setenv("AETHER_CLOUD_INIT_OUTPUT", str(seed))
@@ -36,7 +24,7 @@ def test_vm_manager_attaches_read_only_cloud_init_seed(tmp_path, monkeypatch):
     result = VMManager(tmp_path / "vms", disk).start(accelerator="tcg")
 
     assert result["status"] == "running"
-    assert seed.read_bytes() == b"CIDATA"
+    assert seed.read_bytes()[0x8001:0x8006] == b"CD001" and b"users: []" in seed.read_bytes()
     drive_args = [captured["command"][i + 1] for i, item in enumerate(captured["command"][:-1]) if item == "-drive"]
     assert any(str(seed) in item and "readonly=on" in item and "if=virtio" in item for item in drive_args)
 
@@ -51,8 +39,6 @@ def test_vm_manager_rejects_missing_cloud_init_directory(tmp_path, monkeypatch):
 
 
 def test_vm_fleet_cloud_init_uses_unique_per_instance_seed(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
     vm_base = tmp_path / "instances" / "worker-a"
     state = vm_base / "state"
     state.mkdir(parents=True)
@@ -61,20 +47,9 @@ def test_vm_fleet_cloud_init_uses_unique_per_instance_seed(tmp_path, monkeypatch
     (source / "user-data").write_text("#cloud-config\\nhostname: worker-a\\n", encoding="utf-8")
     monkeypatch.delenv("AETHER_CLOUD_INIT_DIR", raising=False)
     monkeypatch.delenv("AETHER_CLOUD_INIT_OUTPUT", raising=False)
-    captured = {}
-
-    def fake_run(command, **_kwargs):
-        captured["command"] = command
-        output = Path(command[3])
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(b"CIDATA-WORKER-A")
-        return SimpleNamespace(returncode=0, stdout="", stderr="")
-
-    monkeypatch.setattr("aether.vm.subprocess.run", fake_run)
     manager = VMManager(vm_dir=state, disk=vm_base / "disk.qcow2")
     args = manager._cloud_init_args()
-    assert str(source) == captured["command"][2]
-    assert str(state / "cloud-init-seed.iso") == captured["command"][3]
+    assert b"hostname: worker-a" in (state / "cloud-init-seed.iso").read_bytes()
     assert args[0] == "-drive"
     assert "readonly=on" in args[1]
 

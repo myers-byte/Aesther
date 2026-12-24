@@ -6,7 +6,6 @@ and the replies to it. Guests need no agent, and a guest cannot turn it off.
 """
 
 import collections
-import hashlib
 import ipaddress
 import json
 import os
@@ -17,9 +16,10 @@ import threading
 import time
 from pathlib import Path
 
+from .guest_features import NETWORK_NAME as NAME
+from .guest_features import mac_of
 from .vm import VMError
 
-NAME = r"[a-z][a-z0-9-]{0,30}"
 RULE = re.compile(rf"\s*({NAME}|\*)\s+(?:may\s+reach|->)\s+({NAME}|\*)(?:\s+on\s+(.+?))?\s*\.?\s*", re.I)
 SERVICES = {
     "ssh": 22,
@@ -39,10 +39,6 @@ MAX_FRAME = 65550
 
 class NetworkError(VMError):
     pass
-
-
-def mac_of(network, guest):
-    return b"\x52\x54\x4e" + hashlib.sha256(f"{network}/{guest}".encode()).digest()[:3]
 
 
 def understand(text):
@@ -149,7 +145,8 @@ class Filter:
     def _allowed(self, source, target, what):
         for rule in self.rules:
             if rule["from"] in ("*", source) and rule["to"] in ("*", target):
-                if not rule["ports"] or what == "ping" or what in rule["ports"]:
+                open_to = rule["ports"]
+                if not open_to or what == "ping" or what in open_to:
                     return True
         return False
 
@@ -196,8 +193,8 @@ class Filter:
 class Networks:
     """Keeps the networks, and one cable to each running member."""
 
-    def __init__(self, path, fleet, ledger):
-        self.path, self.fleet, self.ledger = Path(path), fleet, ledger
+    def __init__(self, path, fleet, ledger, source_of=lambda guest: None):
+        self.path, self.fleet, self.ledger, self.source_of = Path(path), fleet, ledger, source_of
         self._lock = threading.RLock()
         self._saved = json.loads(self.path.read_text()) if self.path.exists() else {}
         self._filters = {name: Filter(name, spec) for name, spec in self._saved.items()}
@@ -301,8 +298,14 @@ class Networks:
                     self._unplug(guest)
             for guest, state in running.items():
                 name = state.get("features", {}).get("private_network")
-                if name and guest not in self._cables and self.of(guest) == name:
-                    self._plug(name, guest)
+                if not name or guest in self._cables or self.source_of(guest):
+                    continue  # a copy still holds the original's address, so it gets no cable
+                if self.of(guest) != name:
+                    self.leave(guest)
+                    if name not in self._saved:
+                        self.set(name, [], "aether")
+                    self.join(name, guest)
+                self._plug(name, guest)
 
     def _plug(self, name, guest):
         link = socket.socket(socket.AF_UNIX)
@@ -361,12 +364,3 @@ def describe(rule):
         raise NetworkError("a rule has from, to and ports")
     ports = ", ".join(map(str, rule.get("ports", [])))
     return f"{rule.get('from')} may reach {rule.get('to')}" + (f" on {ports}" if ports else "")
-
-
-def card(name, guest, folder):
-    """The guest's side of the cable."""
-    mac = mac_of(name, guest).hex(":")
-    return [
-        *("-netdev", f"stream,id=net1,server=on,addr.type=unix,addr.path={folder / 'net.sock'}"),
-        *("-device", f"virtio-net-pci,netdev=net1,mac={mac},romfile="),
-    ]

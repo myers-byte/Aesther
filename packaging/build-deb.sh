@@ -32,7 +32,7 @@ Priority: optional
 Homepage: https://github.com/myers-byte/Aesther
 Installed-Size: $(du -sk "$tree/usr" | cut -f1)
 Depends: python3 (>= 3.11), adduser, util-linux, procps, qemu-utils, openssl
-Recommends: $qemu, swtpm, cloud-image-utils, xz-utils
+Recommends: $qemu, swtpm, xz-utils
 Suggests: python3-nats
 Description: local control plane for QEMU/KVM virtual machines
  Runs, checkpoints and branches virtual machines from a local dashboard and API,

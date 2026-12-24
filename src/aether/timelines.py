@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .guest_agent import GuestAgentClient, GuestAgentError
 from .guest_features import can_protect_memory
-from .vm import VMError
+from .vm import VMError, plain_console
 from .vmfleet import VMFleetError, VMNotFoundError
 
 # QEMU's own name for main memory on each board; state only loads into a block of the same name.
@@ -152,6 +152,9 @@ def rewrite_command(
             result.append(re.sub(r"path=[^,]+", lambda _: f"path={agent_socket}", next(items)))
         elif item == "-netdev":
             value = next(items).replace(",restrict=on", "")
+            if value.startswith("stream,"):  # a private network; the switch gives a copy no cable
+                result.append(re.sub(r"path=[^,]+", lambda _: f"path={Path(agent_socket).parent / 'net.sock'}", value))
+                continue
             if not keep_forwards:
                 value = re.sub(r",hostfwd=[^,]+", "", value)
             result.append(value + ",restrict=on" if isolated else value)
@@ -356,7 +359,9 @@ class Timelines:
         if shutil.disk_usage(self.root).free < needed:
             raise TimelineError(f"A checkpoint of this guest needs up to {needed >> 20} MiB of free disk space")
         # The verified process is the only reliable record of the devices it was started with.
-        command = [part.decode() for part in Path(f"/proc/{state['pid']}/cmdline").read_bytes().split(b"\0")[:-1]]
+        command = plain_console(
+            [part.decode() for part in Path(f"/proc/{state['pid']}/cmdline").read_bytes().split(b"\0")[:-1]]
+        )
         info = self._branch_info(vm_id)
         parent = (info or {}).get("checkpoint") or state.get("resumed_from")
         agent = manager.guest_agent("guest-ping")["available"]

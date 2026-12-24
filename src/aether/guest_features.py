@@ -1,5 +1,6 @@
 """Optional hardware for a QEMU guest, chosen while it is stopped and applied at its next start."""
 
+import hashlib
 import json
 import os
 import re
@@ -43,6 +44,7 @@ CATALOGUE = {
         "Share the job workspace with the guest, read-only (virtio-9p, tag workspace)",
     ),
     "network": ("nat", ("nat", "isolated"), "isolated blocks the guest from the host and the internet"),
+    "private_network": ("", None, "A second network card in one of your private networks, with its own rules"),
     "ai": (False, (False, True), "Let the guest use this computer's local AI model at http://10.0.2.100/v1"),
     "pci_devices": ([], None, "Host devices given to this guest, prepared with: sudo aether host assign (VFIO)"),
     "max_cpus": (0, None, "Allow CPUs to be added while running, up to this many; x86_64"),
@@ -54,8 +56,24 @@ DEFAULTS = {name: item[0] for name, item in CATALOGUE.items()}
 NOT_BRANCHABLE = ("tpm", "secure_boot", "encrypted_disk", "shared_folder", "pci_devices", "ai")
 
 
+NETWORK_NAME = r"[a-z][a-z0-9-]{0,30}"
+
+
 class FeatureError(ValueError):
     pass
+
+
+def mac_of(network, guest):
+    return b"\x52\x54\x4e" + hashlib.sha256(f"{network}/{guest}".encode()).digest()[:3]
+
+
+def card(name, guest, folder):
+    """The guest's side of the cable."""
+    mac = mac_of(name, guest).hex(":")
+    return [
+        *("-netdev", f"stream,id=net1,server=on,addr.type=unix,addr.path={folder / 'net.sock'}"),
+        *("-device", f"virtio-net-pci,netdev=net1,mac={mac},romfile="),
+    ]
 
 
 @lru_cache(maxsize=8)
@@ -95,6 +113,8 @@ def validate(changes):
             value == "" or (isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value))
         ):
             raise FeatureError("disc must be an image like sha256:…, or empty")
+        if name == "private_network" and not re.fullmatch(rf"({NETWORK_NAME})?", str(value)):
+            raise FeatureError("private_network must be the name of a private network, or empty")
         if name == "cpu_pins":
             usable = os.sched_getaffinity(0)
             if not isinstance(value, list) or not all(type(cpu) is int and cpu in usable for cpu in value):
@@ -218,6 +238,8 @@ class GuestFeatures:
             edit("-netdev", lambda value: value + ",restrict=on")
         if chosen["ai"]:
             edit("-netdev", lambda value: value + forward(agent_dir / "model.sock"))
+        if chosen["private_network"]:
+            add(*card(chosen["private_network"], self.dir.parent.name, agent_dir))
         if chosen["rng"]:
             add("-object", "rng-random,id=rng0,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rng0")
         if chosen["generation_id"] and x86:

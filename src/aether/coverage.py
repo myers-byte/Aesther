@@ -30,7 +30,7 @@ FEATURES = [
     (
         "Cloud-init NoCloud guest provisioning",
         "partial",
-        "Bounded NoCloud seed builder supports user-data, optional metadata and network-config; CLI and API VM launch paths attach the seed read-only. Guest NoCloud support and cloud-localds are required; this does not install an operating system.",
+        "Bounded NoCloud seed builder supports user-data, optional metadata and network-config; CLI and API VM launch paths attach the seed read-only. Guest NoCloud support is required; this does not install an operating system.",
     ),
     (
         "QEMU VM lifecycle API",
