@@ -40,7 +40,7 @@ PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on 
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
 # A device section in QEMU's saved state: its kind, number, name, instance 0 and version 1. The clock's 8 bytes follow.
 CLOCK_SECTION = re.compile(rb"\x04.{4}\x08kvmclock\0\0\0\0\0\0\0\x01", re.S)
-REFUSED = "This guest's own security settings (SELinux on Fedora, openSUSE and the Red Hat family) refuse commands from its agent"
+REFUSED = "This guest's own security settings refuse commands from its agent"
 
 
 class TimelineError(VMError):

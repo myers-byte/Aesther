@@ -449,7 +449,19 @@ class Images:
 
 # Red Hat systems install the agent with commands switched off. Only this computer can reach the agent, and it
 # already controls the guest completely, so switching them on gives nobody new access.
+# SELinux keeps the guest agent from starting commands, which AETHER needs for work inside guests and their copies.
+# SELinux itself stays on: only this one service, in guests that AETHER sets up, runs as an ordinary service would.
 START_AGENT = """\
+if [ "$(getenforce 2>/dev/null)" = Enforcing ] || [ "$(getenforce 2>/dev/null)" = Permissive ]; then
+  mkdir -p /etc/systemd/system/qemu-guest-agent.service.d
+  cat >/etc/systemd/system/qemu-guest-agent.service.d/aether.conf <<'UNIT'
+[Service]
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0
+ExecStart=
+ExecStart=/bin/sh -c 'exec "$$(command -v qemu-ga)" --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0'
+UNIT
+  systemctl daemon-reload
+fi
 if command -v systemctl >/dev/null; then systemctl enable qemu-guest-agent; systemctl restart qemu-guest-agent
 elif command -v rc-update >/dev/null; then rc-update add qemu-guest-agent; rc-service qemu-guest-agent restart
 elif command -v sysrc >/dev/null; then sysrc qemu_guest_agent_enable=YES; service qemu-guest-agent restart
