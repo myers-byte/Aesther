@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -10,7 +11,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import slicing
+from .config import DATA_DIR
 from .hostctl import ADDRESS, HostDevices
+from .modelgate import forward
 
 OVMF_CODE = ("/usr/share/OVMF/OVMF_CODE_4M.secboot.fd", "/usr/share/OVMF/OVMF_CODE.secboot.fd")
 OVMF_VARS = ("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", "/usr/share/OVMF/OVMF_VARS.ms.fd")
@@ -24,6 +27,12 @@ CATALOGUE = {
     "generation_id": (True, (False, True), "Tells an x86_64 guest it was copied, so it reseeds its random numbers"),
     "balloon": (True, (False, True), "Return unused guest memory to the host, live (virtio-balloon)"),
     "gpu": ("none", ("none", "virtio", "gl"), "Screen: virtio-gpu, or gl to render on the host's GPU"),
+    "hardware": (
+        "virtio",
+        ("virtio", "compatible", "retro"),
+        "virtio is fastest; compatible suits Windows and others without its drivers; retro suits 1990s and hobby systems",
+    ),
+    "disc": ("", None, "An installer image to boot when the disk is empty, as sha256:…"),
     "watchdog": (False, (False, True), "Reset the guest if it stops responding (i6300esb)"),
     "crash_notice": (True, (False, True), "Report guest kernel crashes (pvpanic)"),
     "io_thread": (True, (False, True), "Run disk work on its own host thread"),
@@ -34,6 +43,7 @@ CATALOGUE = {
         "Share the job workspace with the guest, read-only (virtio-9p, tag workspace)",
     ),
     "network": ("nat", ("nat", "isolated"), "isolated blocks the guest from the host and the internet"),
+    "ai": (False, (False, True), "Let the guest use this computer's local AI model at http://10.0.2.100/v1"),
     "pci_devices": ([], None, "Host devices given to this guest, prepared with: sudo aether host assign (VFIO)"),
     "max_cpus": (0, None, "Allow CPUs to be added while running, up to this many; x86_64"),
     "cpu_pins": ([], None, "Host CPUs for each virtual CPU, for steady timing"),
@@ -41,7 +51,7 @@ CATALOGUE = {
 }
 DEFAULTS = {name: item[0] for name, item in CATALOGUE.items()}
 # State that lives outside QEMU's memory and disk, so a branch could not copy it.
-NOT_BRANCHABLE = ("tpm", "secure_boot", "encrypted_disk", "shared_folder", "pci_devices")
+NOT_BRANCHABLE = ("tpm", "secure_boot", "encrypted_disk", "shared_folder", "pci_devices", "ai")
 
 
 class FeatureError(ValueError):
@@ -81,6 +91,10 @@ def validate(changes):
             isinstance(value, list) and len(value) <= 8 and all(ADDRESS.fullmatch(str(item)) for item in value)
         ):
             raise FeatureError("pci_devices must list up to 8 addresses like 0000:01:00.0")
+        if name == "disc" and not (
+            value == "" or (isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value))
+        ):
+            raise FeatureError("disc must be an image like sha256:…, or empty")
         if name == "cpu_pins":
             usable = os.sched_getaffinity(0)
             if not isinstance(value, list) or not all(type(cpu) is int and cpu in usable for cpu in value):
@@ -126,6 +140,12 @@ class GuestFeatures:
             raise FeatureError("CPUs can be added live only to x86_64 guests")
         if chosen["gpu"] == "gl" and not list(Path("/dev/dri").glob("renderD*")):
             raise FeatureError("gpu gl needs a host GPU with a render device in /dev/dri")
+        if chosen["hardware"] == "retro" and not x86:
+            raise FeatureError("retro hardware is an old PC, so it needs an x86_64 guest")
+        if chosen["hardware"] != "virtio" and not x86:
+            raise FeatureError("ARM64 guests use virtio hardware")
+        if chosen["hardware"] == "retro" and (chosen["secure_boot"] or chosen["tpm"]):
+            raise FeatureError("retro hardware has no Secure Boot or TPM")
         if chosen["cpu_percent"]:
             slicing.require()
         for address in chosen["pci_devices"]:
@@ -165,7 +185,7 @@ class GuestFeatures:
             *("-drive", f"if=pflash,format=raw,unit=1,file={variables}"),
         ]
 
-    def apply(self, command, main_disk, workspace):
+    def apply(self, command, main_disk, workspace, agent_dir):
         """Add the chosen devices to a QEMU command. ``main_disk`` is false for the AetherOS overlay."""
         chosen, x86 = self.load(), self.arch.name == "x86_64"
         self.check(chosen)
@@ -184,7 +204,11 @@ class GuestFeatures:
         if chosen["encrypted_disk"] and main_disk:
             command[disk] += ",encrypt.format=luks,encrypt.key-secret=disk0"
             add("-object", self.disk_key()[1])
-        if chosen["io_thread"]:
+        if chosen["disc"]:
+            add(*self._disc(chosen))
+        if chosen["hardware"] != "virtio":
+            self._without_virtio(command, chosen["hardware"])
+        if chosen["io_thread"] and chosen["hardware"] == "virtio":
             add("-object", "iothread,id=disk-io", "-global", "virtio-blk-pci.iothread=disk-io")
         if chosen["secure_boot"]:
             edit("-machine", lambda value: value + ",smm=on")
@@ -192,6 +216,8 @@ class GuestFeatures:
             edit("-smp", lambda value: f"{value},maxcpus={max(int(value), chosen['max_cpus'])}")
         if chosen["network"] == "isolated":
             edit("-netdev", lambda value: value + ",restrict=on")
+        if chosen["ai"]:
+            edit("-netdev", lambda value: value + forward(agent_dir / "model.sock"))
         if chosen["rng"]:
             add("-object", "rng-random,id=rng0,filename=/dev/urandom", "-device", "virtio-rng-pci,rng=rng0")
         if chosen["generation_id"] and x86:
@@ -201,11 +227,18 @@ class GuestFeatures:
             reporting = "on" if can_protect_memory(command[0]) else "off"
             add("-device", f"virtio-balloon-pci,id=balloon0,free-page-reporting={reporting},deflate-on-oom=on")
         if chosen["gpu"] != "none":
-            device = ("virtio-vga" if x86 else "virtio-gpu") + ("-gl" if chosen["gpu"] == "gl" else "")
+            plain = chosen["hardware"] != "virtio" and chosen["gpu"] == "virtio"
+            device = (
+                "VGA" if plain else ("virtio-vga" if x86 else "virtio-gpu") + ("-gl" if chosen["gpu"] == "gl" else "")
+            )
             device += "" if x86 else "-pci"
-            add("-device", device, "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd")
+            add("-device", device)
+            if chosen["hardware"] != "retro":  # those use the PS/2 keyboard and mouse every PC has
+                add("-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd")
             if chosen["gpu"] == "gl":
                 edit("-display", lambda _: "egl-headless")
+        elif x86 and main_disk:
+            add("-device", "VGA")  # some systems, Debian 13 among them, never start on a PC without a graphics adapter
         for address in chosen["pci_devices"]:
             add("-device", f"vfio-pci,host={address}")
         if chosen["watchdog"]:
@@ -221,6 +254,29 @@ class GuestFeatures:
             add("-device", ("tpm-crb" if x86 else "tpm-tis-device") + ",tpmdev=tpm0")
         blockers = [name for name in NOT_BRANCHABLE if chosen[name]] + ["gpu gl"] * (chosen["gpu"] == "gl")
         return command, {"features": chosen, "branch_blockers": blockers}
+
+    def _disc(self, chosen):
+        from .images import Images  # images needs this module
+
+        file = Images(DATA_DIR / "images").path(chosen["disc"])
+        drive = f"file={file},format=raw,readonly=on,id=disc0"
+        if self.arch.name == "x86_64":
+            return ["-drive", drive + ",if=ide,index=2,media=cdrom", "-boot", "order=cd"]
+        return ["-drive", drive + ",if=none", "-device", "virtio-scsi-pci", "-device", "scsi-cd,drive=disc0"]
+
+    @staticmethod
+    def _without_virtio(command, hardware):
+        """Swap the fast virtual devices for real ones that any PC system has drivers for."""
+        for index, item in enumerate(command):
+            if ",if=virtio" in item:
+                command[index] = item.replace(
+                    ",if=virtio", ",if=ide" + (",media=cdrom" if "readonly=on" in item else "")
+                )
+            elif item.startswith("virtio-net-pci,"):
+                command[index] = item.replace("virtio-net-pci", "e1000e" if hardware == "compatible" else "rtl8139")
+        if hardware == "retro":
+            machine = command.index("-machine") + 1
+            command[machine] = command[machine].replace("q35", "pc")
 
     def _start_tpm(self):
         """Each guest has its own TPM state. The emulator exits when QEMU disconnects."""

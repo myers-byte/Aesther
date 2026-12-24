@@ -9,7 +9,9 @@ import ipaddress
 import json
 import mimetypes
 import os
+import re
 import signal
+import sqlite3
 import ssl
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,11 +25,16 @@ from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, STOCH
 from .federation import Federation
 from .firecracker import FirecrackerError, FirecrackerManager
 from .guardian import Guardian
+from .guest_arch import guest_arch
 from .hypervisors import HypervisorInventory
+from .images import Images
 from .inference import InferenceEngine
 from .jobs import JobConflict, JobNotFound, JobQueueFull, JobStore
 from .kubevirt import KubeVirtClient, KubeVirtError
+from .ledger import Ledger, LedgerError
 from .libvirt_probe import LibvirtProbe
+from .machine import Machines
+from .modelgate import ModelGate
 from .nats_bus import BusError, JetStreamBus
 from .security import is_loopback, require_bind
 from .stochastica_cognition import StochasticaCognition
@@ -35,8 +42,10 @@ from .stochastica_runtime import StochasticaRuntime
 from .supervision import reconcile_vms_at_startup, start_keepalive_watchdog, systemd_notify
 from .teleport import Teleport
 from .timelines import Timelines
+from .untrusted import read_json
 from .vm import VMError, VMManager
 from .vmfleet import VMFleet, VMNotFoundError
+from .warden import PolicyError, Warden
 from .workers import WAITING_KINDS, JobRunner
 from .workspace import Workspace
 
@@ -56,6 +65,8 @@ ERROR_MAP = (
     (JobNotFound, 404, "request_rejected"),
     (JobConflict, 409, "request_rejected"),
     (VMNotFoundError, 404, "request_rejected"),
+    (PolicyError, 403, "request_rejected"),
+    (LedgerError, 503, "ledger_problem"),
     (VMError, 400, "request_rejected"),
     (ValueError, 400, "request_rejected"),
     (CloudHypervisorError, 409, "cloud_hypervisor_request_rejected"),
@@ -208,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("invalid Content-Length") from None
         if not 1 <= length <= MAX_BODY_BYTES:
             raise ValueError(f"request size must be 1..{MAX_BODY_BYTES} bytes")
-        data = json.loads(self.rfile.read(length))
+        data = read_json(self.rfile.read(length))
         if not isinstance(data, dict):
             raise ValueError("JSON request body must be an object")
         return data
@@ -272,6 +283,9 @@ class Handler(BaseHTTPRequestHandler):
             if not agent and not remote_bind and not self._authorized_operator():
                 return None
             return self.send_json(*routes.read_job(self, job_id, "agent" if agent else routes.OPERATOR))
+        history = re.fullmatch(rf"/api/vms/{routes.VM_ID}/history", path)
+        if history:  # still answers for a guest that was erased
+            return self.send_json(*routes.guest_history(self, history[1]))
         fleet_read = routes.match_fleet_read(path)
         if fleet_read:
             vm_id, view = fleet_read
@@ -280,6 +294,13 @@ class Handler(BaseHTTPRequestHandler):
                 return None
             return self.send_json(200, routes.FLEET_READS[view](self.vmfleet.get(vm_id)))
         return self.send_json(404, {"error": "not found"})
+
+    def _note(self, actor, event, path, details):
+        """Record a refusal. The caller still gets the reason when even that cannot be recorded."""
+        try:
+            self.store.audit(actor, event, path, details)
+        except (LedgerError, sqlite3.Error) as error:
+            print(f"aether-api: could not record {event}: {error}", flush=True)
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -315,11 +336,11 @@ class Handler(BaseHTTPRequestHandler):
             known = classify_error(error)
             if known:
                 status, event = known
-                self.store.audit(actor, event, path, {"reason": str(error)})
+                self._note(actor, event, path, {"reason": str(error)})
                 return self.send_json(status, {"error": str(error)})
             traceback.print_exc()
             detail = f"{type(error).__name__}: {error}"
-            self.store.audit(actor, "request_failed", path, {"error": detail})
+            self._note(actor, "request_failed", path, {"error": detail})
             return self.send_json(500, {"error": detail})
         return self.send_json(*response)
 
@@ -338,12 +359,15 @@ def main():
     token = os.environ.get("AETHER_OPERATOR_TOKEN", "")
     require_bind(API_HOST, token)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    Handler.store = JobStore(DB_PATH)
+    Handler.store = JobStore(DB_PATH, ledger=Ledger(DATA_DIR / "ledger.sqlite3"))
     Handler.vm = VMManager()
     Handler.vmfleet = VMFleet(Handler.vm, max_instances=int(os.environ.get("AETHER_VM_MAX_INSTANCES", "8")))
     reconcile_vms_at_startup(Handler.vmfleet)
     Handler.timelines = Timelines(Handler.vmfleet)
     Handler.timelines.recover()
+    Handler.warden = Warden(Handler.vmfleet, Handler.store.ledger, Handler.timelines.source_of)
+    Handler.vmfleet.warden = Handler.warden
+    Handler.machines = Machines(Handler.vmfleet, Images(DATA_DIR / "images"), Handler.warden, guest_arch().name)
     Handler.ai = OllamaClient()
     Handler.engine = InferenceEngine(DATA_DIR / "ai")
     Handler.firecracker = FirecrackerManager(DATA_DIR / "firecracker")
@@ -381,6 +405,7 @@ def main():
         workers=int(os.environ.get("AETHER_WORKERS", "1")),
         timelines=Handler.timelines,
         workspace=Workspace(DATA_DIR / "workspace"),
+        warden=Handler.warden,
     )
     Handler.runner = runner
     runner.start()
@@ -394,7 +419,22 @@ def main():
     Handler.federation.teleport = Teleport(Handler.timelines)
     Handler.guardian = Guardian(Handler.timelines, Handler.store.audit)
     Handler.guardian.start()
-    sender = JobRunner(Handler.store, workers=2, kinds=WAITING_KINDS, federation=Handler.federation)
+    gate = ModelGate(
+        Handler.vmfleet,
+        Handler.engine,
+        Handler.store.ledger,
+        lambda vm_id: Handler.warden.limit(vm_id, "max_ai_tokens_per_day"),
+    )
+    Handler.warden.watchers.append(gate.refresh)
+    Handler.warden.start()
+    sender = JobRunner(
+        Handler.store,
+        workers=2,
+        kinds=WAITING_KINDS,
+        federation=Handler.federation,
+        warden=Handler.warden,
+        machines=Handler.machines,
+    )
     sender.start()
     if listen:
         host, _, port = listen.rpartition(":")
@@ -437,6 +477,8 @@ def main():
             watchdog_thread.join(timeout=2.0)
         server.server_close()
         Handler.guardian.stop()
+        Handler.warden.stop()
+        gate.stop()
         Handler.federation.stop()
         sender.stop(timeout=5)
         runner.stop(timeout=20)  # lets a running job hand itself back

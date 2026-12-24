@@ -23,6 +23,9 @@ class FakeTimelines:
     def validate_command(self, command):
         return command
 
+    def find(self, name):
+        return {"source": "default"}
+
     def is_branch(self, name):
         return name in self.live
 

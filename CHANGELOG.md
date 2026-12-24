@@ -2,6 +2,28 @@
 
 All notable changes to Aesther are documented here.
 
+## 0.7.0
+
+### Added
+- [Any operating system](docs/MACHINE-FILES.md): eleven from their publishers, installers for others, compatible and retro hardware, and import from QCOW2, VMDK, VHDX, VHD, VDI, raw, ISO and OVA.
+- [Machine files](docs/MACHINE-FILES.md): one file for a whole guest, with a plan before anything changes and a digest that is always the same.
+- A [signed ledger](docs/LEDGER.md) of everything that changes a guest, with lineage, proofs and post-quantum signatures.
+- Policies checked against the running process, processor budgets, and usage per guest.
+- A local AI model for guests, with a daily limit and a filter for secrets.
+- An OpenAPI 3.1 description, libraries for [four languages](sdk/README.md) and an Ansible module.
+- Commands: `aether machine`, `aether os` and `aether ledger`.
+- Formal models, fault injection and a [feature matrix](docs/FEATURE-MATRIX.md) of everything asked for.
+
+### Fixed
+- Guests started from a disk always have a graphics adapter. Debian 13 never started without one.
+- A promote or rewind cut short by a crash no longer leaves the guest without its disk.
+- **Copied and rewound KVM guests keep their own clock.** Before, a copy could hang for about as long as the original had been running. Make new checkpoints; older ones still have the wrong clock.
+- A guest can be started right after its process was killed.
+- Pausing waits for a busy guest's disk writes instead of giving up after 3 seconds.
+- Copies start about 4 seconds sooner, because setting the clock is no longer waited for.
+- Deeply nested JSON or TOML is an ordinary refusal instead of an internal error.
+- Restoring a backup works when the database it replaces is damaged.
+
 ## 0.6.0
 
 The Android app's name for updates changed, so it installs beside version 0.5.0. Remove the old one.

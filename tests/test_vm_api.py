@@ -5,13 +5,19 @@ from urllib.request import Request, urlopen
 
 from aether.api import Handler
 from aether.jobs import JobStore
+from aether.ledger import Ledger
 from aether.vm import VMManager
+from aether.vmfleet import VMFleet
+from aether.warden import Warden
 
 
 def test_vm_read_status_and_operator_gated_stop(tmp_path, monkeypatch):
     monkeypatch.setenv("AETHER_OPERATOR_TOKEN", "test-token")
     Handler.store = JobStore(tmp_path / "jobs.sqlite3")
     Handler.vm = VMManager(tmp_path / "vms", tmp_path / "guest.qcow2")
+    monkeypatch.setattr(
+        Handler, "warden", Warden(VMFleet(Handler.vm), Ledger(tmp_path / "ledger.sqlite3")), raising=False
+    )
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

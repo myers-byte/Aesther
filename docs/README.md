@@ -17,6 +17,10 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 - [Jobs, workers and agents](JOBS.md)
 - [Engineering register](ENGINEERING-REGISTER.md): what is verified, decided and next
 - [The virtual machine](VIRTUAL-MACHINE.md): every technology a guest can use, and measured speed
+- [Operating systems and machine files](MACHINE-FILES.md), policies and AI for guests
+- [The ledger](LEDGER.md): signed history, lineage and proofs
+- [Move a machine here](MIGRATE.md) from Proxmox, ESXi, Incus, KubeVirt or VirtualBox
+- [Feature matrix](FEATURE-MATRIX.md): everything asked of AETHER, with honest labels
 - [Lattice](LATTICE.md): a hypervisor in which a running computer forks itself
 - [Test your phone](PHONE-TEST.md), or any computer
 - [Trusted boot](TRUSTED-BOOT.md) and attestation

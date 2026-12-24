@@ -65,6 +65,13 @@ KINDS = {
         {"vm": (str, True), "command": (list, True), "timeout_s": (int, False)},
         private=True,
     ),
+    "image_fetch": Kind(3, "Download an operating system and check it against its publisher", {"os": (str, True)}),
+    "image_import": Kind(
+        3,
+        "Convert a disk, disc or OVA from the images/incoming folder",
+        {"file": (str, True), "name": (str, True), "raw": (bool, False)},
+    ),
+    "machine_up": Kind(3, "Create or update a guest from a machine file", {"machine": (dict, True)}, private=True),
     "vm_checkpoint": Kind(3, "Checkpoint a running guest", {"vm": (str, True), "name": (str, True)}),
     "os_build_request": Kind(3, "Ask the host operator to build AetherOS", runnable=False),
 }

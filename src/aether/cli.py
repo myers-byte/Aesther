@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import urlopen
 
 from . import __version__, hostctl
@@ -17,6 +18,7 @@ from .config import API_PORT, DATA_DIR, DB_PATH
 from .guest_arch import guest_arch
 from .hostctl import HostDevices
 from .jobs import JobStore, restore_database
+from .ledger import Ledger
 
 MIN_FREE_GIB = 8
 RELEASES = "https://github.com/myers-byte/Aesther/releases/latest/download"
@@ -147,6 +149,46 @@ def observe_command(args):
     return observe.fence_group(observe.guest_group(args.guest, state["pid"]), args.state == "on")
 
 
+def service_command(args):
+    """Ask the running control plane, which holds the guests."""
+    from .client import Client
+    from .machine import parse
+
+    aether = Client(f"http://127.0.0.1:{API_PORT}")
+    match args.command, args.action:
+        case "machine", "plan":
+            return aether.post("/api/machines/plan", machine=Path(args.file).read_text())
+        case "machine", "up":
+            return aether.run_job("machine_up", {"machine": parse(Path(args.file).read_text())})
+        case "machine", "draft":
+            return aether.post("/api/machines/draft", request=args.request)
+        case "os", "list":
+            return aether.get("/api/images")
+        case "os", "get":
+            return aether.run_job("image_fetch", {"os": args.name})
+        case "os", "import":
+            raw = {"raw": True} if args.raw else {}
+            return aether.run_job("image_import", {"file": args.file, "name": args.name, **raw})
+        case "ledger", "head":
+            return aether.get("/api/ledger")
+        case "ledger", "history":
+            return aether.get(f"/api/vms/{quote(args.name, safe='')}/history")
+        case "ledger", "verify":
+            kept = {"head": json.loads(Path(args.head).read_text())} if args.head else {}
+            return aether.post("/api/ledger/verify", **kept)
+
+
+def _service_running():
+    if not DB_PATH.exists():
+        return False
+    try:
+        return any(map(_running, JobStore(DB_PATH).list_workers()))
+    except (sqlite3.Error, RuntimeError):  # too damaged to say, so see whether anything answers
+        with socket.socket() as probe:
+            probe.settimeout(2)
+            return probe.connect_ex(("127.0.0.1", API_PORT)) == 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aether", description="AETHER control plane")
     parser.add_argument("--version", action="version", version=__version__)
@@ -184,6 +226,24 @@ def main(argv=None):
     pair.add_argument("address", help="for example studio.local:8790")
     pair.add_argument("certificate", help="file holding the other machine's certificate")
     pairing.add_parser("remove", help="stop trusting a machine").add_argument("name")
+    machine = commands.add_parser("machine", help="make a guest from one small file")
+    made = machine.add_subparsers(dest="action", required=True)
+    made.add_parser("plan", help="show what would happen; changes nothing").add_argument("file")
+    made.add_parser("up", help="create or update the guest and start it").add_argument("file")
+    made.add_parser("draft", help="have the local AI write a file from a description").add_argument("request")
+    system = commands.add_parser("os", help="operating systems and disk images")
+    disks = system.add_subparsers(dest="action", required=True)
+    disks.add_parser("list", help="show the systems and the images already here")
+    disks.add_parser("get", help="download a system from its publisher and check it").add_argument("name")
+    bring = disks.add_parser("import", help="use a disk, disc or OVA from the images/incoming folder")
+    bring.add_argument("file")
+    bring.add_argument("--name", required=True)
+    bring.add_argument("--raw", action="store_true", help="a raw disk without a partition table")
+    book = commands.add_parser("ledger", help="the signed history of every guest")
+    pages = book.add_subparsers(dest="action", required=True)
+    pages.add_parser("head", help="print the signed head; keep a copy on another computer")
+    pages.add_parser("history", help="show what happened to a guest").add_argument("name")
+    pages.add_parser("verify", help="check it, against a head you kept if given").add_argument("head", nargs="?")
     look = commands.add_parser("watch", help="count what each process asks of the kernel, with eBPF; needs root")
     look.add_argument("--seconds", type=float, default=5)
     look.add_argument("--top", type=int, default=15)
@@ -222,6 +282,8 @@ def main(argv=None):
             from . import attestation
 
             return attestation.main(args)
+        elif args.command in ("machine", "os", "ledger"):
+            print(json.dumps(service_command(args), indent=2, ensure_ascii=False))
         elif args.command == "node":
             print(node_command(args))
         elif args.command in ("watch", "fence", "latency"):
@@ -233,12 +295,17 @@ def main(argv=None):
         elif args.command == "image":
             fetch_image()
         elif args.command == "backup":
-            print(JobStore(DB_PATH).backup()["file"])
+            print(JobStore(DB_PATH, Ledger(DATA_DIR / "ledger.sqlite3")).backup()["file"])
         elif args.command == "restore":
-            if DB_PATH.exists() and any(map(_running, JobStore(DB_PATH).list_workers())):
+            if _service_running():
                 raise ValueError("the control plane is running; stop it first")
-            previous = restore_database(args.file, DB_PATH)
-            print(f"Restored {DB_PATH}." + (f" The database it replaced is {previous}." if previous else ""))
+            if Path(args.file).name.startswith("ledger-"):
+                Ledger(args.file).verify()
+                target, table = DATA_DIR / "ledger.sqlite3", "entries"
+            else:
+                target, table = DB_PATH, "jobs"
+            previous = restore_database(args.file, target, table)
+            print(f"Restored {target}." + (f" The database it replaced is {previous}." if previous else ""))
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         print(f"aether: {error}", file=sys.stderr)
         return 1

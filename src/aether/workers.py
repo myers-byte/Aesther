@@ -9,6 +9,7 @@ import shutil
 import socket
 import threading
 import time
+from pathlib import Path
 
 from . import __version__, jobs
 from .architecture import registry
@@ -149,6 +150,34 @@ def meta_observe(context, payload):
     }
 
 
+def _source(timelines, checkpoint):
+    found = timelines.find(checkpoint)
+    return found["source"] if found else None
+
+
+def _allow(context, vm_id, action):
+    """Policies bind jobs as they bind the operator."""
+    warden = context.runner.services.get("warden")
+    if warden and vm_id:
+        warden.allow(vm_id, action)
+
+
+def image_fetch(context, payload):
+    machines = context.runner.service("machines")
+    return machines.images.fetch(payload["os"], machines.arch, context.check)
+
+
+def image_import(context, payload):
+    images = context.runner.service("machines").images
+    if Path(payload["file"]).name != payload["file"]:
+        raise ValueError("file must be a name inside images/incoming")
+    return images.add(images.folder / "incoming" / payload["file"], payload["name"], raw=payload.get("raw", False))
+
+
+def machine_up(context, payload):
+    return context.runner.service("machines").up(payload["machine"], context.check)
+
+
 def branch_command(context, payload):
     """Fork a checkpoint without a network, run one command in the copy and erase it, whatever happens."""
     timelines = context.runner.service("timelines")
@@ -161,6 +190,7 @@ def branch_command(context, payload):
     if timelines.is_branch(branch):  # left by an attempt that crashed
         timelines.discard(branch, confirmation)
     context.check()
+    _allow(context, _source(timelines, payload["checkpoint"]), "fork")
     timelines.fork(payload["checkpoint"], branch, isolated=True)
     try:
         result = timelines.run_in_branch(branch, command, timeout, poll=context.check)
@@ -178,6 +208,7 @@ def vm_checkpoint(context, payload):
         existing = timelines.find(payload["name"])
         if existing and existing["source"] == payload["vm"]:
             return existing  # an earlier attempt finished but could not report it
+    _allow(context, payload["vm"], "checkpoint")
     return timelines.checkpoint(payload["vm"], payload["name"])
 
 
@@ -185,6 +216,7 @@ def vm_teleport(context, payload):
     federation = context.runner.service("federation")
     if federation.teleport is None:
         raise ValueError("this machine keeps no checkpoints")
+    _allow(context, _source(federation.teleport.timelines, payload["checkpoint"]), "teleport")
     return federation.teleport.send(
         federation, payload["machine"], payload["checkpoint"], context.check, context.save_progress
     )
@@ -194,6 +226,7 @@ def vm_when_broken(context, payload):
     timeout = payload.get("timeout_s", 60)
     if not 1 <= timeout <= 600:
         raise ValueError("timeout_s must be from 1 to 600")
+    _allow(context, payload["vm"], "fork")
     return context.runner.service("timelines").when_broken(
         payload["vm"], payload["command"], timeout, context.check, prefix=f"b-{context.job['id'][:8]}-"
     )
@@ -223,12 +256,15 @@ HANDLERS = {
     "branch_command": branch_command,
     "remote_job": remote_job,
     "vm_teleport": vm_teleport,
+    "image_fetch": image_fetch,
+    "image_import": image_import,
+    "machine_up": machine_up,
     "vm_when_broken": vm_when_broken,
     "vm_checkpoint": vm_checkpoint,
 }
 # These wait for other machines, so they have their own workers. Sharing them could leave two
 # machines waiting for each other for ever.
-WAITING_KINDS = ("remote_job", "vm_teleport")
+WAITING_KINDS = ("remote_job", "vm_teleport", "image_fetch", "image_import", "machine_up")
 # Repeating these cannot succeed: the request itself is wrong.
 PERMANENT = (ValueError, VMNotFoundError)
 

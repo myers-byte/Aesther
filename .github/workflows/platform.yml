@@ -136,3 +136,39 @@ jobs:
           "$AETHER_LLAMA_SERVER" --help | grep -A9 -i verbos || true
           pip install pytest
           AETHER_TEST_MODEL=$PWD/models/tiny.gguf AETHER_TEST_BACKENDS=cpu,vulkan python3 -m pytest -q -s tests/test_inference.py || { find /tmp/pytest-of-* -name 'engine*.log' -exec tail -n 60 {} +; exit 1; }
+
+  # Kills, freezes, fills and corrupts a running system.
+  chaos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
+      - run: sudo python3 scripts/chaos-acceptance.py
+
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: scripts/check-models.sh
+
+  libraries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: python3 -m venv env && env/bin/pip install -q ansible-core && PATH="$PWD/env/bin:$PATH" scripts/check-sdks.sh
+
+  post-quantum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: |
+          image="$(sed -n 's/^FROM \(chainguard\/wolfi-base[^ ]*\).*/\1/p' Dockerfile)"
+          docker run --rm --user root --volume "$PWD:/aether:ro" "$image" \
+            sh -c 'apk add --no-cache python-3.12 openssl >/dev/null && python3.12 /aether/scripts/post-quantum-check.py'

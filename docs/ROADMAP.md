@@ -1,10 +1,18 @@
 # Roadmap
 
-1. Authenticated API, authorization, audit trail and VM lifecycle state machine.
-2. Complete AetherOS Buildroot image, systemd, graphical desktop and boot tests.
-3. QMP/libvirt supervision, cloud-init, snapshots, virtio-fs, network isolation and per-VM cgroups.
-4. PREEMPT_RT integration with measured cyclictest acceptance; no hard-real-time claims without target measurements.
-5. VFIO/IOMMU passthrough only where hardware supports it.
-6. Local inference runtimes, signed model registry, sandboxed agents and human approval gates.
-7. Prometheus/OpenTelemetry, backup/restore, signed updates, SBOM and reproducible provenance.
-8. ARM64 and RISC-V after architecture-specific build and boot validation.
+What exists is in the [feature matrix](FEATURE-MATRIX.md). This is the order for what does not, and what each step waits for. A step is done when its test passes on the hardware named here.
+
+| Phase | Next | Accept when | Needs |
+|---|---|---|---|
+| 1 Foundation | Disk copy moved out of the checkpoint pause | A 4 GiB guest pauses for under 0.5 s | An NVMe disk |
+| | Windows guest tested | It installs, copies and rewinds | Your licence |
+| | Plugins; Kubernetes operator; Terraform provider | Their own tests pass in CI | |
+| | Benchmarks against other platforms | Published with scripts to repeat them | One dedicated server |
+| 2 Confidential | SEV-SNP or TDX guest with attestation | A changed guest is refused its secrets | An EPYC 7003 or newer, or a 5th-generation Xeon |
+| | Policy digest inside the attestation | A changed policy fails it | The same |
+| 3 Immersive | GPU passthrough, then a streamed desktop | Under 40 ms from input to picture | A second GPU |
+| | Headset support | Under 20 ms | A headset |
+| 4 Together | Live migration, then failover | A guest moves with under 1 s of silence; no guest ever runs twice | Two computers |
+| | Proofs of the microkernel's memory code | Kani passes in CI | |
+
+People are needed too: a second maintainer, and a reviewer who did not build this.

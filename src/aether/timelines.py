@@ -36,7 +36,11 @@ MAX_OUTPUT = 4096
 MIGRATION_TIMEOUT = 600
 BRANCH_FILE = "branch.json"
 # The guest agent is sandboxed read-only, so trial commands run as their own transient service.
+PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
+# A device section in QEMU's saved state: its kind, number, name, instance 0 and version 1. The clock's 8 bytes follow.
+CLOCK_SECTION = re.compile(rb"\x04.{4}\x08kvmclock\0\0\0\0\0\0\0\x01", re.S)
+REFUSED = "This guest's own security settings (SELinux on Fedora, openSUSE and the Red Hat family) refuse commands from its agent"
 
 
 class TimelineError(VMError):
@@ -46,6 +50,36 @@ class TimelineError(VMError):
 def _digest(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _clock_at(path, reach):
+    """Where a saved KVM guest's clock is in the last ``reach`` bytes of ``path``, or ``None``."""
+    size = path.stat().st_size
+    start = max(0, size - reach)
+    with path.open("rb") as stream:
+        stream.seek(start)
+        found = [match.end() for match in CLOCK_SECTION.finditer(stream.read())]
+    if len(found) > 1:
+        raise TimelineError("The saved state holds more than one clock")
+    return start + found[0] if found else None
+
+
+def _keep_clock(original, copy):
+    """Put the guest's own clock into device state that a guest which never ran has written.
+
+    QEMU reads KVM's clock again when it saves. In the guest that only prepares a checkpoint that clock began a moment
+    ago, so time in a copy would stand still until it had caught up with the original's.
+    """
+    reach = copy.stat().st_size + (1 << 20)  # devices come last, after all of memory
+    source, target = _clock_at(original, reach), _clock_at(copy, reach)
+    if source is None and target is None:
+        return  # an emulated guest has no such clock
+    if source is None or target is None:
+        raise TimelineError("The guest's clock is missing from its saved state")
+    with original.open("rb") as stream, copy.open("r+b") as out:
+        stream.seek(source)
+        out.seek(target)
+        out.write(stream.read(8))
 
 
 def _manifest_digest(manifest):
@@ -71,7 +105,9 @@ def _qemu_img(*args, timeout=600):
 
 
 def _overlay(path, backing):
-    _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
+    partial = Path(path).with_name(f".{Path(path).name}.partial")
+    _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, partial)
+    os.replace(partial, path)
 
 
 def rewrite_command(
@@ -324,8 +360,8 @@ class Timelines:
         parent = (info or {}).get("checkpoint") or state.get("resumed_from")
         agent = manager.guest_agent("guest-ping")["available"]
         started = time.monotonic()
-        manager._qmp("stop")
         try:
+            manager._qmp("stop", timeout=PAUSE_S)
             self._save(manager, work / "stream.state")
             # The transfer flushed and released the disk, so this copy matches the saved memory.
             subprocess.run(
@@ -336,7 +372,7 @@ class Timelines:
             )
         finally:
             if resume:
-                manager._qmp("cont")
+                manager._qmp("cont", timeout=PAUSE_S)
         return {
             "schema": "aether.checkpoint.v1",
             "name": name,
@@ -365,6 +401,7 @@ class Timelines:
                 self._save(manager, work / "device.state", device_only=True)
             finally:
                 self._quit(manager)
+        _keep_clock(work / "stream.state", work / "device.state")
         (work / "stream.state").unlink()
 
     def _names(self):
@@ -441,19 +478,28 @@ class Timelines:
         base = self.root / manifest["name"]
         _overlay(disk, base / "disk.qcow2")
         self._launch(manager, manifest, base, disk, device_state=True, forwards=forwards, isolated=isolated)
-        manager._qmp("cont")
+        manager._qmp("cont", timeout=PAUSE_S)
         if manifest["agent"]:
             self._set_clock(manager)
 
     @staticmethod
     def _set_clock(manager):
-        """A resumed guest still believes it is checkpoint time, so correct it."""
+        """A resumed guest still believes it is checkpoint time, so correct it.
+
+        The agent sets the clock at once, then may spend ten seconds writing it to a hardware clock. Only the
+        first part matters, so this does not wait for the answer.
+        """
         try:
-            GuestAgentClient(manager.agent_dir / "agent.sock", timeout=5).exchange(
+            GuestAgentClient(manager.agent_dir / "agent.sock", timeout=1).exchange(
                 "guest-set-time", {"time": time.time_ns()}
             )
         except GuestAgentError:
             pass
+
+    def source_of(self, vm_id):
+        """The guest a branch was made from, or ``None``."""
+        info = self._branch_info(vm_id)
+        return info["source"] if info else None
 
     def is_branch(self, vm_id):
         return self._branch_info(vm_id) is not None
@@ -626,11 +672,13 @@ class Timelines:
         """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
-        client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=10)
+        client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=60)
         started = time.monotonic()
         try:
             pid = self._spawn(client, AS_SERVICE + argv)
         except GuestAgentError as error:
+            if "disabled" in str(error) or "not allowed" in str(error):
+                raise TimelineError(REFUSED) from None
             if "No such file" not in str(error):
                 raise
             pid = self._spawn(client, argv)  # a guest without systemd
@@ -644,6 +692,8 @@ class Timelines:
                 return {"exit_code": None, "timed_out": True, "duration_s": round(elapsed, 2), "output": ""}
             time.sleep(0.1)
         output = b"".join(base64.b64decode(status.get(key, "")) for key in ("out-data", "err-data"))
+        if status.get("exitcode") and output.startswith(b"Failed to start transient service unit: Access denied"):
+            raise TimelineError(REFUSED)
         return {
             "exit_code": status.get("exitcode"),
             "timed_out": False,
@@ -748,8 +798,22 @@ class Timelines:
         others = [item for item in self._trials() if item["id"] != trial["id"]]
         _write_json(self.trial_file, [*others, trial][-20:])
 
+    def _finish_swaps(self):
+        """Put right a promote or rewind that the control plane did not live to finish. spec/Replace.tla checks this."""
+        managers = [self.fleet.default_manager]
+        managers += [self.fleet.get(item["id"]) for item in self.fleet.list_instances()["instances"][1:]
+                     if item["status"] != "unavailable"]  # fmt: skip
+        for folder in {path for item in managers for path in (item.vm_dir, item.disk.parent)}:
+            for previous in folder.glob(".*.previous") if folder.is_dir() else ():
+                disk = previous.with_name(previous.name[1 : -len(".previous")])
+                if disk.exists():
+                    previous.unlink()  # the new disk was complete before it got its name
+                else:
+                    os.replace(previous, disk)
+
     def recover(self):
-        """Mark trials interrupted by a restart; their branches stay available."""
+        """Finish interrupted swaps, and mark interrupted trials; their branches stay available."""
+        self._finish_swaps()
         trials = self._trials()
         for trial in trials:
             if trial["status"] == "running":

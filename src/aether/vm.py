@@ -342,10 +342,11 @@ class VMManager:
             "aetheros_ready": bool(qemu and img and kernel.is_file() and rootfs.is_file()),
         }
 
-    def create_disk(self, size_gib=16):
-        return self._locked_call(self._create_disk_unlocked, size_gib)
+    def create_disk(self, size_gib=16, base=None):
+        """``base`` is a finished image that this disk starts from and stores only its differences to."""
+        return self._locked_call(self._create_disk_unlocked, size_gib, base)
 
-    def _create_disk_unlocked(self, size_gib=16):
+    def _create_disk_unlocked(self, size_gib=16, base=None):
         if type(size_gib) is not int or not 4 <= size_gib <= 512:
             raise VMError("Disk size must be an integer from 4 to 512 GiB")
         tool = shutil.which("qemu-img")
@@ -354,8 +355,10 @@ class VMManager:
         self.disk.parent.mkdir(parents=True, exist_ok=True)
         if self.disk.exists():
             raise VMError("Refusing to overwrite an existing virtual disk")
+        backing = ["-b", str(base), "-F", "qcow2"] if base else []
+        size = f"{size_gib}G"
         subprocess.run(
-            [tool, "create", "-f", "qcow2", *self.features().create_options(), str(self.disk), str(size_gib) + "G"],
+            [tool, "create", "-f", "qcow2", *self.features().create_options(), *backing, str(self.disk), size],
             check=True,
             capture_output=True,
             text=True,
@@ -461,7 +464,9 @@ class VMManager:
             "-no-reboot",
         ]
         try:
-            command, chosen = self.features().apply(command, disk == self.disk, DATA_DIR / "workspace" / "files")
+            command, chosen = self.features().apply(
+                command, disk == self.disk, DATA_DIR / "workspace" / "files", self.agent_dir
+            )
         except FeatureError as error:
             raise VMError(str(error)) from error
         return command, {"host_forwards": host_forwards, "guest_agent_socket": agent_socket, **chosen}
@@ -550,22 +555,27 @@ class VMManager:
         if qmp_path.exists():
             qmp_path.unlink()
         cmd = [*list(cmd), "-qmp", f"unix:{qmp_path},server=on,wait=off"]
-        log = log_path.open("ab", buffering=0)
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-                close_fds=True,
-            )
-        finally:
-            log.close()
-        time.sleep(0.25)
-        if proc.poll() is not None:
+        for attempt in range(20):
+            with log_path.open("ab", buffering=0) as log:
+                before = log.seek(0, 2)
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                    close_fds=True,
+                )
+            time.sleep(0.25)
+            if proc.poll() is None:
+                break
             qmp_path.unlink(missing_ok=True)
-            raise VMError("QEMU exited during startup; inspect VM log")
+            with log_path.open("rb") as log:
+                log.seek(before)
+                locked = b"Failed to get" in log.read(65536)
+            # A killed QEMU counts as dead a moment before the system lets go of its disk.
+            if not locked or attempt == 19:
+                raise VMError("QEMU exited during startup; inspect VM log")
         ticks, _ = self._proc_info(proc.pid)
         if ticks is None:
             try:
@@ -722,7 +732,7 @@ class VMManager:
         state = self._read()
         if state.get("status") != "running":
             raise VMError("Only a verified running VM can be paused")
-        self._qmp("stop")
+        self._qmp("stop", timeout=120)
         state.update(status="paused", paused=True)
         self._write(state)
         return state
@@ -734,7 +744,7 @@ class VMManager:
         state = self._read()
         if state.get("status") != "paused":
             raise VMError("Only a verified paused VM can be resumed")
-        self._qmp("cont")
+        self._qmp("cont", timeout=120)
         state.update(status="running", paused=False)
         self._write(state)
         return state

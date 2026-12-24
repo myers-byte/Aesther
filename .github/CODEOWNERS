@@ -1,0 +1,9 @@
+# The owner reviews everything. These are the files where a mistake costs the most.
+*                             @myers-byte
+/src/aether/teleport.py       @myers-byte
+/src/aether/federation.py     @myers-byte
+/src/aether/ledger.py         @myers-byte
+/src/aether/warden.py         @myers-byte
+/src/aether/images.py         @myers-byte
+/microkernel/                 @myers-byte
+/.github/                     @myers-byte

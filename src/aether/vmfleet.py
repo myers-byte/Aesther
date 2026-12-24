@@ -26,6 +26,7 @@ class VMFleet:
         if type(max_instances) is not int or not 1 <= max_instances <= 64:
             raise VMFleetError("VM fleet limit must be between 1 and 64")
         self.default_manager = default_manager
+        self.warden = None  # checks policies when there is one
         self.root = default_manager.vm_dir / "instances"
         self.root.mkdir(parents=True, exist_ok=True)
         self.max_instances = max_instances
@@ -299,6 +300,8 @@ class VMFleet:
             try:
                 manager = self.get(vm_id)
                 self._admit_start(vm_id, memory_mib, cpus)
+                if self.warden:
+                    self.warden.allow_start(vm_id, memory_mib, cpus)
                 if aetheros:
                     return manager.start_aetheros(memory_mib, cpus, accelerator)
                 return manager.start(memory_mib, cpus, accelerator)
@@ -311,7 +314,7 @@ class VMFleet:
     def start_aetheros(self, vm_id, memory_mib=2048, cpus=2, accelerator="auto"):
         return self._start(vm_id, memory_mib, cpus, accelerator, True)
 
-    def create(self, vm_id, size_gib=16):
+    def create(self, vm_id, size_gib=16, image=None):
         vm_id = self.validate_id(vm_id)
         if vm_id == "default":
             raise VMFleetError("The default VM already exists")
@@ -334,7 +337,7 @@ class VMFleet:
             cloud_init_dir.mkdir(mode=0o700)
             try:
                 manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
-                result = manager.create_disk(size_gib)
+                result = manager.create_disk(size_gib, image)
                 return {"id": vm_id, "status": "stopped", "cloud_init_dir": str(cloud_init_dir), **result}
             except Exception:
                 # Keep failed provisioning visible for operator inspection; never

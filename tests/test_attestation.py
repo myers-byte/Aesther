@@ -5,7 +5,9 @@ import shutil
 import socket
 import struct
 import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +110,9 @@ def test_only_a_restricted_tpm_key_can_be_enrolled(tpm):
 def test_malformed_quotes_are_refused(evidence):
     with pytest.raises(AttestationError):
         verify(evidence, NONCE)
+
+
+def test_it_runs_by_itself():
+    """A guest is sent this one file, so it may use nothing else of ours."""
+    source = Path(sys.modules["aether.attestation"].__file__).read_text()
+    subprocess.run([sys.executable, "-I", "-S", "-c", source, "challenge"], check=True, capture_output=True)

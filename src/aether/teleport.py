@@ -19,6 +19,7 @@ from pathlib import Path
 
 from .guest_arch import PROFILES
 from .timelines import TimelineError, _digest, _manifest_digest, _qemu_img, _write_json
+from .untrusted import read_json
 
 PIECE = 4 << 20
 EMPTY = hashlib.sha256(bytes(PIECE)).hexdigest()
@@ -27,7 +28,7 @@ MAX_PIECES = 3000  # just under 12 GiB
 SCHEMA = "aether.teleport.v1"
 
 DEVICES = (
-    "virtio-net-pci|virtio-serial-pci|virtserialport|virtio-rng-pci|virtio-balloon-pci|vmgenid|virtio-vga|"
+    "VGA|virtio-net-pci|virtio-serial-pci|virtserialport|virtio-rng-pci|virtio-balloon-pci|vmgenid|virtio-vga|"
     "virtio-gpu-pci|qemu-xhci|usb-tablet|usb-kbd|i6300esb|pvpanic-pci"
 )
 SETTINGS = "id|netdev|chardev|name|rng|guid|free-page-reporting|deflate-on-oom|mac"
@@ -287,7 +288,7 @@ class Teleport:
     def _open(self, peer, token):
         work = self.incoming / peer
         try:
-            offer = json.loads((work / "offer.json").read_text())
+            offer = read_json((work / "offer.json").read_text())
         except (OSError, ValueError):
             raise TimelineError("no transfer is in progress") from None
         if offer["id"] != token:

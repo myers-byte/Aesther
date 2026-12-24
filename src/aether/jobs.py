@@ -11,6 +11,7 @@ the dead letters: they keep their error and history and can be retried.
 
 import json
 import os
+import shutil
 import sqlite3
 import time
 import uuid
@@ -83,22 +84,22 @@ class JobConflict(ValueError):
     status = 409
 
 
-def check_database(path):
-    """Raise ``ValueError`` unless ``path`` is an intact job database."""
+def check_database(path, table="jobs"):
+    """Raise ``ValueError`` unless ``path`` is an intact database holding ``table``."""
     try:
         connection = sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True)
         try:
             verdict = connection.execute("PRAGMA integrity_check").fetchone()[0]
-            connection.execute("SELECT id,kind,status FROM jobs LIMIT 1").fetchall()
+            connection.execute(f"SELECT * FROM {table} LIMIT 1").fetchall()
         finally:
             connection.close()
     except sqlite3.Error as error:
-        raise ValueError(f"{path} is not a usable job database: {error}") from None
+        raise ValueError(f"{path} is not a usable database: {error}") from None
     if verdict != "ok":
         raise ValueError(f"{path} failed its integrity check: {verdict}")
 
 
-def _copy_database(source, target):
+def _copy_database(source, target, table="jobs"):
     """Make a consistent copy of a live database, verify it, then move it into place."""
     partial = target.with_name(target.name + ".partial")
     partial.unlink(missing_ok=True)
@@ -110,20 +111,23 @@ def _copy_database(source, target):
         copy.close()
         origin.close()
     partial.chmod(0o600)
-    check_database(partial)
+    check_database(partial, table)
     os.replace(partial, target)
 
 
-def restore_database(backup, path):
+def restore_database(backup, path, table="jobs"):
     """Replace a stopped service's database, keeping the one it replaces."""
     backup, path = Path(backup), Path(path)
-    check_database(backup)
+    check_database(backup, table)
     staged = path.with_name(path.name + ".restoring")
-    _copy_database(backup, staged)
+    _copy_database(backup, staged, table)
     previous = None
     if path.exists():
         previous = path.with_name(f"{path.name}.replaced-{time.time_ns() // 1_000_000}")
-        _copy_database(path, previous)
+        # As it is, with its unwritten changes: it may be damaged, which is why someone is restoring.
+        for suffix in ("", "-wal", "-shm"):
+            if (part := path.with_name(path.name + suffix)).exists():
+                shutil.copy2(part, previous.with_name(previous.name + suffix))
     for suffix in ("-wal", "-shm"):
         path.with_name(path.name + suffix).unlink(missing_ok=True)
     os.replace(staged, path)
@@ -131,9 +135,9 @@ def restore_database(backup, path):
 
 
 class JobStore:
-    def __init__(self, path):
+    def __init__(self, path, ledger=None):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.path = str(path)
+        self.path, self.ledger = str(path), ledger
         self._migrate()
 
     def _migrate(self):
@@ -196,6 +200,10 @@ class JobStore:
     # --- audit --------------------------------------------------------------
 
     def audit(self, actor, event, subject, details=None):
+        """Record what happened: permanently in the ledger, and in the short feed the dashboard shows."""
+        # Requests nobody signed in for stay out, or a stranger could fill the disk with them.
+        if self.ledger is not None and actor not in ("anonymous", "local_ui"):
+            self.ledger.append(actor, event, subject, details)
         with self.db() as connection:
             connection.execute(
                 "INSERT INTO audit_events(created,actor,event,subject,details) VALUES(?,?,?,?,?)",
@@ -676,8 +684,15 @@ class JobStore:
         """Write a verified copy beside the database and keep the newest few."""
         folder = Path(self.path).parent / "backups"
         folder.mkdir(mode=0o700, exist_ok=True)
-        target = folder / f"jobs-{time.time_ns() // 1_000_000}.sqlite3"
+        stamp = time.time_ns() // 1_000_000
+        target = folder / f"jobs-{stamp}.sqlite3"
         _copy_database(self.path, target)
-        for old in sorted(folder.glob("jobs-*.sqlite3"))[:-MAX_BACKUPS]:
-            old.unlink()
-        return {"file": str(target), "bytes": target.stat().st_size, "verified": True}
+        result = {"file": str(target), "bytes": target.stat().st_size, "verified": True}
+        if self.ledger is not None:
+            self.ledger.verify()  # never replace a good old copy with a damaged new one
+            _copy_database(self.ledger.path, folder / f"ledger-{stamp}.sqlite3", "entries")
+            result["ledger"] = str(folder / f"ledger-{stamp}.sqlite3")
+        for name in ("jobs", "ledger"):
+            for old in sorted(folder.glob(f"{name}-*.sqlite3"))[:-MAX_BACKUPS]:
+                old.unlink()
+        return result
