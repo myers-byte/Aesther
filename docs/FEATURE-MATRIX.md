@@ -7,13 +7,14 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | VERIFIED-HW | Seen working on the real hardware it is for | 0 |
 | VERIFIED-TEST | An automated test runs the real thing | 25 |
 | PARTIAL | Some of it works; the table says what is missing | 23 |
-| UNVERIFIED | Written, but nobody has run it where it matters | 6 |
+| UNVERIFIED | Written, but nobody has run it where it matters | 5 |
 | SPEC-ONLY | Not built | 41 |
 
 ## Time
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Checkpoint pause under half a second | PARTIAL | 0.4 to 9 seconds measured on KVM with 2 GiB guests: memory and disk are copied while it is paused |
 | Branch, fork, rewind and promote a whole running machine | VERIFIED-TEST | scripts/timeline-acceptance.py; eleven operating systems in operating-systems.yml |
 | Merge and cherry-pick between branches | SPEC-ONLY | Two running memories cannot be merged safely in general. Promote takes one branch whole |
 | Signed, tamper-evident history of every guest | VERIFIED-TEST | One ledger holds the audit trail, guest history, lineage, policies and usage; tests/test_ledger.py |
@@ -113,10 +114,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
-| Debian, Ubuntu and Alpine | VERIFIED-TEST | operating-systems.yml installs, copies and rewinds each on KVM |
+| Debian, Ubuntu, Arch, Alpine and FreeBSD | VERIFIED-TEST | operating-systems.yml installs, copies and rewinds each on KVM |
 | Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream | PARTIAL | Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off |
-| Arch | PARTIAL | Install and copy; see operating-systems.yml for the latest result of the rest |
-| FreeBSD | UNVERIFIED | The published image is found and checked; see operating-systems.yml for its latest result |
 | OpenBSD, NixOS and other installers | UNVERIFIED | Discs download and attach; you run the installer yourself |
 | Windows 10, 11 and Server | UNVERIFIED | Compatible hardware, TPM and Secure Boot are ready. You bring the disc and licence |
 | RHEL, ChromeOS Flex, Android and hobby systems | UNVERIFIED | You bring the disc |

@@ -18,6 +18,12 @@ PROGRAM = [
     # --- the machine over time ---
     (
         "Time",
+        "Checkpoint pause under half a second",
+        "PARTIAL",
+        "0.4 to 9 seconds measured on KVM with 2 GiB guests: memory and disk are copied while it is paused",
+    ),
+    (
+        "Time",
         "Branch, fork, rewind and promote a whole running machine",
         "TEST",
         "scripts/timeline-acceptance.py; eleven operating systems in operating-systems.yml",
@@ -264,7 +270,7 @@ PROGRAM = [
     # --- systems ---
     (
         "Systems",
-        "Debian, Ubuntu and Alpine",
+        "Debian, Ubuntu, Arch, Alpine and FreeBSD",
         "TEST",
         "operating-systems.yml installs, copies and rewinds each on KVM",
     ),
@@ -273,18 +279,6 @@ PROGRAM = [
         "Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream",
         "PARTIAL",
         "Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off",
-    ),
-    (
-        "Systems",
-        "Arch",
-        "PARTIAL",
-        "Install and copy; see operating-systems.yml for the latest result of the rest",
-    ),
-    (
-        "Systems",
-        "FreeBSD",
-        "UNVERIFIED",
-        "The published image is found and checked; see operating-systems.yml for its latest result",
     ),
     (
         "Systems",
