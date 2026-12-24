@@ -35,11 +35,12 @@ MAX_CANDIDATES = 4
 MAX_OUTPUT = 4096
 MIGRATION_TIMEOUT = 600
 BRANCH_FILE = "branch.json"
-# The guest agent is sandboxed read-only, so trial commands run as their own transient service.
 PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
+# The guest agent is sandboxed read-only on some systems, so commands run as their own transient service.
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
 # A device section in QEMU's saved state: its kind, number, name, instance 0 and version 1. The clock's 8 bytes follow.
 CLOCK_SECTION = re.compile(rb"\x04.{4}\x08kvmclock\0\0\0\0\0\0\0\x01", re.S)
+NOT_STARTED = "Failed to start transient service unit:"
 REFUSED = "This guest's own security settings refuse commands from its agent"
 
 
@@ -672,16 +673,23 @@ class Timelines:
         """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
+        result = self._command(vm_id, AS_SERVICE + argv, timeout, poll)
+        if result["exit_code"] and result["output"].startswith(NOT_STARTED):
+            # SELinux systems do not let services pass their output on. There the agent is an ordinary service itself.
+            result = self._command(vm_id, argv, timeout, poll)
+        return result
+
+    def _command(self, vm_id, argv, timeout, poll):
         client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=60)
         started = time.monotonic()
         try:
-            pid = self._spawn(client, AS_SERVICE + argv)
+            pid = self._spawn(client, argv)
         except GuestAgentError as error:
             if "disabled" in str(error) or "not allowed" in str(error):
                 raise TimelineError(REFUSED) from None
-            if "No such file" not in str(error):
+            if "No such file" not in str(error) or argv[: len(AS_SERVICE)] != AS_SERVICE:
                 raise
-            pid = self._spawn(client, argv)  # a guest without systemd
+            pid = self._spawn(client, argv[len(AS_SERVICE) :])  # a guest without systemd
         while True:
             poll()
             status = client.exchange("guest-exec-status", {"pid": pid})
@@ -692,8 +700,6 @@ class Timelines:
                 return {"exit_code": None, "timed_out": True, "duration_s": round(elapsed, 2), "output": ""}
             time.sleep(0.1)
         output = b"".join(base64.b64decode(status.get(key, "")) for key in ("out-data", "err-data"))
-        if status.get("exitcode") and output.startswith(b"Failed to start transient service unit: Access denied"):
-            raise TimelineError(REFUSED)
         return {
             "exit_code": status.get("exitcode"),
             "timed_out": False,
