@@ -9,6 +9,7 @@ aether.run_job("machine_up", {"machine": {"name": "web", "os": "debian"}})
 import json
 import os
 import re
+import ssl
 import time
 from pathlib import Path
 from urllib.error import HTTPError
@@ -32,8 +33,11 @@ def _saved_token():
 
 
 class Client:
-    def __init__(self, url="http://127.0.0.1:8787", token=None, timeout=120):
+    """``ca_file`` names the certificate to trust for an https address that signs its own."""
+
+    def __init__(self, url="http://127.0.0.1:8787", token=None, timeout=120, ca_file=None):
         self.url, self.timeout = url.rstrip("/"), timeout
+        self._tls = ssl.create_default_context(cafile=ca_file) if url.startswith("https:") else None
         self.token = token or os.environ.get("AETHER_OPERATOR_TOKEN") or _saved_token()
 
     def request(self, method, path, body=None):
@@ -42,7 +46,7 @@ class Client:
         if method == "POST":
             data, headers["Content-Type"] = json.dumps(body or {}).encode(), "application/json"
         try:
-            with urlopen(Request(self.url + path, data, headers, method=method), timeout=self.timeout) as answer:
+            with urlopen(Request(self.url + path, data, headers, method=method), timeout=self.timeout, context=self._tls) as answer:
                 return json.load(answer)
         except HTTPError as error:
             text = error.read()

@@ -1,0 +1,40 @@
+# kubectl apply -n aether-system -f shop.yaml && kubectl get -n aether-system aether
+apiVersion: aether.myers-byte.github.io/v1alpha1
+kind: Network
+metadata:
+  name: shop
+spec:
+  rules: ["web may reach db on tcp/5432"]
+---
+apiVersion: aether.myers-byte.github.io/v1alpha1
+kind: Machine
+metadata:
+  name: db
+spec:
+  os: debian
+  packages: [postgresql]
+  features: { private_network: shop }
+---
+apiVersion: aether.myers-byte.github.io/v1alpha1
+kind: Machine
+metadata:
+  name: web
+spec:
+  os: alpine
+  memoryMib: 1024
+  features: { private_network: shop }
+---
+apiVersion: aether.myers-byte.github.io/v1alpha1
+kind: GuestSecret
+metadata:
+  name: db-password
+spec:
+  secretKeyRef: { name: shop, key: password }
+  machines: [db, web]
+---
+apiVersion: aether.myers-byte.github.io/v1alpha1
+kind: Checkpoint
+metadata:
+  name: db-fresh
+spec:
+  machine: db

@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
   workflow_call:
   pull_request:
-    paths: ["src/**", "scripts/**", "microkernel/**", "tests/**", ".github/workflows/platform.yml"]
+    paths: ["src/**", "scripts/**", "microkernel/**", "sdk/**", "terraform/**", "k8s/**", "tests/**", ".github/workflows/platform.yml"]
   push:
     branches: [main]
-    paths: ["src/**", "scripts/**", "microkernel/**", "tests/**", ".github/workflows/platform.yml"]
+    paths: ["src/**", "scripts/**", "microkernel/**", "sdk/**", "terraform/**", "k8s/**", "tests/**", ".github/workflows/platform.yml"]
 
 permissions:
   contents: read
@@ -175,6 +175,14 @@ jobs:
           curl -fsSL https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_SHA256SUMS | sha256sum -c --ignore-missing
           mkdir -p "$HOME/bin" && tar -xzf tofu_1.11.0_linux_amd64.tar.gz -C "$HOME/bin" tofu
       - run: PATH="$HOME/bin:$PATH" scripts/check-terraform.sh
+
+  kubernetes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
+      - run: python3 scripts/check-kubernetes.py
 
   # Real storage with locks, a real container registry and the public vulnerability database.
   services:

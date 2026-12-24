@@ -36,11 +36,9 @@ ai/models/
 
 # Test and documentation content is not needed by worker images.
 tests/
-docs/
 
 # These planes are not Docker build inputs for the isolated worker images.
 .github/
-docs/
 meta/
 observability/
 os/

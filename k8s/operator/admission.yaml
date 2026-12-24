@@ -1,0 +1,49 @@
+# The API server itself refuses machines that ask for more than the cluster allows. No webhook has to be running.
+# Change the limits in the ConfigMap aether-machine-limits.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: aether-machine-limits
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: v1
+    kind: ConfigMap
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["aether.myers-byte.github.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["machines"]
+  matchConditions:
+    - name: not-being-deleted
+      expression: "!has(object.metadata.deletionTimestamp)"
+  validations:
+    - expression: "object.spec.memoryMib <= int(params.data.memoryMib)"
+      messageExpression: "'a machine may have up to ' + params.data.memoryMib + ' MiB of memory here'"
+    - expression: "object.spec.cpus <= int(params.data.cpus)"
+      messageExpression: "'a machine may have up to ' + params.data.cpus + ' processors here'"
+    - expression: "object.spec.diskGib <= int(params.data.diskGib)"
+      messageExpression: "'a machine may have a disk of up to ' + params.data.diskGib + ' GiB here'"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: aether-machine-limits
+spec:
+  policyName: aether-machine-limits
+  validationActions: ["Deny"]
+  paramRef:
+    name: aether-machine-limits
+    namespace: aether-system
+    parameterNotFoundAction: Deny
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aether-machine-limits
+  namespace: aether-system
+data:
+  memoryMib: "8192"
+  cpus: "8"
+  diskGib: "100"
