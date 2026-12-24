@@ -16,15 +16,19 @@ from aether.federation import Federation
 from aether.firecracker import FirecrackerManager
 from aether.guardian import Guardian
 from aether.hypervisors import HypervisorInventory
+from aether.images import Images
 from aether.inference import InferenceEngine
 from aether.jobs import JobStore
 from aether.kubevirt import KubeVirtClient
+from aether.ledger import Ledger
 from aether.libvirt_probe import LibvirtProbe
+from aether.machine import Machines
 from aether.stochastica_cognition import StochasticaCognition
 from aether.stochastica_runtime import StochasticaRuntime
 from aether.timelines import Timelines
 from aether.vm import VMManager
 from aether.vmfleet import VMFleet
+from aether.warden import Warden
 from aether.workers import JobRunner
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,10 +62,13 @@ class FakeBus:
 def live(tmp_path, monkeypatch):
     monkeypatch.setenv("AETHER_OPERATOR_TOKEN", TOKEN)
     handler = type("IsolatedHandler", (api.Handler,), {"log_message": lambda *_: None})
-    handler.store = JobStore(tmp_path / "jobs.sqlite3")
+    handler.store = JobStore(tmp_path / "jobs.sqlite3", ledger=Ledger(tmp_path / "ledger.sqlite3"))
     handler.vm = VMManager(tmp_path / "vms", tmp_path / "guest.qcow2")
     handler.vmfleet = VMFleet(handler.vm)
     handler.timelines = Timelines(handler.vmfleet)
+    handler.warden = Warden(handler.vmfleet, handler.store.ledger, handler.timelines.source_of)
+    handler.vmfleet.warden = handler.warden
+    handler.machines = Machines(handler.vmfleet, Images(tmp_path / "images"), handler.warden, "x86_64")
     handler.ai = FakeModel()
     handler.bus = FakeBus()
     handler.engine = InferenceEngine(tmp_path / "ai", binary="")

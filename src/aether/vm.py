@@ -342,10 +342,11 @@ class VMManager:
             "aetheros_ready": bool(qemu and img and kernel.is_file() and rootfs.is_file()),
         }
 
-    def create_disk(self, size_gib=16):
-        return self._locked_call(self._create_disk_unlocked, size_gib)
+    def create_disk(self, size_gib=16, base=None):
+        """``base`` is a finished image that this disk starts from and stores only its differences to."""
+        return self._locked_call(self._create_disk_unlocked, size_gib, base)
 
-    def _create_disk_unlocked(self, size_gib=16):
+    def _create_disk_unlocked(self, size_gib=16, base=None):
         if type(size_gib) is not int or not 4 <= size_gib <= 512:
             raise VMError("Disk size must be an integer from 4 to 512 GiB")
         tool = shutil.which("qemu-img")
@@ -354,8 +355,10 @@ class VMManager:
         self.disk.parent.mkdir(parents=True, exist_ok=True)
         if self.disk.exists():
             raise VMError("Refusing to overwrite an existing virtual disk")
+        backing = ["-b", str(base), "-F", "qcow2"] if base else []
+        size = f"{size_gib}G"
         subprocess.run(
-            [tool, "create", "-f", "qcow2", *self.features().create_options(), str(self.disk), str(size_gib) + "G"],
+            [tool, "create", "-f", "qcow2", *self.features().create_options(), *backing, str(self.disk), size],
             check=True,
             capture_output=True,
             text=True,
@@ -461,7 +464,9 @@ class VMManager:
             "-no-reboot",
         ]
         try:
-            command, chosen = self.features().apply(command, disk == self.disk, DATA_DIR / "workspace" / "files")
+            command, chosen = self.features().apply(
+                command, disk == self.disk, DATA_DIR / "workspace" / "files", self.agent_dir
+            )
         except FeatureError as error:
             raise VMError(str(error)) from error
         return command, {"host_forwards": host_forwards, "guest_agent_socket": agent_socket, **chosen}

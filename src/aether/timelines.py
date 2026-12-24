@@ -455,6 +455,11 @@ class Timelines:
         except GuestAgentError:
             pass
 
+    def source_of(self, vm_id):
+        """The guest a branch was made from, or ``None``."""
+        info = self._branch_info(vm_id)
+        return info["source"] if info else None
+
     def is_branch(self, vm_id):
         return self._branch_info(vm_id) is not None
 

@@ -131,9 +131,9 @@ def restore_database(backup, path):
 
 
 class JobStore:
-    def __init__(self, path):
+    def __init__(self, path, ledger=None):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.path = str(path)
+        self.path, self.ledger = str(path), ledger
         self._migrate()
 
     def _migrate(self):
@@ -196,6 +196,10 @@ class JobStore:
     # --- audit --------------------------------------------------------------
 
     def audit(self, actor, event, subject, details=None):
+        """Record what happened: permanently in the ledger, and in the short feed the dashboard shows."""
+        # Requests nobody signed in for stay out, or a stranger could fill the disk with them.
+        if self.ledger is not None and actor not in ("anonymous", "local_ui"):
+            self.ledger.append(actor, event, subject, details)
         with self.db() as connection:
             connection.execute(
                 "INSERT INTO audit_events(created,actor,event,subject,details) VALUES(?,?,?,?,?)",

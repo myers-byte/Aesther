@@ -7,10 +7,11 @@ Every route is a plain function returning ``(status, payload)``. The handler in
 import inspect
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
-from . import guest_ops
+from . import guest_ops, images, openapi
 from .aether_capsule import Genome
 from .architecture import registry
 from .coverage import coverage
@@ -21,6 +22,7 @@ from .host import snapshot
 from .hostctl import HostDevices, mig_status
 from .job_kinds import KINDS
 from .jobs import JobNotFound
+from .machine import parse
 from .meta import MetaEngine
 from .placement import plan_placement
 from .realm_fabric import AdaptiveRealmFabric
@@ -149,9 +151,13 @@ GET_ROUTES = {
     "/api/jobs": lambda h: (200, {"jobs": h.store.list(), **h.store.stats()}),
     "/api/jobs/kinds": lambda h: (200, {"kinds": job_catalogue()}),
     "/api/kubevirt": lambda h: (200, h.kubevirt.status()),
+    "/api/images": lambda h: (200, {"images": h.machines.images.list(), "systems": images.catalogue()}),
+    "/api/ledger": lambda h: (200, h.store.ledger.signed_head()),
+    "/api/lineage": lambda h: (200, h.store.ledger.lineage()),
     "/api/libvirt": lambda h: (200, h.libvirt.snapshot()),
     "/api/meta/assessment": meta_assessment,
     "/api/native/status": native_status,
+    "/api/openapi.json": lambda h: (200, openapi.describe(sys.modules[__name__])),
     "/api/preflight": lambda h: (200, h.vm.preflight()),
     "/api/nodes": lambda h: (200, h.federation.overview()),
     "/api/realm-fabric": realm_fabric,
@@ -159,6 +165,7 @@ GET_ROUTES = {
     "/api/guardian": lambda h: (200, h.guardian.overview()),
     "/api/timelines": lambda h: (200, h.timelines.overview()),
     "/api/topology": lambda h: (200, cpu_topology()),
+    "/api/usage": lambda h: (200, h.warden.overview()),
     "/api/vm": lambda h: (200, h.vm.status()),
     "/api/vm/inspect": lambda h: (200, h.vm.inspect()),
     "/api/vm/log": lambda h: (200, h.vm.log_tail()),
@@ -206,6 +213,11 @@ FLEET_READS = {
     "serial": lambda manager: manager.serial_tail(),
     "agent": lambda manager: manager.guest_agent("guest-info"),
 }
+
+
+def guest_history(h, vm_id):
+    """The guest's flight recorder: what was done to it and what it did, oldest first."""
+    return 200, {"id": vm_id, "entries": h.store.ledger.entries(guest=vm_id)}
 
 
 def feature_choices(manager):
@@ -405,6 +417,8 @@ def reconcile_fleet(h, data):
 
 
 def create_guest(h, data):
+    if data.get("image"):
+        return 201, h.machines.create(data.get("id", ""), data["image"], data.get("size_gib", 16))
     result = h.vmfleet.create(data.get("id", ""), data.get("size_gib", 16))
     h.store.audit(OPERATOR, "vm_action", "/api/vms/create", {"result": result})
     return 201, result
@@ -430,6 +444,7 @@ VM_ACTIONS = {
     ),
     "promote": lambda h, vm_id, vm, data: h.timelines.promote(vm_id, data.get("confirmation", "")),
     "features": lambda h, vm_id, vm, data: vm.set_features(data),
+    "policy": lambda h, vm_id, vm, data: h.warden.set_policy(vm_id, data.get("policy"), data.get("confirmation", "")),
     "discard": lambda h, vm_id, vm, data: h.timelines.discard(vm_id, data.get("confirmation", "")),
     "trial": lambda h, vm_id, vm, data: h.timelines.start_trial(
         vm_id, data.get("candidates"), data.get("check"), data.get("timeout_s", 120)
@@ -453,6 +468,7 @@ def match_vm_action(path):
 
 def run_vm_action(h, path, vm_id, action, data):
     vm = h.vm if vm_id == "default" else h.vmfleet.get(vm_id)
+    h.warden.allow(vm_id, action)
     result = vm.create_disk(data.get("size_gib", 16)) if action == "disk" else VM_ACTIONS[action](h, vm_id, vm, data)
     if action not in ("screen", "input"):  # frames and keystrokes are private, and too many to log
         h.store.audit(OPERATOR, "vm_action", path, {"result": result})
@@ -460,6 +476,9 @@ def run_vm_action(h, path, vm_id, action, data):
 
 
 def fork_checkpoint(h, data):
+    origin = h.timelines.find(data.get("checkpoint", ""))
+    if origin:
+        h.warden.allow(origin["source"], "fork")
     result = h.timelines.fork(data.get("checkpoint", ""), data.get("id", ""))
     h.store.audit(OPERATOR, "vm_action", "/api/timelines/fork", {"result": result})
     return 201, result
@@ -469,6 +488,19 @@ def delete_checkpoint(h, data):
     result = h.timelines.delete_checkpoint(data.get("checkpoint", ""), data.get("confirmation", ""))
     h.store.audit(OPERATOR, "vm_action", "/api/timelines/delete", {"result": result})
     return 200, result
+
+
+def verify_ledger(h, data):
+    return 200, {"valid": True, "head": h.store.ledger.verify(data.get("head"))}
+
+
+def _machine(data):
+    given = data.get("machine")
+    return parse(given) if isinstance(given, str) else given
+
+
+def draft_machine(h, data):
+    return 200, h.machines.draft(h.engine.chat, data.get("request"))
 
 
 def _invoke(function, names, data):
@@ -539,6 +571,11 @@ POST_ROUTES = {
     "/api/kubevirt/migrate": _kubevirt("migrate"),
     "/api/kubevirt/start": _kubevirt("start"),
     "/api/kubevirt/stop": _kubevirt("stop"),
+    "/api/ledger/prove": lambda h, data: (200, h.store.ledger.prove(data.get("entry"))),
+    "/api/ledger/verify": verify_ledger,
+    "/api/lineage/descendants": lambda h, data: (200, {"found": h.store.ledger.descendants(str(data.get("of", "")))}),
+    "/api/machines/draft": draft_machine,
+    "/api/machines/plan": lambda h, data: (200, h.machines.plan(_machine(data))),
     "/api/native/genomes/register": _requires_native(register_genome),
     "/api/native/reconcile": _requires_native(reconcile_native),
     "/api/native/step": _requires_native(step_native),
