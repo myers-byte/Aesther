@@ -15,9 +15,7 @@ import http.client
 import json
 import os
 import re
-import shutil
 import ssl
-import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,6 +23,7 @@ from pathlib import Path
 
 from . import __version__
 from .jobs import JobNotFound
+from .security import self_signed
 from .untrusted import read_json
 from .vm import VMError
 
@@ -74,21 +73,10 @@ class Federation:
 
     def identity(self):
         """This machine's certificate, created on first use."""
-        if not self.certificate.exists():
-            if not shutil.which("openssl"):
-                raise NodeError("openssl is not installed")
-            self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
-            command = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
-            command += ["-days", "3650", "-subj", f"/CN={self.name}", "-keyout", str(self.key)]
-            made = self.certificate.with_suffix(".new")
-            old = os.umask(0o077)
-            try:
-                subprocess.run([*command, "-out", str(made)], check=True, capture_output=True, timeout=60)
-            except subprocess.SubprocessError as error:
-                raise NodeError(f"could not create this machine's certificate: {error}") from error
-            finally:
-                os.umask(old)
-            made.replace(self.certificate)
+        try:
+            self_signed(self.certificate, self.key, self.name)
+        except RuntimeError as error:
+            raise NodeError(str(error)) from error
         return self.certificate.read_text()
 
     def peers(self):

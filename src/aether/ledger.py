@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from .access import named
+
 GUEST = r"[a-z][a-z0-9-]{0,30}"
 ALGORITHMS = ("ED25519", "ML-DSA-65")  # the second resists quantum computers; it needs OpenSSL 3.5
 EMPTY = hashlib.sha256(b"").digest()
@@ -196,7 +198,7 @@ class Ledger:
         return db
 
     def append(self, actor, event, subject, details=None):
-        details = details or {}
+        actor, details = named(actor), details or {}
         with self._lock:
             db = self._db()
             try:

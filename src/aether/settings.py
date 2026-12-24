@@ -72,9 +72,8 @@ def check(name, value):
     value = str(value if value is not None else "").strip()
     if len(value) > 2000 or any(ord(letter) < 32 for letter in value):
         raise SettingError(f"{item.title} must be one line of text")
-    if value and item.kind == "number":
-        if not value.isdigit() or not item.low <= int(value) <= item.high:
-            raise SettingError(f"{item.title} is a number from {item.low} to {item.high}")
+    if value and item.kind == "number" and (not value.isdigit() or not item.low <= int(value) <= item.high):
+        raise SettingError(f"{item.title} is a number from {item.low} to {item.high}")
     if value and item.kind == "url" and (urlsplit(value).scheme not in ("http", "https") or not urlsplit(value).netloc):
         raise SettingError(f"{item.title} must start with https:// or http://")
     if item.kind == "switch" and value not in ("", "1"):

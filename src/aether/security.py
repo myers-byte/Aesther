@@ -1,5 +1,7 @@
 import ipaddress
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 
@@ -34,3 +36,25 @@ def require_bind(host, operator_token=None):
     key = os.environ.get("AETHER_TLS_KEY", "")
     if not cert or not key or not Path(cert).is_file() or not Path(key).is_file():
         raise RuntimeError("Non-loopback bind requires readable AETHER_TLS_CERT and AETHER_TLS_KEY files")
+
+
+def self_signed(certificate, key, name, addresses=""):
+    """Make a certificate for ten years, if there is none yet."""
+    certificate, key = Path(certificate), Path(key)
+    if certificate.exists():
+        return
+    if not shutil.which("openssl"):
+        raise RuntimeError("openssl is not installed")
+    certificate.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    command = ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes"]
+    command += ["-days", "3650", "-subj", f"/CN={name}", "-keyout", str(key)]
+    command += ["-addext", f"subjectAltName={addresses}"] if addresses else []
+    made = certificate.with_suffix(".new")
+    old = os.umask(0o077)
+    try:
+        subprocess.run([*command, "-out", str(made)], check=True, capture_output=True, timeout=60)
+    except subprocess.SubprocessError as error:
+        raise RuntimeError(f"could not make a certificate: {error}") from error
+    finally:
+        os.umask(old)
+    made.replace(certificate)

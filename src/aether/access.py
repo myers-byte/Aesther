@@ -43,6 +43,14 @@ CREATE TABLE IF NOT EXISTS links(id TEXT PRIMARY KEY, token BLOB UNIQUE, label T
 """
 
 
+def named(actor):
+    """Replace the general word for whoever is in charge by the person who is signed in."""
+    person = current.get()
+    if person is None or actor != "authenticated_operator":
+        return actor
+    return f"{'guest' if person.role == 'guest' else 'person'}:{person.name}"
+
+
 class AccessError(ValueError):
     status = 400
 

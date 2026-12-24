@@ -72,6 +72,21 @@ KINDS = {
         {"file": (str, True), "name": (str, True), "raw": (bool, False)},
     ),
     "machine_up": Kind(3, "Create or update a guest from a machine file", {"machine": (dict, True)}, private=True),
+    "stack_up": Kind(
+        3, "Create or update several guests and their network from one file", {"stack": (dict, True)}, private=True
+    ),
+    "vm_scan": Kind(3, "Look up a guest's packages in the public vulnerability database", {"vm": (str, True)}),
+    "vm_patch_trial": Kind(
+        3,
+        "Install updates in a copy of a guest, check it there, and keep the copy for you to promote",
+        {"vm": (str, True), "check": (list, False)},
+        private=True,
+    ),
+    "offsite_copy": Kind(3, "Send a disk backup to locked off-site storage", {"vm": (str, True), "file": (str, True)}),
+    "offsite_fetch": Kind(3, "Bring an off-site copy back into images/incoming", {"name": (str, True)}),
+    "image_push": Kind(3, "Send a machine image to a container registry", {"image": (str, True), "to": (str, True)}),
+    "image_pull": Kind(3, "Get a machine image from a container registry", {"from": (str, True), "name": (str, True)}),
+    "plugin": Kind(3, "Run one of your plugins", {"name": (str, True), "data": (dict, False)}, private=True),
     "vm_checkpoint": Kind(3, "Checkpoint a running guest", {"vm": (str, True), "name": (str, True)}),
     "os_build_request": Kind(3, "Ask the host operator to build AetherOS", runnable=False),
 }

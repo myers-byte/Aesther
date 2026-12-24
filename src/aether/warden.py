@@ -335,7 +335,10 @@ class Warden:
             except (OSError, ValueError, IndexError) as error:
                 print(f"aether-warden: usage: {error}", flush=True)  # a guest may exit while it is being read
             for watcher in self.watchers:
-                watcher(running)
+                try:
+                    watcher(running)
+                except Exception as error:  # one that fails must not blind the others
+                    print(f"aether-warden: {type(error).__name__}: {error}", flush=True)
             for vm_id, state in running.items():
                 try:
                     self._inspect(vm_id, self.fleet.get(vm_id), state)

@@ -1,8 +1,10 @@
 """Copies of backups in S3-compatible storage, locked so that not even this computer can delete them early."""
 
+import base64
 import datetime
 import hashlib
 import hmac
+import os
 import re
 import xml.etree.ElementTree as Tree
 from pathlib import Path
@@ -50,6 +52,9 @@ class Offsite:
         url = self.base + (f"/{quote(path)}" if path else "") + (f"?{query}" if query else "")
         now = datetime.datetime.now(datetime.UTC)
         mark = hashlib.sha256(body).hexdigest()
+        if body:  # locked buckets insist on it
+            whole = hashlib.md5(body, usedforsecurity=False).digest()
+            headers = {**(headers or {}), "content-md5": base64.b64encode(whole).decode()}
         signed = sign(method, url, headers or {}, mark, self.access, self.secret, self.region, now)
         signed.pop("host")
         try:
@@ -129,3 +134,10 @@ class Offsite:
             Path(target).unlink()
             raise OffsiteError("the copy does not match its fingerprint")
         return {"name": name, "bytes": size, "sha256": hashed.hexdigest()}
+
+
+def from_settings():
+    """The storage chosen in Settings."""
+    given = [os.environ.get(f"AETHER_OFFSITE_{name}", "") for name in ("ENDPOINT", "BUCKET", "KEY", "SECRET")]
+    region = os.environ.get("AETHER_OFFSITE_REGION") or "us-east-1"
+    return Offsite(*given, region, int(os.environ.get("AETHER_OFFSITE_LOCK_DAYS") or "30"))
