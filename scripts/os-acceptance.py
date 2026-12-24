@@ -78,7 +78,7 @@ def main(name):
         ok(f"a command ran in the copy: {report['reported']}")
         timelines.discard("copy", "DISCARD:copy")
         back = timelines.rewind("guest", "clean", "REWIND:clean")
-        until("the guest agent after rewinding", lambda: guest.guest_agent("guest-ping")["available"], 60)
+        until("the guest agent after rewinding", lambda: guest.guest_agent("guest-ping")["available"], 120)
         ok(f"rewound without a reboot in {back['switch_ms']} ms")
         images.verify(image["image"])
         ok("the shared image is unchanged")

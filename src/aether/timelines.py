@@ -36,6 +36,7 @@ MAX_OUTPUT = 4096
 MIGRATION_TIMEOUT = 600
 BRANCH_FILE = "branch.json"
 # The guest agent is sandboxed read-only, so trial commands run as their own transient service.
+PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
 
 
@@ -71,7 +72,9 @@ def _qemu_img(*args, timeout=600):
 
 
 def _overlay(path, backing):
-    _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, path)
+    partial = Path(path).with_name(f".{Path(path).name}.partial")
+    _qemu_img("create", "-f", "qcow2", "-F", "qcow2", "-b", backing, partial)
+    os.replace(partial, path)
 
 
 def rewrite_command(
@@ -324,8 +327,8 @@ class Timelines:
         parent = (info or {}).get("checkpoint") or state.get("resumed_from")
         agent = manager.guest_agent("guest-ping")["available"]
         started = time.monotonic()
-        manager._qmp("stop")
         try:
+            manager._qmp("stop", timeout=PAUSE_S)
             self._save(manager, work / "stream.state")
             # The transfer flushed and released the disk, so this copy matches the saved memory.
             subprocess.run(
@@ -336,7 +339,7 @@ class Timelines:
             )
         finally:
             if resume:
-                manager._qmp("cont")
+                manager._qmp("cont", timeout=PAUSE_S)
         return {
             "schema": "aether.checkpoint.v1",
             "name": name,
@@ -441,15 +444,19 @@ class Timelines:
         base = self.root / manifest["name"]
         _overlay(disk, base / "disk.qcow2")
         self._launch(manager, manifest, base, disk, device_state=True, forwards=forwards, isolated=isolated)
-        manager._qmp("cont")
+        manager._qmp("cont", timeout=PAUSE_S)
         if manifest["agent"]:
             self._set_clock(manager)
 
     @staticmethod
     def _set_clock(manager):
-        """A resumed guest still believes it is checkpoint time, so correct it."""
+        """A resumed guest still believes it is checkpoint time, so correct it.
+
+        The agent sets the clock at once, then may spend ten seconds writing it to a hardware clock. Only the
+        first part matters, so this does not wait for the answer.
+        """
         try:
-            GuestAgentClient(manager.agent_dir / "agent.sock", timeout=5).exchange(
+            GuestAgentClient(manager.agent_dir / "agent.sock", timeout=1).exchange(
                 "guest-set-time", {"time": time.time_ns()}
             )
         except GuestAgentError:
@@ -631,7 +638,7 @@ class Timelines:
         """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
-        client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=10)
+        client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=60)
         started = time.monotonic()
         try:
             pid = self._spawn(client, AS_SERVICE + argv)
@@ -753,8 +760,22 @@ class Timelines:
         others = [item for item in self._trials() if item["id"] != trial["id"]]
         _write_json(self.trial_file, [*others, trial][-20:])
 
+    def _finish_swaps(self):
+        """Put right a promote or rewind that the control plane did not live to finish. spec/Replace.tla checks this."""
+        managers = [self.fleet.default_manager]
+        managers += [self.fleet.get(item["id"]) for item in self.fleet.list_instances()["instances"][1:]
+                     if item["status"] != "unavailable"]  # fmt: skip
+        for folder in {path for item in managers for path in (item.vm_dir, item.disk.parent)}:
+            for previous in folder.glob(".*.previous") if folder.is_dir() else ():
+                disk = previous.with_name(previous.name[1 : -len(".previous")])
+                if disk.exists():
+                    previous.unlink()  # the new disk was complete before it got its name
+                else:
+                    os.replace(previous, disk)
+
     def recover(self):
-        """Mark trials interrupted by a restart; their branches stay available."""
+        """Finish interrupted swaps, and mark interrupted trials; their branches stay available."""
+        self._finish_swaps()
         trials = self._trials()
         for trial in trials:
             if trial["status"] == "running":

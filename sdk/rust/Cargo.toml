@@ -1,0 +1,10 @@
+[package]
+name = "aether-client"
+version = "0.7.0"
+edition = "2021"
+license = "MIT"
+description = "Client for the AETHER control plane API on this computer"
+publish = false
+
+[dependencies]
+serde_json = "1"

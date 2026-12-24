@@ -727,7 +727,7 @@ class VMManager:
         state = self._read()
         if state.get("status") != "running":
             raise VMError("Only a verified running VM can be paused")
-        self._qmp("stop")
+        self._qmp("stop", timeout=120)
         state.update(status="paused", paused=True)
         self._write(state)
         return state
@@ -739,7 +739,7 @@ class VMManager:
         state = self._read()
         if state.get("status") != "paused":
             raise VMError("Only a verified paused VM can be resumed")
-        self._qmp("cont")
+        self._qmp("cont", timeout=120)
         state.update(status="running", paused=False)
         self._write(state)
         return state

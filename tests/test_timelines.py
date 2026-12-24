@@ -322,3 +322,14 @@ def test_checkpoint_fork_promote_and_rewind_with_real_qemu(monkeypatch, request)
         for item in fleet.list_instances()["instances"]:
             manager = fleet.get(item["id"])
             manager._locked_call(timelines._quit, manager)
+
+
+@pytest.mark.parametrize("new_disk", [False, True])
+def test_a_swap_cut_short_by_a_crash_leaves_a_usable_disk(timelines, new_disk):
+    folder = timelines.fleet.default_manager.vm_dir
+    disk, previous = folder / "aetheros-overlay.qcow2", folder / ".aetheros-overlay.qcow2.previous"
+    previous.write_bytes(b"old")
+    if new_disk:
+        disk.write_bytes(b"new")
+    timelines.recover()
+    assert disk.read_bytes() == (b"new" if new_disk else b"old") and not previous.exists()
