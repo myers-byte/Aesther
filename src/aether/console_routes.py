@@ -11,10 +11,11 @@ import os
 import re
 import shutil
 import signal
+import sys
 import threading
 import time
 
-from . import __version__, languages, offsite, program
+from . import __version__, languages, offsite, openapi, program, routes
 from .access import RIGHTS, ROLES, AccessError, Refused, current
 from .config import SETTINGS
 from .guest_ops import screen, send_input
@@ -266,6 +267,12 @@ def offsite_list(h):
     return 200, {"configured": True, "copies": offsite.from_settings().list("aether/")}
 
 
+def machines(h):
+    """The machine file each guest was made from."""
+    found = {item["id"]: h.machines.record(item["id"]) for item in h.vmfleet.list_instances()["instances"]}
+    return 200, {"machines": {name: record for name, record in found.items() if record}}
+
+
 def backups(h):
     """Every disk backup on this computer."""
     found = []
@@ -442,8 +449,10 @@ GET = {
     "/api/integrity": lambda h: (200, h.integrity.status()),
     "/api/labs": lambda h: (200, h.labs.list()),
     "/api/languages": lambda h: (200, {"languages": languages.catalogue()}),
+    "/api/machines": machines,
     "/api/networks": lambda h: (200, h.networks.overview()),
     "/api/offsite": offsite_list,
+    "/api/openapi.json": lambda h: (200, openapi.describe(routes, sys.modules[__name__])),
     "/api/plugins": lambda h: (200, h.plugins.list()),
     "/api/pulse": lambda h: (200, h.pulse.overview()),
     "/api/secrets": lambda h: (200, h.secrets.list()),

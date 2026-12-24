@@ -563,6 +563,19 @@ class Timelines:
             shutil.rmtree(self.fleet.root / branch_id)
         return {"discarded": branch_id}
 
+    def erase(self, vm_id, confirmation):
+        """Erase a stopped guest with its disk and its backups. Checkpoints made from it stay, and can bring it back."""
+        if confirmation != "ERASE:" + str(vm_id):
+            raise TimelineError(f"Erase confirmation must exactly match ERASE:{vm_id}")
+        if vm_id == "default":
+            raise TimelineError("The default guest cannot be erased")
+        manager = self.fleet.get(vm_id)
+        with self._fleet_lock():
+            if manager.status()["status"] != "stopped":
+                raise TimelineError("Stop the guest first")
+            shutil.rmtree(self.fleet.root / vm_id)
+        return {"erased": vm_id}
+
     # --- rewind and promote -------------------------------------------------
 
     def rewind(self, vm_id, name, confirmation):

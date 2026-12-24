@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm device-tree-compiler
       - run: rustup target add aarch64-unknown-none-softfloat wasm32-unknown-unknown && microkernel/build.sh
-      - run: pip install pytest && AETHER_REQUIRE_MICROKERNEL=1 python3 -m pytest -q tests/test_microkernel.py tests/test_microkernel_live.py tests/test_lattice.py
+      - run: pip install pytest && AETHER_REQUIRE_MICROKERNEL=1 PYTHONPATH=src python3 -m pytest -q tests/test_console.py tests/test_microkernel.py tests/test_microkernel_live.py tests/test_lattice.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-microkernel
@@ -163,6 +163,34 @@ jobs:
           node-version: "22"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sbcl libcurl4-openssl-dev
       - run: python3 -m venv env && env/bin/pip install -q ansible-core && PATH="$PWD/env/bin:$PATH" scripts/check-sdks.sh
+
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
+      - run: |
+          curl -fsSLO https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_linux_amd64.tar.gz
+          curl -fsSL https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_SHA256SUMS | sha256sum -c --ignore-missing
+          mkdir -p "$HOME/bin" && tar -xzf tofu_1.11.0_linux_amd64.tar.gz -C "$HOME/bin" tofu
+      - run: PATH="$HOME/bin:$PATH" scripts/check-terraform.sh
+
+  # Real storage with locks, a real container registry and the public vulnerability database.
+  services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: python3 scripts/services-acceptance.py
+
+  # Every language of the developer machine, installed in a fresh Debian and run.
+  languages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: scripts/check-languages.sh
 
   post-quantum:
     runs-on: ubuntu-24.04

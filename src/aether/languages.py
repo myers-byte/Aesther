@@ -125,7 +125,7 @@ def command(language, source, words=(), given=""):
         f"printf %s {sent} | base64 -d >{file}",
         f"printf %s {typed} | base64 -d >.given",
         *([f"{{ {item.build}; }} >.build 2>&1 || {{ cat .build >&2; exit 125; }}; cat .build >&2"] if item.build else []),
-        f"{item.run} {' '.join(map(shlex.quote, words))} <.given",
+        f"{{ {item.run} {' '.join(map(shlex.quote, words))}; }} <.given",
     ]
     return ["/bin/sh", "-c", "\n".join(lines)]
 

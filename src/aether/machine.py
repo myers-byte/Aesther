@@ -96,7 +96,7 @@ class Machines:
     def __init__(self, fleet, images, warden, arch):
         self.fleet, self.images, self.warden, self.arch = fleet, images, warden, arch
 
-    def _record(self, name):
+    def record(self, name):
         path = self.fleet.root / name / "machine.json"
         try:
             return json.loads(path.read_text())
@@ -116,7 +116,7 @@ class Machines:
         image = spec.get("image") or self.images.find(spec["os"])
         steps, blocked = [], []
         existing = (self.fleet.root / name).exists()
-        record = self._record(name) if existing else None
+        record = self.record(name) if existing else None
         if not existing:
             if image is None:
                 steps.append(f"download {CATALOGUE[spec['os']].title}")
