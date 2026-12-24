@@ -5,7 +5,7 @@
 | Check | Covers | Where |
 |---|---|---|
 | CodeQL, extended rules | Python, JavaScript, C++, Kotlin, Rust and the workflows | `security-review.yml` |
-| Fuzzing, three minutes a parser | Certificates, job requests, machines received from another computer | `tests/test_fuzz.py` |
+| Fuzzing, two minutes a parser | Certificates, job requests, machines received from another computer, machine files, policies, attestation, ledger proofs, guest replies | `tests/test_fuzz.py` |
 | Attack tests | Forged pairing, tampered releases, hostile guests, altered boot images, stolen quotes | `tests/` |
 | Dependencies, images, secrets | Known vulnerabilities and leaked keys | `supply-chain.yml` |
 | Provenance | Which commit and build made each release file | `release.yml` |
