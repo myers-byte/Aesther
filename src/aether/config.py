@@ -1,8 +1,11 @@
 import os
 from pathlib import Path
 
+from .settings import Settings
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("AETHER_DATA_DIR", ROOT / "var")).resolve()
+SETTINGS = Settings(DATA_DIR / "settings.json")  # before the lines below, which read what it sets
 DB_PATH = Path(os.environ.get("AETHER_DB", DATA_DIR / "jobs.sqlite3")).resolve()
 BUILD_DIR = Path(os.environ.get("AETHER_BUILD_DIR", ROOT / "build")).resolve()
 VM_DIR = DATA_DIR / "vms"
