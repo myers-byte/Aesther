@@ -96,7 +96,7 @@ def main(name):
         print(guest.serial_tail(65536)["log"][-6000:], flush=True)
         if copy:
             try:
-                for question in ("info status", "info registers", "info cpus"):
+                for question in ("info status", "info registers -a"):
                     print(copy._qmp("human-monitor-command", {"command-line": question}), flush=True)
             except Exception as error:
                 print(f"the copy does not answer: {error}", flush=True)

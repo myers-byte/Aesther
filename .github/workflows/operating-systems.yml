@@ -39,6 +39,8 @@ jobs:
           test -w /dev/kvm
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils xz-utils
       - run: python3 scripts/os-acceptance.py ${{ matrix.system }} report-${{ matrix.system }}.json
+      - if: failure()
+        run: lscpu; sudo dmesg | tail -40
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
