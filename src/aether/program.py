@@ -16,6 +16,8 @@ SERVER = "needs a server with this hardware"
 # (area, technology, label, what was shown or what is missing)
 PROGRAM = [
     # --- the machine over time ---
+    ("Time", "Ask in plain words what happened to a guest", "SPEC", "The history is there; no model reads it out"),
+    ("Time", "Second-by-second trace ring for each guest", "SPEC", ""),
     (
         "Time",
         "Checkpoint pause under half a second",
@@ -85,6 +87,25 @@ PROGRAM = [
         "Trials fork four at a time; the fleet limit is 64 guests",
     ),
     # --- confidential computing ---
+    (
+        "Trust",
+        "Secure Boot with your own keys",
+        "PARTIAL",
+        "The trusted image is signed by a key made for it; enrolling yours is manual",
+    ),
+    (
+        "Trust",
+        "Disk keys the host never sees",
+        "SPEC",
+        "Follows from confidential guests; needs a server with this hardware",
+    ),
+    ("Trust", "Keys that rotate by themselves", "SPEC", ""),
+    (
+        "Trust",
+        "Integrity watch over AETHER's own files",
+        "SPEC",
+        "Releases are signed; nothing checks the files afterwards",
+    ),
     ("Trust", "AMD SEV-SNP and Intel TDX guests", "SPEC", SERVER),
     ("Trust", "Arm CCA realms", "SPEC", "needs Armv9 hardware that is not yet common"),
     ("Trust", "NVIDIA confidential computing", "SPEC", "needs an H100-class GPU and a confidential CPU"),
@@ -146,6 +167,18 @@ PROGRAM = [
         "One operator and a limited agent token; per-guest limits. No tenants",
     ),
     # --- hardware ---
+    (
+        "Hardware",
+        "Power, heat and carbon readings inside the guest, and eco mode",
+        "SPEC",
+        "The host shows usage; the guest cannot see it",
+    ),
+    (
+        "Hardware",
+        "eBPF view of what processes ask of the kernel",
+        "TEST",
+        "`aether watch`, on the host; tests/test_observe.py",
+    ),
     ("Hardware", "GPU and PCI passthrough", "UNVERIFIED", "tests/test_hostctl.py uses stand-ins"),
     ("Hardware", "SR-IOV and NVIDIA MIG", "UNVERIFIED", "tests/test_hostctl.py uses stand-ins"),
     ("Hardware", "NVIDIA vGPU and CUDA MPS", "SPEC", "needs licensed drivers and a data-centre GPU"),
@@ -178,6 +211,9 @@ PROGRAM = [
         "Emissions are shown if you give the figure for your supply; nothing is moved for it",
     ),
     # --- AI ---
+    ("AI", "Copilot inside the guest", "SPEC", ""),
+    ("AI", "Guests that resize or move themselves", "SPEC", "Guests heal themselves; you change their size"),
+    ("AI", "Fixing every descendant of a vulnerable image", "SPEC", "Lineage lists them; nothing changes them"),
     (
         "AI",
         "Describe a machine in words, get a machine file",
@@ -240,12 +276,26 @@ PROGRAM = [
         "Hostile disks are refused; tests/test_images.py. One disk per OVA",
     ),
     # --- network ---
+    (
+        "Network",
+        "Say what the network should do and have it built",
+        "SPEC",
+        "A guest is isolated or behind NAT; nothing between",
+    ),
     ("Network", "Isolated guests and a kernel fence", "TEST", "restrict and eBPF"),
     ("Network", "Encrypted mesh between guests", "SPEC", "Guests cannot reach each other at all today"),
     ("Network", "Open vSwitch, VXLAN, DPDK, P4 and Envoy", "SPEC", "needs a network design and hardware to measure"),
     ("Network", "Zero-copy memory between guests", "SPEC", ""),
     ("Network", "QUIC transport", "SPEC", "Paired machines use TLS 1.3 over TCP"),
     # --- machines together ---
+    (
+        "Together",
+        "Federation between organisations",
+        "SPEC",
+        "Pairing trusts one machine completely, so pair only your own",
+    ),
+    ("Together", "Guests as artifacts in an OCI registry", "SPEC", ""),
+    ("Together", "Several guests or layers in one file", "SPEC", "A machine file describes one guest"),
     (
         "Together",
         "Paired machines share work, Intel, AMD and ARM64 mixed",
@@ -268,6 +318,8 @@ PROGRAM = [
         "Processor budgets are enforced and totals written to the ledger; no money",
     ),
     # --- systems ---
+    ("Systems", "Talos, AMI and Docker images", "SPEC", "Not imported"),
+    ("Systems", "Consoles and media centres with controllers", "SPEC", "Controllers are not passed through"),
     (
         "Systems",
         "Debian, Ubuntu, Arch, Alpine and FreeBSD",
@@ -297,6 +349,8 @@ PROGRAM = [
     ("Systems", "Machine files: one small file for a whole guest", "TEST", "Same file, same digest; safe to repeat"),
     ("Systems", "Clipboard, resizing, sound and USB sharing", "SPEC", "The browser screen has keyboard and mouse only"),
     # --- immersive ---
+    ("Media", "C2PA marks on generated media", "SPEC", ""),
+    ("Media", "Several people in one session, each identified", "SPEC", "The screen has one operator"),
     ("Media", "VR and AR headsets", "SPEC", "needs a headset"),
     ("Media", "Games: frame-deadline scheduling, GPU time slices, encoder passthrough", "SPEC", "needs a GPU"),
     ("Media", "Anti-cheat attestation", "SPEC", "No game's anti-cheat accepts one from us"),
@@ -308,6 +362,12 @@ PROGRAM = [
         "No standard exists to build on, so any interface would be invented",
     ),
     # --- engineering ---
+    (
+        "Engineering",
+        "Service targets, alerts and runbooks",
+        "PARTIAL",
+        "Prometheus metrics and docs/OPERATIONS-MANUAL.md; no targets or alerts",
+    ),
     (
         "Engineering",
         "Formal models, checked by machine",
@@ -366,6 +426,7 @@ PROGRAM = [
         "SPEC",
         "No physical computer has been recorded yet; docs/PHONE-TEST.md starts it",
     ),
+    ("People", "Paid bug bounty", "SPEC", "SECURITY.md says how to report"),
     (
         "People",
         "Independent audit and penetration test",
