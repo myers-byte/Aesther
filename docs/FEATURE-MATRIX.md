@@ -114,8 +114,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
 | Debian, Ubuntu and Alpine | VERIFIED-TEST | operating-systems.yml installs, copies and rewinds each on KVM |
-| Fedora, Rocky, AlmaLinux and CentOS Stream | PARTIAL | Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off |
-| Arch and openSUSE | PARTIAL | Install and copy; see operating-systems.yml for the latest result of the rest |
+| Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream | PARTIAL | Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off |
+| Arch | PARTIAL | Install and copy; see operating-systems.yml for the latest result of the rest |
 | FreeBSD | UNVERIFIED | The published image is found and checked; see operating-systems.yml for its latest result |
 | OpenBSD, NixOS and other installers | UNVERIFIED | Discs download and attach; you run the installer yourself |
 | Windows 10, 11 and Server | UNVERIFIED | Compatible hardware, TPM and Secure Boot are ready. You bring the disc and licence |

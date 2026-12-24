@@ -38,7 +38,7 @@ BRANCH_FILE = "branch.json"
 # The guest agent is sandboxed read-only, so trial commands run as their own transient service.
 PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
-REFUSED = "This guest's own security settings (SELinux on Fedora and the Red Hat family) refuse commands from its agent"
+REFUSED = "This guest's own security settings (SELinux on Fedora, openSUSE and the Red Hat family) refuse commands from its agent"
 
 
 class TimelineError(VMError):

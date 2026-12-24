@@ -70,6 +70,7 @@ def main(name):
         ok(f"checkpointed; it paused for {saved['pause_ms']} ms")
         branch = timelines.fork("clean", "copy")
         ok(f"copied while running in {branch['fork_ms']} ms")
+        fleet.get("copy")._qmp("human-monitor-command", {"command-line": "log cpu_reset,guest_errors"})  # into its log
         shell = ["/bin/sh", "-c", "echo changed > /var/tmp/mark && . /etc/os-release && echo $PRETTY_NAME"]
         try:
             said = timelines.run_in_branch("copy", shell, 60)
@@ -78,7 +79,7 @@ def main(name):
             report["reported"] = said["output"].strip()
             ok(f"a command ran in the copy: {report['reported']}")
         except TimelineError as error:
-            if name not in ("fedora", "rocky", "alma", "centos-stream") or str(error) != REFUSED:
+            if name not in ("fedora", "rocky", "alma", "centos-stream", "opensuse") or str(error) != REFUSED:
                 raise
             report["commands_in_copies"] = "refused by the guest"
             ok("its own security settings refused a command from outside, and we left them alone")

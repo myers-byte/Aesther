@@ -270,13 +270,13 @@ PROGRAM = [
     ),
     (
         "Systems",
-        "Fedora, Rocky, AlmaLinux and CentOS Stream",
+        "Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream",
         "PARTIAL",
         "Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off",
     ),
     (
         "Systems",
-        "Arch and openSUSE",
+        "Arch",
         "PARTIAL",
         "Install and copy; see operating-systems.yml for the latest result of the rest",
     ),

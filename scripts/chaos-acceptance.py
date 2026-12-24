@@ -231,4 +231,6 @@ except BaseException:
     if log.exists():
         lines = [line for line in log.read_text(errors="replace").splitlines() if "HTTP/1.1" not in line]
         print("\n".join(lines[-40:]), file=sys.stderr)
+    for log in sorted((DATA / "vms").rglob("default.log")):
+        print(f"--- {log.name}\n{log.read_text(errors='replace')[-1500:]}", file=sys.stderr)
     raise

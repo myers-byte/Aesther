@@ -35,9 +35,9 @@ The plan shows a digest. The same file and image always give the same digest.
 |---|---|---|
 | `debian` `ubuntu` `ubuntu-24` `fedora` `arch` `alpine` `opensuse` `rocky` `alma` `centos-stream` `freebsd` | `openbsd` `nixos` `alpine-installer` | Windows 10, 11 and Server, RHEL, ChromeOS Flex, Android, anything else |
 
-`aether os list` shows them all with notes. 
+`aether os list` shows them all with notes.
 
-On Fedora, Rocky, AlmaLinux and CentOS Stream, commands in copies are refused by the guest's own SELinux rules, so trials do not work there. Copying and rewinding do. AETHER does not weaken those rules.
+On Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, commands in copies are refused by the guest's own SELinux rules, so trials do not work there. Copying and rewinding do. AETHER does not weaken those rules.
 
 macOS is refused: Apple's licence allows it only on Apple computers.
 
