@@ -5,15 +5,17 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Label | Meaning | Count |
 |---|---|---|
 | VERIFIED-HW | Seen working on the real hardware it is for | 0 |
-| VERIFIED-TEST | An automated test runs the real thing | 25 |
-| PARTIAL | Some of it works; the table says what is missing | 23 |
+| VERIFIED-TEST | An automated test runs the real thing | 26 |
+| PARTIAL | Some of it works; the table says what is missing | 25 |
 | UNVERIFIED | Written, but nobody has run it where it matters | 5 |
-| SPEC-ONLY | Not built | 41 |
+| SPEC-ONLY | Not built | 59 |
 
 ## Time
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Ask in plain words what happened to a guest | SPEC-ONLY | The history is there; no model reads it out |
+| Second-by-second trace ring for each guest | SPEC-ONLY |  |
 | Checkpoint pause under half a second | PARTIAL | 0.4 to 9 seconds measured on KVM with 2 GiB guests: memory and disk are copied while it is paused |
 | Branch, fork, rewind and promote a whole running machine | VERIFIED-TEST | scripts/timeline-acceptance.py; eleven operating systems in operating-systems.yml |
 | Merge and cherry-pick between branches | SPEC-ONLY | Two running memories cannot be merged safely in general. Promote takes one branch whole |
@@ -32,6 +34,10 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Secure Boot with your own keys | PARTIAL | The trusted image is signed by a key made for it; enrolling yours is manual |
+| Disk keys the host never sees | SPEC-ONLY | Follows from confidential guests; needs a server with this hardware |
+| Keys that rotate by themselves | SPEC-ONLY |  |
+| Integrity watch over AETHER's own files | SPEC-ONLY | Releases are signed; nothing checks the files afterwards |
 | AMD SEV-SNP and Intel TDX guests | SPEC-ONLY | needs a server with this hardware |
 | Arm CCA realms | SPEC-ONLY | needs Armv9 hardware that is not yet common |
 | NVIDIA confidential computing | SPEC-ONLY | needs an H100-class GPU and a confidential CPU |
@@ -52,6 +58,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Power, heat and carbon readings inside the guest, and eco mode | SPEC-ONLY | The host shows usage; the guest cannot see it |
+| eBPF view of what processes ask of the kernel | VERIFIED-TEST | `aether watch`, on the host; tests/test_observe.py |
 | GPU and PCI passthrough | UNVERIFIED | tests/test_hostctl.py uses stand-ins |
 | SR-IOV and NVIDIA MIG | UNVERIFIED | tests/test_hostctl.py uses stand-ins |
 | NVIDIA vGPU and CUDA MPS | SPEC-ONLY | needs licensed drivers and a data-centre GPU |
@@ -68,6 +76,9 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Copilot inside the guest | SPEC-ONLY |  |
+| Guests that resize or move themselves | SPEC-ONLY | Guests heal themselves; you change their size |
+| Fixing every descendant of a vulnerable image | SPEC-ONLY | Lineage lists them; nothing changes them |
 | Describe a machine in words, get a machine file | PARTIAL | The draft is checked and never applied by itself; tested with a scripted model |
 | Local AI offered to a guest as a device | PARTIAL | A per-guest gate reachable without a network, with a daily limit; not yet called from inside a real guest in CI |
 | Firewall between a guest and the model | VERIFIED-TEST | Stops common secrets both ways; tests/test_modelgate.py. Encoded secrets get through |
@@ -93,6 +104,7 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Say what the network should do and have it built | SPEC-ONLY | A guest is isolated or behind NAT; nothing between |
 | Isolated guests and a kernel fence | VERIFIED-TEST | restrict and eBPF |
 | Encrypted mesh between guests | SPEC-ONLY | Guests cannot reach each other at all today |
 | Open vSwitch, VXLAN, DPDK, P4 and Envoy | SPEC-ONLY | needs a network design and hardware to measure |
@@ -103,6 +115,9 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Federation between organisations | SPEC-ONLY | Pairing trusts one machine completely, so pair only your own |
+| Guests as artifacts in an OCI registry | SPEC-ONLY |  |
+| Several guests or layers in one file | SPEC-ONLY | A machine file describes one guest |
 | Paired machines share work, Intel, AMD and ARM64 mixed | VERIFIED-TEST | scripts/federation-acceptance.sh; the ARM64 one is emulated |
 | Live migration | PARTIAL | Checkpoint and send; the original keeps running |
 | Follow-the-VM across laptop, phone and headset | SPEC-ONLY | needs live migration and the devices |
@@ -114,6 +129,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Talos, AMI and Docker images | SPEC-ONLY | Not imported |
+| Consoles and media centres with controllers | SPEC-ONLY | Controllers are not passed through |
 | Debian, Ubuntu, Arch, Alpine and FreeBSD | VERIFIED-TEST | operating-systems.yml installs, copies and rewinds each on KVM |
 | Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream | PARTIAL | Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off |
 | OpenBSD, NixOS and other installers | UNVERIFIED | Discs download and attach; you run the installer yourself |
@@ -127,6 +144,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| C2PA marks on generated media | SPEC-ONLY |  |
+| Several people in one session, each identified | SPEC-ONLY | The screen has one operator |
 | VR and AR headsets | SPEC-ONLY | needs a headset |
 | Games: frame-deadline scheduling, GPU time slices, encoder passthrough | SPEC-ONLY | needs a GPU |
 | Anti-cheat attestation | SPEC-ONLY | No game's anti-cheat accepts one from us |
@@ -137,6 +156,7 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Service targets, alerts and runbooks | PARTIAL | Prometheus metrics and docs/OPERATIONS-MANUAL.md; no targets or alerts |
 | Formal models, checked by machine | VERIFIED-TEST | Three TLA+ models in spec/, each also shown to fail without its safeguard |
 | Proofs of the Rust kernel, and user-written properties | SPEC-ONLY | Policies are fixed rules, not a proof language |
 | Fault injection | VERIFIED-TEST | scripts/chaos-acceptance.py kills, freezes, fills and corrupts a live system |
@@ -155,6 +175,7 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
+| Paid bug bounty | SPEC-ONLY | SECURITY.md says how to report |
 | Independent audit and penetration test | SPEC-ONLY | Someone else must do it; docs/SECURITY-REVIEW.md is their guide |
 | Several maintainers, long-term releases, users and a forum | SPEC-ONLY | GOVERNANCE.md says how it would work; it has one owner |
 | Moving from Proxmox, ESXi, Incus or KubeVirt | PARTIAL | docs/MIGRATE.md; disks import, settings do not |
