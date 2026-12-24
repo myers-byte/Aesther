@@ -786,7 +786,8 @@ impl Kernel {
                                 State::Ready if x[1] as usize == me => 1,
                                 State::Ready => 2,
                                 State::Stopped => 0,
-                                _ => 3,
+                                State::Receiving { .. } => 3,
+                                _ => 4,
                             };
                             let core = task.core.map_or(u64::MAX, |core| core as u64);
                             let pages = (task.heap + STACK_PAGES) as u64;

@@ -115,7 +115,7 @@ fn page() -> String {
     let mut rows = String::new();
     for (id, name) in NAMES.iter().enumerate() {
         let found = system(14, [7, id as u64, 0, 0, 0, 0]).words;
-        let state = ["stopped", "running", "ready", "waiting"][(found[0] & 3) as usize];
+        let state = ["stopped", "running", "ready", "waiting", "busy"][(found[0] & 7) as usize];
         let row = format!(
             "<tr><td>{id}<td>{name}<td>{state}<td>{:.1} s<td>{} KiB<td>{}",
             found[1] as f32 / 1000.0,

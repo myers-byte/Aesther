@@ -83,7 +83,7 @@ fn processes() {
         if state >> 8 == 0 {
             continue;
         }
-        let shown = ["stopped", "running", "ready", "waiting"][(state & 3) as usize];
+        let shown = ["stopped", "running", "ready", "waiting", "busy"][(state & 7) as usize];
         let core = if core == u64::MAX { String::from("-") } else { alloc::format!("{core}") };
         say!(
             "{id:3}  {name:20} {shown:9} {core:3} {:6}.{:03} s {:6} KiB {:6}\r\n",
@@ -109,7 +109,7 @@ fn start(line: &str) {
         words[0] |= u64::from(index + 1 == parts.len()) << 8;
         if background {
             // Never wait for a busy background program.
-            if index == 0 && observe(APPS2 as u64)[0] & 3 != 3 {
+            if index == 0 && observe(APPS2 as u64)[0] & 7 != 3 {
                 say!("the background is busy; stop it with: kill apps2\r\n");
                 return;
             }
