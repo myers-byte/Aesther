@@ -17,7 +17,7 @@ All notable changes to Aesther are documented here.
 ### Fixed
 - Guests started from a disk always have a graphics adapter. Debian 13 never started without one.
 - A promote or rewind cut short by a crash no longer leaves the guest without its disk.
-- Copies of guests with a new Linux no longer stop by themselves: the chipset's own watchdog is off.
+- **Copied and rewound KVM guests keep their own clock.** Before, a copy could hang for about as long as the original had been running. Make new checkpoints; older ones still have the wrong clock.
 - A guest can be started right after its process was killed.
 - Pausing waits for a busy guest's disk writes instead of giving up after 3 seconds.
 - Copies start about 4 seconds sooner, because setting the clock is no longer waited for.

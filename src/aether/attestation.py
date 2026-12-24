@@ -18,8 +18,6 @@ import struct
 import time
 from pathlib import Path
 
-from .untrusted import read_json
-
 PCRS = (0, 1, 2, 3, 4, 5, 6, 7, 11)  # firmware, its settings, boot loader, Secure Boot keys, unified kernel image
 DEVICE = "/dev/tpmrm0"
 SHA256, RSA, RSASSA, NULL = 0x000B, 0x0001, 0x0014, 0x0010
@@ -175,7 +173,7 @@ def main(args):
     """``aether attest challenge|quote|enrol|verify``; files are JSON, and - means standard input."""
 
     def load(name):
-        return read_json(open(0).read() if name == "-" else Path(name).read_text())
+        return json.loads(open(0).read() if name == "-" else Path(name).read_text())
 
     if args.step == "challenge":
         print(secrets.token_hex(32))

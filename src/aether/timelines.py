@@ -38,6 +38,8 @@ BRANCH_FILE = "branch.json"
 # The guest agent is sandboxed read-only, so trial commands run as their own transient service.
 PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
+# A device section in QEMU's saved state: its kind, number, name, instance 0 and version 1. The clock's 8 bytes follow.
+CLOCK_SECTION = re.compile(rb"\x04.{4}\x08kvmclock\0\0\0\0\0\0\0\x01", re.S)
 REFUSED = "This guest's own security settings (SELinux on Fedora, openSUSE and the Red Hat family) refuse commands from its agent"
 
 
@@ -48,6 +50,36 @@ class TimelineError(VMError):
 def _digest(path):
     with Path(path).open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _clock_at(path, reach):
+    """Where a saved KVM guest's clock is in the last ``reach`` bytes of ``path``, or ``None``."""
+    size = path.stat().st_size
+    start = max(0, size - reach)
+    with path.open("rb") as stream:
+        stream.seek(start)
+        found = [match.end() for match in CLOCK_SECTION.finditer(stream.read())]
+    if len(found) > 1:
+        raise TimelineError("The saved state holds more than one clock")
+    return start + found[0] if found else None
+
+
+def _keep_clock(original, copy):
+    """Put the guest's own clock into device state that a guest which never ran has written.
+
+    QEMU reads KVM's clock again when it saves. In the guest that only prepares a checkpoint that clock began a moment
+    ago, so time in a copy would stand still until it had caught up with the original's.
+    """
+    reach = copy.stat().st_size + (1 << 20)  # devices come last, after all of memory
+    source, target = _clock_at(original, reach), _clock_at(copy, reach)
+    if source is None and target is None:
+        return  # an emulated guest has no such clock
+    if source is None or target is None:
+        raise TimelineError("The guest's clock is missing from its saved state")
+    with original.open("rb") as stream, copy.open("r+b") as out:
+        stream.seek(source)
+        out.seek(target)
+        out.write(stream.read(8))
 
 
 def _manifest_digest(manifest):
@@ -369,6 +401,7 @@ class Timelines:
                 self._save(manager, work / "device.state", device_only=True)
             finally:
                 self._quit(manager)
+        _keep_clock(work / "stream.state", work / "device.state")
         (work / "stream.state").unlink()
 
     def _names(self):

@@ -133,7 +133,7 @@ def test_a_download_that_does_not_match_is_not_kept(store, tmp_path, monkeypatch
 def test_first_boot_settings_cannot_be_broken_out_of():
     text = user_data("web", "ssh-ed25519 AAAA me@home", ["nginx"], ['echo "a: b" # c\n- x'])
     settings = json.loads(text.removeprefix("#cloud-config\n"))
-    assert settings["packages"] == ["qemu-guest-agent", "nginx"] and settings["runcmd"][1][2].startswith('echo "a')
+    assert settings["packages"] == ["qemu-guest-agent", "nginx"] and settings["runcmd"][1].startswith("sh -c ")
     for bad in ({"ssh_key": "ssh-rsa AAAA\nroot: x"}, {"ssh_key": "hello"}, {"packages": ["a; rm"]}, {"run": [5]}):
         with pytest.raises(ImageError):
             user_data("web", **bad)

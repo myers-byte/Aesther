@@ -45,7 +45,7 @@ OPTIONS = {
     "-display": "none",
     "-monitor": "none",
     "-action": r"(panic=pause|watchdog=reset)",
-    "-global": r"virtio-blk-pci\.iothread=disk-io|ICH9-LPC\.noreboot=on",
+    "-global": r"virtio-blk-pci\.iothread=disk-io",
     "-object": r"(iothread,id=disk-io|rng-random,id=rng0,filename=/dev/urandom)",
     "-device": rf"({DEVICES})(,romfile=|,({SETTINGS})=[A-Za-z0-9_.:-]+)*",
 }

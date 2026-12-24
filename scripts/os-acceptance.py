@@ -78,6 +78,8 @@ def main(name):
             said = timelines.run_in_branch("copy", shell, 60)
             if said["exit_code"]:
                 raise SystemExit(f"FAIL: a command in the copy failed: {said}")
+            if said["duration_s"] > 20:
+                raise SystemExit(f"FAIL: the copy's clock stood still: {said}")
             report["reported"] = said["output"].strip()
             ok(f"a command ran in the copy: {report['reported']}")
         except TimelineError as error:

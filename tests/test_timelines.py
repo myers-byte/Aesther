@@ -12,7 +12,7 @@ from aether import timelines as tl
 from aether.api import Handler
 from aether.jobs import JobStore
 from aether.ledger import Ledger
-from aether.timelines import TimelineError, Timelines, rank, rewrite_command
+from aether.timelines import TimelineError, Timelines, _keep_clock, rank, rewrite_command
 from aether.vm import VMError, VMManager
 from aether.vmfleet import VMFleet, VMNotFoundError
 from aether.warden import Warden
@@ -333,3 +333,21 @@ def test_a_swap_cut_short_by_a_crash_leaves_a_usable_disk(timelines, new_disk):
         disk.write_bytes(b"new")
     timelines.recover()
     assert disk.read_bytes() == (b"new" if new_disk else b"old") and not previous.exists()
+
+
+def test_a_copy_keeps_the_originals_clock(tmp_path):
+    def state(clock, before):
+        section = b"\x04\0\0\0\x07\x08kvmclock\0\0\0\0\0\0\0\x01"
+        return before + section + clock.to_bytes(8, "big") + b'\x7e\0\0\0\x07{"name": "kvmclock"}'
+
+    original, copy = tmp_path / "stream.state", tmp_path / "device.state"
+    original.write_bytes(state(95_000_000_000, b"memory" * 500_000))
+    copy.write_bytes(state(3, b"other devices"))
+    _keep_clock(original, copy)
+    assert copy.read_bytes() == state(95_000_000_000, b"other devices")
+    copy.write_bytes(b"no clock")
+    with pytest.raises(TimelineError, match="clock is missing"):
+        _keep_clock(original, copy)
+    original.write_bytes(b"an emulated guest")
+    _keep_clock(original, copy)
+    assert copy.read_bytes() == b"no clock"

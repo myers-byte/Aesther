@@ -11,6 +11,7 @@ import json
 import os
 import re
 import resource
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -472,7 +473,7 @@ def user_data(name, ssh_key="", packages=(), run=()):
         "ssh_pwauth": False,
         "package_update": True,
         "packages": ["qemu-guest-agent", *packages],
-        "runcmd": [["sh", "-c", START_AGENT], *(["sh", "-c", line] for line in run)],
+        "runcmd": ["sh -c " + shlex.quote(line) for line in (START_AGENT, *run)],  # FreeBSD takes only text
     }
     if ssh_key:
         settings["ssh_authorized_keys"] = [ssh_key.strip()]
