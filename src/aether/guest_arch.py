@@ -43,6 +43,9 @@ class GuestArch:
         else:
             # QEMU's default x86 model hides AES, AVX and other instructions the CPU has.
             args += ["-cpu", "host" if accelerator == "kvm" else "max"]
+            # The chipset has a watchdog of its own, which new Linux switches on. It cannot tell a paused or copied
+            # guest from a stuck one, and stopped copies for good. Guests get theirs from the watchdog feature.
+            args += ["-global", "ICH9-LPC.noreboot=on"]
         return args
 
     def firmware_args(self):

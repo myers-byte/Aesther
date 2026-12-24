@@ -17,6 +17,8 @@ All notable changes to Aesther are documented here.
 ### Fixed
 - Guests started from a disk always have a graphics adapter. Debian 13 never started without one.
 - A promote or rewind cut short by a crash no longer leaves the guest without its disk.
+- Copies of guests with a new Linux no longer stop by themselves: the chipset's own watchdog is off.
+- A guest can be started right after its process was killed.
 - Pausing waits for a busy guest's disk writes instead of giving up after 3 seconds.
 - Copies start about 4 seconds sooner, because setting the clock is no longer waited for.
 - Deeply nested JSON or TOML is an ordinary refusal instead of an internal error.
