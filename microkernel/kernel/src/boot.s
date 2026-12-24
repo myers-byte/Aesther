@@ -23,6 +23,15 @@ _start:
 9:  wfe
     b 9b
 
+.global secondary
+secondary:                       // x0 = the top of this core's stack
+    msr daifset, #15
+    mov sp, x0
+    ldr x0, =vectors
+    msr vbar_el1, x0
+    bl secondary_main
+    b restore
+
 .section .text, "ax"
 .macro ENTRY target
     .balign 128

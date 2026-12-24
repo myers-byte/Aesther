@@ -11,32 +11,32 @@ use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{fence, Ordering};
 
 pub const NAMES: [&str; 4] = ["disk", "network", "random number", "clock"];
-const DMA: usize = 0x10_001A_0000;
+pub const DMA: usize = 0x10_001A_0000;
 const PAGE: usize = 4096;
-const QUEUE: u16 = 8;
+const QUEUE: u16 = 16;
 const CRASH: u64 = 99; // only the test sends this
 
-fn load<T: Copy>(address: usize) -> T {
+pub fn load<T: Copy>(address: usize) -> T {
     unsafe { read_volatile(address as *const T) }
 }
-fn store<T: Copy>(address: usize, value: T) {
+pub fn store<T: Copy>(address: usize, value: T) {
     unsafe { write_volatile(address as *mut T, value) }
 }
 
-fn crash() -> ! {
+pub fn crash() -> ! {
     store(8, 0u64);
     loop {}
 }
 
 /// A device that follows the virtio standard, version 1.
-struct Virtio {
-    registers: usize,
+pub struct Virtio {
+    pub registers: usize,
     memory: u64, // where the device sees the shared memory
     used: [u16; 2],
 }
 
 impl Virtio {
-    fn start(memory: u64, offset: u64, wanted: u32, queues: usize) -> Option<Virtio> {
+    pub fn start(memory: u64, offset: u64, wanted: u32, queues: usize) -> Option<Virtio> {
         let device = Virtio {
             registers: DEVICE + offset as usize,
             memory,
@@ -83,7 +83,7 @@ impl Virtio {
     }
 
     /// Offer a chain of buffers, as (offset in shared memory, size, whether the device writes it).
-    fn offer(&self, queue: usize, first: u16, parts: &[(usize, u32, bool)]) {
+    pub fn offer(&self, queue: usize, first: u16, parts: &[(usize, u32, bool)]) {
         let base = DMA + queue * PAGE;
         for (index, (offset, size, writes)) in parts.iter().enumerate() {
             let slot = first + index as u16;
@@ -102,18 +102,31 @@ impl Virtio {
         self.set(0x50, queue as u32);
     }
 
-    /// Wait for the device to finish something. Returns which chain and how much was written.
-    fn finish(&mut self, queue: usize, ticks: u64) -> Option<(u16, u32)> {
+    /// What the device has finished, without waiting.
+    pub fn done(&mut self, queue: usize) -> Option<(u16, u32)> {
         let base = DMA + queue * PAGE + 0x200;
+        fence(Ordering::SeqCst);
+        if load::<u16>(base + 2) == self.used[queue] {
+            return None;
+        }
+        let at = base + 4 + (self.used[queue] % QUEUE) as usize * 8;
+        self.used[queue] = self.used[queue].wrapping_add(1);
+        Some((load::<u32>(at) as u16, load(at + 4)))
+    }
+
+    /// Tell the device that its interrupt was seen.
+    pub fn seen(&self) {
+        self.set(0x64, self.get(0x60));
+    }
+
+    /// Wait for the device to finish something. Returns which chain and how much was written.
+    pub fn finish(&mut self, queue: usize, ticks: u64) -> Option<(u16, u32)> {
         for _ in 0..8 {
-            fence(Ordering::SeqCst);
-            if load::<u16>(base + 2) != self.used[queue] {
-                let at = base + 4 + (self.used[queue] % QUEUE) as usize * 8;
-                self.used[queue] = self.used[queue].wrapping_add(1);
-                return Some((load::<u32>(at) as u16, load(at + 4)));
+            if let Some(found) = self.done(queue) {
+                return Some(found);
             }
             let status = system(10, [2, ticks, 0, 0, 0, 0]).status;
-            self.set(0x64, self.get(0x60)); // tell the device we saw it
+            self.seen();
             if status != 0 {
                 return None;
             }

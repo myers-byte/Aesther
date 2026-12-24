@@ -92,7 +92,7 @@ jobs:
       - name: Run this kernel on the Lattice hypervisor and fork it
         run: |
           sudo apt-get install -y --no-install-recommends device-tree-compiler
-          rustup target add aarch64-unknown-none-softfloat && microkernel/build.sh
+          rustup target add aarch64-unknown-none-softfloat wasm32-unknown-unknown && microkernel/build.sh
           pip install pytest
           AETHER_REQUIRE_MICROKERNEL=1 AETHER_LATTICE_LINUX="$PWD/build/buildroot-arm64/output/images/Image" \
             python3 -m pytest -q tests/test_lattice.py

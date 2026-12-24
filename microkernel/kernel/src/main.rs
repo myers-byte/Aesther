@@ -12,23 +12,26 @@ mod machine;
 
 use core::fmt::Write;
 use core::ptr::addr_of_mut;
-use machine::{Access, Found, Interrupt, Space, PAGE, STACK_TOP, USER_BASE, USER_SPAN};
+use core::sync::atomic::{AtomicBool, Ordering};
+use machine::{Access, Found, Interrupt, Space, HEAP_VA, PAGE, SHARED_VA, STACK_TOP, USER_BASE, USER_SPAN};
 
 core::arch::global_asm!(include_str!("boot.s"));
 
-static USER: &[u8] = include_bytes!(env!("AETHER_MK_USER"));
+static TESTS: &[u8] = include_bytes!(env!("AETHER_MK_USER")); // checks the kernel, then switches off
+static SYSTEM: &[u8] = include_bytes!(env!("AETHER_MK_SYSTEM")); // the live system: shell, files, network, apps
 
+pub const CORES: usize = 4;
 const TASKS: usize = 11;
 const LINES: usize = 96;
 const SLOTS: usize = 16;
-const ENDPOINTS: usize = 7;
-const STACK_PAGES: usize = 4;
+const ENDPOINTS: usize = 10;
+const STACK_PAGES: usize = 16;
 
 pub const OK: u64 = 0;
 const E_CAP: u64 = 1; // the slot does not hold what the call needs
 const E_ARG: u64 = 2;
 const E_GONE: u64 = 3; // the other side was stopped
-const E_LATE: u64 = 4; // the device did not answer in time
+const E_LATE: u64 = 4; // nothing happened in time
 
 const SEND: u8 = 1;
 const RECEIVE: u8 = 2;
@@ -40,6 +43,7 @@ enum Object {
     Task { id: usize },
     Interrupt { line: usize },
     Power,
+    Observe,
 }
 
 /// Authority over one object. `parent` links copies so that a grant can be revoked everywhere.
@@ -65,6 +69,7 @@ enum State {
     },
     Receiving {
         endpoint: usize,
+        until: u64, // 0 waits for ever
     },
     AwaitingReply {
         from: usize,
@@ -108,6 +113,12 @@ struct Task {
     last_run: u64,
     starts: u64,
     hints: [u64; 2], // passed to the program each time it starts
+    core: Option<usize>, // the core running it now
+    doomed: bool,        // to be stopped by the core that runs it
+    ticks: u64,          // time used since the board started
+    heap: usize,         // pages in use, of `held` that it once had, of `quota` that it may have
+    held: usize,
+    quota: usize,
 }
 
 const NO_MESSAGE: Message = Message {
@@ -136,33 +147,67 @@ const NO_TASK: Task = Task {
     last_run: 0,
     starts: 0,
     hints: [0; 2],
+    core: None,
+    doomed: false,
+    ticks: 0,
+    heap: 0,
+    held: 0,
+    quota: 0,
 };
 
 struct Kernel {
     tasks: [Task; TASKS],
-    current: usize,
+    current: [usize; CORES],
+    idle: [bool; CORES],
+    cores: usize,
     now: u64,
     order: u64,
     next_cap: u32,
     rang: [bool; LINES], // interrupts that arrived while nobody was waiting
+    signals: [u64; ENDPOINTS], // bits set for whoever receives there next
+    bound: [Option<(usize, u64)>; LINES], // interrupts delivered as signals
+    program: &'static [u8],
+    code: [usize; 512], // pages of code, the same for every task
 }
 
 static mut KERNEL: Kernel = Kernel {
     tasks: [NO_TASK; TASKS],
-    current: 0,
+    current: [0; CORES],
+    idle: [false; CORES],
+    cores: 1,
     now: 0,
     order: 0,
     next_cap: 1,
     rang: [false; LINES],
+    signals: [0; ENDPOINTS],
+    bound: [None; LINES],
+    program: &[],
+    code: [0; 512],
 };
+static BUSY: AtomicBool = AtomicBool::new(false);
 
-/// One core, and interrupts stay masked in the kernel, so this reference is always unique.
-fn kernel() -> &'static mut Kernel {
+/// One core at a time is in the kernel, with interrupts masked, so this reference is always unique.
+/// Whoever takes it hands it back with `leave` as the last thing before a task runs.
+fn enter() -> &'static mut Kernel {
+    while BUSY
+        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
     unsafe { &mut *addr_of_mut!(KERNEL) }
 }
 
-fn word(offset: usize, size: usize) -> usize {
-    USER[offset..offset + size]
+fn leave() {
+    BUSY.store(false, Ordering::Release);
+}
+
+#[repr(C, align(16))]
+struct Stack([u8; 16384]);
+static mut STACKS: [Stack; CORES - 1] = [const { Stack([0; 16384]) }; CORES - 1];
+
+fn word(program: &[u8], offset: usize, size: usize) -> usize {
+    program[offset..offset + size]
         .iter()
         .rev()
         .fold(0, |value, byte| value << 8 | *byte as usize)
@@ -173,9 +218,10 @@ impl Kernel {
 
     /// Copy the user program into a task's own pages. A restart erases everything the old run wrote.
     fn load(&mut self, id: usize) {
-        let space = self.tasks[id].space;
+        let (space, program) = (self.tasks[id].space, self.program);
+        let word = |offset, size| word(program, offset, size);
         let (table, size, count) = (word(32, 8), word(54, 2), word(56, 2));
-        assert!(USER.starts_with(b"\x7fELF"));
+        assert!(program.starts_with(b"\x7fELF"));
         for index in 0..count {
             let header = table + index * size;
             if word(header, 4) != 1 {
@@ -193,6 +239,19 @@ impl Kernel {
                 _ => panic!("user program has an unsupported segment"),
             };
             for step in 0..total.div_ceil(PAGE) {
+                if access == Access::ReadExecute {
+                    // Nobody can write to code, so every task runs the same copy.
+                    let known = &mut self.code[(va - USER_BASE) / PAGE + step];
+                    if space.page(va + step * PAGE).is_some() {
+                        continue;
+                    }
+                    if *known != 0 {
+                        space.map(va + step * PAGE, *known, access);
+                        continue;
+                    }
+                    *known = machine::frame();
+                    space.map(va + step * PAGE, *known, access);
+                }
                 let page = space.page(va + step * PAGE).unwrap_or_else(|| {
                     let page = machine::frame();
                     space.map(va + step * PAGE, page, access);
@@ -201,7 +260,7 @@ impl Kernel {
                 machine::clear(page);
                 let from = step * PAGE;
                 if from < stored {
-                    let bytes = &USER[offset + from..offset + stored.min(from + PAGE)];
+                    let bytes = &program[offset + from..offset + stored.min(from + PAGE)];
                     unsafe {
                         core::ptr::copy_nonoverlapping(bytes.as_ptr(), page as *mut u8, bytes.len())
                     };
@@ -217,7 +276,11 @@ impl Kernel {
             });
             machine::clear(page);
         }
+        for step in 0..self.tasks[id].held {
+            machine::clear(space.page(HEAP_VA + step * PAGE).unwrap());
+        }
         space.flush();
+        self.tasks[id].heap = 0;
         let task = &mut self.tasks[id];
         task.context = Context {
             x: [0; 31],
@@ -255,6 +318,13 @@ impl Kernel {
 
     /// Stop a task and release everyone waiting for it.
     fn stop(&mut self, id: usize) {
+        while let Some(core) = self.tasks[id].core.filter(|&core| core != machine::core()) {
+            self.tasks[id].doomed = true;
+            machine::nudge(core);
+            leave(); // that core needs to come in to let go of it
+            core::hint::spin_loop();
+            enter();
+        }
         self.tasks[id].state = State::Stopped;
         self.tasks[id].reply_to = None;
         for task in self.tasks.iter_mut() {
@@ -291,12 +361,17 @@ impl Kernel {
     }
 
     fn tick(&mut self) {
+        let core = machine::core();
+        let running = &mut self.tasks[self.current[core]];
+        if !self.idle[core] && running.state == State::Ready {
+            running.left = running.left.saturating_sub(1);
+            running.ticks += 1;
+        }
+        if core != 0 {
+            return; // one core keeps the time for all
+        }
         self.now += 1;
         let now = self.now;
-        let current = self.current;
-        if self.tasks[current].state == State::Ready {
-            self.tasks[current].left = self.tasks[current].left.saturating_sub(1);
-        }
         for task in self.tasks.iter_mut() {
             if task.refill_at <= now {
                 task.refill_at = now + task.period as u64;
@@ -304,7 +379,7 @@ impl Kernel {
             }
             match task.state {
                 State::Sleeping { until } if until <= now => task.state = State::Ready,
-                State::AwaitingInterrupt { until, .. } if until <= now => {
+                State::AwaitingInterrupt { until, .. } | State::Receiving { until, .. } if until != 0 && until <= now => {
                     task.state = State::Ready;
                     task.context.x[0] = E_LATE;
                 }
@@ -314,25 +389,53 @@ impl Kernel {
     }
 
     /// Highest priority first, least recently run among equals. Tasks with no budget left wait.
+    fn next(&self) -> Option<usize> {
+        (0..TASKS)
+            .filter(|&id| {
+                let task = &self.tasks[id];
+                task.state == State::Ready && task.left > 0 && task.core.is_none()
+            })
+            .max_by_key(|&id| {
+                (
+                    self.priority(id),
+                    core::cmp::Reverse(self.tasks[id].last_run),
+                )
+            })
+    }
+
+    /// Choose what this core runs now, and leave the kernel.
     fn schedule(&mut self) -> *mut Context {
+        let core = machine::core();
+        let last = self.current[core];
+        if self.tasks[last].core == Some(core) {
+            self.tasks[last].core = None;
+            if core::mem::take(&mut self.tasks[last].doomed) {
+                self.tasks[last].state = State::Stopped;
+            }
+        }
         loop {
-            let next = (0..TASKS)
-                .filter(|&id| self.tasks[id].state == State::Ready && self.tasks[id].left > 0)
-                .max_by_key(|&id| {
-                    (
-                        self.priority(id),
-                        core::cmp::Reverse(self.tasks[id].last_run),
-                    )
-                });
-            if let Some(id) = next {
-                self.current = id;
+            if let Some(id) = self.next() {
+                self.current[core] = id;
                 self.order += 1;
                 self.tasks[id].last_run = self.order;
+                self.tasks[id].core = Some(core);
                 self.tasks[id].space.activate();
-                return &mut self.tasks[id].context;
+                if self.next().is_some() {
+                    if let Some(other) = (0..self.cores).find(|&other| self.idle[other]) {
+                        self.idle[other] = false;
+                        machine::nudge(other);
+                    }
+                }
+                let context = &mut self.tasks[id].context as *mut Context;
+                leave();
+                return context;
             }
+            self.idle[core] = true;
+            leave();
             machine::wait_for_interrupt();
+            enter();
             self.interrupt();
+            self.idle[core] = false;
         }
     }
 
@@ -340,6 +443,10 @@ impl Kernel {
         match machine::take_interrupt() {
             Interrupt::None => {}
             Interrupt::Tick => self.tick(),
+            Interrupt::Device(line) if self.bound[line].is_some() => {
+                let (endpoint, bits) = self.bound[line].unwrap();
+                self.signal(endpoint, bits);
+            }
             Interrupt::Device(line) => {
                 let waiting = self.tasks.iter_mut().find(
                     |task| matches!(task.state, State::AwaitingInterrupt { line: wanted, .. } if wanted == line),
@@ -357,6 +464,28 @@ impl Kernel {
 
     // --- messages ----------------------------------------------------------
 
+    /// Set bits for whoever receives at an endpoint. Never waits, and says nothing about who sent it.
+    fn signal(&mut self, endpoint: usize, bits: u64) {
+        self.signals[endpoint] |= bits;
+        let waiting = self.tasks.iter().position(
+            |task| matches!(task.state, State::Receiving { endpoint: at, .. } if at == endpoint),
+        );
+        if let Some(to) = waiting {
+            self.take_signals(to, endpoint);
+        }
+    }
+
+    fn take_signals(&mut self, to: usize, endpoint: usize) {
+        let bits = core::mem::take(&mut self.signals[endpoint]);
+        let task = &mut self.tasks[to];
+        task.context.x[0] = OK;
+        task.context.x[1] = SIGNAL_BADGE;
+        task.context.x[2..6].copy_from_slice(&[bits, 0, 0, 0]);
+        task.context.x[6] = u64::MAX;
+        task.reply_to = None;
+        task.state = State::Ready;
+    }
+
     fn endpoint(&self, slot: u64, right: u8) -> Option<(usize, u64)> {
         match self.cap(slot)? {
             Capability {
@@ -369,7 +498,7 @@ impl Kernel {
     }
 
     fn cap(&self, slot: u64) -> Option<Capability> {
-        *self.tasks[self.current]
+        *self.tasks[self.current[machine::core()]]
             .caps
             .get(usize::try_from(slot).ok()?)?
     }
@@ -417,7 +546,7 @@ impl Kernel {
         match self
             .tasks
             .iter()
-            .position(|task| task.state == State::Receiving { endpoint })
+            .position(|task| matches!(task.state, State::Receiving { endpoint: at, .. } if at == endpoint))
         {
             Some(to) => self.deliver(from, to, message, call),
             None => {
@@ -432,8 +561,11 @@ impl Kernel {
         }
     }
 
-    fn receive(&mut self, endpoint: usize) {
-        let me = self.current;
+    fn receive(&mut self, endpoint: usize, ticks: u64) {
+        let me = self.current[machine::core()];
+        if self.signals[endpoint] != 0 {
+            return self.take_signals(me, endpoint);
+        }
         let waiting = self
             .tasks
             .iter()
@@ -454,7 +586,10 @@ impl Kernel {
                 }
                 self.deliver(from, me, message, call);
             }
-            None => self.tasks[me].state = State::Receiving { endpoint },
+            None => {
+                let until = if ticks == 0 { 0 } else { self.now + ticks.min(1 << 32) };
+                self.tasks[me].state = State::Receiving { endpoint, until }
+            }
         }
     }
 
@@ -501,7 +636,7 @@ impl Kernel {
     // --- system calls ------------------------------------------------------
 
     fn call(&mut self) {
-        let me = self.current;
+        let me = self.current[machine::core()];
         let x = self.tasks[me].context.x;
         let result = match x[8] {
             0 => OK, // yield
@@ -523,7 +658,7 @@ impl Kernel {
             },
             2 => match self.endpoint(x[0], RECEIVE) {
                 None => E_CAP,
-                Some((endpoint, ..)) => return self.receive(endpoint),
+                Some((endpoint, ..)) => return self.receive(endpoint, x[1]), // for at most x1 ticks
             },
             // reply(w0..w3, grant slot + 1)
             4 => match (self.tasks[me].reply_to, self.grant(x[4])) {
@@ -602,6 +737,68 @@ impl Kernel {
                 }
                 _ => E_CAP,
             },
+            // more memory: x0 pages, answered with where they begin
+            11 => {
+                let task = &mut self.tasks[me];
+                let wanted = usize::try_from(x[0]).unwrap_or(usize::MAX);
+                if wanted == 0 || wanted > task.quota - task.heap {
+                    E_ARG
+                } else {
+                    let begin = task.heap;
+                    while task.held < begin + wanted {
+                        task.space.map(HEAP_VA + task.held * PAGE, machine::frame(), Access::ReadWrite);
+                        task.held += 1;
+                    }
+                    task.heap += wanted;
+                    task.context.x[1] = (HEAP_VA + begin * PAGE) as u64;
+                    OK
+                }
+            }
+            // signal(slot, bits)
+            12 => match self.endpoint(x[0], SEND) {
+                Some((endpoint, _)) if x[1] != 0 => {
+                    self.signal(endpoint, x[1]);
+                    OK
+                }
+                Some(_) => E_ARG,
+                None => E_CAP,
+            },
+            // from now on this interrupt sets bits at an endpoint of mine; also opens the line again
+            13 => match (self.cap(x[0]), self.endpoint(x[1], RECEIVE)) {
+                (Some(Capability { object: Object::Interrupt { line }, .. }), Some((endpoint, _))) => {
+                    self.bound[line] = Some((endpoint, x[2]));
+                    if core::mem::take(&mut self.rang[line]) {
+                        self.signal(endpoint, x[2]);
+                    } else {
+                        machine::open_line(line, true);
+                    }
+                    OK
+                }
+                _ => E_CAP,
+            },
+            // look at task x1, for whoever may observe; or at the whole system
+            14 => match self.cap(x[0]) {
+                Some(Capability { object: Object::Observe, .. }) => {
+                    let answer = match self.tasks.get(x[1] as usize) {
+                        Some(task) => {
+                            let state = match task.state {
+                                _ if task.core.is_some() && x[1] as usize != me => 1,
+                                State::Ready if x[1] as usize == me => 1,
+                                State::Ready => 2,
+                                State::Stopped => 0,
+                                _ => 3,
+                            };
+                            let core = task.core.map_or(u64::MAX, |core| core as u64);
+                            let pages = (task.heap + STACK_PAGES) as u64;
+                            [state | task.starts << 8, task.ticks, pages, core]
+                        }
+                        None => [self.now, self.cores as u64, machine::free_frames() as u64, TASKS as u64],
+                    };
+                    self.tasks[me].context.x[2..6].copy_from_slice(&answer);
+                    OK
+                }
+                _ => E_CAP,
+            },
             _ => E_ARG,
         };
         self.tasks[me].context.x[0] = result;
@@ -609,7 +806,7 @@ impl Kernel {
 
     /// A task broke a rule the hardware enforces. Stop it and tell its supervisor.
     fn fault(&mut self, reason: u64, address: u64) {
-        let id = self.current;
+        let id = self.current[machine::core()];
         let pc = self.tasks[id].context.pc;
         self.stop(id);
         self.tasks[id].faulted = true;
@@ -625,7 +822,7 @@ impl Kernel {
 
 impl Kernel {
     /// Start a driver with exactly one device: its registers, its interrupt and some memory to share with it.
-    fn add_driver(&mut self, id: usize, endpoint: usize, device: Found) {
+    fn start_driver(&mut self, id: usize, endpoint: usize, device: Found) {
         self.create(id, 5, 10, 10);
         let space = self.tasks[id].space;
         space.map(machine::DEVICE_VA, device.page, Access::Device);
@@ -647,6 +844,10 @@ impl Kernel {
             RECEIVE,
         );
         self.give(id, 2, Object::Interrupt { line: device.line }, RECEIVE);
+    }
+
+    fn add_driver(&mut self, id: usize, endpoint: usize, device: Found) {
+        self.start_driver(id, endpoint, device);
         self.give(
             TESTER,
             id - DRIVERS + 2,
@@ -666,11 +867,43 @@ const FAULTS: usize = 0;
 const CONSOLE: usize = 1;
 const SERVICE: usize = 2;
 const FAULT_BADGE: u64 = 0xFA17;
+const SIGNAL_BADGE: u64 = 0x516;
 
 #[no_mangle]
 extern "C" fn kernel_main() -> *mut Context {
-    let kernel = kernel();
-    assert!(ENDPOINTS > SERVICE);
+    machine::start_memory(&Space::new(0));
+    let board = machine::read_board();
+    let kernel = enter();
+    if board.live {
+        kernel.start_system();
+    } else {
+        kernel.start_tests();
+    }
+    machine::start_timer();
+    for core in 1..board.cores {
+        let stack = unsafe { addr_of_mut!(STACKS[core - 1]) as usize + size_of::<Stack>() };
+        if !machine::start_core(core, stack) {
+            break;
+        }
+        kernel.cores += 1;
+    }
+    kernel.schedule()
+}
+
+#[no_mangle]
+extern "C" fn secondary_main() -> *mut Context {
+    let first = unsafe { (*addr_of_mut!(KERNEL)).tasks[0].space };
+    machine::enable_memory(&first);
+    let kernel = enter();
+    machine::start_timer();
+    // Nothing runs here yet, so `current` still names a task that may be running elsewhere.
+    kernel.schedule()
+}
+
+impl Kernel {
+    fn start_tests(&mut self) {
+        let kernel = self;
+        kernel.program = TESTS;
     // id: 0 supervisor, 1 console driver, 2 server, 3 client, 4 intruder, 5 hog, 6 to 9 drivers, 10 tester
     for (id, priority, budget, period) in [
         (0, 4, 10, 10),
@@ -783,14 +1016,107 @@ extern "C" fn kernel_main() -> *mut Context {
         );
     }
     kernel.tasks[0].context.x[2] = found;
-    machine::start_memory(&kernel.tasks[0].space);
-    machine::start_timer();
-    kernel.schedule()
+    }
+
+    /// The live system. Task numbers and slots are described in `system/src/main.rs`.
+    fn start_system(&mut self) {
+        use roles::*;
+        self.program = SYSTEM;
+        let port = |id| Object::Endpoint { id, badge: 0 };
+        for (id, priority, budget, period, pages) in [
+            (SUPERVISOR, 6, 10, 10, 64),
+            (TERMINAL, 5, 10, 10, 64),
+            (SHELL, 4, 10, 10, 1024),
+            (APPS, 2, 9, 10, 8192),
+            (APPS2, 2, 9, 10, 8192),
+        ] {
+            self.create(id, priority, budget, period);
+            self.tasks[id].quota = pages;
+            self.give(id, 1, Object::Endpoint { id: CONSOLE, badge: id as u64 }, SEND);
+            self.give(id, 3, Object::Endpoint { id: STORE, badge: id as u64 }, SEND);
+            self.give(id, 4, Object::Endpoint { id: NET, badge: id as u64 }, SEND);
+            self.give(id, 5, Object::Endpoint { id: ENTROPY, badge: id as u64 }, SEND);
+            self.give(id, 6, Object::Endpoint { id: CLOCK, badge: id as u64 }, SEND);
+        }
+        self.give(SUPERVISOR, 0, port(FAULTS), RECEIVE);
+        self.tasks[TERMINAL].space.map(machine::DEVICE_VA, machine::UART, Access::Device);
+        self.tasks[TERMINAL].caps[1] = None; // it is the console
+        self.give(TERMINAL, 0, port(CONSOLE), RECEIVE);
+        self.give(TERMINAL, 2, Object::Interrupt { line: 33 }, RECEIVE);
+        self.give(SHELL, 0, port(REPLIES), RECEIVE);
+        self.give(SHELL, 2, Object::Observe, SEND);
+        self.give(SHELL, 7, Object::Power, SEND);
+        self.give(SHELL, 8, Object::Endpoint { id: FAULTS, badge: SHELL as u64 }, SEND);
+        for id in [TERMINAL, APPS, APPS2] {
+            self.give(id, 7, Object::Endpoint { id: REPLIES, badge: id as u64 }, SEND);
+        }
+        self.give(SUPERVISOR, 2, Object::Observe, SEND);
+        for (id, endpoint) in [(APPS, RUN), (APPS2, RUN2)] {
+            self.give(id, 0, port(endpoint), RECEIVE);
+            self.give(SHELL, 6 + id, Object::Endpoint { id: endpoint, badge: SHELL as u64 }, SEND);
+        }
+        let mut found = 0;
+        for (index, (id, endpoint, pages, device)) in [
+            (DISK, STORE, 2048, machine::find_device(2)),
+            (NETWORK, NET, 3072, machine::find_device(1)),
+            (RANDOM, ENTROPY, 16, machine::find_device(4)),
+            (TIME, CLOCK, 16, machine::find_clock()),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let Some(device) = device else { continue };
+            self.start_driver(id, endpoint, device);
+            self.tasks[id].quota = pages;
+            found |= 1 << index;
+        }
+        if found & 1 != 0 {
+            self.give(DISK, 6, Object::Endpoint { id: CLOCK, badge: DISK as u64 }, SEND);
+        }
+        if found & 2 != 0 {
+            self.give(NETWORK, 1, Object::Endpoint { id: CONSOLE, badge: NETWORK as u64 }, SEND);
+            self.give(NETWORK, 3, Object::Endpoint { id: STORE, badge: NETWORK as u64 }, SEND);
+            self.give(NETWORK, 5, Object::Endpoint { id: ENTROPY, badge: NETWORK as u64 }, SEND);
+            self.give(NETWORK, 6, Object::Endpoint { id: CLOCK, badge: NETWORK as u64 }, SEND);
+            self.give(NETWORK, 7, Object::Observe, SEND);
+        }
+        // Whoever uses files shares one buffer with the disk's task, so contents are never copied through the kernel.
+        for (index, id) in [SHELL, APPS, APPS2, NETWORK].into_iter().enumerate() {
+            for page in 0..SHARED_PAGES {
+                let (real, step) = (machine::frame(), (index * SHARED_PAGES + page) * PAGE);
+                if id != NETWORK || found & 2 != 0 {
+                    self.tasks[id].space.map(SHARED_VA + page * PAGE, real, Access::ReadWrite);
+                }
+                if found & 1 != 0 {
+                    self.tasks[DISK].space.map(SHARED_VA + step, real, Access::ReadWrite);
+                }
+            }
+        }
+        // The shell may restart everything but the supervisor, and the supervisor everything.
+        for id in 1..=TIME {
+            if self.tasks[id].starts > 0 {
+                self.give(SUPERVISOR, 6 + id, Object::Task { id }, SEND);
+            }
+        }
+        for id in 0..TASKS {
+            if self.tasks[id].starts > 0 {
+                self.tasks[id].context.x[2] = if id < DISK { found } else { self.tasks[id].context.x[2] };
+                if id < DISK {
+                    self.tasks[id].hints[0] = found;
+                }
+            }
+        }
+    }
+}
+
+/// Who is who in the live system, shared with its source.
+pub mod roles {
+    include!("../../system/src/roles.rs");
 }
 
 #[no_mangle]
 extern "C" fn on_sync(esr: u64, far: u64) -> *mut Context {
-    let kernel = kernel();
+    let kernel = enter();
     match esr >> 26 {
         0x15 => kernel.call(),
         reason => kernel.fault(reason, far),
@@ -800,7 +1126,7 @@ extern "C" fn on_sync(esr: u64, far: u64) -> *mut Context {
 
 #[no_mangle]
 extern "C" fn on_irq() -> *mut Context {
-    let kernel = kernel();
+    let kernel = enter();
     kernel.interrupt();
     kernel.schedule()
 }
