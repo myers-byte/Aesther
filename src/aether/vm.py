@@ -555,22 +555,27 @@ class VMManager:
         if qmp_path.exists():
             qmp_path.unlink()
         cmd = [*list(cmd), "-qmp", f"unix:{qmp_path},server=on,wait=off"]
-        log = log_path.open("ab", buffering=0)
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-                close_fds=True,
-            )
-        finally:
-            log.close()
-        time.sleep(0.25)
-        if proc.poll() is not None:
+        for attempt in range(20):
+            with log_path.open("ab", buffering=0) as log:
+                before = log.seek(0, 2)
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                    close_fds=True,
+                )
+            time.sleep(0.25)
+            if proc.poll() is None:
+                break
             qmp_path.unlink(missing_ok=True)
-            raise VMError("QEMU exited during startup; inspect VM log")
+            with log_path.open("rb") as log:
+                log.seek(before)
+                locked = b"Failed to get" in log.read(65536)
+            # A killed QEMU counts as dead a moment before the system lets go of its disk.
+            if not locked or attempt == 19:
+                raise VMError("QEMU exited during startup; inspect VM log")
         ticks, _ = self._proc_info(proc.pid)
         if ticks is None:
             try:

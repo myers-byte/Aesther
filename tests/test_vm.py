@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 
 import pytest
@@ -285,3 +286,19 @@ def test_long_folder_names_get_short_private_socket_paths(tmp_path, monkeypatch)
     manager.agent_dir.parent.symlink_to(tmp_path)
     with pytest.raises(VMError, match="symbolic link"):
         VMManager(deep / "a", "d1")
+
+
+def test_start_waits_for_a_killed_guest_to_let_go_of_its_disk(tmp_path):
+    vm, seen = VMManager(tmp_path / "vms", tmp_path / "disk.qcow2"), tmp_path / "seen"
+    vm.vm_dir.mkdir(parents=True, exist_ok=True)
+    script = f"""[ -f {seen} ] && exec sleep 30; touch {seen}; echo 'Failed to get "write" lock' >&2; exit 1"""
+    started = vm._launch(["sh", "-c", script, "qemu"], "tcg", 512, 1, tmp_path / "disk.qcow2", "bios")
+    try:
+        assert started["status"] == "running"
+    finally:
+        os.kill(started["pid"], 9)
+    seen.unlink()
+    other = VMManager(tmp_path / "other", tmp_path / "disk.qcow2")
+    other.vm_dir.mkdir(parents=True, exist_ok=True)
+    with pytest.raises(VMError, match="exited during startup"):
+        other._launch(["sh", "-c", "exit 1", "qemu"], "tcg", 512, 1, tmp_path / "disk.qcow2", "bios")

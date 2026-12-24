@@ -45,7 +45,7 @@ def main(name):
     fleet.warden = Warden(fleet, ledger, timelines.source_of)
     images = Images(root / "images")
     machines = Machines(fleet, images, fleet.warden, platform.machine())
-    done, report = [], {"system": name, "title": CATALOGUE[name].title}
+    copy, done, report = None, [], {"system": name, "title": CATALOGUE[name].title}
 
     def ok(text):
         done.append(text)
@@ -70,7 +70,9 @@ def main(name):
         ok(f"checkpointed; it paused for {saved['pause_ms']} ms")
         branch = timelines.fork("clean", "copy")
         ok(f"copied while running in {branch['fork_ms']} ms")
-        fleet.get("copy")._qmp("human-monitor-command", {"command-line": "log cpu_reset,guest_errors"})  # into its log
+        copy = fleet.get("copy")
+        pid = copy.status()["pid"]
+        copy._qmp("set-action", {"shutdown": "pause"})  # if it stops by itself, keep it to be looked at
         shell = ["/bin/sh", "-c", "echo changed > /var/tmp/mark && . /etc/os-release && echo $PRETTY_NAME"]
         try:
             said = timelines.run_in_branch("copy", shell, 60)
@@ -92,6 +94,16 @@ def main(name):
         ledger.verify()
     except BaseException:
         print(guest.serial_tail(65536)["log"][-6000:], flush=True)
+        if copy:
+            try:
+                for question in ("info status", "info registers", "info cpus"):
+                    print(copy._qmp("human-monitor-command", {"command-line": question}), flush=True)
+            except Exception as error:
+                print(f"the copy does not answer: {error}", flush=True)
+                try:
+                    print("its process ended with", os.waitpid(pid, os.WNOHANG), flush=True)
+                except OSError as gone:
+                    print(gone, flush=True)
         for log in sorted((root / "vms").rglob("*.log")):
             print(f"--- {log.relative_to(root)}\n{log.read_text(errors='replace')[-1500:]}", flush=True)
         raise
