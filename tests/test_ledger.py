@@ -120,3 +120,28 @@ def test_history_and_lineage_outlive_the_guests(tmp_path):
     assert sorted(book.descendants("image:sha256:aa")) == ["checkpoint:base", "guest:b1", "guest:web"]
     assert [entry["subject"] for entry in book.entries(guest="b1")] == ["/api/timelines/fork", "/api/vms/b1/discard"]
     assert len(store.list_audit()) == 4 and json.dumps(book.lineage())
+
+
+def test_backups_hold_the_ledger_and_a_damaged_database_can_be_replaced(tmp_path):
+    from aether.jobs import restore_database
+
+    book = Ledger(tmp_path / "ledger.sqlite3")
+    store = JobStore(tmp_path / "jobs.sqlite3", ledger=book)
+    store.audit("operator", "one", "x")
+    made = store.backup()
+    assert Ledger(made["ledger"]).verify()["size"] == 1
+    for path, backup, table in ((store.path, made["file"], "jobs"), (book.path, made["ledger"], "entries")):
+        with open(path, "r+b") as stream:
+            stream.seek(100)
+            stream.write(b"\xff" * 4000)
+        kept = restore_database(backup, path, table)
+        assert b"\xff" * 4000 in kept.read_bytes()
+    assert Ledger(book.path).verify()["size"] == 1 and JobStore(store.path).list() == []
+
+
+def test_a_damaged_ledger_says_so_instead_of_recording_wrongly(book):
+    with sqlite3.connect(book.path) as db:
+        db.execute("DELETE FROM entries WHERE seq=22")
+    with pytest.raises(LedgerError, match="damaged"):
+        for _ in range(4):
+            book.append("a", "b", "c")

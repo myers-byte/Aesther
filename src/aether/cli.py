@@ -17,6 +17,7 @@ from .config import API_PORT, DATA_DIR, DB_PATH
 from .guest_arch import guest_arch
 from .hostctl import HostDevices
 from .jobs import JobStore, restore_database
+from .ledger import Ledger
 
 MIN_FREE_GIB = 8
 RELEASES = "https://github.com/myers-byte/Aesther/releases/latest/download"
@@ -147,6 +148,17 @@ def observe_command(args):
     return observe.fence_group(observe.guest_group(args.guest, state["pid"]), args.state == "on")
 
 
+def _service_running():
+    if not DB_PATH.exists():
+        return False
+    try:
+        return any(map(_running, JobStore(DB_PATH).list_workers()))
+    except (sqlite3.Error, RuntimeError):  # too damaged to say, so see whether anything answers
+        with socket.socket() as probe:
+            probe.settimeout(2)
+            return probe.connect_ex(("127.0.0.1", API_PORT)) == 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aether", description="AETHER control plane")
     parser.add_argument("--version", action="version", version=__version__)
@@ -233,12 +245,17 @@ def main(argv=None):
         elif args.command == "image":
             fetch_image()
         elif args.command == "backup":
-            print(JobStore(DB_PATH).backup()["file"])
+            print(JobStore(DB_PATH, Ledger(DATA_DIR / "ledger.sqlite3")).backup()["file"])
         elif args.command == "restore":
-            if DB_PATH.exists() and any(map(_running, JobStore(DB_PATH).list_workers())):
+            if _service_running():
                 raise ValueError("the control plane is running; stop it first")
-            previous = restore_database(args.file, DB_PATH)
-            print(f"Restored {DB_PATH}." + (f" The database it replaced is {previous}." if previous else ""))
+            if Path(args.file).name.startswith("ledger-"):
+                Ledger(args.file).verify()
+                target, table = DATA_DIR / "ledger.sqlite3", "entries"
+            else:
+                target, table = DB_PATH, "jobs"
+            previous = restore_database(args.file, target, table)
+            print(f"Restored {target}." + (f" The database it replaced is {previous}." if previous else ""))
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
         print(f"aether: {error}", file=sys.stderr)
         return 1

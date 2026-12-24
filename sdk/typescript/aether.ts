@@ -23,7 +23,7 @@ export class Aether {
 
   constructor(token = "", url = "http://127.0.0.1:8787") {
     this.token = token;
-    this.url = url.replace(/\/+$/, "");
+    this.url = new URL(url).origin;
   }
 
   async request<T = Json>(method: "GET" | "POST", path: string, body?: Body): Promise<T> {

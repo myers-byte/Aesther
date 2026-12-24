@@ -28,8 +28,8 @@ class GuestAgentClient:
     def __init__(self, socket_path, timeout=2.0):
         self.socket_path = Path(socket_path)
         self.timeout = float(timeout)
-        if not 0.1 <= self.timeout <= 10:
-            raise GuestAgentError("Guest-agent timeout must be between 0.1 and 10 seconds")
+        if not 0.1 <= self.timeout <= 120:
+            raise GuestAgentError("Guest-agent timeout must be between 0.1 and 120 seconds")
 
     def request(self, command):
         if not isinstance(command, str) or command not in READ_ONLY_COMMANDS:

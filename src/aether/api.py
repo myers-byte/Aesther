@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import signal
+import sqlite3
 import ssl
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -293,6 +294,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, routes.FLEET_READS[view](self.vmfleet.get(vm_id)))
         return self.send_json(404, {"error": "not found"})
 
+    def _note(self, actor, event, path, details):
+        """Record a refusal. The caller still gets the reason when even that cannot be recorded."""
+        try:
+            self.store.audit(actor, event, path, details)
+        except (LedgerError, sqlite3.Error) as error:
+            print(f"aether-api: could not record {event}: {error}", flush=True)
+
     def do_POST(self):
         path = urlparse(self.path).path
         if not self._allowed_host():
@@ -327,11 +335,11 @@ class Handler(BaseHTTPRequestHandler):
             known = classify_error(error)
             if known:
                 status, event = known
-                self.store.audit(actor, event, path, {"reason": str(error)})
+                self._note(actor, event, path, {"reason": str(error)})
                 return self.send_json(status, {"error": str(error)})
             traceback.print_exc()
             detail = f"{type(error).__name__}: {error}"
-            self.store.audit(actor, "request_failed", path, {"error": detail})
+            self._note(actor, "request_failed", path, {"error": detail})
             return self.send_json(500, {"error": detail})
         return self.send_json(*response)
 

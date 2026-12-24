@@ -86,8 +86,7 @@ def refused(call, words):
     fail(f"this was allowed: {words}")
 
 
-def main():
-    service = Service()
+def main(service):
     client = service.start()
     client.post("/api/vm/disk", size_gib=4)
 
@@ -131,7 +130,7 @@ def main():
     copy = FOLDER / "ledger-copy"
     shutil.copytree(DATA, copy, ignore=lambda folder, names: [n for n in names if not n.startswith("ledger")])
     with sqlite3.connect(DATA / "ledger.sqlite3") as db:
-        db.execute("DELETE FROM entries WHERE seq = (SELECT MAX(seq) FROM entries)")
+        db.execute("DELETE FROM entries WHERE event = 'policy_set'")
     client = service.start()
     refused(lambda: client.post("/api/ledger/verify", head=kept), "")
     ok("a deleted ledger entry is noticed")
@@ -201,7 +200,7 @@ def main():
     )
     if log.returncode == 0:
         fail("the service started on a damaged database")
-    backup = max((DATA / "backups").glob("*"), key=lambda item: item.stat().st_mtime)
+    backup = max((DATA / "backups").glob("jobs-*"), key=lambda item: item.stat().st_mtime)
     done = subprocess.run(
         [sys.executable, "-m", "aether.cli", "restore", str(backup)],
         env={**os.environ, "PYTHONPATH": str(ROOT / "src"), "AETHER_DATA_DIR": str(DATA)},
@@ -221,9 +220,13 @@ def main():
     print("PASS")
 
 
+service = Service()
 try:
-    main()
+    main(service)
 except BaseException:
+    if service.process and service.process.poll() is None:
+        service.kill()
+    subprocess.run(["pkill", "-9", "-f", str(DATA / "vms")], check=False)
     log = FOLDER / "service.log"
     if log.exists():
         lines = [line for line in log.read_text(errors="replace").splitlines() if "HTTP/1.1" not in line]

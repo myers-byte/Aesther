@@ -218,9 +218,13 @@ class Ledger:
                     value, size = node_hash(left, value), size * 2
                 db.execute("INSERT INTO peaks VALUES(?,?)", (size, value))
                 db.execute("COMMIT")
-            except BaseException:
+            except BaseException as error:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
+                if isinstance(error, sqlite3.Error | TypeError):  # a missing peak is None, which cannot be subscripted
+                    raise LedgerError(
+                        f"the ledger is damaged, so nothing can be recorded; restore a backup ({error})"
+                    ) from error
                 raise
             finally:
                 db.close()
