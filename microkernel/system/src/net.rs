@@ -1,6 +1,6 @@
 //! The network: one virtio card, the smoltcp TCP/IP stack, a small web server, and fetching for the shell.
 
-use crate::drivers::{crash, load, store, Virtio, DMA};
+use crate::drivers::{crash, load, store, Virtio, QUEUE, DMA};
 use crate::*;
 use alloc::string::ToString;
 use alloc::vec;
@@ -219,7 +219,7 @@ impl Fetch {
 }
 
 pub fn run(memory: u64, offset: u64) -> ! {
-    let Some(device) = Virtio::start(memory, offset, 1 << 5, 2) else { crash() };
+    let Some(device) = Virtio::start(memory, offset, 1 << 5, 2, QUEUE) else { crash() };
     let mut mac = [0u8; 6];
     for (index, byte) in mac.iter_mut().enumerate() {
         *byte = load(device.registers + 0x100 + index);

@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from console_client import Aether, Browser
 
+from aether import cli
 from aether.labs import LABS, QEMU, find
 
 LONG = "correct horse battery"
@@ -43,6 +44,16 @@ def admin(aether):
     assert not (aether.folder / "setup-code").exists()
     assert browser.ask("/api/me")[1]["can"] == ["viewer", "operator", "admin"]
     return browser
+
+
+def test_setup_shows_the_address_once(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "DATA_DIR", tmp_path)
+    assert cli.setup() == 1 and "aether serve" in capsys.readouterr().err
+    (tmp_path / "setup-code").write_text("abc")
+    assert cli.setup() == 0 and "/#setup=abc" in capsys.readouterr().out
+    (tmp_path / "setup-code").unlink()
+    (tmp_path / "access.sqlite3").touch()
+    assert cli.setup() == 0 and "an account already" in capsys.readouterr().out
 
 
 def person(admin, name, role):

@@ -1,4 +1,4 @@
-import { page, api, h, go, part, facts, state, table, empty, press, form, notice, can, when, plain, size, mib, chart, ago } from '../core.js';
+import { phone, page, api, h, go, part, facts, state, table, empty, press, form, notice, can, when, plain, size, mib, chart, ago } from '../core.js';
 
 page('readings', { group: 'Watch', title: 'Readings', about: 'One reading a second for this computer and every running machine, for ten minutes.', words: 'monitoring metrics cpu memory network disk prometheus graph' }, async view => {
   view.actions.append(h('a', { class: 'button', href: '/metrics' }, 'For Prometheus'));
@@ -40,3 +40,8 @@ function placement() {
   const said = h('div');
   return h('div', { class: 'stack' }, form({ workload: { title: 'Kind of work', choices: { balanced: 'Balanced', latency: 'Must answer quickly', throughput: 'Must get much done', background: 'Can wait' } }, vcpu_count: { title: 'Processors', kind: 'number', value: 1, low: 1, high: 64 }, memory_mib: { title: 'Memory, MiB', kind: 'number', value: 1024, low: 128, high: 65536 } }, 'Advise me', async values => { const plan = await api('placement/plan', values); said.replaceChildren(h('p', {}, plan.feasible ? `Use processor threads ${plan.selected_cpu_ids.join(', ')}.` : 'It does not fit.'), h('p', { class: 'soft small' }, plan.reason || (plan.reasons || []).join(' '))); }, { look: '' }), said);
 }
+
+if (phone) page('phone', { group: 'Watch', title: 'This phone', about: 'Test the real processor, memory, graphics, sensors, battery and security chip, and get a report the phone signs.', words: 'sensor battery thermal device lab benchmark' }, async view => {
+  view.actions.append(press('Test this phone', async () => phone.device(), 'main'));
+  view.add(h('p', { class: 'soft', style: 'max-width:44rem' }, 'It opens beside the console, works without the internet, and takes about a minute. Nothing leaves the phone unless you send it.'));
+});

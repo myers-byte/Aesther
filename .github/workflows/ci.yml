@@ -30,37 +30,8 @@ jobs:
         run: |
           python scripts/meta-agent.py --once --output /tmp/aether-meta.jsonl
           python -c "import json; assert json.loads(open('/tmp/aether-meta.jsonl').readline())['actuation'] == 'disabled'"
-      - name: Validate dashboard JavaScript syntax
-        run: |
-          python - <<'PY'
-          from html.parser import HTMLParser
-          from pathlib import Path
-          class ScriptExtractor(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.active = False
-                  self.parts = []
-                  self.scripts = []
-              def handle_starttag(self, tag, attrs):
-                  if tag.lower() == "script":
-                      self.active = True
-                      self.parts = []
-              def handle_data(self, data):
-                  if self.active:
-                      self.parts.append(data)
-              def handle_endtag(self, tag):
-                  if tag.lower() == "script" and self.active:
-                      self.scripts.append("".join(self.parts))
-                      self.active = False
-          html = Path("ui/index.html").read_text(encoding="utf-8")
-          parser = ScriptExtractor()
-          parser.feed(html)
-          scripts = [script for script in parser.scripts if script.strip()]
-          if not scripts:
-              raise SystemExit("dashboard inline script was not found")
-          Path("/tmp/aether-dashboard.js").write_text("\n".join(scripts), encoding="utf-8")
-          PY
-          node --check /tmp/aether-dashboard.js
+      - name: Validate the console's JavaScript syntax
+        run: for file in ui/*.js ui/pages/*.js; do node --input-type=module --check < "$file"; done
       - name: Validate STOCHASTICA operator and HARVESTER JavaScript syntax
         run: |
           python - <<'PY'
@@ -218,4 +189,5 @@ jobs:
             docker compose logs --no-color control-center || true
             exit 1
           fi
-          node tests/browser/control-center-smoke.mjs
+          docker compose exec -T control-center cat /var/lib/aether/setup-code > "$RUNNER_TEMP/setup-code"
+          AETHER_SETUP_CODE_FILE="$RUNNER_TEMP/setup-code" node tests/browser/console.mjs

@@ -1,4 +1,4 @@
-import { page, api, h, go, part, facts, state, table, empty, press, sure, askFor, form, notice, job, follow, can, when, size } from '../core.js';
+import { page, api, h, go, part, facts, state, table, empty, press, sure, askFor, form, notice, job, follow, can, when, size, copy } from '../core.js';
 import { EditorView, EditorState, Compartment, basicSetup, keymap, indentWithTab, language, colours } from '../vendor/vendor.js';
 
 /** Write and run code in one machine. Used by the Studio and by guests who may only do this. */
@@ -57,7 +57,7 @@ page('languages', { group: 'Develop', title: 'Languages', about: 'From assembly 
 });
 
 page('libraries', { group: 'Develop', title: 'Client libraries', about: 'Drive AETHER from your own programs.', words: 'sdk api terraform kubernetes ansible python typescript go rust c c++ common lisp' }, async view => {
-  const here = location.origin, sample = (title, text, note) => h('section', { class: 'stack' }, h('div', { class: 'row apart' }, h('h2', {}, title), press('Copy', async () => { await navigator.clipboard.writeText(text); notice('Copied.'); }, 'plain')), h('pre', { class: 'output' }, text), note && h('p', { class: 'soft small' }, note));
+  const here = location.origin, sample = (title, text, note) => h('section', { class: 'stack' }, h('div', { class: 'row apart' }, h('h2', {}, title), press('Copy', async () => { await copy(text); }, 'plain')), h('pre', { class: 'output' }, text), note && h('p', { class: 'soft small' }, note));
   view.actions.append(go('Make an access key', 'keys', 'main'), go('Every request', 'api'));
   view.add(h('div', { class: 'halves' },
     sample('Python', `from aether.client import Client\naether = Client("${here}", "aek_…")\naether.run_job("machine_up", {"machine": {"name": "web", "os": "debian"}})\naether.guest("web", "checkpoint", name="fresh")`, 'Comes with AETHER.'),

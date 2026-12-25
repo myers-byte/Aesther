@@ -19,10 +19,11 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from .config import ROOT
+from .config import ROOT, SHARE
+from .guest_arch import firmware_folder
 
 BUILT = ROOT / "microkernel/target/aarch64-unknown-none-softfloat/release"
-INSTALLED = Path("/usr/share/aether/kernels")
+INSTALLED = SHARE / "kernels"
 QEMU = "qemu-system-aarch64"
 DISK_BYTES = 16 << 20
 MAX_FILE = 4 << 20
@@ -111,7 +112,18 @@ class Labs:
 
     def _command(self, name, lab, folder, port):
         kernel = find(lab.setting, lab.built, lab.released)
-        head = [QEMU, "-m", str(lab.memory_mib), "-smp", str(lab.cores), "-display", "none", "-monitor", "none"]
+        head = [
+            QEMU,
+            *firmware_folder(),
+            "-m",
+            str(lab.memory_mib),
+            "-smp",
+            str(lab.cores),
+            "-display",
+            "none",
+            "-monitor",
+            "none",
+        ]
         line = f"socket,id=line,path={folder / 'console.sock'},server=on,wait=on,logfile={folder / 'console.log'}"
         head += ["-chardev", line, "-serial", "chardev:line", "-kernel", str(kernel)]
         if name == "lattice":
@@ -120,6 +132,7 @@ class Labs:
             guest = find("AETHER_LATTICE_GUEST", "aether-lattice-guest", "aether-lattice-guest-arm64.elf")
             if linux and Path(linux).is_file() and guest:
                 bundle, pack = folder / "bundle", ROOT / "microkernel/lattice/bundle.py"
+                pack = pack if pack.is_file() else INSTALLED / "bundle.py"
                 subprocess.run([sys.executable, pack, linux, guest, bundle], check=True, timeout=60)
                 head += ["-device", f"loader,file={bundle},addr=0x48000000,force-raw=on"]
             return head

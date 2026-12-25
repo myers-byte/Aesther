@@ -1,6 +1,6 @@
 import { page, api, h, go, part, facts, state, table, empty, press, sure, askFor, form, notice, can, plain, mib, size, when } from '../core.js';
 
-const KINDS = { 'qemu-vmfleet': ['QEMU and KVM', 'machines'], libvirt: ['libvirt', 'libvirt'], kubevirt: ['KubeVirt', 'kubernetes'], 'cloud-hypervisor': ['Cloud Hypervisor', 'cloud-hypervisor'], firecracker: ['Firecracker', 'firecracker'] };
+const KINDS = { 'qemu-vmfleet': ['QEMU and KVM', 'machines'], 'libvirt-observer': ['libvirt', 'libvirt'], kubevirt: ['KubeVirt', 'kubernetes'], 'cloud-hypervisor': ['Cloud Hypervisor', 'cloud-hypervisor'], firecracker: ['Firecracker', 'firecracker'] };
 const checks = found => h('ul', { class: 'stack', style: 'gap:.3rem' }, Object.entries(found).map(([name, ok]) => h('li', {}, state(ok ? 'present' : 'missing', ok ? 'run' : 'bad'), ` ${{ binary: 'its program', kvm: 'the processor’s support (KVM)', kernel: 'a Linux kernel to start', rootfs: 'a disk with a system' }[name] || plain(name)}`)));
 const sizes = { memory_mib: { title: 'Memory, MiB', kind: 'number', value: 512, low: 128, high: 65536 }, cpus: { title: 'Processors', kind: 'number', value: 1, low: 1, high: 32 } };
 

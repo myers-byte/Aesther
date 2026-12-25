@@ -15,7 +15,7 @@ from pathlib import Path
 from . import seedimage
 from .config import DATA_DIR, DEFAULT_DISK, ROOT, VM_DIR
 from .guest_agent import GuestAgentClient, GuestAgentError
-from .guest_arch import PROFILES, guest_arch
+from .guest_arch import PROFILES, firmware_folder, guest_arch
 from .guest_features import FeatureError, GuestFeatures
 
 MAX_SOCKET_PATH = 100
@@ -452,6 +452,7 @@ class VMManager:
         agent_args, agent_socket = self._guest_agent_args()
         command = [
             qemu,
+            *firmware_folder(),
             "-no-user-config",
             "-nodefaults",
             "-name",

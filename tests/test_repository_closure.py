@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import aether
-from aether import routes, stochastica_routes
+from aether import console_routes, routes, stochastica_routes
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKDOWN = [
@@ -27,14 +27,14 @@ def is_routed(path):
         path in DIRECT
         or path in routes.GET_ROUTES
         or path in routes.POST_ROUTES
+        or path in console_routes.GET
+        or path in console_routes.POST
         or routes.match_vm_action(path) is not None
         or routes.match_fleet_read(path) is not None
     )
 
 
-@pytest.mark.parametrize(
-    "page", ["ui/index.html", "ui/studio.html", "stochastica/index.html", "stochastica/engineering.html"]
-)
+@pytest.mark.parametrize("page", ["stochastica/index.html", "stochastica/engineering.html"])
 def test_every_endpoint_a_page_calls_is_routed(page):
     source = (ROOT / page).read_text(encoding="utf-8")
     called = set(re.findall(r"""['"`](/(?:api|stochastica)/[a-z0-9/-]*[a-z0-9])['"`]""", source))

@@ -1,5 +1,5 @@
 // Consoles and screens of real machines, shared with whoever else is looking.
-import { h, api, notice } from './core.js';
+import { h, api, notice, copy } from './core.js';
 import { Terminal, FitAddon } from './vendor/vendor.js';
 
 const address = path => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live/${path}`;
@@ -32,7 +32,7 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
   const control = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { hold(!held); term.focus(); } }, 'Ctrl');
   const hold = on => { held = on; control.setAttribute('aria-pressed', on); };
   if (types) keys.append(control, ...[['Esc', '\x1b'], ['Tab', '\t'], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['|', '|'], ['/', '/'], ['-', '-'], ['~', '~']].map(([name, code]) => h('button', { type: 'button', onclick: () => { say(code); term.focus(); } }, name)));
-  tools.prepend(h('button', { type: 'button', onclick: () => { navigator.clipboard?.writeText(term.getSelection() || [...Array(term.buffer.active.length).keys()].map(n => term.buffer.active.getLine(n)?.translateToString(true)).join('\n').trim()).then(() => notice('Copied.')); } }, 'Copy'));
+  tools.prepend(h('button', { type: 'button', onclick: () => { copy(term.getSelection() || [...Array(term.buffer.active.length).keys()].map(n => term.buffer.active.getLine(n)?.translateToString(true)).join('\n').trim()); } }, 'Copy'));
 
   const closed = why => {
     if (view.signal.aborted) return;
@@ -58,7 +58,7 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
     link.onmessage = event => {
       if (typeof event.data === 'string') {
         const here = JSON.parse(event.data).people;
-        people.textContent = here.length > 1 ? `Here now: ${here.map(p => p.name + (p.types ? '' : ' (watching)')).join(', ')}` : types ? '' : 'You can watch, not type.';
+        people.textContent = new Set(here.map(p => p.name)).size > 1 ? `Here now: ${[...new Set(here.map(p => p.name + (p.types ? '' : ' (watching)')))].join(', ')}` : types ? '' : 'You can watch, not type.';
       } else term.write(new Uint8Array(event.data));
     };
     link.onclose = event => { if (wanted) closed(opened ? event.reason && `The connection ended: ${event.reason}.` : 'There is no console now. Start the machine first.'); };
@@ -142,7 +142,7 @@ export function screen(view, vm, { types = true } = {}) {
 }
 
 /** Labs: the microkernel and Lattice. */
-export function lab(view, id, { title, power = true, types = true } = {}) {
+export function lab(view, id, { title, power = true, types = true, list = 'labs' } = {}) {
   const start = open => {
     const button = h('button', { type: 'button', class: 'main' }, 'Start it');
     button.addEventListener('click', async () => {
@@ -152,5 +152,5 @@ export function lab(view, id, { title, power = true, types = true } = {}) {
     });
     return h('div', { class: 'off' }, h('p', {}, power ? `${title} is off.` : `${title} is off. Whoever shared it can start it.`), power && button);
   };
-  return terminal(view, `labs/${id}/console`, { title, types, off: start, on: async () => (await api('labs')).labs.find(one => one.id === id).status === 'running' });
+  return terminal(view, `labs/${id}/console`, { title, types, off: start, on: async () => Object.values(await api(list)).flat().find(one => one?.id === id).status === 'running' });
 }

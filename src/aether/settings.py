@@ -25,37 +25,148 @@ class Setting(NamedTuple):
 SETTINGS = {
     item.env: item
     for item in (
-        Setting("AETHER_SHARE_LISTEN", "Access", "Address for guests", "Where guest links and sign-in are served to other devices over HTTPS, for example 0.0.0.0:8788. Empty keeps AETHER private."),
-        Setting("AETHER_SHARE_URL", "Access", "Address guests type", "Only if it differs, for example https://vm.example.com behind a tunnel or proxy.", "url", live=True),
-        Setting("AETHER_ALLOWED_HOSTS", "Access", "Extra host names", "Names this console may be opened under, separated by commas.", "list", live=True),
-        Setting("AETHER_VM_MAX_INSTANCES", "Machines", "Most machines", "How many machines may exist at once.", "number", "32", 1, 256),
-        Setting("AETHER_VM_FLEET_MAX_MEMORY_MIB", "Machines", "Memory for machines", "Together, in MiB. Empty uses what the computer has.", "number", "", 512, 4194304),
-        Setting("AETHER_VM_FLEET_MAX_VCPUS", "Machines", "Processors for machines", "Together. Empty decides by itself.", "number", "", 1, 1024),
-        Setting("AETHER_VM_HOST_MEMORY_RESERVE_MIB", "Machines", "Memory kept for this computer", "In MiB. Machines never get it.", "number", "1024", 128, 65536),
+        Setting(
+            "AETHER_SHARE_LISTEN",
+            "Access",
+            "Address for guests",
+            "Where guest links and sign-in are served to other devices over HTTPS, for example 0.0.0.0:8788. Empty keeps AETHER private.",
+        ),
+        Setting(
+            "AETHER_SHARE_URL",
+            "Access",
+            "Address guests type",
+            "Only if it differs, for example https://vm.example.com behind a tunnel or proxy.",
+            "url",
+            live=True,
+        ),
+        Setting(
+            "AETHER_ALLOWED_HOSTS",
+            "Access",
+            "Extra host names",
+            "Names this console may be opened under, separated by commas.",
+            "list",
+            live=True,
+        ),
+        Setting(
+            "AETHER_VM_MAX_INSTANCES",
+            "Machines",
+            "Most machines",
+            "How many machines may exist at once.",
+            "number",
+            "32",
+            1,
+            256,
+        ),
+        Setting(
+            "AETHER_VM_FLEET_MAX_MEMORY_MIB",
+            "Machines",
+            "Memory for machines",
+            "Together, in MiB. Empty uses what the computer has.",
+            "number",
+            "",
+            512,
+            4194304,
+        ),
+        Setting(
+            "AETHER_VM_FLEET_MAX_VCPUS",
+            "Machines",
+            "Processors for machines",
+            "Together. Empty decides by itself.",
+            "number",
+            "",
+            1,
+            1024,
+        ),
+        Setting(
+            "AETHER_VM_HOST_MEMORY_RESERVE_MIB",
+            "Machines",
+            "Memory kept for this computer",
+            "In MiB. Machines never get it.",
+            "number",
+            "1024",
+            128,
+            65536,
+        ),
         Setting("AETHER_WORKERS", "Jobs", "Workers", "How many jobs run side by side.", "number", "2", 1, 16),
         Setting("AETHER_MODEL_DIR", "AI", "Model folder", "Where GGUF model files are."),
         Setting("AETHER_LLAMA_SERVER", "AI", "llama-server program", "Empty looks in the usual places."),
         Setting("AETHER_NODE_NAME", "Other machines", "This computer's name", "How paired computers know it."),
-        Setting("AETHER_NODE_LISTEN", "Other machines", "Listen for paired computers", "For example 0.0.0.0:8790. Empty accepts none."),
-        Setting("AETHER_NODE_ACCEPT", "Other machines", "Work accepted from them", "Job types, separated by commas.", "list"),
-        Setting("AETHER_ALERT_WEBHOOK", "Watching", "Send alerts to", "An address that takes JSON, such as a Slack or Discord webhook.", "url", live=True),
-        Setting("AETHER_OTLP_ENDPOINT", "Watching", "Send traces to", "An OpenTelemetry collector, for example http://127.0.0.1:4318.", "url", live=True),
-        Setting("AETHER_CARBON_G_PER_KWH", "Watching", "Grams of CO₂ per kWh", "Of your electricity, to show emissions.", "number", "", 1, 2000, live=True),
-        Setting("AETHER_OFFSITE_ENDPOINT", "Off-site backups", "S3 address", "For example https://s3.eu-west-2.amazonaws.com.", "url", live=True),
+        Setting(
+            "AETHER_NODE_LISTEN",
+            "Other machines",
+            "Listen for paired computers",
+            "For example 0.0.0.0:8790. Empty accepts none.",
+        ),
+        Setting(
+            "AETHER_NODE_ACCEPT", "Other machines", "Work accepted from them", "Job types, separated by commas.", "list"
+        ),
+        Setting(
+            "AETHER_ALERT_WEBHOOK",
+            "Watching",
+            "Send alerts to",
+            "An address that takes JSON, such as a Slack or Discord webhook.",
+            "url",
+            live=True,
+        ),
+        Setting(
+            "AETHER_OTLP_ENDPOINT",
+            "Watching",
+            "Send traces to",
+            "An OpenTelemetry collector, for example http://127.0.0.1:4318.",
+            "url",
+            live=True,
+        ),
+        Setting(
+            "AETHER_CARBON_G_PER_KWH",
+            "Watching",
+            "Grams of CO₂ per kWh",
+            "Of your electricity, to show emissions.",
+            "number",
+            "",
+            1,
+            2000,
+            live=True,
+        ),
+        Setting(
+            "AETHER_OFFSITE_ENDPOINT",
+            "Off-site backups",
+            "S3 address",
+            "For example https://s3.eu-west-2.amazonaws.com.",
+            "url",
+            live=True,
+        ),
         Setting("AETHER_OFFSITE_BUCKET", "Off-site backups", "Bucket", "With object lock turned on.", live=True),
         Setting("AETHER_OFFSITE_REGION", "Off-site backups", "Region", "", default="us-east-1", live=True),
         Setting("AETHER_OFFSITE_KEY", "Off-site backups", "Access key", "", live=True),
         Setting("AETHER_OFFSITE_SECRET", "Off-site backups", "Secret key", "", "secret", live=True),
-        Setting("AETHER_OFFSITE_LOCK_DAYS", "Off-site backups", "Days locked", "Nobody can delete a copy before this, not even you. 0 does not lock.", "number", "30", 0, 3650, live=True),
+        Setting(
+            "AETHER_OFFSITE_LOCK_DAYS",
+            "Off-site backups",
+            "Days locked",
+            "Nobody can delete a copy before this, not even you. 0 does not lock.",
+            "number",
+            "30",
+            0,
+            3650,
+            live=True,
+        ),
         Setting("AETHER_REGISTRY_USER", "Image registry", "User", "", live=True),
         Setting("AETHER_REGISTRY_PASSWORD", "Image registry", "Password or token", "", "secret", live=True),
         Setting("AETHER_KUBEVIRT_NAMESPACE", "Clusters", "KubeVirt namespace", "", default="aether-vms"),
         Setting("AETHER_LIBVIRT_URI", "Clusters", "libvirt address", "For example qemu:///system."),
         Setting("AETHER_OLLAMA_URL", "AI", "Ollama address", "If you use Ollama as well.", "url"),
         Setting("AETHER_NATS_URL", "Clusters", "NATS address", "For the message bus."),
-        Setting("AETHER_NATIVE_ENABLED", "Advanced", "Native runtime", "The experimental capability runtime.", "switch"),
+        Setting(
+            "AETHER_NATIVE_ENABLED", "Advanced", "Native runtime", "The experimental capability runtime.", "switch"
+        ),
         Setting("AETHER_ENABLED", "Advanced", "Echo journal: allow", "Needed by the setting below.", "switch"),
-        Setting("AETHER_ECHO_SHADOW", "Advanced", "Echo journal: shadow requests", "Record a second, chained journal of requests.", "switch"),
+        Setting(
+            "AETHER_ECHO_SHADOW",
+            "Advanced",
+            "Echo journal: shadow requests",
+            "Record a second, chained journal of requests.",
+            "switch",
+        ),
     )
 }
 
@@ -89,7 +200,9 @@ class Settings:
         except (OSError, ValueError):
             saved = {}
         self.saved = {name: value for name, value in saved.items() if name in SETTINGS}
-        self.outside = {name for name in SETTINGS if environ.get(name)} - set(json.loads(environ.get("AETHER_OWN", "[]")))
+        self.outside = {name for name in SETTINGS if environ.get(name)} - set(
+            json.loads(environ.get("AETHER_OWN", "[]"))
+        )
         self.started = {}
         self._apply()
         self.started = {name: environ.get(name, "") for name in SETTINGS}

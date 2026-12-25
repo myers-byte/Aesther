@@ -26,6 +26,8 @@ android {
         }
     }
     testBuildType = "release"
+    // Programs have to be files that Android itself installed, so the libraries are unpacked at the install.
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libae_*.so"; keepDebugSymbols += "**/libpython3*.so" } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

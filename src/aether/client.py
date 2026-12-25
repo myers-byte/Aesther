@@ -46,7 +46,9 @@ class Client:
         if method == "POST":
             data, headers["Content-Type"] = json.dumps(body or {}).encode(), "application/json"
         try:
-            with urlopen(Request(self.url + path, data, headers, method=method), timeout=self.timeout, context=self._tls) as answer:
+            with urlopen(
+                Request(self.url + path, data, headers, method=method), timeout=self.timeout, context=self._tls
+            ) as answer:
                 return json.load(answer)
         except HTTPError as error:
             text = error.read()

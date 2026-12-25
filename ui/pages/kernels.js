@@ -1,4 +1,4 @@
-import { page, api, h, part, facts, table, empty, press, sure, askFor, notice, can, size, chart, state, form, go } from '../core.js';
+import { page, api, h, part, facts, table, empty, press, sure, askFor, notice, can, size, chart, state, form, go, save } from '../core.js';
 import { lab } from '../live.js';
 
 const base64 = async file => { const bytes = new Uint8Array(await file.arrayBuffer()); let text = ''; for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768)); return btoa(text); };
@@ -20,7 +20,7 @@ function files(view) {
   const place = h('div', {}, 'Reading…'), id = 'microkernel';
   const load = async () => {
     const { files: list } = await api('labs/files', { id });
-    place.replaceChildren(table([['Name', one => one.name], ['Size', one => size(one.bytes), 'num'], ['', one => press('Get it', async () => { const got = await api('labs/read', { id, name: one.name }); const data = Uint8Array.from(atob(got.content_base64), letter => letter.charCodeAt(0)); const link = h('a', { href: URL.createObjectURL(new Blob([data])), download: one.name }); link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 5000); }), 'acts']], list, 'No files yet.'));
+    place.replaceChildren(table([['Name', one => one.name], ['Size', one => size(one.bytes), 'num'], ['', one => press('Get it', async () => { const got = await api('labs/read', { id, name: one.name }); save(one.name, got.content_base64); }), 'acts']], list, 'No files yet.'));
   };
   load().catch(error => place.replaceChildren(h('p', { class: 'wrong' }, error.message)));
   const chosen = h('input', { type: 'file', hidden: true, onchange: async () => { const file = chosen.files[0]; if (!file) return; try { await api('labs/write', { id, name: file.name.replace(/[^A-Za-z0-9._-]/g, '-'), content_base64: await base64(file) }); notice(`${file.name} is on its disk.`, 'good'); load(); } catch (error) { notice(error.message, 'bad'); } chosen.value = ''; } });

@@ -15,7 +15,19 @@ build() {
   mkdir -p "$tree/DEBIAN" "$tree/usr/lib/aether" "$tree/usr/share/aether" "$tree/usr/share/doc/aether"
   cp -r "$ROOT/src/aether" "$ROOT/src/super_integration.py" "$tree/usr/lib/aether/"
   find "$tree/usr/lib/aether" -name __pycache__ -prune -exec rm -rf {} +
-  cp "$ROOT/ui/index.html" "$ROOT/ui/studio.html" "$tree/usr/share/aether/"
+  cp -r "$ROOT/ui" "$ROOT/docs" "$tree/usr/share/aether/"
+  rm -rf "$tree/usr/share/aether/ui/vendor/source"
+  # The kernels of the Microkernel and Lattice pages, if microkernel/build.sh has made them.
+  for kernel in mk-kernel:microkernel lattice:lattice lattice-guest:lattice-guest; do
+    built="$ROOT/microkernel/target/aarch64-unknown-none-softfloat/release/aether-${kernel%%:*}"
+    if [[ -f "$built" ]]; then
+      install -D -m 0644 "$built" "$tree/usr/share/aether/kernels/aether-${kernel#*:}-arm64.elf"
+    elif [[ "${AETHER_REQUIRE_MICROKERNEL:-}" == 1 ]]; then
+      echo "$built is missing; run microkernel/build.sh" >&2
+      exit 1
+    fi
+  done
+  install -D -m 0755 "$ROOT/microkernel/lattice/bundle.py" "$tree/usr/share/aether/kernels/bundle.py"
   cp -r "$ROOT/stochastica" "$tree/usr/share/aether/"
   cp "$ROOT/LICENSE" "$tree/usr/share/doc/aether/copyright"
   install -D -m 0755 "$ROOT/packaging/aether.sh" "$tree/usr/bin/aether"
@@ -32,10 +44,10 @@ Priority: optional
 Homepage: https://github.com/myers-byte/Aesther
 Installed-Size: $(du -sk "$tree/usr" | cut -f1)
 Depends: python3 (>= 3.11), adduser, util-linux, procps, qemu-utils, openssl
-Recommends: $qemu, swtpm, xz-utils
+Recommends: $qemu, qemu-system-arm, swtpm, xz-utils
 Suggests: python3-nats
 Description: local control plane for QEMU/KVM virtual machines
- Runs, checkpoints and branches virtual machines from a local dashboard and API,
+ Runs, checkpoints and branches virtual machines from a local console and API,
  with a durable job queue and scoped access for automation.
 CONTROL
   find "$tree" -exec touch --no-dereference --date="@$SOURCE_DATE_EPOCH" {} +

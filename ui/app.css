@@ -72,6 +72,8 @@ button.plain { background: none; border-color: transparent; color: var(--main); 
 .row.apart { justify-content: space-between; }
 .grow { flex: 1 1 12rem; min-width: 0; }
 .stack { display: grid; gap: 1rem; align-content: start; }
+.stack > button, .stack > .button { justify-self: start; }
+.live, .halves > *, .stack > * { min-width: 0; }
 .stack.wide { gap: 2rem; }
 .halves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2rem; align-items: start; }
 .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 1.1rem 1.25rem; }

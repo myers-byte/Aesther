@@ -106,6 +106,7 @@ function route() {
   if (!frame) return;
   const [id = 'home', ...rest] = decodeURI(location.hash.replace(/^#\/?/, '')).split('/').filter(Boolean).map(decodeURIComponent);
   view?.end();
+  for (const box of document.querySelectorAll('dialog')) box.close();
   frame.main.replaceChildren();
   view = new View(frame.main);
   for (const link of document.querySelectorAll('[data-page]')) link.toggleAttribute('aria-current', link.dataset.page === id);

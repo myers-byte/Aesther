@@ -1,4 +1,4 @@
-import { page, api, h, go, part, facts, state, table, empty, press, sure, askFor, form, notice, job, follow, plain, when, size, mib, short, chart, can, dialog } from '../core.js';
+import { phone, page, api, h, go, part, facts, state, table, empty, press, sure, askFor, form, notice, job, follow, plain, when, size, mib, short, chart, can, dialog } from '../core.js';
 import { terminal, screen } from '../live.js';
 import { track } from './start.js';
 
@@ -40,9 +40,9 @@ async function create(view) {
   const kept = Object.entries(images);
   const choices = { ...Object.fromEntries(Object.entries(systems).filter(([, one]) => one.how === 'cloud').map(([key, one]) => [key, one.title])), ...Object.fromEntries(kept.filter(([, one]) => !systems[one.name]).map(([digest, one]) => [digest, `${one.name} (yours)`])) };
   const fields = {
-    os: { title: 'System', choices, value: 'debian', help: 'Your own discs and images: see Operating systems.' },
+    os: { title: 'System', choices, value: phone ? 'alpine' : 'debian', help: 'Your own discs and images: see Operating systems.' },
     name: { title: 'Name', need: true, holder: 'web', help: 'Lower-case letters, digits and dashes.' },
-    memory_mib: { title: 'Memory, MiB', kind: 'number', value: 2048, low: 512, high: 65536 },
+    memory_mib: { title: 'Memory, MiB', kind: 'number', value: phone ? 768 : 2048, low: 512, high: 65536 },
     cpus: { title: 'Processors', kind: 'number', value: 2, low: 1, high: 64 },
     disk_gib: { title: 'Disk, GiB', kind: 'number', value: 20, low: 4, high: 512, help: 'It only takes the room it really uses.' },
     packages: { title: 'Install at the first start', holder: 'nginx git', help: 'Names, separated by spaces.' },

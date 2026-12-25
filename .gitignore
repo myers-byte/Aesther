@@ -19,3 +19,7 @@ android/app/.cxx/
 /sdk/rust/target/
 terraform/terraform-provider-aether
 node_modules/
+# Made by android/runtime/build.py
+android/app/src/main/jniLibs/
+android/app/src/main/assets/*.zip
+android/app/src/main/assets/PROGRAMS.txt

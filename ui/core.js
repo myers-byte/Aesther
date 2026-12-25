@@ -163,6 +163,22 @@ export function askFor(title, fields, label, act, intro) {
   return box;
 }
 
+// --- the device this runs on ---------------------------------------------------------
+
+/** Inside the phone app, the app does what a page may not. */
+export const phone = window.AetherApp;
+export async function copy(text) {
+  if (phone) phone.copy(text); else await navigator.clipboard.writeText(text);
+  notice('Copied.', 'good');
+}
+export function save(name, base64) {
+  if (phone) { notice(phone.save(name, base64) ? `${name} is in Downloads.` : 'It could not be saved.', ''); return; }
+  const data = Uint8Array.from(atob(base64), letter => letter.charCodeAt(0));
+  const link = h('a', { href: URL.createObjectURL(new Blob([data])), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
 // --- jobs -----------------------------------------------------------------------------
 
 /** Submit a job, say how it goes, and return its result. */

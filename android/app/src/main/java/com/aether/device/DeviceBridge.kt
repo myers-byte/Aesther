@@ -1,19 +1,12 @@
 package com.aether.device
 
 import android.app.ActivityManager
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
 class DeviceBridge(private val context: Context) {
-    private companion object {
-        const val CONTROL_CENTER_URL = "http://127.0.0.1:8787/"
-    }
-
     private val realmJournal = RealmJournal()
     private val lab = DeviceLab(context)
 
@@ -52,17 +45,6 @@ class DeviceBridge(private val context: Context) {
             .toString()
     }
 
-    /** Hands the fixed loopback address to the browser; this app itself stays offline. */
-    @JavascriptInterface
-    fun openControlCenter(): String = try {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(CONTROL_CENTER_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        "opened"
-    } catch (error: ActivityNotFoundException) {
-        "no browser is installed"
-    }
-
     @JavascriptInterface
     fun runCpuSelfTest(): String = NativeDevice.selfTest()
 
@@ -89,7 +71,7 @@ class DeviceBridge(private val context: Context) {
                 thermalStatus = thermal,
                 kvmAccessible = native.optBoolean("kvmDeviceAccessible", false),
                 // The APK does not bundle QEMU, an OCI runtime, or a WASM engine.
-                qemuPackaged = false,
+                qemuPackaged = true,
                 qemuKvmEnabled = false,
                 guestImageReady = false,
                 ociRuntimeAvailable = false,

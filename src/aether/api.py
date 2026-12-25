@@ -27,7 +27,7 @@ from .ai import AIError, OllamaClient
 from .alerts import Alerts
 from .autosize import Autosize
 from .cloud_hypervisor import CloudHypervisorError, CloudHypervisorManager
-from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, ROOT, STOCHASTICA_DIR, UI_FILE
+from .config import API_HOST, API_PORT, DATA_DIR, DB_PATH, MAX_BODY_BYTES, SHARE, STOCHASTICA_DIR, UI_FILE
 from .consoles import Consoles
 from .federation import Federation
 from .firecracker import FirecrackerError, FirecrackerManager
@@ -567,7 +567,7 @@ def main():
     Handler.integrity = Integrity(DATA_DIR / "integrity.json", ledger)
     Handler.ai = OllamaClient()
     Handler.engine = InferenceEngine(DATA_DIR / "ai")
-    Handler.knowledge = Knowledge([ROOT / "docs"], ledger, Handler.engine)
+    Handler.knowledge = Knowledge([SHARE / "docs"], ledger, Handler.engine)
     Handler.firecracker = FirecrackerManager(DATA_DIR / "firecracker")
     Handler.bus = JetStreamBus()
     Handler.kubevirt = KubeVirtClient()

@@ -1,7 +1,7 @@
 //! Files that survive a power cut. New contents go to free space; then a new index, with a checksum and a
 //! higher number, replaces the older of two. At every moment one complete index is on the disk.
 
-use crate::drivers::{crash, load, store, Virtio, DMA};
+use crate::drivers::{crash, load, store, Virtio, QUEUE, DMA};
 use crate::*;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -208,7 +208,7 @@ fn buffer(badge: u64) -> Option<&'static mut [u8]> {
 }
 
 pub fn run(memory: u64, offset: u64) -> ! {
-    let Some(device) = Virtio::start(memory, offset, 1 << 9, 1) else { crash() };
+    let Some(device) = Virtio::start(memory, offset, 1 << 9, 1, QUEUE) else { crash() };
     let sectors: u64 = load(device.registers + 0x100);
     let mut store = Store::open(Disk { device, sectors });
     loop {

@@ -14,7 +14,7 @@ export function shared(body) {
     view.signal.addEventListener('abort', () => inner.end());
     const may = right => item.rights.includes(right), id = item.id;
     const act = (label, action, body = {}) => press(label, async () => { await api(`vms/${id}/${action}`, body); notice('Done.', 'good'); setTimeout(() => open({ ...item, status: action === 'stop' ? 'stopped' : 'running' }), 900); });
-    if (item.kind === 'lab') inner.add(lab(inner, id, { title: item.title, power: may('power'), types: may('use') }));
+    if (item.kind === 'lab') inner.add(lab(inner, id, { title: item.title, power: may('power'), types: may('use'), list: 'shared' }));
     if (item.kind === 'ai') inner.add(talk());
     if (item.kind === 'studio') { const { languages } = await api('languages'); await studio(inner, [id], languages); }
     if (item.kind === 'vm') {
