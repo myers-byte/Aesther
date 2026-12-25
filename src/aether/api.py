@@ -594,7 +594,8 @@ def main():
         value.strip() for value in os.environ.get("AETHER_HARVESTER_CALIBRATION_IDS", "").split(",") if value.strip()
     }
     Handler.runtime = StochasticaRuntime(
-        period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S", "0.1")), calibration_ids=calibration_ids
+        period_s=float(os.environ.get("STOCHASTICA_RUNTIME_PERIOD_S", "0.1")),
+        calibration_ids=calibration_ids,
     )
     Handler.runtime.start()
     Handler.cognition = StochasticaCognition(DATA_DIR / "stochastica-cognition.json")

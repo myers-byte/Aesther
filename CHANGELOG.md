@@ -2,6 +2,30 @@
 
 All notable changes to Aesther are documented here.
 
+## 0.8.0
+
+### Added
+- [The console](docs/CONSOLE.md): one interface for everything, with a working page for each part, live terminals and screens, and the same on a phone. It replaces the dashboard and Studio pages.
+- [The phone app](android/README.md) carries the whole system. It starts by itself and needs no Termux.
+- Accounts with roles, access keys, and guest links that open one machine or tool until they end. `aether setup` shows the address for the first account.
+- Every setting on one page, and a restart from the console.
+- The [microkernel](microkernel/README.md) is a usable system: a shell, files that survive a power cut, TCP/IP with a web server, WebAssembly programs, and up to four processors.
+- Studio runs 43 languages, from assembly, C and C++ to Common Lisp, Haskell and Python.
+- [Client libraries](sdk/README.md) for C, C++ and Common Lisp.
+- A [Terraform provider](terraform/README.md) and a [Kubernetes operator](docs/KUBERNETES.md#machines-as-cluster-objects).
+- Private networks between guests, with rules such as `web may reach db on postgres`; stacks of several machines in one file; encrypted secrets.
+- Vulnerability lookups, updates tried in a copy first, memory that follows need, alerts, traces, integrity watch, off-site backups locked against deletion, machine images in container registries, and plugins.
+- Commands, builds and trials in copies of Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, with SELinux on.
+
+### Changed
+- The first visit needs the set-up code instead of the operator token. A token you have set still works, as an admin key.
+- An agent's token is told that something is not allowed (403) instead of that it is unknown (401).
+- `/studio` leads to the console.
+
+### Fixed
+- The microkernel starts its random-number driver on QEMU 11, which offers a shorter queue.
+- A message QEMU sends before its greeting no longer fails a command.
+
 ## 0.7.0
 
 ### Added

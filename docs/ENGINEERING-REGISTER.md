@@ -2,7 +2,7 @@
 
 What exists, how it was checked and what is left. Update it with every milestone so that work can resume from evidence. The dashboard's coverage table lists individual features.
 
-Last updated: 23 December 2026, version 0.7.0 (not yet published; 0.5.0 is).
+Last updated: 25 December 2026, version 0.8.0 (not yet published; 0.5.0 is).
 
 ## Readiness by subsystem
 
@@ -15,16 +15,19 @@ Last updated: 23 December 2026, version 0.7.0 (not yet published; 0.5.0 is).
 | Guest hardware, live controls | Integration verified | `tests/test_guest_features.py`, live checks in both OS builds | Host-GPU rendering |
 | Firecracker | Hardware verified, x86_64 | `scripts/firecracker-acceptance.py` | Guest networking, ARM64 |
 | Trusted boot, attestation | Integration verified | `scripts/trusted-boot-acceptance.py`, `tests/test_attestation.py` | A physical TPM or motherboard |
-| Microkernel | Integration verified | `tests/test_microkernel.py`: isolation, four drivers and their recovery | A physical board; more than one processor |
+| Microkernel | Integration verified | `tests/test_microkernel.py`, `tests/test_microkernel_live.py`: isolation, drivers and their recovery, four processors, files, network, programs | A physical board |
 | Lattice hypervisor | Integration verified on emulated processors | `tests/test_lattice.py` with the AetherOS kernel | A physical board; independent review |
 | Hardware tests (`aether qualify`, phone lab) | Integration verified | `tests/test_qualify.py`; `hardware-lab` in `android-device.yml` | Any physical phone |
 | AI engine | Integration verified on CPU and software Vulkan | `tests/test_inference.py` with real llama.cpp | CUDA, ROCm, any physical GPU |
 | Paired machines | Automated test verified | `tests/test_federation.py`; `scripts/federation-acceptance.sh` with x86_64 and emulated ARM64 | Separate physical computers |
 | eBPF watch and fence | Hardware verified, x86_64 | `tests/test_observe.py` as root | Load over days |
-| Studio | Integration verified | `tests/browser/studio-smoke.mjs`; the guest screen was used by hand on ARM64 | Screen-reader testing |
+| Console | Integration verified | `tests/browser/console.mjs`, `tests/test_console.py` | Screen-reader testing; independent security review |
+| Accounts, guest links | Integration verified | `tests/test_access.py`, `tests/test_console.py` | Independent security review |
+| Terraform provider | Integration verified | `scripts/check-terraform.sh` with OpenTofu | The public registry |
+| Kubernetes operator | Integration verified | `scripts/check-kubernetes.py` against a real API server | A cluster of several computers |
 | Job queue, workers, workspace, agent token | Integration verified | `tests/test_job_engine.py`, `test_workspace.py`, `test_job_api.py` | Independent security review |
 | Linux package | Integration verified | `packaging/test-install.sh` on clean machines | Distributions other than Ubuntu 24.04 |
-| Android app | Integration verified on emulated Android 14 | `hardware-lab` in `android-device.yml` | Any physical phone |
+| Phone app with the whole system | Integration verified on emulated Android 14, Intel | `hardware-lab` in `android-device.yml` | Any physical phone; the ARM64 programs have only been built |
 | Termux launcher | Integration verified on Linux | `tests/test_guest_arch.py`; its `test` command was run by hand | Termux on a phone |
 | Desktop ISO | Integration verified | Booted in CI | Physical hardware |
 | Release pipeline | Integration verified | `release.yml` published v0.5.0 with 16 files | Installing from those files on a clean phone |
@@ -72,7 +75,7 @@ Status words, weakest first: unimplemented, implemented, build verified, automat
 
 ## Next, in order
 
-1. Create the release keys, publish v0.7.0 and check every download.
+1. Create the release keys, publish v0.8.0 and check every download.
 2. [Test a physical phone](PHONE-TEST.md) and record its signed report here. Then a computer with a GPU, and one with a TPM.
 3. Pair two physical computers and send a running machine between them.
 4. Networking for Firecracker guests and bridged networking for QEMU guests.
@@ -81,7 +84,8 @@ Status words, weakest first: unimplemented, implemented, build verified, automat
 
 ## Known limits
 
-- An installation has one operator. There are no user accounts.
+- Accounts share one AETHER. There are no separate tenants.
+- Private networks join guests on one host only.
 - A host shell for agents is deliberately absent.
 - Guest disks are encrypted only if you choose it, and the key is stored on the same host. Job backups do not include guest disks.
 - Releases are signed only once the owner has created keys. Until then they carry checksums and GitHub build provenance.

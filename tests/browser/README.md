@@ -1,4 +1,14 @@
-# STOCHASTICA browser smoke test
+# Browser tests
+
+`console.mjs` uses [the console](../../docs/CONSOLE.md) as people do. Start AETHER with an empty data folder, then:
+
+```sh
+AETHER_BASE_URL=http://127.0.0.1:8787 AETHER_SETUP_CODE_FILE=build/setup-code AETHER_SHOTS=/tmp/shots AETHER_MACHINE=alpine node tests/browser/console.mjs
+```
+
+`AETHER_MACHINE` also makes a real Linux machine, and needs the internet. `AETHER_REQUIRE_MICROKERNEL=1` insists on the microkernel.
+
+## STOCHASTICA
 
 The CI browser smoke test runs Chromium against the local static suite served over HTTP.
 

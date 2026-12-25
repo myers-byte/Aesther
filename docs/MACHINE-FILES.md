@@ -37,7 +37,7 @@ The plan shows a digest. The same file and image always give the same digest.
 
 `aether os list` shows them all with notes.
 
-On Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, commands in copies are refused by the guest's own SELinux rules, so trials do not work there. Copying and rewinding do. AETHER does not weaken those rules.
+Commands, builds and trials work in copies of all of them. On Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, SELinux stays on: AETHER only lets the guest agent it sets up run as an ordinary service. Machines made with version 0.7 keep the old rule; make them again to run commands in their copies.
 
 macOS is refused: Apple's licence allows it only on Apple computers.
 

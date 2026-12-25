@@ -94,6 +94,7 @@ class AetherSystem(private val context: Context) {
                     "AETHER_DISK" to "${data.path}/default.qcow2",
                     "AETHER_UI_FILE" to "${aether.path}/ui/index.html",
                     "AETHER_STOCHASTICA_DIR" to "${aether.path}/stochastica",
+                    "STOCHASTICA_RUNTIME_PERIOD_S" to "1.0", // ten times less often than on a server, for the battery
                     "AETHER_API_PORT" to port.toString(),
                 ),
             )

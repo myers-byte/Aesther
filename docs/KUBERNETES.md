@@ -85,6 +85,22 @@ The API requires a Bearer token for /api/* and /metrics when bound to a
 non-loopback interface. Do not create public Ingress without a separate managed
 certificate, authentication, host allowlisting and reviewed NetworkPolicy.
 
+## Machines as cluster objects
+
+The operator in `k8s/operator/` makes AETHER machines from Kubernetes objects. `scripts/k8s-deploy.sh` installs it.
+
+| Kind | What it makes |
+|---|---|
+| Machine | A guest in AETHER, kept as described |
+| Network | A private network and its rules |
+| GuestSecret | A Kubernetes Secret handed to the machines you name |
+| Checkpoint | A saved moment of a running machine |
+
+    kubectl apply -n aether-system -f k8s/operator/examples/shop.yaml
+    kubectl get -n aether-system aether
+
+Mistakes are refused by the API server itself, with rules in the definitions and an admission policy, so no webhook has to be up. Two copies of the operator share a lease; when one dies, the other takes over. An object that AETHER already had is left alone unless you say that it may be adopted, and deleting an object erases only what the operator made. `scripts/check-kubernetes.py` checks all of this against a real API server.
+
 ## Independence and limits
 
 This plane is self-hosted and can run without a managed cloud provider.

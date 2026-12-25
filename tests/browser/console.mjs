@@ -16,7 +16,13 @@ const open = async (options, name) => {
   page.on('console', message => { if (message.type() === 'error' && !/status of (4\d\d|503)/.test(message.text())) problems.push(`${name} ${page.url()}: ${message.text()}`); });
   return page;
 };
-const go = async (page, path, ready = '#page h1') => { await page.goto(`${base}/#/${path}`); await page.waitForSelector(ready); };
+const go = async (page, path, ready = '#page h1') => {
+  // The page left behind stays until the next is ready, so its heading is marked first.
+  const moves = await page.evaluate(path => { if (location.hash === `#/${path}`) return false; document.querySelector('#page h1')?.setAttribute('data-before', ''); return true; }, path);
+  await page.goto(`${base}/#/${path}`);
+  if (moves) await page.waitForSelector('#page h1:not([data-before])');
+  await page.waitForSelector(ready);
+};
 const press = (page, name, inside = 'body') => page.locator(inside).getByRole('button', { name, exact: true }).first().click();
 const terminal = page => page.evaluate(() => document.querySelector('.xterm-rows')?.innerText.replaceAll('\u00a0', ' ') || '');
 const until = async (what, look, seconds = 60) => {
@@ -53,7 +59,8 @@ for (const [name, page] of [['desktop', admin], ['phone', small]]) {
   for (const id of [...pages, 'me', 'machines/new']) {
     await go(page, id);
     await page.waitForTimeout(350);
-    const wrong = await page.locator('#page .wrong:not(:empty)').allInnerTexts();
+    // Without the microkernel, its page rightly says so.
+    const wrong = (await page.locator('#page .wrong:not(:empty)').allInnerTexts()).filter(text => kernel || !/its kernel is not here/.test(text));
     const bar = await page.evaluate(() => { const bar = document.querySelector('.bar'), at = bar.getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - innerWidth, low: getComputedStyle(bar).display === 'none' ? 0 : Math.round(at.bottom - innerHeight) }; });
     assert.deepEqual([wrong, bar.wide <= 1, bar.low <= 1], [[], true, true], `${name} ${id}: ${JSON.stringify(bar)}`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-${id.replace('/', '-')}.png` });

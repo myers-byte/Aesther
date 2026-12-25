@@ -34,7 +34,7 @@ class SystemTest {
             if (System.currentTimeMillis() - begun > seconds * 1000L) {
                 picture("failed")
                 val log = listOf("aether.log", "data/labs/microkernel/qemu.log", "data/labs/microkernel/console.log").joinToString("\n") { name ->
-                    name + ": " + File(context.filesDir, name).takeIf { it.exists() }?.readText()?.takeLast(1500)
+                    name + ": " + File(context.filesDir, name).takeIf { it.exists() }?.readText()?.takeLast(1500)?.replace(Regex("[^\\n -~]"), " ")
                 }
                 fail("never happened: $what\n${SystemService.state}\n${page("document.body.innerText").take(3000)}\n$log")
             }
@@ -76,6 +76,7 @@ class SystemTest {
         picture("1-start")
 
         page("location.hash='#/microkernel'")
+        until("its page", 30) { page("document.querySelector('#page h1').textContent") == "Microkernel" }
         press("Start it")
         until("the microkernel's shell", 120) { terminal().contains("aether>") }
         type("write note.txt hello from the phone")

@@ -141,5 +141,5 @@ async function begin() {
   else if (session.me.role === 'guest') { view?.end(); view = shared(document.body); }
   else if (session.me.signed_in) { build(); route(); } else signIn();
 }
-session.onSignedOut = () => { if (session.me?.signed_in) { session.me = null; frame = null; signIn(); notice('You were signed out.'); } else if (session.me?.open) notice('Make the first account to change things here.', 'bad', h('a', { href: '#/', onclick: event => { event.preventDefault(); setUp(''); } }, 'Make it now')); };
+session.onSignedOut = () => { if (session.me?.role === 'guest') { view?.end(); session.me = null; gate('Your access has ended', 'Ask whoever sent you the link for a new one.'); } else if (session.me?.signed_in) { session.me = null; frame = null; signIn(); notice('You were signed out.'); } else if (session.me?.open) notice('Make the first account to change things here.', 'bad', h('a', { href: '#/', onclick: event => { event.preventDefault(); setUp(''); } }, 'Make it now')); };
 begin();

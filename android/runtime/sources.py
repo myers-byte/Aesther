@@ -15,6 +15,17 @@ from pathlib import Path
 from build import APP, fetch
 
 RECIPES = "https://github.com/termux/termux-packages"
+# Where a recipe's own address does not answer programs: the same file, or its authors' own packing of the same source.
+INSTEAD = {
+    "https://fossies.org/linux/misc/db-18.1.40.tar.gz": (
+        "https://download.oracle.com/berkeley-db/db-18.1.40.tar.gz",
+        None,
+    ),
+    "https://fossies.org/linux/misc/cyrus-sasl-2.1.28.tar.xz": (
+        "https://github.com/cyrusimap/cyrus-sasl/releases/download/cyrus-sasl-2.1.28/cyrus-sasl-2.1.28.tar.gz",
+        "7ccfc6abd01ed67c1a0924b353e526f1b766b21f42d4562ee635a8ebfc5bb38c",
+    ),
+}
 # A recipe is a shell file. It is read for its fields only, with nothing installed and nothing built.
 READ = r"""
 set +eu; TERMUX_PREFIX=/data/data/com.termux/files/usr TERMUX_ARCH=aarch64 TERMUX_SCRIPTDIR=$PWD TERMUX_PKG_BUILDER_DIR=$PWD/$1
@@ -52,10 +63,11 @@ def fields(folder, commit, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--programs", type=Path, default=APP / "assets/PROGRAMS.txt", help="the list in the app")
     parser.add_argument("output", type=Path, help="the .tar to write")
     options = parser.parse_args()
     wanted = {}
-    for line in (APP / "assets/PROGRAMS.txt").read_text().splitlines()[1:]:
+    for line in options.programs.read_text().splitlines()[1:]:
         _, name, version, *_ = line.split()
         wanted[name] = version
     done, notes = set(), []
@@ -81,12 +93,21 @@ def main():
             notes.append(f"{path.split('/')[1]} {version} {RECIPES}/tree/{commit}/{path}")
             add(f"{path.split('/')[1]}-{found}/recipe.tar", packed)
             for address, digest in sources:
-                if address.startswith("git+"):
-                    notes.append(f"  {address} at the version above")
+                if address.startswith("https://dl.google.com/android/"):
+                    notes.append(f"  {address} sha256 {digest}; Android's own tools, not copied here")
                     continue
+                if address.startswith("git+"):
+                    address = f"{address.removeprefix('git+')}/archive/refs/tags/v{found.rsplit('-', 1)[0]}.tar.gz"
+                    digest = ""
+                address, other = INSTEAD.get(address, (address, None))
+                digest = other or digest
                 data = fetch(address)
-                if digest and digest != "SKIP_CHECKSUM" and hashlib.sha256(data).hexdigest() != digest:
-                    raise SystemExit(f"{address} is not what the recipe names")
+                seen = hashlib.sha256(data).hexdigest()
+                if digest and digest not in ("SKIP_CHECKSUM", seen):
+                    if "/-/archive/" not in address:
+                        raise SystemExit(f"{address} is not what the recipe names")
+                    # GitLab packs these anew on request, so the same source can have another fingerprint.
+                    notes.append(f"  {address} was packed anew by its host; sha256 {seen}")
                 add(f"{path.split('/')[1]}-{found}/{address.rsplit('/', 1)[1]}", data)
             print(notes[-1], flush=True)
         add("SOURCES.txt", ("\n".join(notes) + "\n").encode())

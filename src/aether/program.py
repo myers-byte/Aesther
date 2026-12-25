@@ -16,8 +16,18 @@ SERVER = "needs a server with this hardware"
 # (area, technology, label, what was shown or what is missing)
 PROGRAM = [
     # --- the machine over time ---
-    ("Time", "Ask in plain words what happened to a guest", "SPEC", "The history is there; no model reads it out"),
-    ("Time", "Second-by-second trace ring for each guest", "SPEC", ""),
+    (
+        "Time",
+        "Ask in plain words what happened to a guest",
+        "PARTIAL",
+        "Search over the guides and each guest's history is tested and always works; a written answer needs a local model",
+    ),
+    (
+        "Time",
+        "Second-by-second trace ring for each guest",
+        "TEST",
+        "Processor, memory and disk of every guest, once a second for ten minutes; tests/test_services.py",
+    ),
     (
         "Time",
         "Checkpoint pause under half a second",
@@ -99,12 +109,17 @@ PROGRAM = [
         "SPEC",
         "Follows from confidential guests; needs a server with this hardware",
     ),
-    ("Trust", "Keys that rotate by themselves", "SPEC", ""),
+    (
+        "Trust",
+        "Keys that rotate by themselves",
+        "PARTIAL",
+        "The ledger's keys and the key for secrets are replaced with one press; not on a schedule",
+    ),
     (
         "Trust",
         "Integrity watch over AETHER's own files",
-        "SPEC",
-        "Releases are signed; nothing checks the files afterwards",
+        "TEST",
+        "A changed program file raises an alert; tests/test_services.py",
     ),
     ("Trust", "AMD SEV-SNP and Intel TDX guests", "SPEC", SERVER),
     ("Trust", "Arm CCA realms", "SPEC", "needs Armv9 hardware that is not yet common"),
@@ -156,15 +171,15 @@ PROGRAM = [
     (
         "Trust",
         "Secrets broker, KMS, Vault and HSM",
-        "SPEC",
-        "Disk keys are files on the host; a folder can be chosen for them",
+        "PARTIAL",
+        "Secrets are kept encrypted and handed only to the guests you name; no Vault, cloud KMS or HSM",
     ),
     ("Trust", "SPIFFE identities for guests", "SPEC", "Paired machines use pinned certificates"),
     (
         "Trust",
         "Roles, tenants and quotas",
         "PARTIAL",
-        "One operator and a limited agent token; per-guest limits. No tenants",
+        "Accounts as viewer, operator or admin, keys for programs, and guest links that open only what you choose, all tested. No tenants",
     ),
     # --- hardware ---
     (
@@ -212,8 +227,18 @@ PROGRAM = [
     ),
     # --- AI ---
     ("AI", "Copilot inside the guest", "SPEC", ""),
-    ("AI", "Guests that resize or move themselves", "SPEC", "Guests heal themselves; you change their size"),
-    ("AI", "Fixing every descendant of a vulnerable image", "SPEC", "Lineage lists them; nothing changes them"),
+    (
+        "AI",
+        "Guests that resize or move themselves",
+        "PARTIAL",
+        "Memory follows need within the limits you set; nothing moves by itself",
+    ),
+    (
+        "AI",
+        "Fixing every descendant of a vulnerable image",
+        "PARTIAL",
+        "Updates are tried in a copy of one guest and kept for you to promote; one guest at a time",
+    ),
     (
         "AI",
         "Describe a machine in words, get a machine file",
@@ -256,8 +281,18 @@ PROGRAM = [
         "SPEC",
         "Guessing whether a machine is honest from its behaviour would weaken attestation, not strengthen it",
     ),
-    ("AI", "Hardening from CVE feeds", "SPEC", ""),
-    ("AI", "Vector database, retrieval and federated inference", "SPEC", ""),
+    (
+        "AI",
+        "Hardening from CVE feeds",
+        "TEST",
+        "Installed packages are looked up in the public OSV database; scripts/services-acceptance.py uses the live one",
+    ),
+    (
+        "AI",
+        "Vector database, retrieval and federated inference",
+        "PARTIAL",
+        "Retrieval by words over the guides and history; no vectors and no shared inference",
+    ),
     # --- storage ---
     (
         "Storage",
@@ -267,8 +302,18 @@ PROGRAM = [
     ),
     ("Storage", "Verified disk (Merkle tree)", "TEST", "The trusted AetherOS image uses dm-verity"),
     ("Storage", "Incremental backup", "TEST", "Changed blocks, while running"),
-    ("Storage", "Backups that ransomware cannot change", "SPEC", "needs storage that refuses deletion"),
-    ("Storage", "Ceph, ZFS, LVM, iSCSI, NFS and S3 backends", "SPEC", "Files on the host only"),
+    (
+        "Storage",
+        "Backups that ransomware cannot change",
+        "TEST",
+        "Copies in S3 storage locked against deletion; scripts/services-acceptance.py tries to delete one from a real S3 server",
+    ),
+    (
+        "Storage",
+        "Ceph, ZFS, LVM, iSCSI, NFS and S3 backends",
+        "PARTIAL",
+        "S3 for backups. Running disks are files on the host only",
+    ),
     (
         "Storage",
         "Import QCOW2, VMDK, VHDX, VHD, VDI, raw, ISO and OVA",
@@ -279,11 +324,16 @@ PROGRAM = [
     (
         "Network",
         "Say what the network should do and have it built",
-        "SPEC",
-        "A guest is isolated or behind NAT; nothing between",
+        "TEST",
+        "Rules such as 'web may reach db on postgres'; everything else is dropped; tests/test_networks.py",
     ),
     ("Network", "Isolated guests and a kernel fence", "TEST", "restrict and eBPF"),
-    ("Network", "Encrypted mesh between guests", "SPEC", "Guests cannot reach each other at all today"),
+    (
+        "Network",
+        "Encrypted mesh between guests",
+        "SPEC",
+        "Private networks join guests on one host, where nothing crosses a wire",
+    ),
     ("Network", "Open vSwitch, VXLAN, DPDK, P4 and Envoy", "SPEC", "needs a network design and hardware to measure"),
     ("Network", "Zero-copy memory between guests", "SPEC", ""),
     ("Network", "QUIC transport", "SPEC", "Paired machines use TLS 1.3 over TCP"),
@@ -294,8 +344,18 @@ PROGRAM = [
         "SPEC",
         "Pairing trusts one machine completely, so pair only your own",
     ),
-    ("Together", "Guests as artifacts in an OCI registry", "SPEC", ""),
-    ("Together", "Several guests or layers in one file", "SPEC", "A machine file describes one guest"),
+    (
+        "Together",
+        "Guests as artifacts in an OCI registry",
+        "TEST",
+        "Sent to and fetched from a real registry; scripts/services-acceptance.py",
+    ),
+    (
+        "Together",
+        "Several guests or layers in one file",
+        "TEST",
+        "A stack: machines, their order, network and rules; tests/test_services.py",
+    ),
     (
         "Together",
         "Paired machines share work, Intel, AMD and ARM64 mixed",
@@ -329,8 +389,8 @@ PROGRAM = [
     (
         "Systems",
         "Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream",
-        "PARTIAL",
-        "Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off",
+        "TEST",
+        "Install, copy, rewind, and commands and builds in copies, with SELinux on; operating-systems.yml",
     ),
     (
         "Systems",
@@ -350,7 +410,12 @@ PROGRAM = [
     ("Systems", "Clipboard, resizing, sound and USB sharing", "SPEC", "The browser screen has keyboard and mouse only"),
     # --- immersive ---
     ("Media", "C2PA marks on generated media", "SPEC", ""),
-    ("Media", "Several people in one session, each identified", "SPEC", "The screen has one operator"),
+    (
+        "Media",
+        "Several people in one session, each identified",
+        "TEST",
+        "Consoles are shared, show who is there and record who typed; tests/test_console.py",
+    ),
     ("Media", "VR and AR headsets", "SPEC", "needs a headset"),
     ("Media", "Games: frame-deadline scheduling, GPU time slices, encoder passthrough", "SPEC", "needs a GPU"),
     ("Media", "Anti-cheat attestation", "SPEC", "No game's anti-cheat accepts one from us"),
@@ -365,8 +430,8 @@ PROGRAM = [
     (
         "Engineering",
         "Service targets, alerts and runbooks",
-        "PARTIAL",
-        "Prometheus metrics and docs/OPERATIONS-MANUAL.md; no targets or alerts",
+        "TEST",
+        "Alerts say what to do and can be sent to a web address; tests/test_services.py",
     ),
     (
         "Engineering",
@@ -405,15 +470,30 @@ PROGRAM = [
         "TEST",
         "scripts/check-sdks.sh runs each against a live server",
     ),
-    ("Engineering", "Terraform provider and Kubernetes operator", "SPEC", "KubeVirt manifests exist"),
-    ("Engineering", "Plugins from other people", "SPEC", ""),
+    (
+        "Engineering",
+        "Terraform provider and Kubernetes operator",
+        "TEST",
+        "Applied, changed and destroyed with OpenTofu; the operator runs against a real API server, through a failover",
+    ),
+    (
+        "Engineering",
+        "Plugins from other people",
+        "TEST",
+        "Programs in any language that add job types; refused if others can write to them",
+    ),
     (
         "Engineering",
         "Signed releases, SBOM and SLSA provenance",
         "PARTIAL",
         "GitHub build provenance (Sigstore), Level 2. Your keys are still needed; builds are not bit-for-bit reproducible",
     ),
-    ("Engineering", "OpenTelemetry tracing", "PARTIAL", "Metrics and logs; no trace from the API into the guest"),
+    (
+        "Engineering",
+        "OpenTelemetry tracing",
+        "PARTIAL",
+        "From a request through its job, sent as OTLP; no trace of what runs inside a guest",
+    ),
     (
         "Engineering",
         "Benchmarks against Proxmox, Firecracker, Cloud Hypervisor, Incus and KubeVirt",
@@ -445,6 +525,42 @@ PROGRAM = [
         "PARTIAL",
         "docs/MIGRATE.md; disks import, settings do not",
     ),
+    (
+        "People",
+        "A console with a working page for each part, on a phone and a desktop",
+        "TEST",
+        "Every page opened in a real browser on two sizes, and a machine made, used, copied and erased; tests/browser/console.mjs",
+    ),
+    (
+        "People",
+        "Give a guest one machine or tool with a link",
+        "TEST",
+        "It ends when you say, and open consoles are cut; tests/test_console.py",
+    ),
+    (
+        "Engineering",
+        "Forty-three programming languages, from assembly to Prolog",
+        "TEST",
+        "Each installed and run in a fresh Debian; scripts/check-languages.sh",
+    ),
+    (
+        "Engineering",
+        "Client libraries for C, C++, Common Lisp, Go, Python, Rust and TypeScript",
+        "TEST",
+        "Each used against a live server; scripts/check-sdks.sh",
+    ),
+    (
+        "Systems",
+        "The microkernel as a usable system",
+        "TEST",
+        "Shell, files that survive a power cut, TCP/IP, a web server and WebAssembly programs, on four emulated processors; tests/test_microkernel_live.py",
+    ),
+    (
+        "Systems",
+        "The whole system in one phone app",
+        "TEST",
+        "Started, signed in and used on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone",
+    ),
 ]
 
 
@@ -452,7 +568,9 @@ def program():
     counts = {}
     for _, _, label, _ in PROGRAM:
         counts[LABELS[label]] = counts.get(LABELS[label], 0) + 1
-    items = [{"area": a, "name": n, "label": LABELS[label], "evidence": e} for a, n, label, e in PROGRAM]
+    areas = list(dict.fromkeys(item[0] for item in PROGRAM))
+    ordered = sorted(PROGRAM, key=lambda item: areas.index(item[0]))
+    items = [{"area": a, "name": n, "label": LABELS[label], "evidence": e} for a, n, label, e in ordered]
     return {"items": items, "counts": counts}
 
 

@@ -5,17 +5,17 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Label | Meaning | Count |
 |---|---|---|
 | VERIFIED-HW | Seen working on the real hardware it is for | 0 |
-| VERIFIED-TEST | An automated test runs the real thing | 26 |
-| PARTIAL | Some of it works; the table says what is missing | 25 |
+| VERIFIED-TEST | An automated test runs the real thing | 44 |
+| PARTIAL | Some of it works; the table says what is missing | 30 |
 | UNVERIFIED | Written, but nobody has run it where it matters | 5 |
-| SPEC-ONLY | Not built | 59 |
+| SPEC-ONLY | Not built | 42 |
 
 ## Time
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
-| Ask in plain words what happened to a guest | SPEC-ONLY | The history is there; no model reads it out |
-| Second-by-second trace ring for each guest | SPEC-ONLY |  |
+| Ask in plain words what happened to a guest | PARTIAL | Search over the guides and each guest's history is tested and always works; a written answer needs a local model |
+| Second-by-second trace ring for each guest | VERIFIED-TEST | Processor, memory and disk of every guest, once a second for ten minutes; tests/test_services.py |
 | Checkpoint pause under half a second | PARTIAL | 0.4 to 9 seconds measured on KVM with 2 GiB guests: memory and disk are copied while it is paused |
 | Branch, fork, rewind and promote a whole running machine | VERIFIED-TEST | scripts/timeline-acceptance.py; eleven operating systems in operating-systems.yml |
 | Merge and cherry-pick between branches | SPEC-ONLY | Two running memories cannot be merged safely in general. Promote takes one branch whole |
@@ -36,8 +36,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 |---|---|---|
 | Secure Boot with your own keys | PARTIAL | The trusted image is signed by a key made for it; enrolling yours is manual |
 | Disk keys the host never sees | SPEC-ONLY | Follows from confidential guests; needs a server with this hardware |
-| Keys that rotate by themselves | SPEC-ONLY |  |
-| Integrity watch over AETHER's own files | SPEC-ONLY | Releases are signed; nothing checks the files afterwards |
+| Keys that rotate by themselves | PARTIAL | The ledger's keys and the key for secrets are replaced with one press; not on a schedule |
+| Integrity watch over AETHER's own files | VERIFIED-TEST | A changed program file raises an alert; tests/test_services.py |
 | AMD SEV-SNP and Intel TDX guests | SPEC-ONLY | needs a server with this hardware |
 | Arm CCA realms | SPEC-ONLY | needs Armv9 hardware that is not yet common |
 | NVIDIA confidential computing | SPEC-ONLY | needs an H100-class GPU and a confidential CPU |
@@ -50,9 +50,9 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Policies checked before start and while running | VERIFIED-TEST | Judged by the real process; tests/test_warden.py, spec/Policy.tla, scripts/chaos-acceptance.py |
 | Policy sealed into a hardware attestation | PARTIAL | Its digest is sealed in the signed ledger, not in a TPM quote |
 | HIPAA, PCI-DSS, SOC 2, GDPR and FedRAMP compliance | SPEC-ONLY | Software cannot be compliant by itself; auditors assess an organisation |
-| Secrets broker, KMS, Vault and HSM | SPEC-ONLY | Disk keys are files on the host; a folder can be chosen for them |
+| Secrets broker, KMS, Vault and HSM | PARTIAL | Secrets are kept encrypted and handed only to the guests you name; no Vault, cloud KMS or HSM |
 | SPIFFE identities for guests | SPEC-ONLY | Paired machines use pinned certificates |
-| Roles, tenants and quotas | PARTIAL | One operator and a limited agent token; per-guest limits. No tenants |
+| Roles, tenants and quotas | PARTIAL | Accounts as viewer, operator or admin, keys for programs, and guest links that open only what you choose, all tested. No tenants |
 
 ## Hardware
 
@@ -77,8 +77,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
 | Copilot inside the guest | SPEC-ONLY |  |
-| Guests that resize or move themselves | SPEC-ONLY | Guests heal themselves; you change their size |
-| Fixing every descendant of a vulnerable image | SPEC-ONLY | Lineage lists them; nothing changes them |
+| Guests that resize or move themselves | PARTIAL | Memory follows need within the limits you set; nothing moves by itself |
+| Fixing every descendant of a vulnerable image | PARTIAL | Updates are tried in a copy of one guest and kept for you to promote; one guest at a time |
 | Describe a machine in words, get a machine file | PARTIAL | The draft is checked and never applied by itself; tested with a scripted model |
 | Local AI offered to a guest as a device | PARTIAL | A per-guest gate reachable without a network, with a daily limit; not yet called from inside a real guest in CI |
 | Firewall between a guest and the model | VERIFIED-TEST | Stops common secrets both ways; tests/test_modelgate.py. Encoded secrets get through |
@@ -86,8 +86,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Agents that rewind their own machine | VERIFIED-TEST | Through jobs with the agent token; dangerous kinds wait for the operator |
 | Notice unusual behaviour | PARTIAL | Learns each guest's usual processor load only. A hint, never a reason to trust |
 | Neural attestation | SPEC-ONLY | Guessing whether a machine is honest from its behaviour would weaken attestation, not strengthen it |
-| Hardening from CVE feeds | SPEC-ONLY |  |
-| Vector database, retrieval and federated inference | SPEC-ONLY |  |
+| Hardening from CVE feeds | VERIFIED-TEST | Installed packages are looked up in the public OSV database; scripts/services-acceptance.py uses the live one |
+| Vector database, retrieval and federated inference | PARTIAL | Retrieval by words over the guides and history; no vectors and no shared inference |
 
 ## Storage
 
@@ -96,17 +96,17 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Content-addressed images shared by guests | VERIFIED-TEST | Stored once under their SHA-256; guests keep only differences |
 | Verified disk (Merkle tree) | VERIFIED-TEST | The trusted AetherOS image uses dm-verity |
 | Incremental backup | VERIFIED-TEST | Changed blocks, while running |
-| Backups that ransomware cannot change | SPEC-ONLY | needs storage that refuses deletion |
-| Ceph, ZFS, LVM, iSCSI, NFS and S3 backends | SPEC-ONLY | Files on the host only |
+| Backups that ransomware cannot change | VERIFIED-TEST | Copies in S3 storage locked against deletion; scripts/services-acceptance.py tries to delete one from a real S3 server |
+| Ceph, ZFS, LVM, iSCSI, NFS and S3 backends | PARTIAL | S3 for backups. Running disks are files on the host only |
 | Import QCOW2, VMDK, VHDX, VHD, VDI, raw, ISO and OVA | VERIFIED-TEST | Hostile disks are refused; tests/test_images.py. One disk per OVA |
 
 ## Network
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
-| Say what the network should do and have it built | SPEC-ONLY | A guest is isolated or behind NAT; nothing between |
+| Say what the network should do and have it built | VERIFIED-TEST | Rules such as 'web may reach db on postgres'; everything else is dropped; tests/test_networks.py |
 | Isolated guests and a kernel fence | VERIFIED-TEST | restrict and eBPF |
-| Encrypted mesh between guests | SPEC-ONLY | Guests cannot reach each other at all today |
+| Encrypted mesh between guests | SPEC-ONLY | Private networks join guests on one host, where nothing crosses a wire |
 | Open vSwitch, VXLAN, DPDK, P4 and Envoy | SPEC-ONLY | needs a network design and hardware to measure |
 | Zero-copy memory between guests | SPEC-ONLY |  |
 | QUIC transport | SPEC-ONLY | Paired machines use TLS 1.3 over TCP |
@@ -116,8 +116,8 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
 | Federation between organisations | SPEC-ONLY | Pairing trusts one machine completely, so pair only your own |
-| Guests as artifacts in an OCI registry | SPEC-ONLY |  |
-| Several guests or layers in one file | SPEC-ONLY | A machine file describes one guest |
+| Guests as artifacts in an OCI registry | VERIFIED-TEST | Sent to and fetched from a real registry; scripts/services-acceptance.py |
+| Several guests or layers in one file | VERIFIED-TEST | A stack: machines, their order, network and rules; tests/test_services.py |
 | Paired machines share work, Intel, AMD and ARM64 mixed | VERIFIED-TEST | scripts/federation-acceptance.sh; the ARM64 one is emulated |
 | Live migration | PARTIAL | Checkpoint and send; the original keeps running |
 | Follow-the-VM across laptop, phone and headset | SPEC-ONLY | needs live migration and the devices |
@@ -132,20 +132,22 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Talos, AMI and Docker images | SPEC-ONLY | Not imported |
 | Consoles and media centres with controllers | SPEC-ONLY | Controllers are not passed through |
 | Debian, Ubuntu, Arch, Alpine and FreeBSD | VERIFIED-TEST | operating-systems.yml installs, copies and rewinds each on KVM |
-| Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream | PARTIAL | Install, copy and rewind; SELinux refuses commands in copies, and AETHER does not switch it off |
+| Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream | VERIFIED-TEST | Install, copy, rewind, and commands and builds in copies, with SELinux on; operating-systems.yml |
 | OpenBSD, NixOS and other installers | UNVERIFIED | Discs download and attach; you run the installer yourself |
 | Windows 10, 11 and Server | UNVERIFIED | Compatible hardware, TPM and Secure Boot are ready. You bring the disc and licence |
 | RHEL, ChromeOS Flex, Android and hobby systems | UNVERIFIED | You bring the disc |
 | macOS | SPEC-ONLY | Apple's licence allows it only on Apple computers |
 | Machine files: one small file for a whole guest | VERIFIED-TEST | Same file, same digest; safe to repeat |
 | Clipboard, resizing, sound and USB sharing | SPEC-ONLY | The browser screen has keyboard and mouse only |
+| The microkernel as a usable system | VERIFIED-TEST | Shell, files that survive a power cut, TCP/IP, a web server and WebAssembly programs, on four emulated processors; tests/test_microkernel_live.py |
+| The whole system in one phone app | VERIFIED-TEST | Started, signed in and used on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone |
 
 ## Media
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
 | C2PA marks on generated media | SPEC-ONLY |  |
-| Several people in one session, each identified | SPEC-ONLY | The screen has one operator |
+| Several people in one session, each identified | VERIFIED-TEST | Consoles are shared, show who is there and record who typed; tests/test_console.py |
 | VR and AR headsets | SPEC-ONLY | needs a headset |
 | Games: frame-deadline scheduling, GPU time slices, encoder passthrough | SPEC-ONLY | needs a GPU |
 | Anti-cheat attestation | SPEC-ONLY | No game's anti-cheat accepts one from us |
@@ -156,7 +158,7 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 
 | Technology | Label | What was shown, or what is missing |
 |---|---|---|
-| Service targets, alerts and runbooks | PARTIAL | Prometheus metrics and docs/OPERATIONS-MANUAL.md; no targets or alerts |
+| Service targets, alerts and runbooks | VERIFIED-TEST | Alerts say what to do and can be sent to a web address; tests/test_services.py |
 | Formal models, checked by machine | VERIFIED-TEST | Three TLA+ models in spec/, each also shown to fail without its safeguard |
 | Proofs of the Rust kernel, and user-written properties | SPEC-ONLY | Policies are fixed rules, not a proof language |
 | Fault injection | VERIFIED-TEST | scripts/chaos-acceptance.py kills, freezes, fills and corrupts a live system |
@@ -164,12 +166,14 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | 72-hour soak test | PARTIAL | One hour in CI, which allows six at most |
 | API description (OpenAPI 3.1) | VERIFIED-TEST | Made from the running routes; answers are not described in detail |
 | Libraries for Python, TypeScript, Go and Rust; Ansible module | VERIFIED-TEST | scripts/check-sdks.sh runs each against a live server |
-| Terraform provider and Kubernetes operator | SPEC-ONLY | KubeVirt manifests exist |
-| Plugins from other people | SPEC-ONLY |  |
+| Terraform provider and Kubernetes operator | VERIFIED-TEST | Applied, changed and destroyed with OpenTofu; the operator runs against a real API server, through a failover |
+| Plugins from other people | VERIFIED-TEST | Programs in any language that add job types; refused if others can write to them |
 | Signed releases, SBOM and SLSA provenance | PARTIAL | GitHub build provenance (Sigstore), Level 2. Your keys are still needed; builds are not bit-for-bit reproducible |
-| OpenTelemetry tracing | PARTIAL | Metrics and logs; no trace from the API into the guest |
+| OpenTelemetry tracing | PARTIAL | From a request through its job, sent as OTLP; no trace of what runs inside a guest |
 | Benchmarks against Proxmox, Firecracker, Cloud Hypervisor, Incus and KubeVirt | SPEC-ONLY | Our own measurements only; a fair comparison needs one dedicated machine |
 | Five reference computers | SPEC-ONLY | No physical computer has been recorded yet; docs/PHONE-TEST.md starts it |
+| Forty-three programming languages, from assembly to Prolog | VERIFIED-TEST | Each installed and run in a fresh Debian; scripts/check-languages.sh |
+| Client libraries for C, C++, Common Lisp, Go, Python, Rust and TypeScript | VERIFIED-TEST | Each used against a live server; scripts/check-sdks.sh |
 
 ## People
 
@@ -179,3 +183,5 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Independent audit and penetration test | SPEC-ONLY | Someone else must do it; docs/SECURITY-REVIEW.md is their guide |
 | Several maintainers, long-term releases, users and a forum | SPEC-ONLY | GOVERNANCE.md says how it would work; it has one owner |
 | Moving from Proxmox, ESXi, Incus or KubeVirt | PARTIAL | docs/MIGRATE.md; disks import, settings do not |
+| A console with a working page for each part, on a phone and a desktop | VERIFIED-TEST | Every page opened in a real browser on two sizes, and a machine made, used, copied and erased; tests/browser/console.mjs |
+| Give a guest one machine or tool with a link | VERIFIED-TEST | It ends when you say, and open consoles are cut; tests/test_console.py |

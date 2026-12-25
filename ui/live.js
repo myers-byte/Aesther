@@ -20,7 +20,7 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
   const term = new Terminal({ fontFamily: style.getPropertyValue('--mono'), fontSize: innerWidth < 600 ? 12 : 14, cursorBlink: types, disableStdin: !types, scrollback: 5000, convertEol: false, theme: { background: style.getPropertyValue('--stage').trim(), foreground: '#e6edf3', cursor: '#8db0ff', selectionBackground: '#3d5f9f' } });
   const fit = new FitAddon();
   term.loadAddon(fit);
-  let link, wanted = true, held = false;
+  let link, wanted = true, held = false, watching;
   const say = data => { if (link?.readyState === 1 && types) link.send(new TextEncoder().encode(data)); };
   term.onData(data => {
     if (held && data.length === 1) { data = String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31); hold(false); }
@@ -39,9 +39,12 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
     people.textContent = '';
     const again = h('button', { type: 'button', onclick: () => open() }, 'Connect again');
     body.replaceChildren(off ? off(open) : h('div', { class: 'off' }, h('p', {}, why || 'The connection ended.'), again));
+    // Someone else may turn it on.
+    if (on) watching = setTimeout(async function look() { try { if (await on()) { open(); return; } } catch { return; } watching = setTimeout(look, 2000); }, 2000);
   };
   const open = () => {
     if (view.signal.aborted) return;
+    clearTimeout(watching);
     wanted = true;
     link = new WebSocket(address(path));
     link.binaryType = 'arraybuffer';
@@ -66,7 +69,7 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
   resize.observe(body);
   // Asked first, so that a machine that is off is not reported as a failed connection.
   const begin = async () => { let ready = true; try { ready = !on || await on(); } catch { /* connecting says why */ } if (ready) open(); else closed(); };
-  view.signal.addEventListener('abort', () => { wanted = false; link?.close(); resize.disconnect(); term.dispose(); });
+  view.signal.addEventListener('abort', () => { wanted = false; clearTimeout(watching); link?.close(); resize.disconnect(); term.dispose(); });
   begin();
   box.reconnect = open;
   box.type = say;

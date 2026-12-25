@@ -95,8 +95,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Collect the source of the programs in the app
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')  # large, and for releases
         run: python3 android/runtime/sources.py third-party-source.tar
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-device-source
           path: third-party-source.tar
@@ -139,7 +141,7 @@ jobs:
       - name: Use the system and test the hardware from inside the app
         run: |
           adb logcat -c
-          gradle -p android --no-daemon connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.linux=true || { adb logcat -d -b all -s AetherLab AndroidRuntime TestRunner DEBUG libc auditd | grep -v 'TestRunner: 	at' | tail -220; exit 1; }
+          gradle -p android --no-daemon connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.linux=true || { adb logcat -d -b all -s AetherLab AndroidRuntime TestRunner DEBUG libc | grep -v 'TestRunner: 	at' | grep -v '"GET' | tail -160; exit 1; }
           adb logcat -d -s AetherLab:I
       - name: Check the signed report on another computer
         run: |

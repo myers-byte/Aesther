@@ -1,12 +1,20 @@
 # Test your phone
 
-Three tests on a real ARM64 Android phone. None needs root and none changes the phone's settings. Charge the phone first.
+Nothing here needs root or changes the phone's settings. Charge the phone first.
 
-## 1. The app: about a minute
+## 1. The system: a few minutes
 
-1. Download `aether-device-<version>-arm64.apk` from [Releases](https://github.com/myers-byte/Aesther/releases) and open it. Android asks you to allow the install.
-2. Tap **Test this phone**, then put the phone down. Tap **Also use the microphone** first if you want a second noise source.
-3. The signed report is saved in **Downloads** as `aether-report-….json`.
+1. Download `aether-device-<version>-arm64.apk` from [Releases](https://github.com/myers-byte/Aesther/releases) and open it. Android asks you to allow the install. It takes about 300 MB once installed, and machines need more.
+2. Open **AETHER**. The first start unpacks the system, then the console opens, signed in.
+3. Press **Start it**. The microkernel boots in a few seconds. Type `help`, or press one of the commands under it.
+4. **Machines → New machine → Make the machine** makes a real Alpine Linux. Without hardware support it is emulated, so allow several minutes for its first start. Then type in its console.
+
+Machines keep running while you use other apps. **Stop everything** in the notification ends them. Android closes apps that use a lot of power on some phones; if machines disappear, allow AETHER unrestricted battery use in its app settings.
+
+## 2. The hardware: about a minute
+
+1. Open **All → This phone → Test this phone**, then **Test this phone** again, and put the phone down. Tap **Also use the microphone** first if you want a second noise source.
+2. The signed report is saved in **Downloads** as `aether-report-….json`.
 
 | Check | What really happens |
 |---|---|
@@ -21,9 +29,9 @@ Three tests on a real ARM64 Android phone. None needs root and none changes the 
 
 **Absent** means this phone does not have it or keeps it closed. **Fail** means something is wrong.
 
-## 2. The virtual machine: about 30 minutes
+## 3. The full test, in Termux: about 30 minutes
 
-Install [Termux](https://termux.dev) from F-Droid. Use `termux-setup-storage` if you want the report in Downloads. Then:
+This is optional. It breaks and repairs things on purpose, which the app does not do by itself. Install [Termux](https://termux.dev) from F-Droid. Use `termux-setup-storage` if you want the report in Downloads. Then:
 
 ```bash
 pkg install -y git
@@ -41,7 +49,7 @@ This runs on the phone's own processor:
 
 The report is `~/aether-termux-report.json`. Android may stop Termux when the screen is off. If it does, turn off battery optimisation for Termux and run the last command again.
 
-## 3. Check a report on another computer
+## 4. Check a report on another computer
 
 ```bash
 aether qualify verify aether-report-….json

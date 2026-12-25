@@ -172,11 +172,15 @@ class StochasticaRuntime:
         self._reservoir_steps += 1
 
     def _run(self) -> None:
+        sensors, look_again = {}, 0.0
         while not self._stop.is_set():
             now = time.monotonic()
             dt_ms = max(0.0, (now - self._last_tick) * 1000.0)
             self._last_tick = now
-            sensors = read_host_sensors(self.sys_root)
+            if now >= look_again:
+                sensors = read_host_sensors(self.sys_root)
+                # Android refuses all of them. Asking ten times a second would only empty its battery.
+                look_again = 0.0 if any(value not in (None, []) for value in sensors.values()) else now + 60
             features = self._feature_vector(sensors, dt_ms)
             with self._lock:
                 self._ticks += 1
