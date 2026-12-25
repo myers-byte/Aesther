@@ -46,6 +46,10 @@ FIRMWARE = {
 }
 
 
+class Changed(SystemExit):
+    """Something is not what the signed list says: tampering, or the list was replaced while we were reading."""
+
+
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "aether-build"})
     for attempt in range(5):
@@ -87,7 +91,7 @@ class Packages:
         if not kept.exists():
             data = fetch(url)
             if hashlib.sha256(data).hexdigest() != digest:
-                raise SystemExit(f"{url} is not what was signed")
+                raise Changed(f"{url} is not what was signed")
             kept.write_bytes(data)
         return kept.read_bytes()
 
@@ -268,8 +272,18 @@ def main():
         if not shutil.which(tool):
             raise SystemExit(f"install {tool}")
     options.cache.mkdir(parents=True, exist_ok=True)
-    digests, used = index(options.cache), {}
     shared = system_files()
+    for attempt in range(4):
+        try:
+            return pack(options, shared)
+        except Changed as error:
+            print(f"{error}; reading the signed list again", file=sys.stderr)
+            time.sleep(20 * (attempt + 1))
+    return pack(options, shared)
+
+
+def pack(options, shared):
+    digests, used = index(options.cache), {}
     for abi in options.abi or ABIS:
         libraries = options.out / "jniLibs" / abi
         shutil.rmtree(libraries, ignore_errors=True)
