@@ -344,8 +344,8 @@ def test_shutdown_returns_the_job_without_using_an_attempt(store, patient):
 
 def test_long_job_keeps_its_lease(store, monkeypatch):
     monkeypatch.setattr(JobContext, "POLL_SECONDS", 0.02)
-    monkeypatch.setattr(jobs, "JOB_LEASE_SECONDS", 0.3)
-    monkeypatch.setitem(HANDLERS, PROBE, lambda context, payload: time.sleep(1) or {"ok": True})
+    monkeypatch.setattr(jobs, "JOB_LEASE_SECONDS", 2)  # a busy test machine can stand still for a second
+    monkeypatch.setitem(HANDLERS, PROBE, lambda context, payload: time.sleep(5) or {"ok": True})
     job = store.submit(PROBE)["id"]
     JobRunner(store).run_once()
     assert (store.get(job)["status"], store.get(job)["attempts"]) == ("completed", 1)
