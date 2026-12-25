@@ -559,7 +559,7 @@ PROGRAM = [
         "Systems",
         "The whole system in one phone app",
         "TEST",
-        "Started, signed in and used on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone",
+        "Started, signed in, and the microkernel and a real Linux used, on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone",
     ),
 ]
 

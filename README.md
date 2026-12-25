@@ -129,7 +129,7 @@ Published ports bind to loopback. Do not expose these services to the internet.
 | NATS queue, agent, CPU worker | Automated tests against live NATS | Your models |
 | Observability | CI builds and scans the images | Dashboards and alerting |
 | KubeVirt | Manifests and client tests only | A live cluster with KVM |
-| Phone app | The whole system started and used on emulated Android 14 with an Intel processor | **Testing on your ARM64 phone** |
+| Phone app | On emulated Android 14 with an Intel processor: started in 5 seconds; the microkernel used with both keyboards; Alpine Linux downloaded, started and online in 6 minutes | **Testing on your ARM64 phone** |
 | Release signing | Real keys, signed app, altered files refused | Your keys |
 
 **Not provided:** memory encryption (AMD SEV-SNP, Intel TDX), certified real-time guarantees, a certified entropy source, energy from thermal noise (physics does not allow it), an independent security review, and CPU mining. The [engineering register](docs/ENGINEERING-REGISTER.md) explains each. A guest cannot be faster than the computer it runs on. STOCHASTICA sensor data earns zero cryptographic entropy credit.

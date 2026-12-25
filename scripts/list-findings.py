@@ -7,7 +7,9 @@ from pathlib import Path
 
 # Findings that were read and are wrong. Each needs a reason a reviewer can check.
 ACTIVITY = "android/app/src/main/java/com/aether/device/MainActivity.kt"
-PACKAGED = "the app shows only its own packaged pages and the AETHER inside it at 127.0.0.1; every other address is refused"
+PACKAGED = (
+    "the app shows only its own packaged pages and the AETHER inside it at 127.0.0.1; every other address is refused"
+)
 ACCEPTED = {
     ("java/android/webview-addjavascriptinterface", ACTIVITY): PACKAGED,
     ("java/android/websettings-javascript-enabled", ACTIVITY): PACKAGED,

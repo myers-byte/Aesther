@@ -140,7 +140,7 @@ Every technology asked of AETHER, and what has been shown. Made from `src/aether
 | Machine files: one small file for a whole guest | VERIFIED-TEST | Same file, same digest; safe to repeat |
 | Clipboard, resizing, sound and USB sharing | SPEC-ONLY | The browser screen has keyboard and mouse only |
 | The microkernel as a usable system | VERIFIED-TEST | Shell, files that survive a power cut, TCP/IP, a web server and WebAssembly programs, on four emulated processors; tests/test_microkernel_live.py |
-| The whole system in one phone app | VERIFIED-TEST | Started, signed in and used on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone |
+| The whole system in one phone app | VERIFIED-TEST | Started, signed in, and the microkernel and a real Linux used, on an emulated Android 14 with an Intel processor; not yet on a physical ARM64 phone |
 
 ## Media
 
