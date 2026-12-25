@@ -3,7 +3,10 @@ package com.aether.device
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.system.Os
+import android.util.Base64
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -11,8 +14,13 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.URL
+import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.zip.ZipInputStream
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /** The whole of AETHER inside this app: unpack it, start it, and sign the phone's owner in. */
 class AetherSystem(private val context: Context) {
@@ -125,14 +133,35 @@ class AetherSystem(private val context: Context) {
         if (code.exists()) {
             val password = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
             // Kept first: an account whose password was lost could not be opened again.
-            check(kept.edit().putString("password", password).commit()) { "The phone's storage is full" }
+            check(kept.edit().putString("owner", encrypt(password)).commit()) { "The phone's storage is full" }
             val (status, _, cookie) = request("api/setup", JSONObject().put("code", code.readText().trim()).put("name", OWNER).put("password", password))
             if (status == 200) return cookie
         }
-        val password = kept.getString("password", null) ?: return null
+        val password = kept.getString("owner", null)?.let { decrypt(it) } ?: return null
         val (status, _, cookie) = request("api/sign-in", JSONObject().put("name", OWNER).put("password", password))
         return cookie.takeIf { status == 200 } // changed by the owner, who then signs in by hand
     }
+
+    /** The key never leaves the phone's security hardware, so a copy of the app's files opens nothing. */
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(OWNER, null) as SecretKey?)?.let { return it }
+        val about = KeyGenParameterSpec.Builder(OWNER, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256)
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(about.build()) }.generateKey()
+    }
+
+    private fun encrypt(words: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(words.toByteArray()), Base64.NO_WRAP)
+    }
+
+    /** Null if the phone lost its key. The owner can then sign in by hand. */
+    private fun decrypt(words: String): String? = runCatching {
+        val data = Base64.decode(words, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, 12)) }
+        cipher.doFinal(data, 12, data.size - 12).decodeToString()
+    }.getOrNull()
 
     /** Status, answer and session cookie. */
     fun request(path: String, body: JSONObject? = null, cookie: String? = null): Triple<Int, String, String?> {

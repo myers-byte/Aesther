@@ -20,8 +20,10 @@ def pair(tmp_path, tls):
         certificate, key = tmp_path / "tls.crt", tmp_path / "tls.key"
         self_signed(certificate, key, "localhost")
         server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.minimum_version = ssl.TLSVersion.TLSv1_3
         server.load_cert_chain(certificate, key)
         client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        client.minimum_version = ssl.TLSVersion.TLSv1_3
         client.check_hostname, client.verify_mode = False, ssl.CERT_NONE
         found = {}
         side = threading.Thread(target=lambda: found.update(it=client.wrap_socket(theirs)))

@@ -11,7 +11,7 @@ The whole system in one app, for ARM64 phones with Android 10 or later. It also 
 | [Microkernel](../microkernel/README.md) and [Lattice](../docs/LATTICE.md) | Built from this repository |
 | A test of the phone's own hardware | This app; see [Test your phone](../docs/PHONE-TEST.md) |
 
-Android runs only programs that came with an app, so each program is packed as one of the app's libraries. The app starts AETHER in a foreground service. It answers only on this phone, at `127.0.0.1`, unless you set an address for guests. The app makes the owner's account by itself and keeps its password in its private storage.
+Android runs only programs that came with an app, so each program is packed as one of the app's libraries. The app starts AETHER in a foreground service. It answers only on this phone, at `127.0.0.1`, unless you set an address for guests. The app makes the owner's account by itself and keeps its password encrypted with a key in the phone's security hardware. If you change that password, you sign in by hand from then on; clearing the app's storage starts afresh and erases its machines.
 
 The console may reach AETHER and nothing else. The page that tests the hardware has no network at all.
 
