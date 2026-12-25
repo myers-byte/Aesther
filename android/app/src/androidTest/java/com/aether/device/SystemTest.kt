@@ -9,6 +9,7 @@ import android.text.InputType
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,11 +62,18 @@ class SystemTest {
     private fun terminal() = page("document.querySelector('.xterm-rows').innerText.replaceAll('\\u00a0',' ')")
 
     private fun type(text: String) {
-        if (page("document.activeElement.className") != "xterm-helper-textarea") {
+        if (page("document.activeElement.className") != "xterm-helper-textarea" || !keyboardIsUp()) {
             tap(".xterm-screen")
-            Thread.sleep(2500) // the keyboard slides in, and takes no keys until it is there
+            until("the keyboard on the screen", 20) { keyboardIsUp() }
+            Thread.sleep(1500) // it slides in, and takes no keys until it is there
         }
         tools.sendStringSync(text + "\n")
+    }
+
+    private fun keyboardIsUp(): Boolean {
+        val answer = CompletableFuture<Boolean>()
+        tools.runOnMainSync { answer.complete(activity.window.decorView.rootWindowInsets.isVisible(WindowInsets.Type.ime())) }
+        return answer.get(5, TimeUnit.SECONDS)
     }
 
     /** Touch the middle of something on the page, as a finger does. */

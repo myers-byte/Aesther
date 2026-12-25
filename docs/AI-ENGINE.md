@@ -6,8 +6,8 @@ Run a language model locally and choose what runs it: the CPU, NVIDIA CUDA, AMD 
 
 1. Get a [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases) for your hardware. The CUDA, ROCm and Vulkan builds are separate downloads.
 2. Set `AETHER_LLAMA_SERVER` to the path of its `llama-server`.
-3. Put one or more `.gguf` models in the model folder that Studio shows.
-4. Open **Studio**, then **AI**. Choose a model and a processor, and press **Start model**.
+3. Put one or more `.gguf` models in the model folder that **Local AI** shows.
+4. Open **Local AI**. Choose a model and a processor, and press **Start model**.
 
 **Fastest available** times every processor you have and uses the winner. **Compare speeds** shows the numbers.
 
