@@ -107,3 +107,9 @@ def find_arm_firmware():
         Path("/usr/share/edk2/aarch64/QEMU_EFI.fd"),
     ]
     return next((path for path in candidates if path.is_file()), None)
+
+
+def firmware_folder():
+    """Where QEMU's own files are, when they are not where it was built to look."""
+    folder = os.environ.get("AETHER_QEMU_DATA")
+    return ["-L", folder] if folder else []

@@ -78,12 +78,14 @@ printf %s "$NATS_AUTH_TOKEN" > "$nats_secret_file"
 "${KUBECTL[@]}" -n aether-system create secret generic aether-nats-tls --from-file=tls.crt="$TMP/nats.crt" --from-file=tls.key="$TMP/nats.key" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" -n aether-system create secret generic aether-nats-ca --from-file=ca.crt="$TMP/ca.crt" --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 "${KUBECTL[@]}" apply -k k8s/base
+"${KUBECTL[@]}" apply -k k8s/operator
 "${KUBECTL[@]}" -n aether-system rollout restart statefulset/nats
 "${KUBECTL[@]}" -n aether-system rollout status statefulset/nats --timeout=180s
-"${KUBECTL[@]}" -n aether-system rollout restart deployment/control-center deployment/cpu-worker deployment/agent-orchestrator
+"${KUBECTL[@]}" -n aether-system rollout restart deployment/control-center deployment/cpu-worker deployment/agent-orchestrator deployment/aether-operator
 "${KUBECTL[@]}" -n aether-system rollout status deployment/control-center --timeout=180s
 "${KUBECTL[@]}" -n aether-system rollout status deployment/cpu-worker --timeout=180s
 "${KUBECTL[@]}" -n aether-system rollout status deployment/agent-orchestrator --timeout=180s
+"${KUBECTL[@]}" -n aether-system rollout status deployment/aether-operator --timeout=180s
 echo "AETHER Kubernetes workloads are ready."
 echo "Control Center is cluster-internal: https://control-center.aether-system.svc.cluster.local:8787"
 echo "Internal CA is stored in Secret aether-control-tls; see docs/KUBERNETES.md to export and trust it."

@@ -1,39 +1,38 @@
-# AETHER Device OS — Android companion runtime
+# AETHER for phones
 
-Target: ARM64 Android devices, initially the Snapdragon 4 Gen 1 / Redmi Note 12 5G. It also runs on x86_64 Android.
+The whole system in one app, for ARM64 phones with Android 10 or later. It also runs on Android with an Intel or AMD processor. It needs no root, no Termux and no account anywhere.
 
-## Architecture
-- Android remains the host kernel and owns drivers, memory protection, scheduling, power and thermal policy.
-- The app is a dedicated AETHER shell with an in-process JNI ARM64 runtime probe. It requires no root and changes no host settings.
-- WebView loads packaged local assets through WebViewAssetLoader; external navigation, file access, content access and mixed content are disabled.
-- WebGL 2 is exercised in a real canvas. The UI reports the renderer string and context version instead of assuming a GPU path is active.
-- Native code reports runtime CPU features (NEON, FP16, DotProd) and runs bounded foreground work. It does not pin cores or change CPU governors.
-- AETHER Adaptive Realm Fabric negotiates KVM/TCG/OCI/WASM only when each runtime and its required artifacts are actually present; otherwise it uses an explicitly labelled in-process native capsule. Thermal and available-memory evidence bounds worker admission.
-- Adaptive worker ceilings are advisory and based on available memory and Android thermal status. Android's scheduler retains authority.
+## What is inside
 
-## Run a Linux guest on this device
+| Part | How it gets there |
+|---|---|
+| Control plane and [console](../docs/CONSOLE.md) | The same files as on a server |
+| Python, QEMU, OpenSSL and their libraries | From Termux's signed package list, checked by fingerprint; [`runtime/build.py`](runtime/build.py) |
+| [Microkernel](../microkernel/README.md) and [Lattice](../docs/LATTICE.md) | Built from this repository |
+| A test of the phone's own hardware | This app; see [Test your phone](../docs/PHONE-TEST.md) |
 
-The app does not contain a virtual machine. The Control Center does, and it runs beside the app in Termux. Follow [the Android steps](../README.md#android-and-other-arm64-devices), then press **Open Control Center** in the app. The app itself stays offline: it only asks the browser to open `http://127.0.0.1:8787`.
+Android runs only programs that came with an app, so each program is packed as one of the app's libraries. The app starts AETHER in a foreground service. It answers only on this phone, at `127.0.0.1`, unless you set an address for guests. The app makes the owner's account by itself and keeps its password encrypted with a key in the phone's security hardware. If you change that password, you sign in by hand from then on; clearing the app's storage starts afresh and erases its machines.
 
-Android asks you to allow installs from your browser or file manager. If the release was not signed with the owner's key, a later version may need the old one uninstalled first. See [signed releases](../docs/SECURITY-REVIEW.md#signed-releases).
+The console may reach AETHER and nothing else. The page that tests the hardware has no network at all.
 
-## Test the hardware
+## Limits
 
-**Test this phone** checks the real processor, memory, GPU, sensors, battery and security chip, and saves a report signed by the phone. [Test your phone](../docs/PHONE-TEST.md) explains each check. The app has no internet permission; you choose where the report goes.
+- Ordinary Android does not let apps use the processor's virtualisation. Machines are emulated: the microkernel is quick, Linux is slow.
+- Allow about 1 GB of free memory for a Linux machine.
+- Trusted boot, eBPF, Firecracker and GPU passthrough need a computer you control. Their pages say so.
+- This is an app beside Android, not a replacement for it.
 
 ## Build
-Requires JDK 17, Android SDK platform 35, NDK 27.0.12077973 and CMake 3.22.1.
 
-    cd android
-    gradle assembleRelease
+You need JDK 17, the Android SDK (platform 35, NDK 27.0.12077973, CMake 3.22.1), Rust, and `patchelf`, `gpgv`, `dpkg` and `device-tree-compiler`.
 
-APK: android/app/build/outputs/apk/release/app-release.apk
+```bash
+microkernel/build.sh
+python3 android/runtime/build.py
+gradle -p android assembleRelease
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
 
-## Device install and checks
-    adb install -r android/app/build/outputs/apk/release/app-release.apk
-    adb shell am start -n com.aether.device/com.aether.device.MainActivity
+`connectedReleaseAndroidTest` opens the app as a person does, uses the microkernel by keyboard and tests the hardware. Add `-Pandroid.testInstrumentationRunnerArguments.linux=true` to also make a Linux machine.
 
-Open the Device OS dashboard, verify WebGL 2 reports an active context and renderer, refresh telemetry, then run the native CPU self-test. Record the Android build, WebView provider/version, GPU renderer and test result for each target device.
-
-## Scope boundary
-This app is not a replacement Android kernel, not a bootable AetherOS image, and not itself a KVM hypervisor. Its current native capsule is cooperative in-process execution, not a kernel-isolated container or VM. Running a separate Linux guest requires a device-supported virtualization path and a packaged guest runtime; those are separate release gates. A bootable dedicated OS on this handset requires device-specific boot-chain, kernel, vendor and recovery work. No bootloader, partition, root, or firmware changes are attempted by this app.
+The programs keep their own licences. `assets/PROGRAMS.txt` lists each with its version, and [`runtime/sources.py`](runtime/sources.py) collects their source for a release.

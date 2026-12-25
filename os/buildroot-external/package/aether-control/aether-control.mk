@@ -1,4 +1,4 @@
-AETHER_CONTROL_VERSION = 0.7.0
+AETHER_CONTROL_VERSION = 0.8.0
 AETHER_CONTROL_SITE = $(BR2_EXTERNAL_AETHER_PATH)
 AETHER_CONTROL_SITE_METHOD = local
 AETHER_CONTROL_LICENSE = MIT
@@ -8,8 +8,9 @@ define AETHER_CONTROL_INSTALL_TARGET_CMDS
 	# Pre-create writable state paths before systemd applies ProtectSystem=strict.
 	$(INSTALL) -d -m 0750 $(TARGET_DIR)/var/lib/aether/build $(TARGET_DIR)/var/lib/aether/vms
 	cp -a $(AETHER_CONTROL_SITE)/../../src/aether $(TARGET_DIR)/usr/lib/aether/
-	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/../../ui/index.html $(TARGET_DIR)/usr/share/aether/index.html
-	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/../../ui/studio.html $(TARGET_DIR)/usr/share/aether/studio.html
+	$(INSTALL) -d $(TARGET_DIR)/usr/share/aether
+	cp -a $(AETHER_CONTROL_SITE)/../../ui $(AETHER_CONTROL_SITE)/../../docs $(TARGET_DIR)/usr/share/aether/
+	rm -rf $(TARGET_DIR)/usr/share/aether/ui/vendor/source
 	cp -a $(AETHER_CONTROL_SITE)/../../stochastica $(TARGET_DIR)/usr/share/aether/
 	$(INSTALL) -D -m 0755 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/usr/bin/aether-control $(TARGET_DIR)/usr/bin/aether-control
 	$(INSTALL) -D -m 0644 $(AETHER_CONTROL_SITE)/board/aether/rootfs-overlay/etc/systemd/system/aether-control.service $(TARGET_DIR)/etc/systemd/system/aether-control.service

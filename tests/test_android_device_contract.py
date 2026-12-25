@@ -1,19 +1,31 @@
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = ROOT / "android"
 
 
-def test_android_app_is_arm64_native_and_uses_local_only_webview():
+def test_the_app_reaches_only_its_own_system_and_the_device_page_reaches_nothing():
     gradle = (ANDROID / "app/build.gradle.kts").read_text()
-    manifest = (ANDROID / "app/src/main/AndroidManifest.xml").read_text()
+    network = (ANDROID / "app/src/main/res/xml/network.xml").read_text()
     activity = (ANDROID / "app/src/main/java/com/aether/device/MainActivity.kt").read_text()
-    assert '"arm64-v8a"' in gradle
-    assert 'android:hardwareAccelerated="true"' in manifest
-    assert 'android:usesCleartextTraffic="false"' in manifest
-    assert "settings.blockNetworkLoads = true" in activity
+    assert '"arm64-v8a"' in gradle and "useLegacyPackaging = true" in gradle
+    assert '<base-config cleartextTrafficPermitted="false" />' in network
+    assert re.findall(r"<domain [^>]*>([^<]+)<", network) == ["127.0.0.1"]
+    assert "settings.blockNetworkLoads = true" in activity  # the page that tests the phone
     assert "settings.allowFileAccess = false" in activity
     assert "settings.allowContentAccess = false" in activity
+    # The bridge to the hardware is given to the packaged page only, never to the console.
+    assert activity.count('"AetherDevice")') == 2 and 'console.addJavascriptInterface(App(), "AetherApp")' in activity
+
+
+def test_the_app_starts_the_system_with_paths_the_system_knows():
+    system = (ANDROID / "app/src/main/java/com/aether/device/AetherSystem.kt").read_text()
+    source = "".join(path.read_text() for path in (ROOT / "src/aether").glob("*.py"))
+    for name in set(re.findall(r'"(AETHER_[A-Z_]+)" to', system)):
+        assert f'"{name}"' in source, name
+    packer = (ANDROID / "runtime/build.py").read_text()
+    assert "/data/data/com.aether.device/files/resolv.conf" in packer and '"resolv.conf"' in system
 
 
 def test_device_dashboard_checks_webgl2_and_reports_real_renderer():
@@ -49,7 +61,7 @@ def test_adaptive_realm_fabric_is_capability_gated_and_visible():
     assert "webgl2_visualisation_only" in fabric
     assert "fun planAdaptiveRealm()" in bridge
     assert "fun runAdaptiveRealm()" in bridge
-    assert "qemuPackaged = false" in bridge
+    assert "qemuPackaged = true" in bridge
     assert "ociRuntimeAvailable = false" in bridge
     assert "wasmRuntimeAvailable = false" in bridge
     assert "planRealm()" in html and "runRealm()" in html

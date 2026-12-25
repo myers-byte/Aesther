@@ -33,7 +33,7 @@ class VMFleet:
         self.max_memory_mib = (
             max_memory_mib
             if max_memory_mib is not None
-            else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB", "8192"))
+            else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB") or max(512, min(8192, self._memory_mib())))
         )
         self.max_vcpus = (
             max_vcpus
@@ -44,6 +44,14 @@ class VMFleet:
             raise VMFleetError("Fleet memory budget must be between 512 and 1048576 MiB")
         if type(self.max_vcpus) is not int or not 1 <= self.max_vcpus <= 256:
             raise VMFleetError("Fleet vCPU budget must be between 1 and 256")
+
+    @staticmethod
+    def _memory_mib():
+        """What this computer has. A phone has less than the usual limit."""
+        try:
+            return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") >> 20
+        except (OSError, ValueError):
+            return 8192
 
     @staticmethod
     def validate_id(vm_id):
@@ -66,7 +74,7 @@ class VMFleet:
         if not base.is_dir():
             raise VMNotFoundError("VM instance does not exist: " + vm_id)
         network_env = "AETHER_VM_HOSTFWD_" + vm_id.upper().replace("-", "_")
-        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2", network_forwards_env=network_env)
+        return VMManager(vm_dir=base / "state", disk=base / "disk.qcow2", network_forwards_env=network_env, name=vm_id)
 
     def reconcile(self):
         """Reconcile every known guest without autostarting or signalling processes."""
@@ -336,7 +344,7 @@ class VMFleet:
             cloud_init_dir = base / "cloud-init"
             cloud_init_dir.mkdir(mode=0o700)
             try:
-                manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2")
+                manager = VMManager(vm_dir=base / "state", disk=base / "disk.qcow2", name=vm_id)
                 result = manager.create_disk(size_gib, image)
                 return {"id": vm_id, "status": "stopped", "cloud_init_dir": str(cloud_init_dir), **result}
             except Exception:

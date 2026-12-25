@@ -287,13 +287,15 @@ class Warden:
         return "processor energy counters" if host_joules(self.rapl) is not None else "not available on this computer"
 
     def _host_busy(self):
-        """Seconds the whole computer's processors have worked."""
+        """Seconds the whole computer's processors have worked. Android does not tell."""
+        if not os.access(self.proc / "stat", os.R_OK):
+            return None
         numbers = [int(item) for item in (self.proc / "stat").read_text().split("\n", 1)[0].split()[1:9]]
         return (sum(numbers) - numbers[3] - numbers[4]) / TICKS
 
     def _measure(self, running):
         now, busy, energy = self.clock(), self._host_busy(), host_joules(self.rapl)
-        worked = max(1e-9, busy - self._busy) if self._busy is not None else None
+        worked = max(1e-9, busy - self._busy) if None not in (busy, self._busy) else None
         spent = energy - self._energy if None not in (energy, self._energy) and energy >= self._energy else None
         records, events = self._load(self.usage), []
         for vm_id, state in running.items():
@@ -335,7 +337,10 @@ class Warden:
             except (OSError, ValueError, IndexError) as error:
                 print(f"aether-warden: usage: {error}", flush=True)  # a guest may exit while it is being read
             for watcher in self.watchers:
-                watcher(running)
+                try:
+                    watcher(running)
+                except Exception as error:  # one that fails must not blind the others
+                    print(f"aether-warden: {type(error).__name__}: {error}", flush=True)
             for vm_id, state in running.items():
                 try:
                     self._inspect(vm_id, self.fleet.get(vm_id), state)

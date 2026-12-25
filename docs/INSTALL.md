@@ -10,10 +10,10 @@ Download the `.deb` for your processor from [Releases](https://github.com/myers-
 sudo apt install ./aether_<version>_amd64.deb    # or _arm64.deb
 sudo aether doctor                               # what this machine can run
 sudo aether image                                # download the AetherOS guest, about 4 GB on disk
-sudo grep ^AETHER_OPERATOR_TOKEN /etc/aether/aether.env
+sudo aether setup                                # the address that makes your account
 ```
 
-Open **http://127.0.0.1:8787**, paste the token and choose **Boot AetherOS**.
+Open that address, choose a name and password, and you are in [the console](CONSOLE.md). The microkernel starts from the first page.
 
 To check the download first, see [signed releases](SECURITY-REVIEW.md#signed-releases). To test this computer, run `sudo aether qualify run`.
 
@@ -40,5 +40,5 @@ The service runs as its own `aether` account and listens only on this machine.
 |---|---|
 | The page does not open | `systemctl status aether-control`, then the service log |
 | Guests are very slow | `sudo aether doctor`. Without KVM, guests run in software emulation |
-| A change is refused | Paste the operator token into the dashboard again |
+| A change is refused | Your account's role may not allow it. An admin can change it under People |
 | The job database is damaged | [Restore a backup](JOBS.md#backup-and-restore) |

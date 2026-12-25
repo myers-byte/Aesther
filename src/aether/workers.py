@@ -4,16 +4,19 @@ Workers run only the kinds in ``job_kinds``. None gives access to a host shell: 
 run inside a disposable VM branch, and file changes stay inside the private workspace.
 """
 
+import contextlib
 import os
+import re
 import shutil
 import socket
 import threading
 import time
 from pathlib import Path
 
-from . import __version__, jobs
+from . import __version__, jobs, offsite, vulnerabilities
 from .architecture import registry
 from .host import snapshot as host_snapshot
+from .registry_images import Registry
 from .resources import snapshot as resource_snapshot
 from .vm import VMManager
 from .vmfleet import VMNotFoundError
@@ -178,6 +181,93 @@ def machine_up(context, payload):
     return context.runner.service("machines").up(payload["machine"], context.check)
 
 
+def stack_up(context, payload):
+    return context.runner.service("stacks").up(payload["stack"], context.check)
+
+
+def _scan(context, vm_id):
+    timelines = context.runner.service("timelines")
+    return vulnerabilities.scan(lambda argv: timelines.run_in_guest(vm_id, argv, 60, context.check, keep=4 << 20))
+
+
+def vm_scan(context, payload):
+    return _scan(context, payload["vm"])
+
+
+def vm_patch_trial(context, payload):
+    """Update a copy, compare what is known about it before and after, and leave the choice to the operator."""
+    timelines, vm_id = context.runner.service("timelines"), payload["vm"]
+    check = timelines.validate_command(payload["check"]) if payload.get("check") else None
+    checkpoint = branch = f"patch-{context.job['id'][:8]}"
+    for action in ("checkpoint", "fork"):
+        _allow(context, vm_id, action)
+    if timelines.is_branch(branch):  # left by an attempt that crashed
+        timelines.discard(branch, f"DISCARD:{branch}")
+    if not timelines.find(checkpoint):
+        timelines.checkpoint(vm_id, checkpoint)
+    timelines.fork(checkpoint, branch)
+    try:
+        before = _scan(context, branch)
+        update = timelines.run_in_branch(branch, ["/bin/sh", "-c", vulnerabilities.UPGRADE], 1800, context.check)
+        if update["exit_code"] != 0:
+            raise JobFailed("the updates did not install", update)
+        after = _scan(context, branch)
+        tested = timelines.run_in_branch(branch, check, 600, context.check) if check else None
+        result = {"copy": branch, "before": before["vulnerabilities"], "after": after["vulnerabilities"]}
+        result |= {"remaining": after["affected"], "check": tested, "confirmation": f"PROMOTE:{branch}"}
+        if tested and tested["exit_code"] != 0:
+            raise JobFailed("the updated copy failed your check", result)
+        return result
+    except BaseException:
+        timelines.discard(branch, f"DISCARD:{branch}")
+        raise
+
+
+def offsite_copy(context, payload):
+    if not re.fullmatch(r"\d+-(full|changes)\.qcow2", payload["file"]):
+        raise ValueError("choose a backup from the list")
+    folder = context.runner.service("machines").fleet.get(payload["vm"]).vm_dir / "disk-backups"
+    return offsite.from_settings().put(
+        folder / payload["file"], f"aether/{payload['vm']}/{payload['file']}", context.check
+    )
+
+
+def offsite_fetch(context, payload):
+    found = re.fullmatch(r"aether/([a-z][a-z0-9-]*)/(\d+-(?:full|changes)\.qcow2)", payload["name"])
+    if not found:
+        raise ValueError("choose a copy from the list")
+    folder = context.runner.service("machines").images.folder / "incoming"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return {**offsite.from_settings().fetch(payload["name"], folder / f"{found[1]}-{found[2]}"), "folder": str(folder)}
+
+
+def _registry(reference):
+    user, password = (os.environ.get(f"AETHER_REGISTRY_{name}", "") for name in ("USER", "PASSWORD"))
+    return Registry(reference, user, password)
+
+
+def image_push(context, payload):
+    images = context.runner.service("machines").images
+    path = images.path(payload["image"])
+    details = {key: images.list()[payload["image"]][key] for key in ("name", "kind", "disk_bytes")}
+    return _registry(payload["to"]).push(path, images.verify(payload["image"]), details, context.check)
+
+
+def image_pull(context, payload):
+    images = context.runner.service("machines").images
+    images.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = images.folder / f".pull-{context.job['id'][:8]}"
+    try:
+        pulled = _registry(payload["from"]).pull(target, images._room, context.check)
+        return {**images.add(target, payload["name"], source=payload["from"]), "pulled": pulled["image"]}
+    finally:
+        target.unlink(missing_ok=True)
+
+
+def plugin(context, payload):
+    return context.runner.service("plugins").run(payload["name"], payload.get("data", {}), context.check)
+
+
 def branch_command(context, payload):
     """Fork a checkpoint without a network, run one command in the copy and erase it, whatever happens."""
     timelines = context.runner.service("timelines")
@@ -261,10 +351,21 @@ HANDLERS = {
     "machine_up": machine_up,
     "vm_when_broken": vm_when_broken,
     "vm_checkpoint": vm_checkpoint,
+    "stack_up": stack_up,
+    "vm_scan": vm_scan,
+    "vm_patch_trial": vm_patch_trial,
+    "offsite_copy": offsite_copy,
+    "offsite_fetch": offsite_fetch,
+    "image_push": image_push,
+    "image_pull": image_pull,
+    "plugin": plugin,
 }
 # These wait for other machines, so they have their own workers. Sharing them could leave two
 # machines waiting for each other for ever.
-WAITING_KINDS = ("remote_job", "vm_teleport", "image_fetch", "image_import", "machine_up")
+WAITING_KINDS = (
+    *("remote_job", "vm_teleport", "image_fetch", "image_import", "image_push", "image_pull", "machine_up"),
+    *("stack_up", "vm_scan", "vm_patch_trial", "offsite_copy", "offsite_fetch"),
+)
 # Repeating these cannot succeed: the request itself is wrong.
 PERMANENT = (ValueError, VMNotFoundError)
 
@@ -275,7 +376,7 @@ class JobRunner:
     def __init__(self, store, workers=1, poll_seconds=0.5, kinds=None, **services):
         self.store, self._kinds = store, kinds
         self.services = services
-        self.workers = max(1, min(int(workers), 4))
+        self.workers = max(1, min(int(workers), 16))
         self.poll_seconds = max(0.1, float(poll_seconds))
         self.stop_event = threading.Event()
         self.threads = []
@@ -300,7 +401,9 @@ class JobRunner:
             return False
         key = job["id"], job["lease_token"]
         try:
-            with JobContext(self, job, worker) as context:
+            tracer = self.services.get("tracer")
+            span = tracer.span(f"job {job['kind']}", job=job["id"]) if tracer else contextlib.nullcontext()
+            with span, JobContext(self, job, worker) as context:
                 result = HANDLERS[job["kind"]](context, job["payload"])
             self.store.complete(*key, result)
         except JobStopped as stopped:

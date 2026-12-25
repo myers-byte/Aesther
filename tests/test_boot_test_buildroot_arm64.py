@@ -84,7 +84,7 @@ def test_arm64_api_failure_collects_service_journal_and_import_evidence():
 
 
 def test_arm64_rootfs_requires_both_operator_surfaces():
-    assert "/usr/share/aether/index.html" in BOOT_TEST.ASSETS
+    assert "/usr/share/aether/ui/index.html" in BOOT_TEST.ASSETS
     assert "/usr/share/aether/stochastica/index.html" in BOOT_TEST.ASSETS
 
 

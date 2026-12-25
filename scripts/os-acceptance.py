@@ -7,6 +7,7 @@ Usage: scripts/os-acceptance.py NAME [REPORT.json]. Needs QEMU, internet access 
 import json
 import os
 import platform
+import shlex
 import sys
 import tempfile
 import time
@@ -20,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 from aether.images import CATALOGUE, Images  # noqa: E402
 from aether.ledger import Ledger  # noqa: E402
 from aether.machine import Machines  # noqa: E402
-from aether.timelines import REFUSED, TimelineError, Timelines  # noqa: E402
+from aether.timelines import Timelines  # noqa: E402
 from aether.vm import VMManager  # noqa: E402
 from aether.vmfleet import VMFleet  # noqa: E402
 from aether.warden import Warden  # noqa: E402
@@ -57,7 +58,17 @@ def main(name):
     ok(f"downloaded and matched its published checksum in {time.monotonic() - started:.0f} s")
     disk = max(12, -(-image["disk_bytes"] >> 30))
     spec = {"name": "guest", "os": name, "memory_mib": 2048, "cpus": 2, "disk_gib": disk}
-    spec["run"] = [f"for port in ttyS0 ttyu0 ttyAMA0; do [ -c /dev/$port ] && echo {READY} > /dev/$port; done; true"]
+    if name != "freebsd":
+        spec["packages"] = (
+            ["gcc", "musl-dev"]
+            if name == "alpine"
+            else ["gcc"]
+            if name not in ("debian", "ubuntu", "ubuntu-24")
+            else ["gcc", "libc6-dev"]
+        )
+    # The login service may be taking over the line at that very moment, so say it until it is written.
+    say = f"[ -c /dev/$port ] || continue; for try in 1 2 3 4 5; do echo {READY} > /dev/$port && break; sleep 2; done"
+    spec["run"] = [f"for port in ttyS0 ttyu0 ttyAMA0; do {say}; done; true"]
     machines.up(spec)
     guest = fleet.get("guest")
     report["accelerator"] = guest.status()["accelerator"]
@@ -74,19 +85,19 @@ def main(name):
         pid = copy.status()["pid"]
         copy._qmp("set-action", {"shutdown": "pause"})  # if it stops by itself, keep it to be looked at
         shell = ["/bin/sh", "-c", "echo changed > /var/tmp/mark && . /etc/os-release && echo $PRETTY_NAME"]
-        try:
-            said = timelines.run_in_branch("copy", shell, 60)
-            if said["exit_code"]:
-                raise SystemExit(f"FAIL: a command in the copy failed: {said}")
-            if said["duration_s"] > 20:
-                raise SystemExit(f"FAIL: the copy's clock stood still: {said}")
-            report["reported"] = said["output"].strip()
-            ok(f"a command ran in the copy: {report['reported']}")
-        except TimelineError as error:
-            if name not in ("fedora", "rocky", "alma", "centos-stream", "opensuse") or str(error) != REFUSED:
-                raise
-            report["commands_in_copies"] = "refused by the guest"
-            ok("its own security settings refused a command from outside, and we left them alone")
+        said = timelines.run_in_branch("copy", shell, 60)
+        if said["exit_code"]:
+            raise SystemExit(f"FAIL: a command in the copy failed: {said}")
+        if said["duration_s"] > 20:
+            raise SystemExit(f"FAIL: the copy's clock stood still: {said}")
+        report["reported"] = said["output"].strip()
+        ok(f"a command ran in the copy: {report['reported']}")
+        program = '#include <stdio.h>\nint main(void) { puts("built here"); }\n'
+        build = f"cd /var/tmp && printf %s {shlex.quote(program)} > a.c && cc a.c -o a && ./a"
+        said = timelines.run_in_branch("copy", ["/bin/sh", "-c", build], 60)
+        if said["output"].strip() != "built here":
+            raise SystemExit(f"FAIL: building a program in the copy failed: {said}")
+        ok("a C program was compiled and run in the copy")
         timelines.discard("copy", "DISCARD:copy")
         back = timelines.rewind("guest", "clean", "REWIND:clean")
         until("the guest agent after rewinding", lambda: guest.guest_agent("guest-ping")["available"], 120)

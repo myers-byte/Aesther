@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
+from .access import named
 from .job_kinds import APPROVAL_LEVEL, KINDS, validate
 
 SCHEMA_VERSION = 2
@@ -201,6 +202,7 @@ class JobStore:
 
     def audit(self, actor, event, subject, details=None):
         """Record what happened: permanently in the ledger, and in the short feed the dashboard shows."""
+        actor = named(actor)
         # Requests nobody signed in for stay out, or a stranger could fill the disk with them.
         if self.ledger is not None and actor not in ("anonymous", "local_ui"):
             self.ledger.append(actor, event, subject, details)

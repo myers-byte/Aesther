@@ -102,7 +102,7 @@ def test_agent_cannot_approve_retry_or_reach_other_controls(live):
         "/api/timelines/fork",
         "/api/actions",
     ):
-        assert live.json("POST", path, {"id": job["id"]}, AGENT)[0] == 401
+        assert live.json("POST", path, {"id": job["id"]}, AGENT)[0] == 403
     assert live.store.get(job["id"])["status"] == "awaiting_operator"
     assert live.json("POST", "/api/jobs/cancel", {"id": job["id"]}, AGENT)[0] == 200
 

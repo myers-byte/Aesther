@@ -258,7 +258,8 @@ def resolve(name, arch, get=_get):
 
 
 def _limits():
-    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+    # What it writes to, not what it reserves: Android's allocator reserves far more than it ever uses.
+    resource.setrlimit(resource.RLIMIT_DATA, (2 << 30, 2 << 30))
     resource.setrlimit(resource.RLIMIT_CPU, (60, 60))
 
 
@@ -302,7 +303,8 @@ def inspect(path, kind):
         preexec_fn=_limits,
     )
     if done.returncode:
-        raise ImageError("this disk cannot be read: " + done.stderr.strip()[-200:])
+        why = done.stderr.strip()[-200:] or f"qemu-img ended with {done.returncode}"
+        raise ImageError(f"this disk cannot be read: {why}")
     info = json.loads(done.stdout)
     details = info.get("format-specific", {}).get("data", {})
     if info.get("backing-filename") or info.get("full-backing-filename") or details.get("data-file"):
@@ -449,11 +451,43 @@ class Images:
 
 # Red Hat systems install the agent with commands switched off. Only this computer can reach the agent, and it
 # already controls the guest completely, so switching them on gives nobody new access.
+# SELinux keeps the guest agent from starting commands, which AETHER needs for work inside guests and their copies.
+# SELinux itself stays on: only this one service, in guests that AETHER sets up, runs as an ordinary service would.
 START_AGENT = """\
+if [ "$(getenforce 2>/dev/null)" = Enforcing ] || [ "$(getenforce 2>/dev/null)" = Permissive ]; then
+  mkdir -p /etc/systemd/system/qemu-guest-agent.service.d
+  cat >/etc/systemd/system/qemu-guest-agent.service.d/aether.conf <<'UNIT'
+[Service]
+SELinuxContext=-system_u:system_r:unconfined_service_t:s0
+ExecStart=
+ExecStart=/bin/sh -c 'exec "$$(command -v qemu-ga)" --method=virtio-serial --path=/dev/virtio-ports/org.qemu.guest_agent.0'
+UNIT
+  systemctl daemon-reload
+fi
 if command -v systemctl >/dev/null; then systemctl enable qemu-guest-agent; systemctl restart qemu-guest-agent
 elif command -v rc-update >/dev/null; then rc-update add qemu-guest-agent; rc-service qemu-guest-agent restart
 elif command -v sysrc >/dev/null; then sysrc qemu_guest_agent_enable=YES; service qemu-guest-agent restart
 fi
+true"""
+
+# Whoever may open a guest's console already controls the guest, so the console needs no second password.
+OPEN_CONSOLE = """\
+for t in ttyS0 ttyAMA0 ttyu0; do
+  [ -c /dev/$t ] || continue
+  if command -v systemctl >/dev/null; then
+    mkdir -p /etc/systemd/system/serial-getty@$t.service.d
+    printf '[Service]\\nExecStart=\\nExecStart=-/sbin/agetty --autologin root --noclear --keep-baud 115200 %%I xterm-256color\\n' \\
+      >/etc/systemd/system/serial-getty@$t.service.d/aether.conf
+    systemctl daemon-reload; systemctl enable serial-getty@$t; systemctl restart --no-block serial-getty@$t
+  elif [ -f /etc/inittab ]; then
+    mkdir -p /usr/local/sbin; printf '#!/bin/sh\\nexec /bin/login -f root\\n' >/usr/local/sbin/aether-login; chmod 755 /usr/local/sbin/aether-login
+    sed -i "/$t/d" /etc/inittab
+    echo "$t::respawn:/sbin/getty -n -l /usr/local/sbin/aether-login 115200 $t xterm-256color" >>/etc/inittab; kill -HUP 1
+  elif [ -f /etc/ttys ]; then
+    printf 'aether:\\\\\\n\\t:al=root:np:sp#115200:\\n' >>/etc/gettytab
+    sed -i '' "s|^$t.*|$t \\"/usr/libexec/getty aether\\" xterm on secure|" /etc/ttys; kill -HUP 1
+  fi
+done
 true"""
 
 
@@ -473,7 +507,9 @@ def user_data(name, ssh_key="", packages=(), run=()):
         "ssh_pwauth": False,
         "package_update": True,
         "packages": ["qemu-guest-agent", *packages],
-        "runcmd": ["sh -c " + shlex.quote(line) for line in (START_AGENT, *run)],  # FreeBSD takes only text
+        "runcmd": [
+            "sh -c " + shlex.quote(line) for line in (START_AGENT, OPEN_CONSOLE, *run)
+        ],  # FreeBSD takes only text
     }
     if ssh_key:
         settings["ssh_authorized_keys"] = [ssh_key.strip()]

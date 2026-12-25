@@ -15,7 +15,8 @@ vm-run:
 	bash scripts/run-vm.sh
 cloud-init-seed:
 	@test -n "$(DIR)" || (echo 'Usage: make cloud-init-seed DIR=./cloud-init [OUTPUT=build/cloud-init/seed.iso]' >&2; exit 2)
-	@if [[ -n "$(OUTPUT)" ]]; then bash scripts/cloud-init-seed.sh "$(DIR)" "$(OUTPUT)"; else bash scripts/cloud-init-seed.sh "$(DIR)"; fi
+	@PYTHONPATH=src python3 -m aether.seedimage "$(DIR)" "$(or $(OUTPUT),build/cloud-init/seed.iso)"
+
 vm-multiarch:
 	bash scripts/run-multiarch-vm.sh
 vm-snapshot-list:

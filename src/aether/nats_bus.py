@@ -62,7 +62,7 @@ class JetStreamBus:
             return asyncio.run(coroutine)
         except RuntimeError as error:
             coroutine.close()
-            raise BusError("NATS operation cannot run inside an active event loop: " + str(error)) from error
+            raise BusError(f"the message bus is not available: {error}") from error
 
     async def _connect(self):
         try:

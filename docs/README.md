@@ -12,6 +12,7 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 
 ## Virtual machines
 
+- [The console](CONSOLE.md): accounts, guest links and settings
 - [VM fleet](VM-FLEET.md)
 - [Install on Linux](INSTALL.md)
 - [Jobs, workers and agents](JOBS.md)
@@ -44,7 +45,8 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 - [Microkernel](../microkernel/README.md)
 - [Real-time](REALTIME.md)
 - [Meta-agent](META-AGENT.md)
-- [Kubernetes](KUBERNETES.md) and [KubeVirt](KUBEVIRT.md)
+- [Kubernetes](KUBERNETES.md), its operator, and [KubeVirt](KUBEVIRT.md)
+- [Terraform provider](../terraform/README.md)
 - [SUPER host integration](SUPER-HOST-INTEGRATION.md)
 
 ## STOCHASTICA
@@ -55,4 +57,4 @@ Start with the [operations manual](OPERATIONS-MANUAL.md). For the status of any 
 
 ## Elsewhere
 
-[Security policy](../SECURITY.md) · [Security review](SECURITY-REVIEW.md) · [Third-party software](THIRD-PARTY-SOFTWARE.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Android companion](../android/README.md) · [Browser tests](../tests/browser/README.md)
+[Security policy](../SECURITY.md) · [Security review](SECURITY-REVIEW.md) · [Third-party software](THIRD-PARTY-SOFTWARE.md) · [Changelog](../CHANGELOG.md) · [AetherOS images](../os/README.md) · [Phone app](../android/README.md) · [Browser tests](../tests/browser/README.md)

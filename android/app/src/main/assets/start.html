@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>AETHER</title>
+<style>html{background:#152131;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}body{margin:0;min-height:100vh;display:grid;align-content:center;gap:1.5rem;padding:1.5rem;box-sizing:border-box}
+svg{width:100%;max-height:45vh}path{fill:none;stroke:#5b7a9d;stroke-width:3;stroke-linecap:round;stroke-dasharray:900;stroke-dashoffset:900;animation:go 2.4s ease-out forwards}path.on{stroke:#5fd0a5;stroke-width:5}
+path:nth-child(2){animation-delay:.5s}path:nth-child(3){animation-delay:.9s}path:nth-child(4){animation-delay:1.2s}@keyframes go{to{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){path{animation:none;stroke-dashoffset:0}}
+h1{margin:0;font-size:1.6rem}p{margin:.3rem 0 0;color:#a3b5c3;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;font-weight:600;min-height:3rem;padding:0 1.4rem;border:0;border-radius:3px;background:#8db0ff;color:#0e1f42;justify-self:start}</style></head>
+<body><svg viewBox="0 0 400 260" aria-hidden="true"><path class="on" d="M0 170H400"/><path d="M70 170c30 0 20-70 55-70H400"/><path d="M190 100c30 0 20-60 55-60H400"/><path d="M150 170c30 0 20 55 55 55H400"/></svg>
+<div><h1>AETHER</h1><p id="step" role="status">Starting</p></div><button id="again" hidden onclick="AetherApp.again()">Start AETHER</button>
+<script>function say(step,failed,stopped){document.getElementById('step').textContent=step+(step.startsWith('Unpacking')?'. Only the first start takes this long.':'');document.getElementById('again').hidden=!(failed||stopped)}</script></body></html>

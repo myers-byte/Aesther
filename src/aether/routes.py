@@ -7,11 +7,10 @@ Every route is a plain function returning ``(status, payload)``. The handler in
 import inspect
 import os
 import re
-import sys
 import time
 from pathlib import Path
 
-from . import guest_ops, images, openapi
+from . import guest_ops, images
 from .aether_capsule import Genome
 from .architecture import registry
 from .coverage import coverage
@@ -157,7 +156,6 @@ GET_ROUTES = {
     "/api/libvirt": lambda h: (200, h.libvirt.snapshot()),
     "/api/meta/assessment": meta_assessment,
     "/api/native/status": native_status,
-    "/api/openapi.json": lambda h: (200, openapi.describe(sys.modules[__name__])),
     "/api/preflight": lambda h: (200, h.vm.preflight()),
     "/api/nodes": lambda h: (200, h.federation.overview()),
     "/api/realm-fabric": realm_fabric,
@@ -428,7 +426,16 @@ def _start_options(data):
     return data.get("memory_mib", 2048), data.get("cpus", 2), data.get("accelerator", "auto")
 
 
+def erase_guest(h, vm_id, vm, data):
+    result = h.timelines.erase(vm_id, data.get("confirmation", ""))
+    h.networks.leave(vm_id)
+    if vm_id in h.guardian.overview().get("guests", {}):
+        h.guardian.release(vm_id)
+    return result
+
+
 VM_ACTIONS = {
+    "erase": erase_guest,
     "start": lambda h, vm_id, vm, data: h.vmfleet.start(vm_id, *_start_options(data)),
     "start-aetheros": lambda h, vm_id, vm, data: h.vmfleet.start_aetheros(vm_id, *_start_options(data)),
     "stop": lambda h, vm_id, vm, data: vm.stop(),

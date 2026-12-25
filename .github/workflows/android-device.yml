@@ -3,13 +3,17 @@ on:
   pull_request:
     paths:
       - "android/**"
-      - "src/aether/device_report.py"
+      - "src/aether/**"
+      - "ui/**"
+      - "microkernel/**"
       - ".github/workflows/android-device.yml"
   push:
     branches: [main, integration/aether-native-stack, feat/aether-android-device-runtime]
     paths:
       - "android/**"
-      - "src/aether/device_report.py"
+      - "src/aether/**"
+      - "ui/**"
+      - "microkernel/**"
       - ".github/workflows/android-device.yml"
   workflow_dispatch:
   workflow_call:
@@ -26,6 +30,12 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build the kernels and pack the system into the app
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq patchelf gpgv device-tree-compiler
+          rustup target add aarch64-unknown-none-softfloat wasm32-unknown-unknown
+          microkernel/build.sh
+          python3 android/runtime/build.py
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -77,20 +87,36 @@ jobs:
       - name: Verify APK ABI and contents
         run: |
           test -s android/app/build/outputs/apk/release/app-release.apk
-          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -c 'lib/\(arm64-v8a\|x86_64\)/libaether_device.so' | grep -qx 2
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -c 'lib/\(arm64-v8a\|x86_64\)/\(libaether_device\|libae_bin_python3\|libae_bin_qemu_system_aarch64\).so' | grep -qx 6
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-device-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Collect the source of the programs in the app
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')  # large, and for releases
+        run: python3 android/runtime/sources.py third-party-source.tar
+      - if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-device-source
+          path: third-party-source.tar
+          if-no-files-found: error
+          retention-days: 14
 
   # The same app on a real Android system with an emulated phone around it.
   hardware-lab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build the kernels and pack the system into the app
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq patchelf gpgv device-tree-compiler
+          rustup target add aarch64-unknown-none-softfloat wasm32-unknown-unknown
+          microkernel/build.sh
+          python3 android/runtime/build.py
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -110,18 +136,28 @@ jobs:
           sdkmanager "$image" emulator "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1" >/dev/null
           echo no | avdmanager create avd --name phone --package "$image" --device pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+            -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 12000 > emulator.log 2>&1 &
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-      - name: Test the hardware from inside the app
+      - name: Use the system and test the hardware from inside the app
         run: |
           adb logcat -c
-          gradle -p android --no-daemon connectedReleaseAndroidTest || { adb logcat -d -s AetherLab AndroidRuntime TestRunner | tail -60; exit 1; }
+          gradle -p android --no-daemon connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.linux=true || { adb logcat -d -b all -s AetherLab AndroidRuntime TestRunner DEBUG libc | grep -v 'TestRunner: 	at' | grep -v '"GET' | tail -160; exit 1; }
           adb logcat -d -s AetherLab:I
       - name: Check the signed report on another computer
         run: |
           report="$(adb shell ls /sdcard/Download/ | tr -d '\r' | grep aether-report | tail -1)"
           adb pull "/sdcard/Download/$report" report.json
           PYTHONPATH=src python3 -m aether.cli qualify verify report.json | head -12
+      - if: always()
+        run: |
+          mkdir -p screens
+          for shot in $(adb shell ls /sdcard/Download/ | tr -d '\r' | grep aether-screen); do adb pull "/sdcard/Download/$shot" screens/; done
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-app-screens
+          path: screens
+          retention-days: 14
       - if: failure()
         run: tail -30 emulator.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

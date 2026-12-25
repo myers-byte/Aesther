@@ -3,4 +3,5 @@ fn main() {
     println!("cargo:rustc-link-arg=-T{here}/link.ld");
     println!("cargo:rerun-if-changed=link.ld");
     println!("cargo:rerun-if-env-changed=AETHER_MK_USER");
+    println!("cargo:rerun-if-env-changed=AETHER_MK_SYSTEM");
 }

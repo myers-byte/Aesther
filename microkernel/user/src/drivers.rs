@@ -11,36 +11,38 @@ use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{fence, Ordering};
 
 pub const NAMES: [&str; 4] = ["disk", "network", "random number", "clock"];
-const DMA: usize = 0x10_001A_0000;
+pub const DMA: usize = 0x10_001A_0000;
 const PAGE: usize = 4096;
-const QUEUE: u16 = 8;
+pub const QUEUE: u16 = 16;
 const CRASH: u64 = 99; // only the test sends this
 
-fn load<T: Copy>(address: usize) -> T {
+pub fn load<T: Copy>(address: usize) -> T {
     unsafe { read_volatile(address as *const T) }
 }
-fn store<T: Copy>(address: usize, value: T) {
+pub fn store<T: Copy>(address: usize, value: T) {
     unsafe { write_volatile(address as *mut T, value) }
 }
 
-fn crash() -> ! {
+pub fn crash() -> ! {
     store(8, 0u64);
     loop {}
 }
 
 /// A device that follows the virtio standard, version 1.
-struct Virtio {
-    registers: usize,
+pub struct Virtio {
+    pub registers: usize,
     memory: u64, // where the device sees the shared memory
     used: [u16; 2],
+    size: u16, // how many buffers each queue holds: as many as the device allows, up to QUEUE
 }
 
 impl Virtio {
-    fn start(memory: u64, offset: u64, wanted: u32, queues: usize) -> Option<Virtio> {
-        let device = Virtio {
+    pub fn start(memory: u64, offset: u64, wanted: u32, queues: usize, least: u16) -> Option<Virtio> {
+        let mut device = Virtio {
             registers: DEVICE + offset as usize,
             memory,
             used: [0; 2],
+            size: QUEUE,
         };
         device.set(0x70, 0); // reset, which also stops anything a crashed driver had begun
         while device.get(0x70) != 0 {}
@@ -59,13 +61,15 @@ impl Virtio {
         for queue in 0..queues {
             let base = memory + (queue * PAGE) as u64;
             device.set(0x30, queue as u32);
-            if (device.get(0x34) as u16) < QUEUE {
+            let most = device.get(0x34).min(QUEUE as u32) as u16;
+            if most < least {
                 return None;
             }
+            device.size = device.size.min(1 << most.ilog2());
             for word in (0..PAGE).step_by(8) {
                 store(DMA + queue * PAGE + word, 0u64);
             }
-            device.set(0x38, QUEUE as u32);
+            device.set(0x38, device.size as u32);
             for (register, part) in [(0x80, 0), (0x90, 0x100), (0xA0, 0x200)] {
                 device.set(register, (base + part) as u32);
                 device.set(register + 4, ((base + part) >> 32) as u32);
@@ -83,7 +87,7 @@ impl Virtio {
     }
 
     /// Offer a chain of buffers, as (offset in shared memory, size, whether the device writes it).
-    fn offer(&self, queue: usize, first: u16, parts: &[(usize, u32, bool)]) {
+    pub fn offer(&self, queue: usize, first: u16, parts: &[(usize, u32, bool)]) {
         let base = DMA + queue * PAGE;
         for (index, (offset, size, writes)) in parts.iter().enumerate() {
             let slot = first + index as u16;
@@ -95,25 +99,38 @@ impl Virtio {
             store(at + 14, slot + 1);
         }
         let next: u16 = load(base + 0x102);
-        store(base + 0x104 + (next % QUEUE) as usize * 2, first);
+        store(base + 0x104 + (next % self.size) as usize * 2, first);
         fence(Ordering::SeqCst);
         store(base + 0x102, next.wrapping_add(1));
         fence(Ordering::SeqCst);
         self.set(0x50, queue as u32);
     }
 
-    /// Wait for the device to finish something. Returns which chain and how much was written.
-    fn finish(&mut self, queue: usize, ticks: u64) -> Option<(u16, u32)> {
+    /// What the device has finished, without waiting.
+    pub fn done(&mut self, queue: usize) -> Option<(u16, u32)> {
         let base = DMA + queue * PAGE + 0x200;
+        fence(Ordering::SeqCst);
+        if load::<u16>(base + 2) == self.used[queue] {
+            return None;
+        }
+        let at = base + 4 + (self.used[queue] % self.size) as usize * 8;
+        self.used[queue] = self.used[queue].wrapping_add(1);
+        Some((load::<u32>(at) as u16, load(at + 4)))
+    }
+
+    /// Tell the device that its interrupt was seen.
+    pub fn seen(&self) {
+        self.set(0x64, self.get(0x60));
+    }
+
+    /// Wait for the device to finish something. Returns which chain and how much was written.
+    pub fn finish(&mut self, queue: usize, ticks: u64) -> Option<(u16, u32)> {
         for _ in 0..8 {
-            fence(Ordering::SeqCst);
-            if load::<u16>(base + 2) != self.used[queue] {
-                let at = base + 4 + (self.used[queue] % QUEUE) as usize * 8;
-                self.used[queue] = self.used[queue].wrapping_add(1);
-                return Some((load::<u32>(at) as u16, load(at + 4)));
+            if let Some(found) = self.done(queue) {
+                return Some(found);
             }
             let status = system(10, [2, ticks, 0, 0, 0, 0]).status;
-            self.set(0x64, self.get(0x60)); // tell the device we saw it
+            self.seen();
             if status != 0 {
                 return None;
             }
@@ -127,7 +144,7 @@ pub fn disk(memory: u64, offset: u64) -> ! {
     const REQUEST: usize = 2 * PAGE;
     const READ: usize = 2 * PAGE + 512;
     const WRITE: usize = 2 * PAGE + 1024;
-    let Some(mut device) = Virtio::start(memory, offset, 1 << 9, 1) else {
+    let Some(mut device) = Virtio::start(memory, offset, 1 << 9, 1, QUEUE) else {
         crash()
     };
     let size: u64 = load(device.registers + 0x100);
@@ -195,7 +212,7 @@ pub fn network(memory: u64, offset: u64) -> ! {
     const OUT: usize = 3 * PAGE + 2 * 1024;
     const ME: [u8; 4] = [10, 0, 2, 15];
     const GATEWAY: [u8; 4] = [10, 0, 2, 2];
-    let Some(mut device) = Virtio::start(memory, offset, 1 << 5, 2) else {
+    let Some(mut device) = Virtio::start(memory, offset, 1 << 5, 2, QUEUE) else {
         crash()
     };
     let mut mac = [0u8; 6];
@@ -286,7 +303,7 @@ pub fn network(memory: u64, offset: u64) -> ! {
 
 /// Request 1: 24 random bytes from the board.
 pub fn random(memory: u64, offset: u64) -> ! {
-    let Some(mut device) = Virtio::start(memory, offset, 0, 1) else {
+    let Some(mut device) = Virtio::start(memory, offset, 0, 1, 1) else {
         crash()
     };
     loop {

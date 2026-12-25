@@ -46,7 +46,7 @@ one fleet-wide admission lock. Starts are serialized while active allocations
 are checked, so two simultaneous requests cannot both consume the same
 remaining budget. Running and paused guests both count; stopped guests do not.
 
-- `AETHER_VM_FLEET_MAX_MEMORY_MIB` sets the aggregate guest-memory budget; default 8192 MiB.
+- `AETHER_VM_FLEET_MAX_MEMORY_MIB` sets the aggregate guest-memory budget; default 8192 MiB, or all of the memory if the computer has less.
 - `AETHER_VM_FLEET_MAX_VCPUS` sets the aggregate vCPU budget; default is the host logical CPU count, capped at 64.
 - The fleet inventory reports configured, allocated and available memory/vCPU budgets.
 - A start is rejected before QEMU launch if it would exceed either budget.

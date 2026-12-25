@@ -6,8 +6,7 @@ Treat user-data as executable guest configuration and review it before boot.
 
 ## Prepare a seed
 
-Install cloud-localds (Debian/Ubuntu package: cloud-image-utils) and create a
-directory containing:
+Create a directory containing:
 
 - user-data — required cloud-init user-data.
 - meta-data — optional NoCloud metadata. If omitted, a local instance ID and
@@ -40,7 +39,7 @@ only for an isolated disposable guest; tighten it for persistent deployments.
 
 Build the seed:
 
-    bash scripts/cloud-init-seed.sh ./cloud-init build/cloud-init/seed.iso
+    make cloud-init-seed DIR=./cloud-init OUTPUT=build/cloud-init/seed.iso
 
 Attach it to the CLI VM:
 

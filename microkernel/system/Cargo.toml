@@ -1,0 +1,16 @@
+[package]
+name = "aether-mk-system"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+linked_list_allocator = "0.10"
+smoltcp = { version = "0.14", default-features = false, features = ["alloc", "medium-ethernet", "proto-ipv4", "socket-tcp", "socket-dhcpv4", "socket-dns"] }
+wasmi = { version = "2.0", default-features = false, features = ["validate", "auto-dispatch"] }
+
+[[bin]]
+name = "aether-mk-system"
+path = "src/main.rs"
+test = false

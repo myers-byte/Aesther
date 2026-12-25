@@ -10,8 +10,8 @@ android {
         applicationId = "com.aether.device"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.7.0"
+        versionCode = 5
+        versionName = "0.8.0"
         // Phones, and Android on Intel or AMD.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++20", "-O2", "-fvisibility=hidden") } }
@@ -26,6 +26,8 @@ android {
         }
     }
     testBuildType = "release"
+    // Programs have to be files that Android itself installed, so the libraries are unpacked at the install.
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libae_*.so"; keepDebugSymbols += "**/libpython3*.so" } }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

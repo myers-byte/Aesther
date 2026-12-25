@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .guest_agent import GuestAgentClient, GuestAgentError
 from .guest_features import can_protect_memory
-from .vm import VMError
+from .vm import VMError, plain_console
 from .vmfleet import VMFleetError, VMNotFoundError
 
 # QEMU's own name for main memory on each board; state only loads into a block of the same name.
@@ -35,12 +35,13 @@ MAX_CANDIDATES = 4
 MAX_OUTPUT = 4096
 MIGRATION_TIMEOUT = 600
 BRANCH_FILE = "branch.json"
-# The guest agent is sandboxed read-only, so trial commands run as their own transient service.
 PAUSE_S = 120  # pausing waits for the guest's disk writes, and a busy guest on a slow disk can have many
+# The guest agent is sandboxed read-only on some systems, so commands run as their own transient service.
 AS_SERVICE = ["/usr/bin/systemd-run", "--quiet", "--wait", "--pipe", "--collect", "--"]
 # A device section in QEMU's saved state: its kind, number, name, instance 0 and version 1. The clock's 8 bytes follow.
 CLOCK_SECTION = re.compile(rb"\x04.{4}\x08kvmclock\0\0\0\0\0\0\0\x01", re.S)
-REFUSED = "This guest's own security settings (SELinux on Fedora, openSUSE and the Red Hat family) refuse commands from its agent"
+NOT_STARTED = "Failed to start transient service unit:"
+REFUSED = "This guest's own security settings refuse commands from its agent"
 
 
 class TimelineError(VMError):
@@ -151,6 +152,9 @@ def rewrite_command(
             result.append(re.sub(r"path=[^,]+", lambda _: f"path={agent_socket}", next(items)))
         elif item == "-netdev":
             value = next(items).replace(",restrict=on", "")
+            if value.startswith("stream,"):  # a private network; the switch gives a copy no cable
+                result.append(re.sub(r"path=[^,]+", lambda _: f"path={Path(agent_socket).parent / 'net.sock'}", value))
+                continue
             if not keep_forwards:
                 value = re.sub(r",hostfwd=[^,]+", "", value)
             result.append(value + ",restrict=on" if isolated else value)
@@ -355,7 +359,9 @@ class Timelines:
         if shutil.disk_usage(self.root).free < needed:
             raise TimelineError(f"A checkpoint of this guest needs up to {needed >> 20} MiB of free disk space")
         # The verified process is the only reliable record of the devices it was started with.
-        command = [part.decode() for part in Path(f"/proc/{state['pid']}/cmdline").read_bytes().split(b"\0")[:-1]]
+        command = plain_console(
+            [part.decode() for part in Path(f"/proc/{state['pid']}/cmdline").read_bytes().split(b"\0")[:-1]]
+        )
         info = self._branch_info(vm_id)
         parent = (info or {}).get("checkpoint") or state.get("resumed_from")
         agent = manager.guest_agent("guest-ping")["available"]
@@ -557,6 +563,19 @@ class Timelines:
             shutil.rmtree(self.fleet.root / branch_id)
         return {"discarded": branch_id}
 
+    def erase(self, vm_id, confirmation):
+        """Erase a stopped guest with its disk and its backups. Checkpoints made from it stay, and can bring it back."""
+        if confirmation != "ERASE:" + str(vm_id):
+            raise TimelineError(f"Erase confirmation must exactly match ERASE:{vm_id}")
+        if vm_id == "default":
+            raise TimelineError("The default guest cannot be erased")
+        manager = self.fleet.get(vm_id)
+        with self._fleet_lock():
+            if manager.status()["status"] != "stopped":
+                raise TimelineError("Stop the guest first")
+            shutil.rmtree(self.fleet.root / vm_id)
+        return {"erased": vm_id}
+
     # --- rewind and promote -------------------------------------------------
 
     def rewind(self, vm_id, name, confirmation):
@@ -668,20 +687,31 @@ class Timelines:
 
     # --- trials -------------------------------------------------------------
 
-    def run_in_branch(self, vm_id, argv, timeout, poll=lambda: None):
-        """Run a command in a branch. Original guests never accept commands. ``poll`` may raise to stop waiting."""
+    def run_in_branch(self, vm_id, argv, timeout, poll=lambda: None, keep=MAX_OUTPUT):
+        """Run a command in a branch, never in an original guest. ``poll`` may raise to stop waiting."""
         if self._branch_info(vm_id) is None:
             raise TimelineError("Commands run only in branches, never in an original guest")
+        return self.run_in_guest(vm_id, argv, timeout, poll, keep)
+
+    def run_in_guest(self, vm_id, argv, timeout, poll=lambda: None, keep=MAX_OUTPUT):
+        """Run a command in any running guest. Only for what the operator asked for."""
+        result = self._command(vm_id, AS_SERVICE + argv, timeout, poll, keep)
+        if result["exit_code"] and result["output"].startswith(NOT_STARTED):
+            # SELinux systems do not let services pass their output on. There the agent is an ordinary service itself.
+            result = self._command(vm_id, argv, timeout, poll, keep)
+        return result
+
+    def _command(self, vm_id, argv, timeout, poll, keep):
         client = GuestAgentClient(self.fleet.get(vm_id).agent_dir / "agent.sock", timeout=60)
         started = time.monotonic()
         try:
-            pid = self._spawn(client, AS_SERVICE + argv)
+            pid = self._spawn(client, argv)
         except GuestAgentError as error:
             if "disabled" in str(error) or "not allowed" in str(error):
                 raise TimelineError(REFUSED) from None
-            if "No such file" not in str(error):
+            if "No such file" not in str(error) or argv[: len(AS_SERVICE)] != AS_SERVICE:
                 raise
-            pid = self._spawn(client, argv)  # a guest without systemd
+            pid = self._spawn(client, argv[len(AS_SERVICE) :])  # a guest without systemd
         while True:
             poll()
             status = client.exchange("guest-exec-status", {"pid": pid})
@@ -692,13 +722,11 @@ class Timelines:
                 return {"exit_code": None, "timed_out": True, "duration_s": round(elapsed, 2), "output": ""}
             time.sleep(0.1)
         output = b"".join(base64.b64decode(status.get(key, "")) for key in ("out-data", "err-data"))
-        if status.get("exitcode") and output.startswith(b"Failed to start transient service unit: Access denied"):
-            raise TimelineError(REFUSED)
         return {
             "exit_code": status.get("exitcode"),
             "timed_out": False,
             "duration_s": round(elapsed, 2),
-            "output": output[-MAX_OUTPUT:].decode("utf-8", errors="replace"),
+            "output": output[-keep:].decode("utf-8", errors="replace"),
         }
 
     @staticmethod

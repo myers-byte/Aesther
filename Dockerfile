@@ -1,11 +1,12 @@
 FROM chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5
 USER root
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AETHER_WATCHDOG_EXIT_ON_FAILURE=1 AETHER_WATCHDOG_INTERVAL_S=5 AETHER_WATCHDOG_FAILURE_LIMIT=6 AETHER_HOST=127.0.0.1 AETHER_ALLOW_REMOTE_BIND=0 AETHER_PORT=8787 AETHER_DATA_DIR=/var/lib/aether AETHER_BUILD_DIR=/var/lib/aether/build AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2 AETHER_UI_FILE=/opt/aether/ui/index.html AETHER_STOCHASTICA_DIR=/opt/aether/stochastica
-RUN apk add --no-cache python-3.12 py3.12-pip qemu-system-x86_64 qemu-utils ca-certificates-bundle tzdata
+ENV PYTHONPATH=/opt/aether/src PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AETHER_WATCHDOG_EXIT_ON_FAILURE=1 AETHER_WATCHDOG_INTERVAL_S=5 AETHER_WATCHDOG_FAILURE_LIMIT=6 AETHER_HOST=127.0.0.1 AETHER_ALLOW_REMOTE_BIND=0 AETHER_PORT=8787 AETHER_DATA_DIR=/var/lib/aether AETHER_BUILD_DIR=/var/lib/aether/build AETHER_DISK=/var/lib/aether/build/aether-guest.qcow2 AETHER_UI_FILE=/opt/aether/ui/index.html AETHER_STOCHASTICA_DIR=/opt/aether/stochastica
+RUN apk add --no-cache python-3.12 py3.12-pip qemu-system-x86_64 qemu-utils ca-certificates-bundle openssl tzdata
 WORKDIR /opt/aether
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY ui ./ui
+COPY docs ./docs
 COPY stochastica ./stochastica
 RUN python3.12 -m pip install --break-system-packages --no-cache-dir .
 RUN adduser -D -u 10001 aether && mkdir -p /var/lib/aether && chown -R aether:aether /opt/aether /var/lib/aether

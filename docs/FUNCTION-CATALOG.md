@@ -39,7 +39,7 @@ Status terms: **implemented** means repository code exists and is exercised; **p
 | Supply-chain SBOM | Generate SPDX and provenance attestation | SBOM artifact/attestation | Supply-chain Actions workflow | Syft action, GitHub OIDC | CI identity scoped |
 | Guest hardware | Choose TPM, Secure Boot, encryption, screen, limits and more; see [the virtual machine](VIRTUAL-MACHINE.md) | Saved choices | GET/POST `/api/vms/NAME/features` | QEMU; some choices need swtpm, OVMF or hardware | Operator token; guest must be stopped |
 | Live guest controls | `screen`, `input`, `set-memory`, `add-cpu`, `grow-disk`, `limit-disk`, `cable`, `interrupt`, `set-cpu`, `backup` | New state | POST `/api/vms/NAME/ACTION` | Running guest | Operator token; screen and input are not logged |
-| Studio | Edit files, preview pages, run code in a guest copy, use a guest's screen, chat with a local model | Web page | GET `/studio` | Browser | Previews run in a sandbox without network access |
+| Console | Everything: machines, code in 43 languages, kernels, screens, people and settings | Web page | GET `/` | Browser | Previews run in a sandbox without network access |
 | AI engine | Start, stop, chat, compare processors; see [AI engine](AI-ENGINE.md) | Answer and speed | `/api/ai/engine`, `/api/ai/start`, `/stop`, `/chat`, `/benchmark` | llama.cpp, a GGUF model | Operator token; conversations are not logged |
 | Firecracker | Start, pause, resume, snapshot, restore, stop | microVM state | `/api/firecracker` and `/api/firecracker/ACTION` | Firecracker, KVM | Operator token |
 | Host devices | List, assign, release, slice, partition | Device state | `sudo aether host ...`; GET `/api/host/devices` | IOMMU, SR-IOV or MIG hardware | Changes need root on the host |

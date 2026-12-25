@@ -1,4 +1,4 @@
-"""Command line for an installed control plane: ``aether serve | doctor | image | backup | restore``."""
+"""Command line for an installed control plane: ``aether serve | setup | doctor | image | backup | restore``."""
 
 import argparse
 import hashlib
@@ -189,11 +189,34 @@ def _service_running():
             return probe.connect_ex(("127.0.0.1", API_PORT)) == 0
 
 
+def setup():
+    """Show the address that makes the first account, and open it where there is a screen."""
+    import webbrowser
+
+    address, code = f"http://127.0.0.1:{API_PORT}/", DATA_DIR / "setup-code"
+    try:
+        said = code.read_text().strip()
+    except PermissionError:
+        print("Only the owner of this computer may see it: sudo aether setup", file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        if (DATA_DIR / "access.sqlite3").exists():
+            print(f"There is an account already. Sign in at {address}")
+            return 0
+        print("AETHER has not run here yet. Start it with: aether serve", file=sys.stderr)
+        return 1
+    print(f"Open this on this computer to make the first account:\n{address}#setup={said}")
+    if sys.stdout.isatty() and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        webbrowser.open(f"{address}#setup={said}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="aether", description="AETHER control plane")
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("serve", help=f"run the control plane on port {API_PORT}")
+    commands.add_parser("setup", help="show the address that makes the first account")
     commands.add_parser("doctor", help="check what this machine can run")
     commands.add_parser("image", help="download the published AetherOS guest image")
     commands.add_parser("backup", help="back up and verify the job database")
@@ -272,6 +295,8 @@ def main(argv=None):
             from .api import main as serve
 
             serve()
+        elif args.command == "setup":
+            return setup()
         elif args.command == "doctor":
             return doctor()
         elif args.command == "qualify":

@@ -108,7 +108,7 @@ def test_control_center_has_only_projected_service_account_access():
 
 
 def test_kubevirt_migration_is_wired_through_ui_and_rbac():
-    ui = read("ui/index.html")
+    ui = read("ui/pages/hypervisors.js")
     rbac = read("k8s/kubevirt/aether-control-rbac.yaml")
     assert "migrate" in ui
     assert "virtualmachines/migrate" in rbac
@@ -131,8 +131,7 @@ def test_kubevirt_installer_loads_matching_kvm_modules_before_device_check():
     assert "refusing to enable emulation as a production substitute" in script
 
 
-def test_kubevirt_dashboard_gates_live_migration_by_operator_capability():
-    ui = read("ui/index.html")
-    assert 'id="kubevirt-migrate"' in ui
-    assert "migrate.disabled=!(d.migration_enabled===true&&d.configured===true&&d.available===true)" in ui
-    assert "two schedulable KVM nodes" in ui
+def test_kubevirt_page_offers_migration_only_where_it_works():
+    ui = read("ui/pages/hypervisors.js")
+    assert "one.migration_enabled && press('Move it to another node'" in ui
+    assert "two nodes with KVM" in ui

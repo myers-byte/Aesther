@@ -6,11 +6,11 @@ This guide covers the software and operational paths currently present in the re
 
 - **AestherOS** is the operating-system and platform project.
 - **AETHER-VM Ω³** provides the VMFleet, host control plane and orchestration.
-- **Control Center** is the local Python API and browser dashboard.
+- **Control Center** is the local Python API and [console](CONSOLE.md).
 - **VMFleet** manages AETHER-owned QEMU guests. It does not adopt libvirt or KubeVirt guests.
 - **AetherOS Buildroot** is the compact development/appliance guest; **Debian/XFCE Live** is a separate graphical image workflow.
 - **STOCHASTICA Ω v19** is the temporal-cognition and engineering workspace.
-- **Android companion** is an app hosted by Android, not a replacement OS or hypervisor.
+- **Phone app** is the same control plane inside an Android app, with emulated machines. It is not a replacement for Android.
 
 Use `GET /api/coverage` and the Control Center's **Integration audit** for status. “Implemented” means repository code and tests exist; it does not prove deployment or hardware qualification. “Partial”, “hardware_gated” and “not_implemented” must remain distinct.
 
@@ -36,11 +36,10 @@ source .venv/bin/activate
 python3 -m pip install --upgrade pip
 make install
 make verify
-export AETHER_OPERATOR_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 make api
 ```
 
-Open http://127.0.0.1:8787. Keep the token private and in the API process environment. The API binds to loopback by default. Do not expose it publicly without a reviewed TLS and authentication deployment.
+`aether setup` prints the address that makes the first account; see [the console](CONSOLE.md). The API binds to loopback by default. Do not expose it publicly without a reviewed TLS and authentication deployment.
 
 Useful read-only API surfaces:
 
@@ -238,18 +237,9 @@ The optional chat calls a configured local Ollama model with bounded context and
 
 **Entropy boundary:** clock, compute, microphone, motion, touch, camera and magnetometer observations are model inputs only and receive zero cryptographic entropy credit. Fortuna reseed credit is supplied by the operating-system CSPRNG only. No SP 800-90B, FIPS or physical-entropy certification is claimed. See [STOCHASTICA cognition](STOCHASTICA-COGNITION.md).
 
-## 11. Android companion
+## 11. Phone app
 
-Requirements: JDK 17, Android SDK platform 35, NDK 27.0.12077973 and CMake 3.22.1.
-
-```bash
-cd android
-gradle assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell am start -n com.aether.device/com.aether.device.MainActivity
-```
-
-Verify WebGL 2 context/renderer, refresh telemetry and run the native CPU self-test. Record device build, WebView version and renderer. Android remains the host kernel and controls scheduling, memory and thermals. The app's native capsule is cooperative in-process execution, not a VM/container. The APK does not bundle QEMU, OCI or WASM. See [Android README](../android/README.md).
+The app carries the whole control plane, QEMU and the kernels. Building, limits and tests are in its [README](../android/README.md); using it is in [Test your phone](PHONE-TEST.md).
 
 ## 12. Observability, backups and security
 
@@ -302,7 +292,7 @@ The OSTree transaction commands are integration surfaces; production signed remo
 | OSTree, RAUC, dm-verity, UKI, Secure Boot, TPM, LUKS | Integration/architecture work; production provisioning and attestation gates remain |
 | seccomp, Landlock, SELinux, AppArmor, eBPF | Selective security integration and architecture; do not assume all are enabled |
 | Fortuna, OS CSPRNG, SHA-3, temporal reservoir, RLS | STOCHASTICA integration; no formal entropy/cryptographic certification |
-| Android, JNI, ARM64, WebView, WebGL 2 | Companion app; not a replacement OS or packaged VM |
+| Android, JNI, ARM64, WebView, WebGL 2 | Phone app with the control plane, QEMU and kernels; not a replacement OS |
 | SPDX SBOM and GitHub provenance | CI artifacts when exact-head workflow succeeds; verify attestation independently |
 
 ## 15. Related documentation

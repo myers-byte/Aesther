@@ -2,7 +2,7 @@
 
 Each guest is a full computer run by QEMU, using the processor's own virtualisation (KVM) where the host offers it. This page lists what a guest can be given and how to use it.
 
-Open **Studio** in the Control Center for the live screen, the hardware switches and the controls below.
+Open a machine in [the console](CONSOLE.md) for its screen, hardware switches and the controls below.
 
 ## Technologies
 
@@ -40,7 +40,7 @@ Open **Studio** in the Control Center for the live screen, the hardware switches
 | 26 | Generation ID | A copied guest knows to renew its random numbers | Starts |
 | 27 | Watchdog and crash notice | Restart a hung guest; report a kernel crash | Starts |
 | 28 | Debug interrupt | Make a stuck kernel say where it is stuck | Starts |
-| 29 | Shared workspace folder | Read your Studio files inside the guest | Starts |
+| 29 | Shared workspace folder | Read your workspace files inside the guest | Starts |
 | 30 | Firecracker microVMs | Small guests that restore from a snapshot in milliseconds | Tested on KVM |
 | 31 | [Self-healing](#a-guest-that-heals-itself) | A crashed or hung guest goes back to its last healthy moment without a reboot | Tested with a real kernel crash |
 | 32 | [Find when it broke](#find-when-it-broke) | Searches a guest's checkpoints for the first one where a command fails | Tested |
@@ -62,7 +62,7 @@ Without `/dev/kvm`, guests are emulated and run many times slower. `aether docto
 
 ## Choose the hardware
 
-Stop the guest, change the switches in Studio, then start it. Or use the API:
+Stop the guest, change the switches under **Hardware**, then start it. Or use the API:
 
 ```bash
 curl -H "Authorization: Bearer $AETHER_OPERATOR_TOKEN" -H 'Content-Type: application/json' \

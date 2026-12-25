@@ -12,9 +12,10 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import seedimage
 from .config import DATA_DIR, DEFAULT_DISK, ROOT, VM_DIR
 from .guest_agent import GuestAgentClient, GuestAgentError
-from .guest_arch import PROFILES, guest_arch
+from .guest_arch import PROFILES, firmware_folder, guest_arch
 from .guest_features import FeatureError, GuestFeatures
 
 MAX_SOCKET_PATH = 100
@@ -24,8 +25,20 @@ class VMError(RuntimeError):
     pass
 
 
+def plain_console(argv):
+    """Undo ``_with_console`` in a running guest's command line."""
+    argv = list(argv)
+    for at, item in enumerate(argv):
+        if item == "-chardev" and argv[at + 1].startswith("socket,id=console0,"):
+            log = argv[at + 1].partition("logfile=")[2].removesuffix(",logappend=off")
+            argv[argv.index("chardev:console0")] = f"file:{log}"
+            return argv[:at] + argv[at + 2 :]
+    return argv
+
+
 class VMManager:
-    def __init__(self, vm_dir=VM_DIR, disk=DEFAULT_DISK, network_forwards_env="AETHER_VM_HOSTFWD"):
+    def __init__(self, vm_dir=VM_DIR, disk=DEFAULT_DISK, network_forwards_env="AETHER_VM_HOSTFWD", name="default"):
+        self.name = name  # what people call it; its own files are always called "default"
         self.vm_dir, self.disk = Path(vm_dir), Path(disk)
         self.network_forwards_env = network_forwards_env
         self.vm_dir.mkdir(parents=True, exist_ok=True)
@@ -87,10 +100,11 @@ class VMManager:
     def _read(self):
         path, _ = self._paths("default")
         if not path.exists():
-            return {"id": "default", "status": "stopped", "pid": None, "disk": str(self.disk)}
+            return {"id": self.name, "status": "stopped", "pid": None, "disk": str(self.disk)}
         try:
             state = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+            state["id"] = self.name
+        except (OSError, json.JSONDecodeError, TypeError):
             raise VMError("VM state file is unreadable") from None
         pid = state.get("pid")
         if pid:
@@ -151,7 +165,7 @@ class VMManager:
     def _reconcile_unlocked(self):
         state = self._read()
         status = state.get("status")
-        result = {"id": "default", "status": status, "action": "no_change"}
+        result = {"id": self.name, "status": status, "action": "no_change"}
 
         if status in ("running", "paused"):
             try:
@@ -164,7 +178,7 @@ class VMManager:
                     reconciled_at=time.time(),
                 )
                 self._write(state)
-                return {"id": "default", "status": "unknown", "action": "retained_fail_closed", "reason": str(error)}
+                return {"id": self.name, "status": "unknown", "action": "retained_fail_closed", "reason": str(error)}
 
             expected_running = status == "running"
             observed_running = qmp_status.get("running") if isinstance(qmp_status, dict) else None
@@ -182,10 +196,10 @@ class VMManager:
                     reconciled_at=time.time(),
                 )
                 self._write(state)
-                return {"id": "default", "status": "unknown", "action": "retained_fail_closed", "qmp": qmp_status}
+                return {"id": self.name, "status": "unknown", "action": "retained_fail_closed", "qmp": qmp_status}
             state.update(reconciliation="verified", qmp_status=observed_state, reconciled_at=time.time())
             self._write(state)
-            return {"id": "default", "status": status, "action": "verified", "qmp_status": observed_state}
+            return {"id": self.name, "status": status, "action": "verified", "qmp_status": observed_state}
 
         if status == "unknown":
             pid = state.get("pid")
@@ -201,7 +215,7 @@ class VMManager:
                     qmp_status = self._qmp("query-status")
                 except VMError as error:
                     return {
-                        "id": "default",
+                        "id": self.name,
                         "status": "unknown",
                         "action": "retained_fail_closed",
                         "reason": str(error),
@@ -222,20 +236,20 @@ class VMManager:
                     )
                     self._write(state)
                     return {
-                        "id": "default",
+                        "id": self.name,
                         "status": recovered_status,
                         "action": "verified",
                         "qmp_status": qmp_status.get("status"),
                     }
                 return {
-                    "id": "default",
+                    "id": self.name,
                     "status": "unknown",
                     "action": "retained_fail_closed",
                     "reason": "QMP returned an invalid status",
                 }
             if proc_state == "UNKNOWN":
                 return {
-                    "id": "default",
+                    "id": self.name,
                     "status": "unknown",
                     "action": "retained_fail_closed",
                     "reason": "process identity is inaccessible",
@@ -261,7 +275,7 @@ class VMManager:
             return result
 
         return {
-            "id": "default",
+            "id": self.name,
             "status": "unknown",
             "action": "retained_fail_closed",
             "reason": "unrecognized persisted lifecycle state",
@@ -440,6 +454,7 @@ class VMManager:
         agent_args, agent_socket = self._guest_agent_args()
         command = [
             qemu,
+            *firmware_folder(),
             "-no-user-config",
             "-nodefaults",
             "-name",
@@ -518,6 +533,8 @@ class VMManager:
         try:
             with sock.makefile("rwb") as stream:
                 greeting = json.loads(stream.readline())
+                while "event" in greeting:  # QEMU can still be telling the previous connection something
+                    greeting = json.loads(stream.readline())
                 if "QMP" not in greeting:
                     raise VMError("Invalid QMP greeting")
                 stream.write(b'{"execute":"qmp_capabilities"}\r\n')
@@ -541,6 +558,19 @@ class VMManager:
         finally:
             sock.close()
 
+    def _with_console(self, cmd):
+        """Open the serial line for typing too. Records keep the plain form, so copies get a console of their own."""
+        cmd = list(cmd)
+        if "-serial" not in cmd or not cmd[cmd.index("-serial") + 1].startswith("file:"):
+            return cmd
+        at = cmd.index("-serial") + 1
+        log = cmd[at].removeprefix("file:")
+        path = self.agent_dir / "console.sock"
+        path.unlink(missing_ok=True)
+        cmd[at] = "chardev:console0"
+        settings = f"socket,id=console0,path={path},server=on,wait=off,logfile={log},logappend=off"
+        return [*cmd, "-chardev", settings]
+
     def _launch(self, cmd, selected, memory_mib, cpus, disk, boot_mode, extra=None):
         return self._locked_call(self._launch_unlocked, cmd, selected, memory_mib, cpus, disk, boot_mode, extra)
 
@@ -554,7 +584,7 @@ class VMManager:
         qmp_path = self.qmp_path
         if qmp_path.exists():
             qmp_path.unlink()
-        cmd = [*list(cmd), "-qmp", f"unix:{qmp_path},server=on,wait=off"]
+        cmd = [*self._with_console(cmd), "-qmp", f"unix:{qmp_path},server=on,wait=off"]
         for attempt in range(20):
             with log_path.open("ab", buffering=0) as log:
                 before = log.seek(0, 2)
@@ -587,7 +617,7 @@ class VMManager:
             qmp_path.unlink(missing_ok=True)
             raise VMError("Cannot verify QEMU process identity through procfs")
         record = {
-            "id": "default",
+            "id": self.name,
             "status": "running",
             "pid": proc.pid,
             "proc_start_ticks": ticks,
@@ -652,22 +682,11 @@ class VMManager:
 
         if not source_path.is_dir():
             raise VMError("AETHER_CLOUD_INIT_DIR must name an existing directory")
-        script = ROOT / "scripts" / "cloud-init-seed.sh"
-        if not script.is_file():
-            raise VMError("Cloud-init seed builder is missing")
         try:
-            subprocess.run(
-                ["bash", str(script), str(source_path), str(output)],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-        except (OSError, subprocess.SubprocessError) as error:
-            detail = getattr(error, "stderr", None) or str(error)
-            raise VMError("Cloud-init seed build failed: " + str(detail)[-1000:]) from error
-        if not output.is_file() or output.stat().st_size == 0:
-            raise VMError("Cloud-init seed image was not created")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            seedimage.write(source_path, output)
+        except (OSError, ValueError) as error:
+            raise VMError(f"The first-boot settings disc could not be made: {error}") from error
         return ["-drive", f"file={output},format=raw,if=virtio,readonly=on"]
 
     def start(self, memory_mib=2048, cpus=2, accelerator="auto"):
@@ -769,7 +788,7 @@ class VMManager:
         state = self._read()
         pid = state.get("pid")
         if not pid or state.get("status") == "stopped":
-            return {"id": "default", "status": "stopped", "pid": None}
+            return {"id": self.name, "status": "stopped", "pid": None}
         if state.get("status") not in ("running", "paused"):
             raise VMError("Refusing to stop an unverified VM process")
         expected_ticks = state.get("proc_start_ticks")

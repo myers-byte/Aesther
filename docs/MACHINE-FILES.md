@@ -37,7 +37,7 @@ The plan shows a digest. The same file and image always give the same digest.
 
 `aether os list` shows them all with notes.
 
-On Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, commands in copies are refused by the guest's own SELinux rules, so trials do not work there. Copying and rewinding do. AETHER does not weaken those rules.
+Commands, builds and trials work in copies of all of them. On Fedora, openSUSE, Rocky, AlmaLinux and CentOS Stream, SELinux stays on: AETHER only lets the guest agent it sets up run as an ordinary service. Machines made with version 0.7 keep the old rule; make them again to run commands in their copies.
 
 macOS is refused: Apple's licence allows it only on Apple computers.
 
@@ -46,7 +46,7 @@ macOS is refused: Apple's licence allows it only on Apple computers.
 1. Put the disc in `images/incoming` and run `aether os import DISC.iso --name windows`.
 2. Create the guest: `POST /api/vms/create` with `id`, `image` and `size_gib` (64 or more for Windows 11).
 3. Set its hardware: `POST /api/vms/ID/features` with `{"hardware": "compatible", "gpu": "virtio", "tpm": true, "secure_boot": true}`.
-4. Start it with 4096 MiB or more, and install through the screen in Studio.
+4. Start it with 4096 MiB or more, and install through the **Screen** tab of its page.
 5. Remove the disc afterwards: `{"disc": ""}`.
 
 Use `"hardware": "retro"` for systems from the 1990s and hobby systems such as TempleOS. **Windows has not been tested here**, because it needs your licence.

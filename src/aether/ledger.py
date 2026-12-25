@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from .access import named
+
 GUEST = r"[a-z][a-z0-9-]{0,30}"
 ALGORITHMS = ("ED25519", "ML-DSA-65")  # the second resists quantum computers; it needs OpenSSL 3.5
 EMPTY = hashlib.sha256(b"").digest()
@@ -196,7 +198,7 @@ class Ledger:
         return db
 
     def append(self, actor, event, subject, details=None):
-        details = details or {}
+        actor, details = named(actor), details or {}
         with self._lock:
             db = self._db()
             try:
@@ -264,6 +266,38 @@ class Ledger:
     def public_keys(self):
         return {name: _openssl("pkey", "-in", str(key), "-pubout").decode() for name, key in self._keys().items()}
 
+    def _retired(self):
+        path = self.path.with_name("ledger-retired-keys.json")
+        return json.loads(path.read_text()) if path.exists() else []
+
+    def rotate_keys(self):
+        """Start signing with new keys. The old ones sign the change, so heads you kept can still be checked."""
+        old = self.public_keys()
+        keys = self._keys()
+        with tempfile.TemporaryDirectory(dir=self.path.parent) as folder:
+            fresh = {}
+            for name in keys:
+                fresh[name] = Path(folder) / name
+                _openssl("genpkey", "-algorithm", name, "-out", str(fresh[name]))
+                fresh[name].chmod(0o600)
+            new = {name: _openssl("pkey", "-in", str(key), "-pubout").decode() for name, key in fresh.items()}
+            message = Path(folder) / "message"
+            message.write_bytes(canonical(new))
+            signed = {
+                name: base64.b64encode(
+                    _openssl("pkeyutl", "-sign", "-inkey", str(key), "-rawin", "-in", str(message))
+                ).decode()
+                for name, key in keys.items()
+            }
+            self.append("ledger", "ledger_keys_changed", "ledger", {"new": new, "old": old, "signed_by_old": signed})
+            retired = self.path.with_name("ledger-retired-keys.json")
+            partial = retired.with_suffix(".tmp")
+            partial.write_text(json.dumps([*self._retired(), *old.values()]) + "\n")
+            partial.replace(retired)
+            for name, key in fresh.items():
+                key.replace(keys[name])
+        return {"changed": sorted(new), "retired": len(self._retired())}
+
     def signed_head(self):
         head = {**self.head(), "at": round(time.time(), 3)}
         signatures = []
@@ -311,7 +345,7 @@ class Ledger:
         if root_of(leaves).hex() != head["root"]:
             raise LedgerError("the entries do not match the recorded tree")
         if earlier is not None:
-            old = check_head(earlier, list(self.public_keys().values()))
+            old = check_head(earlier, [*self.public_keys().values(), *self._retired()])
             proof = [bytes.fromhex(item) for item in self.since(old["size"])["proof"]]
             roots = bytes.fromhex(old["root"]), bytes.fromhex(head["root"])
             if not verify_consistency(old["size"], head["size"], *roots, proof):

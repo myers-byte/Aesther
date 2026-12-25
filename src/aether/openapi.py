@@ -24,6 +24,7 @@ BODIES = {
     "vm:restore": {"name": TEXT, **CONFIRMED},
     "vm:promote": CONFIRMED,
     "vm:discard": CONFIRMED,
+    "vm:erase": CONFIRMED,
     "vm:guard": {"every_s": WHOLE, "keep": WHOLE, "hang_after_s": WHOLE},
     "vm:policy": {"policy": {"type": ["object", "string", "null"]}, **CONFIRMED},
     "vm:features": {
@@ -77,13 +78,15 @@ def _operation(path, summary, *, change, body=None, tag=None, codes=("200",)):
     return found
 
 
-def describe(routes):
-    """``routes`` is the routing module; passing it in avoids importing the server from here."""
+def describe(routes, console_routes):
+    """These are the routing modules; passing them in avoids importing the server from here."""
     paths = {}
-    for path in routes.GET_ROUTES:
+    for path in {**routes.GET_ROUTES, **console_routes.GET}:
         paths.setdefault(path, {})["get"] = _operation(path, f"Read {path.removeprefix('/api/')}", change=False)
-    for path in routes.POST_ROUTES:
-        codes = {"/api/jobs": ("200", "202"), "/api/vms/create": ("201",)}.get(path, ("200",))
+    for path in {**routes.POST_ROUTES, **console_routes.POST}:
+        codes = {"/api/jobs": ("200", "202"), "/api/vms/create": ("201",), "/api/links/add": ("201",)}.get(
+            path, ("200",)
+        )
         paths.setdefault(path, {})["post"] = _operation(
             path, f"Change {path.removeprefix('/api/')}", change=True, body=BODIES.get(path), codes=codes
         )
