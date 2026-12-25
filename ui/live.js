@@ -20,6 +20,7 @@ function touchTyping(term) {
   const field = term.textarea;
   let word = '';
   term.attachCustomKeyEventHandler(event => event.keyCode !== 229); // "some key": the text follows
+  field.addEventListener('keypress', event => event.preventDefault()); // xterm.js has sent it, so it must not come as text too
   const take = (type, act) => field.addEventListener(type, event => { event.stopImmediatePropagation(); act(event); }, true);
   take('beforeinput', event => {
     const { inputType: kind, data } = event;
