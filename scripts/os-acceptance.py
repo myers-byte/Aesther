@@ -66,7 +66,9 @@ def main(name):
             if name not in ("debian", "ubuntu", "ubuntu-24")
             else ["gcc", "libc6-dev"]
         )
-    spec["run"] = [f"for port in ttyS0 ttyu0 ttyAMA0; do [ -c /dev/$port ] && echo {READY} > /dev/$port; done; true"]
+    # The login service may be taking over the line at that very moment, so say it until it is written.
+    say = f"[ -c /dev/$port ] || continue; for try in 1 2 3 4 5; do echo {READY} > /dev/$port && break; sleep 2; done"
+    spec["run"] = [f"for port in ttyS0 ttyu0 ttyAMA0; do {say}; done; true"]
     machines.up(spec)
     guest = fleet.get("guest")
     report["accelerator"] = guest.status()["accelerator"]
