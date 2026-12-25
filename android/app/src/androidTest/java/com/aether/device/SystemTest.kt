@@ -3,9 +3,12 @@ package com.aether.device
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.text.InputType
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,10 +62,27 @@ class SystemTest {
 
     private fun type(text: String) {
         if (page("document.activeElement.className") != "xterm-helper-textarea") {
-            page("document.querySelector('.xterm-helper-textarea').focus()")
-            Thread.sleep(2000) // the keyboard slides in, and takes no keys until it is there
+            tap(".xterm-screen")
+            Thread.sleep(2500) // the keyboard slides in, and takes no keys until it is there
         }
         tools.sendStringSync(text + "\n")
+    }
+
+    /** Touch the middle of something on the page, as a finger does. */
+    private fun tap(what: String) {
+        page("document.querySelector('$what').scrollIntoView({block:'center'})")
+        Thread.sleep(300)
+        val at = JSONArray(page("JSON.stringify((r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector('$what').getBoundingClientRect()))"))
+        val corner = IntArray(2)
+        tools.runOnMainSync { activity.console.getLocationOnScreen(corner) }
+        val scale = context.resources.displayMetrics.density
+        val (x, y) = listOf(0, 1).map { corner[it] + at.getDouble(it).toFloat() * scale }
+        val begun = SystemClock.uptimeMillis()
+        for ((action, later) in listOf(MotionEvent.ACTION_DOWN to 0L, MotionEvent.ACTION_UP to 60L)) {
+            val touch = MotionEvent.obtain(begun, begun + later, action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+            assertTrue(tools.uiAutomation.injectInputEvent(touch, true))
+            touch.recycle()
+        }
     }
 
     private fun picture(name: String) {
