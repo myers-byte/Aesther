@@ -14,4 +14,4 @@ cp node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal
     cat "node_modules/$name/LICENSE" 2>/dev/null || cat "node_modules/$name/LICENSE.md"
     echo
   done
-} > ../LICENSES.txt
+} | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > ../LICENSES.txt

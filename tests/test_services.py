@@ -5,6 +5,7 @@ import os
 import subprocess
 import time
 import types
+from pathlib import Path
 
 import pytest
 
@@ -95,6 +96,24 @@ def test_readings_come_every_second():
     pulse.stop()
     readings = pulse.overview()["host"]
     assert len(readings) >= 2 and 0 <= readings[-1]["cpu"] <= 100
+
+
+def test_a_phone_shows_what_aether_itself_uses(tmp_path, monkeypatch):
+    """Android hides /proc/stat from apps."""
+    (tmp_path / "7").mkdir()
+    now, read = [0.0], Path.read_text
+
+    def hidden(path, *args, **kwargs):
+        if path == tmp_path / "stat":
+            raise PermissionError(13, "Permission denied")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", hidden)
+    pulse = Pulse(None, clock=lambda: now[0], proc=tmp_path)
+    for now[0], ticks in ((0.0, 0), (1.0, os.sysconf("SC_CLK_TCK") * os.cpu_count() // 2)):
+        (tmp_path / "7/stat").write_text(f"7 (python3) S 1 {'0 ' * 9} {ticks} 0 0")
+        pulse.tick()
+    assert pulse.overview()["host"][-1] == {"at": 1.0, "cpu": 50.0, "cpu_is_own": True}
 
 
 def test_alerts_start_once_say_what_to_do_and_end(tmp_path):

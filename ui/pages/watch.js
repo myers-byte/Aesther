@@ -3,7 +3,7 @@ import { phone, page, api, h, go, part, facts, state, table, empty, press, form,
 page('readings', { group: 'Watch', title: 'Readings', about: 'One reading a second for this computer and every running machine, for ten minutes.', words: 'monitoring metrics cpu memory network disk prometheus graph' }, async view => {
   view.actions.append(h('a', { class: 'button', href: '/metrics' }, 'For Prometheus'));
   const rate = value => size(value) + '/s';
-  view.add(view.live(() => api('pulse'), ({ host, guests }) => h('div', { class: 'stack wide' }, h('div', { class: 'halves' }, part('Processor', chart(host, [['cpu', 'Processor']], { top: 100, unit: '%' })), part('Memory', chart(host, [['memory_mib', 'In use']], { top: host.at(-1)?.memory_total_mib, format: mib })), part('Network', chart(host, [['received_bps', 'Received'], ['sent_bps', 'Sent']], { format: rate }))),
+  view.add(view.live(() => api('pulse'), ({ host, guests }) => h('div', { class: 'stack wide' }, h('div', { class: 'halves' }, part('Processor', chart(host, [['cpu', host.at(-1)?.cpu_is_own ? 'AETHER’s part' : 'Processor']], { top: 100, unit: '%' })), part('Memory', chart(host, [['memory_mib', 'In use']], { top: host.at(-1)?.memory_total_mib, format: mib })), part('Network', chart(host, [['received_bps', 'Received'], ['sent_bps', 'Sent']], { format: rate }))),
     Object.keys(guests).length > 0 && part('Machines', h('div', { class: 'halves' }, Object.entries(guests).map(([id, rows]) => h('div', {}, h('h3', {}, h('a', { href: `#/machines/${id}/readings` }, id)), chart(rows, [['cpu', 'Processor']], { unit: '%' })))))), 2));
 });
 

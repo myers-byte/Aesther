@@ -531,6 +531,8 @@ class VMManager:
         try:
             with sock.makefile("rwb") as stream:
                 greeting = json.loads(stream.readline())
+                while "event" in greeting:  # QEMU can still be telling the previous connection something
+                    greeting = json.loads(stream.readline())
                 if "QMP" not in greeting:
                     raise VMError("Invalid QMP greeting")
                 stream.write(b'{"execute":"qmp_capabilities"}\r\n')

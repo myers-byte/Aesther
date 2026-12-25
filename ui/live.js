@@ -143,14 +143,17 @@ export function screen(view, vm, { types = true } = {}) {
 
 /** Labs: the microkernel and Lattice. */
 export function lab(view, id, { title, power = true, types = true, list = 'labs' } = {}) {
+  const read = async () => Object.values(await api(list)).flat().find(one => one?.id === id);
   const start = open => {
+    const why = h('p', { class: 'wrong', style: 'max-width:34rem' });
+    read().then(one => { why.textContent = one.why || ''; }, () => {});
     const button = h('button', { type: 'button', class: 'main' }, 'Start it');
     button.addEventListener('click', async () => {
       button.disabled = true;
       button.textContent = 'Starting…';
       try { await api('labs/start', { id }); open(); } catch (error) { notice(error.message, 'bad'); button.disabled = false; button.textContent = 'Start it'; }
     });
-    return h('div', { class: 'off' }, h('p', {}, power ? `${title} is off.` : `${title} is off. Whoever shared it can start it.`), power && button);
+    return h('div', { class: 'off' }, h('p', {}, power ? `${title} is off.` : `${title} is off. Whoever shared it can start it.`), why, power && button);
   };
-  return terminal(view, `labs/${id}/console`, { title, types, off: start, on: async () => Object.values(await api(list)).flat().find(one => one?.id === id).status === 'running' });
+  return terminal(view, `labs/${id}/console`, { title, types, off: start, on: async () => (await read()).status === 'running' });
 }

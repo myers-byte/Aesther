@@ -175,8 +175,8 @@ if (machine) {
   await press(admin, 'Throw the copy away');
   await press(admin, 'Throw away', 'dialog');
   await admin.waitForFunction(() => location.hash === '#/machines');
-  await go(admin, 'machines/web');
-  await press(admin, 'Stop');
+  await go(admin, 'machines/web', '#page h1:text-is("web")');
+  await press(admin, 'Stop', '#page .head');
   await press(admin, 'Erase');
   await press(admin, 'Erase it', 'dialog');
   await admin.waitForFunction(() => location.hash === '#/machines');

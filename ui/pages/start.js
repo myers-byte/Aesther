@@ -47,7 +47,7 @@ page('home', { group: 'Start', title: 'Home', about: 'What is running now, and h
     h('div', { class: 'halves' },
       view.live(() => api('pulse'), ({ host }) => {
         const last = host.at(-1);
-        return part('This computer', last ? h('div', { class: 'stack' }, chart(host.slice(-120), [['cpu', 'Processor']], { top: 100, unit: '%' }), h('div', {}, h('div', { class: 'row apart small' }, h('span', {}, 'Memory'), h('span', { class: 'soft' }, `${mib(last.memory_mib)} of ${mib(last.memory_total_mib)}`)), h('div', { class: 'gauge' }, h('i', { style: `width:${(100 * last.memory_mib) / last.memory_total_mib}%` })))) : empty('Readings appear in a few seconds.'));
+        return part('This computer', last ? h('div', { class: 'stack' }, chart(host.slice(-120), [['cpu', last.cpu_is_own ? 'Processor, AETHER’s part' : 'Processor']], { top: 100, unit: '%' }), h('div', {}, h('div', { class: 'row apart small' }, h('span', {}, 'Memory'), h('span', { class: 'soft' }, `${mib(last.memory_mib)} of ${mib(last.memory_total_mib)}`)), h('div', { class: 'gauge' }, h('i', { style: `width:${(100 * last.memory_mib) / last.memory_total_mib}%` })))) : empty('Readings appear in a few seconds.'));
       }, 2),
       h('div', { class: 'stack wide' },
         view.live(() => api('alerts'), ({ active }) => part('Needs you', active.length ? h('ul', { class: 'stack' }, active.map(one => h('li', {}, state(one.name, 'bad'), ` ${one.text}`, h('p', { class: 'soft small' }, one.do)))) : h('p', { class: 'soft' }, 'Nothing. Alerts appear here with what to do about them.')), 6),

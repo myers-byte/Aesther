@@ -98,9 +98,15 @@ class Labs:
         if not find(lab.setting, lab.built, lab.released):
             missing.append("its kernel is not here; run microkernel/build.sh")
         answer = {"id": name, "title": lab.title, "about": lab.about, "cores": lab.cores, "memory_mib": lab.memory_mib}
+        why = None
+        if child and child.returncode:
+            log = (self.folder / name / "qemu.log").read_text(errors="replace").strip()[-600:]
+            sort = f"signal {-child.returncode}" if child.returncode < 0 else f"code {child.returncode}"
+            why = f"It ended by itself, with {sort}. {log}".strip()
         return {
             **answer,
             "status": "running" if state else "stopped",
+            "why": None if state else why,
             "since": state["since"] if state else None,
             "web": bool(state and state.get("port")),
             "ends_by_itself": lab.ends,

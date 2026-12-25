@@ -34,6 +34,9 @@ class Pulse:
             fields = list(map(int, (self.proc / "stat").read_text().split("\n", 1)[0].split()[1:9]))
             idle = self._rate("idle", fields[3] + fields[4], now) / TICKS
             item["cpu"] = round(max(0.0, 100 * (1 - idle / os.cpu_count())), 1) if len(self.host) else 0.0
+        except PermissionError:  # Android tells an app about its own work only
+            item["cpu"] = round(100 * self._rate("own", self._own(), now) / TICKS / os.cpu_count(), 1)
+            item["cpu_is_own"] = True
         except (OSError, ValueError, IndexError):
             pass
         try:
@@ -54,6 +57,17 @@ class Pulse:
         except (OSError, ValueError, IndexError):
             pass
         return item
+
+    def _own(self):
+        """Processor time of every process we may look at: AETHER and its machines."""
+        total = 0
+        for path in self.proc.glob("[0-9]*/stat"):
+            try:
+                fields = path.read_text().rsplit(")", 1)[1].split()
+                total += int(fields[11]) + int(fields[12])
+            except (OSError, ValueError, IndexError):
+                pass
+        return total
 
     def _guest(self, vm_id, pid, now):
         base = self.proc / str(pid)

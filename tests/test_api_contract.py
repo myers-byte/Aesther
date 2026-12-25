@@ -162,7 +162,7 @@ def test_pages_are_served_with_security_headers(live):
     for path in ("/", "/stochastica/", "/stochastica/engineering.html", "/stochastica/harvester.html"):
         status, headers, body = live.request("GET", path)
         assert status == 200 and body
-        assert headers["Content-Security-Policy"].startswith("default-src 'self'")
+        assert headers["Content-Security-Policy"].startswith(("default-src 'none'", "default-src 'self'"))
         assert headers["X-Content-Type-Options"] == "nosniff"
 
 

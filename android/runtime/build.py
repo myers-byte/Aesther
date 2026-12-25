@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -46,9 +47,11 @@ FIRMWARE = {
 
 
 def fetch(url):
-    for _ in range(5):
+    request = urllib.request.Request(url, headers={"User-Agent": "aether-build"})
+    for attempt in range(5):
+        time.sleep(attempt * 5)
         try:
-            with urllib.request.urlopen(url, timeout=120) as answer:
+            with urllib.request.urlopen(request, timeout=120) as answer:
                 return answer.read()
         except OSError as error:
             print(f"{url}: {error}; trying again", file=sys.stderr)

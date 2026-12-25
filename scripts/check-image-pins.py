@@ -111,7 +111,7 @@ def collect() -> tuple[set[str], set[str], list[str]]:
             if not line.startswith("image:"):
                 continue
             image = line.split(":", 1)[1].strip().strip("'\\\"")
-            if external_image(image):
+            if image and external_image(image):  # without a value it is a field called "image"
                 deployment_images.add(image)
                 if not DIGEST.search(image):
                     errors.append(f"{path.relative_to(ROOT)}:{number}: unpinned image {image}")

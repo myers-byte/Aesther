@@ -94,6 +94,14 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Collect the source of the programs in the app
+        run: python3 android/runtime/sources.py third-party-source.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-device-source
+          path: third-party-source.tar
+          if-no-files-found: error
+          retention-days: 14
 
   # The same app on a real Android system with an emulated phone around it.
   hardware-lab:
@@ -131,7 +139,7 @@ jobs:
       - name: Use the system and test the hardware from inside the app
         run: |
           adb logcat -c
-          gradle -p android --no-daemon connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.linux=true || { adb logcat -d -s AetherLab AndroidRuntime TestRunner | tail -160; exit 1; }
+          gradle -p android --no-daemon connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.linux=true || { adb logcat -d -b all -s AetherLab AndroidRuntime TestRunner DEBUG libc auditd | grep -v 'TestRunner: 	at' | tail -220; exit 1; }
           adb logcat -d -s AetherLab:I
       - name: Check the signed report on another computer
         run: |

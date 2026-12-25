@@ -33,7 +33,9 @@ class SystemTest {
         while (!look()) {
             if (System.currentTimeMillis() - begun > seconds * 1000L) {
                 picture("failed")
-                val log = File(context.filesDir, "aether.log").takeIf { it.exists() }?.readText()?.takeLast(3000)
+                val log = listOf("aether.log", "data/labs/microkernel/qemu.log", "data/labs/microkernel/console.log").joinToString("\n") { name ->
+                    name + ": " + File(context.filesDir, name).takeIf { it.exists() }?.readText()?.takeLast(1500)
+                }
                 fail("never happened: $what\n${SystemService.state}\n${page("document.body.innerText").take(3000)}\n$log")
             }
             Thread.sleep(400)

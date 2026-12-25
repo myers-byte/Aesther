@@ -128,17 +128,21 @@ spec:
           status:
             type: object
             properties:
-              state: &id001
+              state:
                 type: string
-              digest: *id001
-              image: *id001
+              digest:
+                type: string
+              image:
+                type: string
               owned:
                 type: boolean
               job:
                 type: object
                 properties:
-                  id: *id001
-                  for: *id001
+                  id:
+                    type: string
+                  for:
+                    type: string
               conditions:
                 type: array
                 x-kubernetes-list-type: map
@@ -229,14 +233,16 @@ spec:
           status:
             type: object
             properties:
-              subnet: &id001
+              subnet:
                 type: string
               rules:
                 type: array
-                items: *id001
+                items:
+                  type: string
               members:
                 type: array
-                items: *id001
+                items:
+                  type: string
               applied:
                 type: integer
               conditions:
@@ -327,9 +333,10 @@ spec:
                 - name
                 - key
                 properties:
-                  name: &id001
+                  name:
                     type: string
-                  key: *id001
+                  key:
+                    type: string
               machines:
                 type: array
                 maxItems: 64
@@ -342,7 +349,8 @@ spec:
             properties:
               version:
                 type: integer
-              source: *id001
+              source:
+                type: string
               conditions:
                 type: array
                 x-kubernetes-list-type: map
@@ -434,15 +442,17 @@ spec:
           status:
             type: object
             properties:
-              digest: &id001
+              digest:
                 type: string
               pauseMs:
                 type: integer
               job:
                 type: object
                 properties:
-                  id: *id001
-                  for: *id001
+                  id:
+                    type: string
+                  for:
+                    type: string
               conditions:
                 type: array
                 x-kubernetes-list-type: map
