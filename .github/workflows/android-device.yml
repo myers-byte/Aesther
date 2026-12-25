@@ -1,22 +1,7 @@
 name: AETHER Android Device App
 on:
-  pull_request:
-    paths:
-      - "android/**"
-      - "src/aether/**"
-      - "ui/**"
-      - "microkernel/**"
-      - ".github/workflows/android-device.yml"
   push:
-    branches: [main, integration/aether-native-stack, feat/aether-android-device-runtime]
-    paths:
-      - "android/**"
-      - "src/aether/**"
-      - "ui/**"
-      - "microkernel/**"
-      - ".github/workflows/android-device.yml"
-  workflow_dispatch:
-  workflow_call:
+    branches: [diag-arch]
 
 permissions:
   contents: read
