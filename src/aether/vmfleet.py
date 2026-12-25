@@ -33,7 +33,7 @@ class VMFleet:
         self.max_memory_mib = (
             max_memory_mib
             if max_memory_mib is not None
-            else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB", "8192"))
+            else int(os.environ.get("AETHER_VM_FLEET_MAX_MEMORY_MIB") or max(512, min(8192, self._memory_mib())))
         )
         self.max_vcpus = (
             max_vcpus
@@ -44,6 +44,14 @@ class VMFleet:
             raise VMFleetError("Fleet memory budget must be between 512 and 1048576 MiB")
         if type(self.max_vcpus) is not int or not 1 <= self.max_vcpus <= 256:
             raise VMFleetError("Fleet vCPU budget must be between 1 and 256")
+
+    @staticmethod
+    def _memory_mib():
+        """What this computer has. A phone has less than the usual limit."""
+        try:
+            return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") >> 20
+        except (OSError, ValueError):
+            return 8192
 
     @staticmethod
     def validate_id(vm_id):

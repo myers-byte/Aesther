@@ -19,9 +19,12 @@ page('machines', { group: 'Machines', title: 'Machines', about: 'Whole computers
   if (id === 'new') return create(view);
   if (id) return machine(view, id, tab);
   if (can('operator')) view.actions.append(go('New machine', 'machines/new', 'main'));
-  const list = view.live(async () => ({ fleet: await api('vms'), pulse: await api('pulse') }), ({ fleet, pulse }) => {
+  const list = view.live(async () => { const [fleet, pulse, { jobs }] = await Promise.all([api('vms'), api('pulse'), api('jobs')]); return { fleet, pulse, made: jobs.find(one => one.kind === 'machine_up') }; }, ({ fleet, pulse, made }) => {
     const budget = fleet.resource_budget, shown = fleet.instances.filter(one => one.id !== 'default' || one.memory_mib);
-    return [table([
+    // The last attempt stays here until it works, because a notice goes away by itself.
+    const working = made && ['queued', 'running'].includes(made.status), failed = made?.status === 'failed' && Date.now() / 1000 - made.finished < 86400;
+    return [(working || failed) && h('div', { class: 'sheet', style: 'margin-bottom:1.25rem', role: 'status' }, h('p', {}, working ? 'A machine is being made. The first of its kind takes longer, because the system is downloaded.' : `The last machine could not be made. ${made.error}`), h('p', { class: 'small', style: 'margin-top:.5rem' }, h('a', { href: '#/jobs' }, 'See it in Jobs'))),
+    table([
       ['Name', one => h('a', { href: `#/machines/${one.id}` }, one.id)],
       ['State', one => state(one.status)],
       ['Processor', one => { const now = pulse.guests[one.id]?.at(-1); return now ? `${Math.round(now.cpu)}%` : ''; }, 'num'],

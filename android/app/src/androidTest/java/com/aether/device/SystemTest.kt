@@ -140,7 +140,11 @@ class SystemTest {
         fill("name", "web")
         fill("cpus", "1")
         press("Make the machine")
-        until("Linux was downloaded and turned on", 600) { page("location.hash") == "#/machines/web" }
+        until("Linux was downloaded and turned on", 600) {
+            val said = page("document.querySelector('#page').innerText")
+            assertFalse(said.take(900), said.contains("could not be made"))
+            page("location.hash") == "#/machines/web"
+        }
         until("a root shell in Linux", 900) {
             type("id -un")
             Thread.sleep(1500)
