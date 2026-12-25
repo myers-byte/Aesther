@@ -26,10 +26,12 @@ class Integrity:
     """The first look at each version is kept in the signed ledger; later looks are compared with it."""
 
     def __init__(self, path, ledger, root=ROOT, version=__version__):
-        self.path, self.ledger, self.root, self.version = Path(path), ledger, root, version
+        self.path, self.ledger, self.root, self.version = Path(path), ledger, Path(root), version
         self.changed, self._ticks = [], 0
 
     def look(self, accept=False):
+        if (self.root / ".git").exists():  # a developer's own copy, which is meant to change
+            return self.status()
         digest, files = fingerprint(self.root)
         try:
             kept = json.loads(self.path.read_text())

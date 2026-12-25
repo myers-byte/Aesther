@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-from . import __version__, languages, offsite, openapi, program, routes
+from . import __version__, languages, offsite, openapi, routes
 from .access import RIGHTS, ROLES, AccessError, Refused, current
 from .config import SETTINGS
 from .guest_ops import screen, send_input
@@ -285,12 +285,6 @@ def backups(h):
     return 200, {"backups": sorted(found, key=lambda item: -item["at"])}
 
 
-def features(h):
-    names = ("area", "technology", "label", "note")
-    listed = [dict(zip(names, (a, t, program.LABELS[label], n), strict=True)) for a, t, label, n in program.PROGRAM]
-    return 200, {"technologies": listed, "labels": sorted(program.LABELS.values())}
-
-
 # --- what a guest link opens -----------------------------------------------------------
 
 
@@ -445,7 +439,6 @@ GET = {
     "/api/access": access_overview,
     "/api/alerts": lambda h: (200, h.alerts.overview()),
     "/api/backups": backups,
-    "/api/features": features,
     "/api/integrity": lambda h: (200, h.integrity.status()),
     "/api/labs": lambda h: (200, h.labs.list()),
     "/api/languages": lambda h: (200, {"languages": languages.catalogue()}),
@@ -496,6 +489,7 @@ POST = {
     "/api/stacks/plan": plan_stack,
     "/api/stacks/up": stack_up,
 }
+GUEST_READS = frozenset({"/api/shared", "/api/languages"})
 PUBLIC = frozenset({"/api/setup", "/api/sign-in", "/api/join", "/api/sign-out"})
 # Reads that always need a role, even on a private computer without accounts.
 READ_ROLE = {

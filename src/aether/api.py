@@ -32,6 +32,7 @@ from .consoles import Consoles
 from .federation import Federation
 from .firecracker import FirecrackerError, FirecrackerManager
 from .guardian import Guardian
+from .guest_agent import GuestAgentError
 from .guest_arch import guest_arch
 from .hypervisors import HypervisorInventory
 from .images import Images
@@ -66,15 +67,15 @@ from .websocket import wants
 from .workers import WAITING_KINDS, JobRunner
 from .workspace import Workspace
 
-DASHBOARD_POLICY = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"
-STUDIO_POLICY = DASHBOARD_POLICY + "; img-src data: blob:; media-src data: blob:; frame-ancestors 'none'"
+CONSOLE_POLICY = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; "
+    "img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 STOCHASTICA_POLICY = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; "
     "frame-ancestors 'self'"
 )
-
-PAGES = {"/": (UI_FILE, DASHBOARD_POLICY), "/studio": (UI_FILE.with_name("studio.html"), STUDIO_POLICY)}
 
 # Most specific first. (exception, fixed status or None to use error.status, audit event)
 ERROR_MAP = (
@@ -85,6 +86,7 @@ ERROR_MAP = (
     (PolicyError, 403, "request_rejected"),
     (LedgerError, 503, "ledger_problem"),
     (AccessError, None, "request_rejected"),
+    (GuestAgentError, 503, "guest_agent_unavailable"),
     (VMError, 400, "request_rejected"),
     (ValueError, 400, "request_rejected"),
     (CloudHypervisorError, 409, "cloud_hypervisor_request_rejected"),
@@ -199,24 +201,23 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self, status, obj, headers=()):
         self.send_body(status, "application/json; charset=utf-8", json.dumps(obj, default=str).encode(), headers)
 
-    def _send_stochastica_file(self, path):
-        root = STOCHASTICA_DIR.resolve()
-        target = (root / (path.removeprefix("/stochastica").lstrip("/") or "index.html")).resolve()
-        if not target.is_relative_to(root):
-            return self.send_json(404, {"error": "not found"})
+    def _send_file(self, root, name, headers):
+        root = root.resolve()
+        target = (root / (name.lstrip("/") or "index.html")).resolve()
         if target.is_dir():
             target = target / "index.html"
-        if not target.is_file():
+        if not target.is_relative_to(root) or not target.is_file():
             return self.send_json(404, {"error": "not found"})
-        return self.send_body(
-            200,
-            mimetypes.guess_type(str(target))[0] or "application/octet-stream",
-            target.read_bytes(),
-            (
-                ("Content-Security-Policy", STOCHASTICA_POLICY),
-                ("Permissions-Policy", "microphone=(self), camera=(self), accelerometer=(self), gyroscope=(self)"),
-            ),
-        )
+        # Said here, because some systems list .js and .woff2 wrongly or not at all.
+        kinds = {".js": "text/javascript", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2"}
+        kind = kinds.get(target.suffix) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        kind += "; charset=utf-8" if kind.startswith("text/") else ""
+        return self.send_body(200, kind, target.read_bytes(), headers)
+
+    def _send_stochastica_file(self, path):
+        sensors = "microphone=(self), camera=(self), accelerometer=(self), gyroscope=(self)"
+        headers = (("Content-Security-Policy", STOCHASTICA_POLICY), ("Permissions-Policy", sensors))
+        return self._send_file(STOCHASTICA_DIR, path.removeprefix("/stochastica"), headers)
 
     # --- request validation ------------------------------------------------
 
@@ -389,7 +390,7 @@ class Handler(BaseHTTPRequestHandler):
         health_probe = path == "/api/health" and is_loopback_client(self.client_address)
         protected = path.startswith("/api/") or path == "/metrics"
         role = console_routes.READ_ROLE.get(path)
-        if path == "/api/shared" and (person := self.who()) and person.role == "guest":
+        if path in console_routes.GUEST_READS and (person := self.who()) and person.role == "guest":
             current.set(person)
         elif (role or (private and protected and not health_probe)) and not self._needs(role or "viewer"):
             return None
@@ -398,11 +399,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_stochastica_file(path)
         if path in console_routes.GET:
             return self.send_json(*console_routes.GET[path](self))
-        if path in PAGES:
-            page, policy = PAGES[path]
-            return self.send_body(
-                200, "text/html; charset=utf-8", page.read_bytes(), (("Content-Security-Policy", policy),)
-            )
+        if path == "/" or path.startswith("/ui/"):
+            name = UI_FILE.name if path == "/" else path.removeprefix("/ui/")
+            headers = (("Content-Security-Policy", CONSOLE_POLICY), ("Referrer-Policy", "no-referrer"))
+            return self._send_file(UI_FILE.parent, name, headers)
+        if path == "/studio":
+            return self.send_body(302, "text/plain", b"", (("Location", "/#/studio"),))
         if path == "/metrics":
             return self.send_body(
                 200, "text/plain; version=0.0.4; charset=utf-8", routes.metrics_text(self.store).encode()

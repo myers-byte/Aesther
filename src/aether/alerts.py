@@ -58,7 +58,7 @@ class Alerts:
         for entry in self.store.ledger.entries(event="unusual_load", after=now - 900, limit=20):
             yield "guest_unusual", entry["subject"], f"load {entry['details'].get('load')}"
         failed = [
-            job for job in self.store.list() if job["status"] == "failed" and now - (job.get("updated_at") or 0) < 900
+            job for job in self.store.list() if job["status"] == "failed" and now - (job.get("finished") or 0) < 900
         ]
         if len(failed) >= 3:
             yield "jobs_failing", "jobs", f"{len(failed)} jobs failed in 15 minutes"

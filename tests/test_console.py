@@ -113,7 +113,7 @@ def test_secrets_networks_and_stacks(admin, aether):
 
 
 def test_every_page_has_something_to_read(admin):
-    for path in ("alerts", "backups", "features", "integrity", "labs", "languages", "plugins", "pulse", "system"):
+    for path in ("alerts", "backups", "integrity", "labs", "languages", "plugins", "pulse", "system"):
         status, answer = admin.ask(f"/api/{path}")
         assert status == 200 and answer, path
     assert len(admin.ask("/api/languages")[1]["languages"]) >= 40

@@ -18,3 +18,4 @@ android/.gradle/
 android/app/.cxx/
 /sdk/rust/target/
 terraform/terraform-provider-aether
+node_modules/
