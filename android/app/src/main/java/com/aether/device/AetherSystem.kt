@@ -9,6 +9,7 @@ import android.system.Os
 import android.util.Base64
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -62,11 +63,11 @@ class AetherSystem(private val context: Context) {
     }
 
     private fun unpack(asset: String, target: File) {
-        val root = target.canonicalPath + File.separator
+        val root = target.canonicalFile.toPath()
         ZipInputStream(context.assets.open(asset).buffered(1 shl 16)).use { archive ->
             generateSequence { archive.nextEntry }.filterNot { it.isDirectory }.forEach { entry ->
-                val file = File(target, entry.name)
-                check(file.canonicalPath.startsWith(root)) { "$asset is damaged" }
+                val file = File(target, entry.name).canonicalFile
+                if (!file.toPath().startsWith(root)) throw IOException("$asset is damaged")
                 file.parentFile!!.mkdirs()
                 file.outputStream().use { archive.copyTo(it, 1 shl 16) }
             }
