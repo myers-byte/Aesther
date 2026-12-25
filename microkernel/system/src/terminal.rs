@@ -16,6 +16,9 @@ pub fn run() -> ! {
     loop {
         let message = receive(0);
         if message.badge == SIGNAL {
+            // Say so first, then read: a key that arrives in between is read now or signals again. The other way
+            // round it would be acknowledged unread, and the line would stay silent for ever.
+            store(DEVICE + 0x44, 1u32 << 4 | 1 << 6);
             while load::<u32>(FLAGS) & 1 << 4 == 0 {
                 let byte = load::<u32>(DATA) as u8;
                 if byte == 3 {
@@ -27,7 +30,6 @@ pub fn run() -> ! {
                     count += 1;
                 }
             }
-            store(DEVICE + 0x44, 1u32 << 4 | 1 << 6);
             system(13, [2, 0, 1, 0, 0, 0]);
         } else if message.words[0] == TAKE {
             let mut part = [0u8; 24];

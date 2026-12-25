@@ -2,13 +2,17 @@
 
 import base64
 import hashlib
+import select
 import socket
+import ssl
 import struct
 import threading
+import time
 
 MAGIC = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 TEXT, BINARY, CLOSE, PING, PONG = 1, 2, 8, 9, 10
 MAX_MESSAGE = 1 << 20
+WAIT = 30.0
 
 
 class SocketClosed(Exception):
@@ -24,17 +28,48 @@ def wants(headers):
 
 
 class WebSocket:
-    """The server's end. ``receive`` belongs to one thread; any thread may ``send``."""
+    """The server's end. ``receive`` belongs to one thread; any thread may ``send``.
+
+    The connection never waits by itself: one thread may be reading while another writes, and TLS allows only one of
+    them inside it at a time. So each takes the lock for a moment, and does its waiting outside.
+    """
 
     def __init__(self, handler):
         key = handler.headers.get("Sec-WebSocket-Key", "")
         if handler.headers.get("Sec-WebSocket-Version") != "13" or len(key) > 64:
             raise ValueError("this WebSocket version is not supported")
-        self.link, self.stream, self._lock, self.closed = handler.connection, handler.rfile, threading.Lock(), False
+        self.link, self.closed = handler.connection, False
+        self._lock, self._whole, self._read = threading.Lock(), threading.Lock(), bytearray()
         handler.close_connection = True
         reply = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-        self.link.settimeout(30)
+        self.link.settimeout(WAIT)
         self.link.sendall(f"{reply}Sec-WebSocket-Accept: {accept_key(key)}\r\n\r\n".encode())
+        self.link.setblocking(False)
+
+    def _when(self, act, usual):
+        """Do it as soon as the connection is ready for it."""
+        end = time.monotonic() + WAIT
+        while True:
+            try:
+                with self._lock:
+                    return act()
+            except ssl.SSLWantReadError:
+                event = select.POLLIN
+            except ssl.SSLWantWriteError:
+                event = select.POLLOUT
+            except BlockingIOError:
+                event = usual
+            except (OSError, ValueError) as error:
+                raise SocketClosed from error
+            left = end - time.monotonic()
+            if left <= 0:
+                raise TimeoutError
+            poll = select.poll()
+            try:
+                poll.register(self.link, event)
+                poll.poll(left * 1000)
+            except (OSError, ValueError) as error:  # closed meanwhile
+                raise SocketClosed from error
 
     def send(self, data, kind=None):
         kind = kind or (TEXT if isinstance(data, str) else BINARY)
@@ -47,26 +82,33 @@ class WebSocket:
             head += b"\x7e" + struct.pack("!H", size)
         else:
             head += b"\x7f" + struct.pack("!Q", size)
-        try:
-            with self._lock:
-                self.link.sendall(head + data)
-        except (OSError, ValueError) as error:
-            self.closed = True
-            raise SocketClosed from error
+        with self._whole:  # frames never mix
+            left = memoryview(head + data)
+            try:
+                while left:
+                    left = left[self._when(lambda rest=left: self.link.send(rest), select.POLLOUT) :]
+            except (SocketClosed, TimeoutError) as error:
+                self.closed = True
+                raise SocketClosed from error
 
     def _exactly(self, count):
-        try:
-            data = self.stream.read(count)
-        except TimeoutError:
-            raise
-        except (OSError, ValueError) as error:
-            raise SocketClosed from error
-        if data is None or len(data) < count:
-            raise SocketClosed
+        while len(self._read) < count:
+            data = self._when(lambda: self.link.recv(65536), select.POLLIN)
+            if not data:
+                raise SocketClosed
+            self._read += data
+        data = bytes(self._read[:count])
+        del self._read[:count]
         return data
 
     def _frame(self):
-        first, second = self._exactly(2)
+        first, second = self._exactly(2)  # only a pause between frames may last
+        try:
+            return self._rest(first, second)
+        except TimeoutError as error:
+            raise SocketClosed from error
+
+    def _rest(self, first, second):
         size = second & 127
         if first & 0x70 or not second & 0x80:
             raise SocketClosed  # browsers always mask, and no extension was agreed

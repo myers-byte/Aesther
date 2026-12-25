@@ -37,7 +37,8 @@ def plain_console(argv):
 
 
 class VMManager:
-    def __init__(self, vm_dir=VM_DIR, disk=DEFAULT_DISK, network_forwards_env="AETHER_VM_HOSTFWD"):
+    def __init__(self, vm_dir=VM_DIR, disk=DEFAULT_DISK, network_forwards_env="AETHER_VM_HOSTFWD", name="default"):
+        self.name = name  # what people call it; its own files are always called "default"
         self.vm_dir, self.disk = Path(vm_dir), Path(disk)
         self.network_forwards_env = network_forwards_env
         self.vm_dir.mkdir(parents=True, exist_ok=True)
@@ -99,10 +100,11 @@ class VMManager:
     def _read(self):
         path, _ = self._paths("default")
         if not path.exists():
-            return {"id": "default", "status": "stopped", "pid": None, "disk": str(self.disk)}
+            return {"id": self.name, "status": "stopped", "pid": None, "disk": str(self.disk)}
         try:
             state = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
+            state["id"] = self.name
+        except (OSError, json.JSONDecodeError, TypeError):
             raise VMError("VM state file is unreadable") from None
         pid = state.get("pid")
         if pid:
@@ -163,7 +165,7 @@ class VMManager:
     def _reconcile_unlocked(self):
         state = self._read()
         status = state.get("status")
-        result = {"id": "default", "status": status, "action": "no_change"}
+        result = {"id": self.name, "status": status, "action": "no_change"}
 
         if status in ("running", "paused"):
             try:
@@ -176,7 +178,7 @@ class VMManager:
                     reconciled_at=time.time(),
                 )
                 self._write(state)
-                return {"id": "default", "status": "unknown", "action": "retained_fail_closed", "reason": str(error)}
+                return {"id": self.name, "status": "unknown", "action": "retained_fail_closed", "reason": str(error)}
 
             expected_running = status == "running"
             observed_running = qmp_status.get("running") if isinstance(qmp_status, dict) else None
@@ -194,10 +196,10 @@ class VMManager:
                     reconciled_at=time.time(),
                 )
                 self._write(state)
-                return {"id": "default", "status": "unknown", "action": "retained_fail_closed", "qmp": qmp_status}
+                return {"id": self.name, "status": "unknown", "action": "retained_fail_closed", "qmp": qmp_status}
             state.update(reconciliation="verified", qmp_status=observed_state, reconciled_at=time.time())
             self._write(state)
-            return {"id": "default", "status": status, "action": "verified", "qmp_status": observed_state}
+            return {"id": self.name, "status": status, "action": "verified", "qmp_status": observed_state}
 
         if status == "unknown":
             pid = state.get("pid")
@@ -213,7 +215,7 @@ class VMManager:
                     qmp_status = self._qmp("query-status")
                 except VMError as error:
                     return {
-                        "id": "default",
+                        "id": self.name,
                         "status": "unknown",
                         "action": "retained_fail_closed",
                         "reason": str(error),
@@ -234,20 +236,20 @@ class VMManager:
                     )
                     self._write(state)
                     return {
-                        "id": "default",
+                        "id": self.name,
                         "status": recovered_status,
                         "action": "verified",
                         "qmp_status": qmp_status.get("status"),
                     }
                 return {
-                    "id": "default",
+                    "id": self.name,
                     "status": "unknown",
                     "action": "retained_fail_closed",
                     "reason": "QMP returned an invalid status",
                 }
             if proc_state == "UNKNOWN":
                 return {
-                    "id": "default",
+                    "id": self.name,
                     "status": "unknown",
                     "action": "retained_fail_closed",
                     "reason": "process identity is inaccessible",
@@ -273,7 +275,7 @@ class VMManager:
             return result
 
         return {
-            "id": "default",
+            "id": self.name,
             "status": "unknown",
             "action": "retained_fail_closed",
             "reason": "unrecognized persisted lifecycle state",
@@ -615,7 +617,7 @@ class VMManager:
             qmp_path.unlink(missing_ok=True)
             raise VMError("Cannot verify QEMU process identity through procfs")
         record = {
-            "id": "default",
+            "id": self.name,
             "status": "running",
             "pid": proc.pid,
             "proc_start_ticks": ticks,
@@ -786,7 +788,7 @@ class VMManager:
         state = self._read()
         pid = state.get("pid")
         if not pid or state.get("status") == "stopped":
-            return {"id": "default", "status": "stopped", "pid": None}
+            return {"id": self.name, "status": "stopped", "pid": None}
         if state.get("status") not in ("running", "paused"):
             raise VMError("Refusing to stop an unverified VM process")
         expected_ticks = state.get("proc_start_ticks")

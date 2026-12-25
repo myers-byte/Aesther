@@ -119,6 +119,19 @@ def test_shell_files_web_and_apps(start):
     assert board.process.wait(20) == 0
 
 
+def test_no_key_is_lost_however_it_is_typed(start):
+    """A key that arrives while the last one is being read must not silence the line."""
+    board, chance = start(), random.Random(7)
+    for number in range(120):
+        line = f"nonsense-{number} " + "x" * chance.randrange(60)
+        for letter in line + "\r":
+            board.type(letter)
+            if chance.random() < 0.4:
+                time.sleep(chance.random() / 500)
+        board.wait(line)
+        assert "no such" in board.wait(PROMPT)
+
+
 def test_a_program_can_talk_and_be_stopped(start):
     board = start()
     board.type("run guess\r")

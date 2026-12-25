@@ -41,7 +41,7 @@ Programs use an **access key** with one role and an end date, sent as `Authoriza
 
 ## Give a guest one machine
 
-1. **Settings → Address for guests:** choose what others reach, such as `0.0.0.0:8443`, and restart from the same page. AETHER makes a certificate; browsers warn about it until you use your own.
+1. **Settings → Address for guests:** choose what others reach, such as `0.0.0.0:8788`, and restart from the same page. AETHER makes a certificate; browsers warn about it until you use your own.
 2. **Guest links → New guest link:** choose machines, the microkernel, Studio or the local AI, whether they may only watch, how long it lasts and how many people may use it.
 3. Send the link. The guest types a name and sees only what you chose.
 

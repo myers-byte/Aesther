@@ -23,6 +23,8 @@ All notable changes to Aesther are documented here.
 - `/studio` leads to the console.
 
 ### Fixed
+- The microkernel's serial line no longer goes silent when a key arrives while the last one is being read.
+- Every machine's details carry its own name, so a page never acts on another machine.
 - The microkernel starts its random-number driver on QEMU 11, which offers a shorter queue.
 - A message QEMU sends before its greeting no longer fails a command.
 

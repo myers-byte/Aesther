@@ -74,6 +74,16 @@ class Live:
             size = struct.unpack(size[0], self.stream.read(size[1]))[0]
         return first & 15, self.stream.read(size)
 
+    def company(self, names):
+        """Read on until exactly these people are here."""
+        while {person["name"] for person in self.people} != names:
+            kind, data = self.receive()
+            assert kind != 8, f"closed: {data!r} while waiting for {names}"
+            if kind == 1:
+                self.people = json.loads(data)["people"]
+            elif kind == 2:
+                self.text += data.decode(errors="replace")
+
     def wait(self, wanted, seconds=90):
         end = time.monotonic() + seconds
         while wanted not in self.text:

@@ -78,6 +78,8 @@ def test_roles(admin):
     assert viewer.ask("/api/vms/create", {"id": "web"})[0] == 403
     assert viewer.ask("/api/ask", {"question": "how do I rewind a guest"})[1]["passages"]
     assert operator.ask("/api/vms/create", {"id": "web"})[0] == 201
+    # The console acts on the name it is given here, so it must be the machine's own.
+    assert operator.ask("/api/vms/web")[1]["id"] == operator.ask("/api/vms/web/stop", {})[1]["id"] == "web"
     for browser in (viewer, operator):
         assert browser.ask("/api/settings")[0] == 403 and browser.ask("/api/access")[0] == 403
         assert browser.ask("/api/people/add", {"name": "eve", "role": "admin", "password": LONG})[0] == 403
@@ -216,7 +218,7 @@ def test_settings_guests_and_the_live_microkernel(admin, aether):
     theirs.send(b"cat note.txt\r")
     theirs.wait("from the console")
     ours.wait("from the console")  # both watch the same line
-    assert {p["name"] for p in ours.people} == {"ada", "Bo"}
+    ours.company({"ada", "Bo"})
 
     program = random.Random(1).randbytes(100_000)
     sent = {"id": "microkernel", "name": "data", "content_base64": base64.b64encode(program).decode()}
