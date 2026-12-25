@@ -1,5 +1,5 @@
 // Consoles and screens of real machines, shared with whoever else is looking.
-import { h, api, notice, copy } from './core.js';
+import { h, api, notice, copy, phone } from './core.js';
 import { Terminal, FitAddon } from './vendor/vendor.js';
 
 const address = path => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live/${path}`;
@@ -52,7 +52,10 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
     link.onopen = () => {
       opened = true;
       body.replaceChildren(place);
-      if (!term.element) term.open(place);
+      if (!term.element) {
+        term.open(place);
+        if (phone) for (const on of [true, false]) term.textarea.addEventListener(on ? 'focus' : 'blur', () => phone.plain(on));
+      }
       term.reset();
       fit.fit();
       tell();

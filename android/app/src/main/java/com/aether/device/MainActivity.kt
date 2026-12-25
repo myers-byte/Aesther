@@ -13,9 +13,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.text.InputType
 import android.util.Base64
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -31,7 +35,7 @@ import java.io.ByteArrayInputStream
 /** The console of the AETHER that runs in this app, and beside it the page that tests the phone itself. */
 class MainActivity : Activity() {
     private lateinit var frame: FrameLayout
-    internal lateinit var console: WebView
+    internal lateinit var console: Page
         private set
     private var device: WebView? = null
     private var chosen: ValueCallback<Array<Uri>>? = null
@@ -66,7 +70,7 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun page(client: WebViewClient) = WebView(this).apply {
+    private fun page(client: WebViewClient) = Page().apply {
         setBackgroundColor(getColor(R.color.ground))
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
@@ -78,6 +82,17 @@ class MainActivity : Activity() {
         settings.textZoom = (100 * resources.configuration.fontScale).toInt()
         webViewClient = client
         webChromeClient = Chooser()
+    }
+
+    /** A keyboard that guesses words sends letters late or twice into a terminal. There it is asked for plain keys. */
+    internal inner class Page : WebView(this@MainActivity) {
+        @Volatile var plain = false
+
+        override fun onCreateInputConnection(about: EditorInfo): InputConnection? {
+            val made = super.onCreateInputConnection(about)
+            if (plain) about.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            return made
+        }
     }
 
     private fun show(state: SystemService.State) {
@@ -166,6 +181,15 @@ class MainActivity : Activity() {
     private inner class App {
         @JavascriptInterface
         fun device() = runOnUiThread { openDevice() }
+
+        /** Whether what is typed now goes to a terminal. */
+        @JavascriptInterface
+        fun plain(on: Boolean) = runOnUiThread {
+            if (console.plain != on) {
+                console.plain = on
+                getSystemService(InputMethodManager::class.java).restartInput(console)
+            }
+        }
 
         @JavascriptInterface
         fun again() = runOnUiThread { SystemService.start(this@MainActivity) }

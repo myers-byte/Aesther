@@ -4,7 +4,10 @@ import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
 import android.provider.MediaStore
+import android.text.InputType
 import android.util.Log
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -55,7 +58,10 @@ class SystemTest {
     private fun terminal() = page("document.querySelector('.xterm-rows').innerText.replaceAll('\\u00a0',' ')")
 
     private fun type(text: String) {
-        page("document.querySelector('.xterm-helper-textarea').focus()")
+        if (page("document.activeElement.className") != "xterm-helper-textarea") {
+            page("document.querySelector('.xterm-helper-textarea').focus()")
+            Thread.sleep(2000) // the keyboard slides in, and takes no keys until it is there
+        }
         tools.sendStringSync(text + "\n")
     }
 
@@ -82,6 +88,20 @@ class SystemTest {
         type("write note.txt hello from the phone")
         type("cat note.txt")
         until("its answer to the keyboard", 30) { Regex("\\n\\s*hello from the phone").containsMatchIn(terminal()) }
+        // The keyboard on the screen does not press keys: it hands over text.
+        until("a keyboard that does not guess words", 10) { activity.console.plain }
+        val about = EditorInfo()
+        val hands = CompletableFuture<InputConnection?>()
+        tools.runOnMainSync { hands.complete(activity.console.onCreateInputConnection(about)) }
+        assertEquals(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, about.inputType and InputType.TYPE_MASK_VARIATION)
+        val keyboard = hands.get(5, TimeUnit.SECONDS)!!
+        for (letter in "write other.txt from the screen") {
+            keyboard.commitText(letter.toString(), 1)
+            Thread.sleep(30)
+        }
+        type("")
+        type("cat other.txt")
+        until("its answer to the keyboard on the screen", 30) { Regex("\\n\\s*from the screen").containsMatchIn(terminal()) }
         picture("2-microkernel")
         press("Turn it off")
 
