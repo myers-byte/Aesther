@@ -258,7 +258,8 @@ def resolve(name, arch, get=_get):
 
 
 def _limits():
-    resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+    # What it writes to, not what it reserves: Android's allocator reserves far more than it ever uses.
+    resource.setrlimit(resource.RLIMIT_DATA, (2 << 30, 2 << 30))
     resource.setrlimit(resource.RLIMIT_CPU, (60, 60))
 
 
@@ -302,7 +303,8 @@ def inspect(path, kind):
         preexec_fn=_limits,
     )
     if done.returncode:
-        raise ImageError("this disk cannot be read: " + done.stderr.strip()[-200:])
+        why = done.stderr.strip()[-200:] or f"qemu-img ended with {done.returncode}"
+        raise ImageError(f"this disk cannot be read: {why}")
     info = json.loads(done.stdout)
     details = info.get("format-specific", {}).get("data", {})
     if info.get("backing-filename") or info.get("full-backing-filename") or details.get("data-file"):

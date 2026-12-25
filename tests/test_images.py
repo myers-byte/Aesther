@@ -3,6 +3,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import tarfile
 import urllib.request
 
@@ -146,3 +147,10 @@ def test_the_catalogue_explains_what_it_cannot_do():
             if item.how in ("cloud", "installer")
             else item.how in ("bring", "refused")
         )
+
+
+def test_a_program_that_wants_too_much_memory_is_stopped():
+    """The limit counts what is written to, so that Android's allocator may still reserve what it likes."""
+    greedy = "import mmap; mmap.mmap(-1, 8 << 30, prot=mmap.PROT_READ); print('reserved'); bytearray(3 << 30)"
+    done = subprocess.run([sys.executable, "-c", greedy], capture_output=True, text=True, preexec_fn=module._limits)
+    assert done.stdout == "reserved\n" and "MemoryError" in done.stderr
