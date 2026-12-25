@@ -12,6 +12,39 @@ function frame(title) {
   return { box, about, people, tools, body, keys };
 }
 
+/**
+ * A keyboard on the screen hands over text instead of pressing keys, and may change its mind about a word. xterm.js
+ * compares the field before and after, and doubles or loses letters when they come quickly. So take the text itself.
+ */
+function touchTyping(term) {
+  const field = term.textarea;
+  let word = '';
+  term.attachCustomKeyEventHandler(event => event.keyCode !== 229); // "some key": the text follows
+  const take = (type, act) => field.addEventListener(type, event => { event.stopImmediatePropagation(); act(event); }, true);
+  take('beforeinput', event => {
+    const { inputType: kind, data } = event;
+    if (kind === 'insertCompositionText') { // the word so far: take back what changed, then add the rest
+      const next = data || '';
+      let same = 0;
+      while (same < Math.min(word.length, next.length) && word[same] === next[same]) same++;
+      if (word !== next) term.input('\x7f'.repeat([...word.slice(same)].length) + next.slice(same));
+      word = next;
+      return;
+    }
+    event.preventDefault();
+    if (kind === 'insertLineBreak' || kind === 'insertParagraph') term.input('\r');
+    else if (kind.startsWith('delete')) term.input('\x7f');
+    else {
+      const text = data ?? event.dataTransfer?.getData('text/plain');
+      if (text) term.input(text.replaceAll('\n', '\r'));
+    }
+  });
+  take('compositionstart', () => { word = ''; });
+  take('compositionupdate', () => {});
+  take('compositionend', () => { word = ''; field.value = ''; });
+  take('input', () => {});
+}
+
 /** A console. types: whether this person may write in it. */
 export function terminal(view, path, { title, types = true, off, on } = {}) {
   const { box, people, tools, body, keys } = frame(title || 'Console');
@@ -54,6 +87,7 @@ export function terminal(view, path, { title, types = true, off, on } = {}) {
       body.replaceChildren(place);
       if (!term.element) {
         term.open(place);
+        if (types && (phone || matchMedia('(pointer: coarse)').matches)) touchTyping(term);
         if (phone) for (const on of [true, false]) term.textarea.addEventListener(on ? 'focus' : 'blur', () => phone.plain(on));
       }
       term.reset();

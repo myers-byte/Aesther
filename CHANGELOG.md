@@ -24,6 +24,7 @@ All notable changes to Aesther are documented here.
 
 ### Fixed
 - The microkernel's serial line no longer goes silent when a key arrives while the last one is being read.
+- Typing with a keyboard on the screen no longer doubles or loses letters in terminals.
 - An idle microkernel uses about 1% of a processor instead of 50%: processors sleep until something is due.
 - Every machine's details carry its own name, so a page never acts on another machine.
 - The microkernel starts its random-number driver on QEMU 11, which offers a shorter queue.

@@ -137,6 +137,19 @@ if (kernel) {
   await type(guest, 'cat note.txt');
   await until('the guest’s answer', async () => (await terminal(guest)).includes('hello from the browser'));
   assert.equal(await guest.evaluate(async () => (await fetch('/api/vms')).status), 403);
+  // A keyboard on the screen hands over text: letter by letter, or a word that it changes as you go.
+  const keyboard = await guest.context().newCDPSession(guest);
+  await guest.locator('.xterm-screen').tap();
+  for (const letter of 'write touch.txt one letter at a time') await keyboard.send('Input.insertText', { text: letter });
+  await guest.keyboard.press('Enter');
+  for (const word of ['w', 'we', 'wri', 'write']) await keyboard.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length });
+  await keyboard.send('Input.insertText', { text: 'write' });
+  await keyboard.send('Input.insertText', { text: ' word.txt a word that changed' });
+  await guest.keyboard.press('Enter');
+  await type(guest, 'cat touch.txt');
+  await type(guest, 'cat word.txt');
+  await until('text from a keyboard on the screen', async () => { const all = await terminal(guest); return /\n\s*one letter at a time/.test(all) && /\n\s*a word that changed/.test(all); }, 20)
+    .catch(async error => { console.log(await terminal(guest)); throw error; });
   if (shots) await guest.screenshot({ path: `${shots}/phone-guest.png` });
   await admin.keyboard.press('Escape');
   await press(admin, 'Close it', '#page');
