@@ -360,6 +360,7 @@ impl Kernel {
         highest
     }
 
+    /// Charge the running task for the last tick.
     fn tick(&mut self) {
         let core = machine::core();
         let running = &mut self.tasks[self.current[core]];
@@ -367,11 +368,15 @@ impl Kernel {
             running.left = running.left.saturating_sub(1);
             running.ticks += 1;
         }
-        if core != 0 {
-            return; // one core keeps the time for all
+    }
+
+    /// Look at the clock, and wake whoever is due. Nobody counts ticks, so idle cores can sleep through them.
+    fn time(&mut self) {
+        let now = machine::ticks();
+        if now <= self.now {
+            return;
         }
-        self.now += 1;
-        let now = self.now;
+        self.now = now;
         for task in self.tasks.iter_mut() {
             if task.refill_at <= now {
                 task.refill_at = now + task.period as u64;
@@ -386,6 +391,19 @@ impl Kernel {
                 _ => {}
             }
         }
+    }
+
+    /// When the next task must be woken.
+    fn deadline(&self) -> Option<u64> {
+        self.tasks
+            .iter()
+            .filter_map(|task| match task.state {
+                State::Sleeping { until } => Some(until),
+                State::AwaitingInterrupt { until, .. } | State::Receiving { until, .. } if until != 0 => Some(until),
+                State::Ready if task.left == 0 => Some(task.refill_at),
+                _ => None,
+            })
+            .min()
     }
 
     /// Highest priority first, least recently run among equals. Tasks with no budget left wait.
@@ -413,8 +431,12 @@ impl Kernel {
                 self.tasks[last].state = State::Stopped;
             }
         }
+        let mut slept = false;
         loop {
             if let Some(id) = self.next() {
+                if slept {
+                    machine::wake_in(1);
+                }
                 self.current[core] = id;
                 self.order += 1;
                 self.tasks[id].last_run = self.order;
@@ -431,6 +453,13 @@ impl Kernel {
                 return context;
             }
             self.idle[core] = true;
+            slept = true;
+            // A core that runs something looks at the clock every tick. The last one to rest sets an alarm.
+            let last = (0..self.cores).all(|other| self.idle[other]);
+            match self.deadline().filter(|_| last) {
+                Some(until) => machine::wake_in(until.saturating_sub(self.now).max(1)),
+                None => machine::no_alarm(),
+            }
             leave();
             machine::wait_for_interrupt();
             enter();
@@ -440,6 +469,7 @@ impl Kernel {
     }
 
     fn interrupt(&mut self) {
+        self.time();
         match machine::take_interrupt() {
             Interrupt::None => {}
             Interrupt::Tick => self.tick(),
@@ -1118,6 +1148,7 @@ pub mod roles {
 #[no_mangle]
 extern "C" fn on_sync(esr: u64, far: u64) -> *mut Context {
     let kernel = enter();
+    kernel.time();
     match esr >> 26 {
         0x15 => kernel.call(),
         reason => kernel.fault(reason, far),

@@ -53,11 +53,13 @@ pub fn run() -> ! {
 
 /// The next typed byte, waiting for it.
 pub fn byte() -> u8 {
+    let mut quiet = 0u64;
     loop {
         let found = call(1, [TAKE, 1, 0, 0]).words;
         if found[0] == 1 {
             return found[1] as u8;
         }
-        sleep(12);
+        sleep((4 + quiet / 16).min(40)); // the longer nothing is typed, the more seldom it asks
+        quiet += 1;
     }
 }

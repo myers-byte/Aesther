@@ -1,6 +1,7 @@
 """A browser's side of the console: requests with a session cookie, and live connections."""
 
 import base64
+import contextlib
 import json
 import os
 import re
@@ -134,3 +135,6 @@ class Aether:
         finally:
             self.process.kill()
             self.log.close()
+            for state in self.folder.glob("labs/*/state.json"):  # a test that failed leaves its kernel running
+                with contextlib.suppress(OSError):
+                    os.kill(json.loads(state.read_text())["pid"], 15)

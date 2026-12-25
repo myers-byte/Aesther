@@ -262,17 +262,31 @@ pub fn start_timer() {
         write_volatile(reg(GICC), 1);
         // User mode may read the counter but not program the timer.
         asm!("msr cntkctl_el1, {}", in(reg) 0b10u64);
-        rearm();
-        asm!("msr cntp_ctl_el0, {}", in(reg) 1u64);
     }
+    wake_in(1);
 }
 
-fn rearm() {
-    unsafe {
-        let hz: u64;
-        asm!("mrs {}, cntfrq_el0", out(reg) hz);
-        asm!("msr cntp_tval_el0, {}", in(reg) hz / TICK_HZ);
-    }
+fn counts_per_tick() -> u64 {
+    let hz: u64;
+    unsafe { asm!("mrs {}, cntfrq_el0", out(reg) hz) };
+    hz / TICK_HZ
+}
+
+/// Ticks since the board was turned on.
+pub fn ticks() -> u64 {
+    let count: u64;
+    unsafe { asm!("isb", "mrs {}, cntpct_el0", out(reg) count) };
+    count / counts_per_tick()
+}
+
+/// This core's next timer interrupt, when that tick begins.
+pub fn wake_in(ticks_from_now: u64) {
+    let at = (ticks() + ticks_from_now) * counts_per_tick();
+    unsafe { asm!("msr cntp_cval_el0, {}", "msr cntp_ctl_el0, {}", "isb", in(reg) at, in(reg) 1u64) };
+}
+
+pub fn no_alarm() {
+    unsafe { asm!("msr cntp_ctl_el0, xzr", "isb") };
 }
 
 pub enum Interrupt {
@@ -292,7 +306,7 @@ pub fn take_interrupt() -> Interrupt {
         let what = if line == NUDGE_IRQ {
             Interrupt::None
         } else if line == TIMER_IRQ {
-            rearm();
+            wake_in(1);
             Interrupt::Tick
         } else {
             open_line(line as usize, false);

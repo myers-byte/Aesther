@@ -10,7 +10,7 @@ A microkernel keeps almost everything outside the kernel. This one provides only
 - **CPU budgets:** a task that never stops cannot starve the others.
 - **Interrupts and signals:** delivered as messages, or as bits that never make the sender wait.
 - **Memory:** a program asks for more while it runs, up to its own limit.
-- **Several processors:** any program runs on any of them; one at a time is in the kernel.
+- **Several processors:** any program runs on any of them; one at a time is in the kernel. With nothing to do, they sleep until something is due.
 
 ## The live system
 
