@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 ID_RE = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
@@ -315,12 +316,27 @@ class Coordinator:
         return {"revoked": True, "lane_id": lane_id}
 
 
+def _validate_local_aether_url(value: str) -> str:
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or parsed.path not in {"", "/"}
+    ):
+        raise MVCFError("AETHER_API_URL must target a loopback AETHER endpoint")
+    return value.rstrip("/")
+
+
 def build_server():
     state = Path(os.environ.get("MVCF_X2_STATE_DIR", "~/.local/share/aether/mvcf-x2")).expanduser()
     bind = os.environ.get("MVCF_X2_HOST", "127.0.0.1")
     port = int(os.environ.get("MVCF_X2_PORT", "8790"))
     origin = os.environ.get("MVCF_X2_ALLOWED_ORIGIN", "http://127.0.0.1:8787").rstrip("/")
-    base = os.environ.get("AETHER_API_URL", "http://127.0.0.1:8787")
+    base = _validate_local_aether_url(os.environ.get("AETHER_API_URL", "http://127.0.0.1:8787"))
     aether_token = os.environ.get("AETHER_OPERATOR_TOKEN", "")
     if bind not in {"127.0.0.1", "::1", "localhost"}:
         raise MVCFError("non-loopback bind disabled in this release")
