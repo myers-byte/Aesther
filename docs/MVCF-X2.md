@@ -39,7 +39,7 @@ Requires Python 3.11+ and a running AETHER API. Install the repository package f
 
     export AETHER_API_URL=http://127.0.0.1:8787
     export AETHER_OPERATOR_TOKEN='existing-aether-operator-token'
-    export MVCF_X2_ALLOWED_ORIGIN=http://127.0.0.1:8787
+    export MVCF_X2_ALLOWED_ORIGIN=http://127.0.0.1:8790
     python3 -m mvcf_x2.service
 
 First start creates owner-only state under
