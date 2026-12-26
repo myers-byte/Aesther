@@ -281,8 +281,14 @@ class Coordinator:
             "memory_mib": memory,
             "cpus": cpus,
             "disk_gib": disk,
-            "features": {"gpu": "virtio"} if role == "desktop" else {},
+            "features": (
+                {"gpu": "virtio"}
+                if role == "desktop"
+                else {"network": "isolated"} if role == "sandbox" else {}
+            ),
         }
+        if role == "sandbox":
+            machine["policy"] = "sandbox"
         if role == "desktop":
             machine["packages"] = ["ubuntu-desktop-minimal"]
             machine["run"] = [
