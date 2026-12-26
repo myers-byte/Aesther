@@ -1,0 +1,35 @@
+[Unit]
+Description=AETHER MVCF-X2 self-hosted computing fabric
+After=network-online.target aether.service
+Wants=network-online.target
+Requires=aether.service
+
+[Service]
+Type=simple
+User=aether
+Group=aether
+WorkingDirectory=/opt/aether
+EnvironmentFile=/etc/aether/mvcf-x2.env
+ExecStart=/opt/aether/.venv/bin/python -m mvcf_x2.service
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/aether/mvcf-x2
+StateDirectory=aether/mvcf-x2
+StateDirectoryMode=0700
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
