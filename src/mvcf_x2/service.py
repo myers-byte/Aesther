@@ -469,8 +469,11 @@ def build_server():
     state = Path(os.environ.get("MVCF_X2_STATE_DIR", "~/.local/share/aether/mvcf-x2")).expanduser()
     bind = os.environ.get("MVCF_X2_HOST", "127.0.0.1")
     port = int(os.environ.get("MVCF_X2_PORT", "8790"))
-    origin = os.environ.get("MVCF_X2_ALLOWED_ORIGIN", "http://127.0.0.1:8787").rstrip("/")
+    origin = os.environ.get("MVCF_X2_ALLOWED_ORIGIN", "http://127.0.0.1:8790").rstrip("/")
     base = _validate_local_aether_url(os.environ.get("AETHER_API_URL", "http://127.0.0.1:8787"))
+    ui_dir = Path(__file__).resolve().parents[2] / "ui" / "mvcf-x2"
+    if not ui_dir.is_dir():
+        raise MVCFError("MVCF UI assets are missing; run the coordinator from the AETHER repository checkout")
     aether_token = os.environ.get("AETHER_OPERATOR_TOKEN", "")
     if bind not in {"127.0.0.1", "::1", "localhost"}:
         raise MVCFError("non-loopback bind disabled in this release")
@@ -518,7 +521,32 @@ def build_server():
             self.send_header("Access-Control-Max-Age", "300")
             self.end_headers()
 
+        def send_asset(self, name: str, content_type: str):
+            try:
+                raw = (ui_dir / name).read_bytes()
+            except OSError:
+                return self.reply(404, {"error": "MVCF UI asset not found"})
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; "
+                "form-action 'self'; frame-ancestors 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(raw)
+
         def do_GET(self):
+            asset_path = urlsplit(self.path).path
+            if asset_path in {"/ui/mvcf-x2/", "/ui/mvcf-x2/index.html"}:
+                return self.send_asset("index.html", "text/html; charset=utf-8")
+            if asset_path == "/ui/mvcf-x2/app.js":
+                return self.send_asset("app.js", "text/javascript; charset=utf-8")
             if self.path == "/health":
                 return self.reply(200, {"ok": True, "service": "mvcf-x2"})
             if not self.authorized():
