@@ -86,7 +86,7 @@ class Store:
                     cpus INTEGER NOT NULL, memory_mib INTEGER NOT NULL, disk_gib INTEGER NOT NULL,
                     epoch INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT 'registered',
                     backend TEXT NOT NULL DEFAULT 'unobserved', cci_digest TEXT NOT NULL,
-                    created_at REAL NOT NULL, updated_at REAL NOT NULL
+                    provision_job_id TEXT, created_at REAL NOT NULL, updated_at REAL NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS lanes(
                     id TEXT PRIMARY KEY, vco_id TEXT NOT NULL REFERENCES vcos(id),
@@ -106,6 +106,9 @@ class Store:
                 );
                 """
             )
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(vcos)")}
+            if "provision_job_id" not in columns:
+                db.execute("ALTER TABLE vcos ADD COLUMN provision_job_id TEXT")
         if self.path.exists():
             os.chmod(self.path, 0o600)
 
@@ -185,12 +188,20 @@ class Coordinator:
         vcos = []
         for item in self.store.rows("vcos"):
             vm = instances.get(item["id"], {})
+            provision = {}
+            if item.get("provision_job_id"):
+                try:
+                    provision = self.aether.request("/api/jobs/" + item["provision_job_id"])
+                except MVCFError as error:
+                    provision = {"status": "unavailable", "error": str(error)[:200]}
             vcos.append(
                 {
                     **item,
                     "runtime_status": vm.get("status", "not_found"),
                     "runtime_memory_mib": vm.get("memory_mib", 0),
                     "runtime_cpus": vm.get("cpus", 0),
+                    "provision_status": provision.get("status", ""),
+                    "provision_error": provision.get("error", ""),
                 }
             )
         return {
@@ -221,18 +232,18 @@ class Coordinator:
         role = data.get("role", "custom")
         profile = data.get("os_profile", "ubuntu-24.04-arm64")
         cpus = data.get("cpus", 1)
-        memory = data.get("memory_mib", 768)
-        disk = data.get("disk_gib", 16)
+        memory = data.get("memory_mib", 2048)
+        disk = data.get("disk_gib", 32)
         if not isinstance(vm_id, str) or not ID_RE.fullmatch(vm_id) or vm_id == "default":
             raise MVCFError("VCO id must be a new lower-case identifier")
         if role not in ROLES:
             raise MVCFError("unsupported VCO role")
-        if profile not in {"ubuntu-24.04-arm64", "aetheros-arm64", "custom"}:
-            raise MVCFError("unsupported OS profile")
+        if profile != "ubuntu-24.04-arm64":
+            raise MVCFError("this provisioning release supports the Ubuntu 24.04 ARM64 catalogue profile only")
         if type(cpus) is not int or not 1 <= cpus <= 8:
             raise MVCFError("cpus must be 1..8")
-        if type(memory) is not int or not 256 <= memory <= 8192:
-            raise MVCFError("memory_mib must be 256..8192")
+        if type(memory) is not int or not 512 <= memory <= 8192:
+            raise MVCFError("memory_mib must be 512..8192")
         if type(disk) is not int or not 4 <= disk <= 512:
             raise MVCFError("disk_gib must be 4..512")
         contract = {
@@ -247,25 +258,59 @@ class Coordinator:
             "swap_policy": "zero-swap-target",
             "backend_policy": "capability-detected",
         }
+        machine = {
+            "name": vm_id,
+            "os": "ubuntu-24",
+            "memory_mib": memory,
+            "cpus": cpus,
+            "disk_gib": disk,
+            "features": {"gpu": "virtio"} if role == "desktop" else {},
+        }
+        if role == "desktop":
+            machine["packages"] = ["ubuntu-desktop-minimal"]
+            machine["run"] = [
+                "systemctl set-default graphical.target",
+                "systemctl enable gdm3",
+            ]
         with self.store.db() as db:
             if db.execute("SELECT 1 FROM vcos WHERE id=?", (vm_id,)).fetchone():
                 raise MVCFError("VCO already exists")
-            self.aether.request("/api/vms/create", {"id": vm_id, "size_gib": disk})
-            digest = self.store.sign(contract)
-            now = time.time()
+        plan = self.aether.request("/api/machines/plan", {"machine": machine})
+        if plan.get("blocked"):
+            raise MVCFError("AETHER machine plan blocked provisioning: " + "; ".join(plan["blocked"]))
+        job = self.aether.request(
+            "/api/jobs",
+            {"kind": "machine_up", "payload": {"machine": plan["spec"]}},
+        )
+        job_id = job.get("id")
+        if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
+            raise MVCFError("AETHER did not return a valid machine provisioning job id")
+        digest = self.store.sign({**contract, "machine_digest": plan.get("digest", "")})
+        now = time.time()
+        with self.store.db() as db:
+            if db.execute("SELECT 1 FROM vcos WHERE id=?", (vm_id,)).fetchone():
+                raise MVCFError("VCO already exists")
             db.execute(
                 """INSERT INTO vcos(
                     id,role,os_profile,cpus,memory_mib,disk_gib,epoch,state,backend,
-                    cci_digest,created_at,updated_at
-                ) VALUES(?,?,?,?,?,?,1,'registered','pending',?,?,?)""",
-                (vm_id, role, profile, cpus, memory, disk, digest, now, now),
+                    cci_digest,provision_job_id,created_at,updated_at
+                ) VALUES(?,?,?,?,?,?,1,'provisioning','aether-machine-up',?,?,?,?)""",
+                (vm_id, role, profile, cpus, memory, disk, digest, job_id, now, now),
             )
-            self.store.record_audit(db, "vco_created", vm_id, contract)
+            self.store.record_audit(
+                db,
+                "vco_provisioning_requested",
+                vm_id,
+                {"job_id": job_id, "machine_digest": plan.get("digest", ""), "role": role},
+            )
         return {
             "vco": contract,
             "cci_digest": digest,
-            "runtime": "created_stopped",
-            "note": "OS profile is declarative; bootable Ubuntu media must be present in AETHER's image catalogue.",
+            "runtime": "provisioning",
+            "provision_job_id": job_id,
+            "machine_digest": plan.get("digest"),
+            "desktop": role == "desktop",
+            "note": "Ubuntu cloud image and graphical packages are provisioned by AETHER's existing machine_up job.",
         }
 
     def action(self, vm_id: str, action: str):
