@@ -25,7 +25,9 @@ image is installed. Import a verified ARM64 Ubuntu image through AETHER first.
 A serial console is not a graphical VDI desktop.
 
 ## Run
-Requires Python 3.11+ and a running AETHER API.
+Requires Python 3.11+ and a running AETHER API. Install the repository package first:
+
+    python3 -m pip install -e .
 
     export AETHER_API_URL=http://127.0.0.1:8787
     export AETHER_OPERATOR_TOKEN='existing-aether-operator-token'
