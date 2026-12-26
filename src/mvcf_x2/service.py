@@ -248,7 +248,7 @@ class Coordinator:
         vm_id = data.get("id")
         role = data.get("role", "desktop")
         profile = data.get("os_profile", "ubuntu-24.04-arm64")
-        cpus = data.get("cpus", 1)
+        cpus = data.get("cpus", 2 if role == "desktop" else 1)
         memory = data.get("memory_mib", 2048)
         disk = data.get("disk_gib", 32)
         if not isinstance(vm_id, str) or not ID_RE.fullmatch(vm_id) or vm_id == "default":
@@ -259,10 +259,12 @@ class Coordinator:
             raise MVCFError("this provisioning release supports the Ubuntu 24.04 ARM64 catalogue profile only")
         if type(cpus) is not int or not 1 <= cpus <= 8:
             raise MVCFError("cpus must be 1..8")
-        if type(memory) is not int or not 512 <= memory <= 8192:
-            raise MVCFError("memory_mib must be 512..8192")
-        if type(disk) is not int or not 4 <= disk <= 512:
-            raise MVCFError("disk_gib must be 4..512")
+        minimum_memory = 2048 if role == "desktop" else 512
+        minimum_disk = 32 if role == "desktop" else 16
+        if type(memory) is not int or not minimum_memory <= memory <= 8192:
+            raise MVCFError(f"memory_mib must be {minimum_memory}..8192 for this VCO role")
+        if type(disk) is not int or not minimum_disk <= disk <= 512:
+            raise MVCFError(f"disk_gib must be {minimum_disk}..512 for this VCO role")
         contract = {
             "id": vm_id,
             "role": role,
