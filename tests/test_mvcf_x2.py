@@ -11,6 +11,7 @@ from mvcf_x2.service import AetherClient, Coordinator, MVCFError, Store, _valida
 class FakeAether:
     def __init__(self):
         self.calls = []
+        self.job_status = "queued"
 
     def request(self, path, body=None):
         self.calls.append((path, body))
@@ -20,6 +21,9 @@ class FakeAether:
             return {"blocked": [], "spec": body["machine"], "digest": "machine-digest"}
         if path == "/api/jobs":
             return {"id": "f" * 32, "status": "queued"}
+        if path == "/api/jobs/" + "f" * 32:
+            return {"status": self.job_status}
+
         if path.endswith("/start"):
             return {"status": "running"}
         if path.endswith("/stop"):
@@ -139,3 +143,14 @@ def test_mvcf_audit_chain_records_metadata_operations(tmp_path):
     assert oldest[0]["previous_signature"] == ""
     assert oldest[1]["previous_signature"] == oldest[0]["signature"]
     assert oldest[2]["previous_signature"] == oldest[1]["signature"]
+
+
+def test_overview_marks_vco_ready_only_after_aether_job_completes(tmp_path):
+    aether = FakeAether()
+    coordinator = Coordinator(Store(tmp_path), aether)
+    coordinator.create_vco({"id": "desktop", "role": "desktop"})
+    aether.job_status = "completed"
+    overview = coordinator.overview()
+    assert overview["vcos"][0]["state"] == "ready"
+    assert overview["vcos"][0]["provision_status"] == "completed"
+    assert coordinator.store.rows("vcos")[0]["state"] == "ready"
