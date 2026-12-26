@@ -57,6 +57,12 @@ def test_create_vco_delegates_to_vm_fleet(tmp_path):
     assert aether.calls[1][1]["machine"]["os"] == "ubuntu-24"
     assert aether.calls[1][1]["machine"]["features"] == {"gpu": "virtio"}
     assert aether.calls[1][1]["machine"]["packages"] == ["ubuntu-desktop-minimal"]
+    assert aether.calls[1][1]["machine"]["run"] == [
+        "systemctl set-default graphical.target",
+        "systemctl enable gdm3",
+        "printf '%s\\n' '[daemon]' 'AutomaticLoginEnable=True' 'AutomaticLogin=ubuntu' > /etc/gdm3/custom.conf",
+        "systemctl restart gdm3",
+    ]
     assert aether.calls[2] == (
         "/api/jobs",
         {"kind": "machine_up", "payload": {"machine": aether.calls[1][1]["machine"]}},
@@ -166,3 +172,11 @@ def test_arm64_vco_rejected_on_non_arm_host(tmp_path):
     with pytest.raises(MVCFError, match="AArch64"):
         Coordinator(Store(tmp_path), aether).create_vco({"id": "wrong-arch"})
     assert not any(path == "/api/jobs" for path, _ in aether.calls)
+
+
+def test_sandbox_vco_uses_existing_aether_isolation_policy(tmp_path):
+    aether = FakeAether()
+    Coordinator(Store(tmp_path), aether).create_vco({"id": "sandbox", "role": "sandbox"})
+    machine = aether.calls[1][1]["machine"]
+    assert machine["features"] == {"network": "isolated"}
+    assert machine["policy"] == "sandbox"
