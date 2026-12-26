@@ -257,13 +257,13 @@ class Coordinator:
             raise MVCFError("unsupported VCO role")
         if profile != "ubuntu-24.04-arm64":
             raise MVCFError("this provisioning release supports the Ubuntu 24.04 ARM64 catalogue profile only")
-        if type(cpus) is not int or not 1 <= cpus <= 8:
+        if not isinstance(cpus, int) or isinstance(cpus, bool) or not 1 <= cpus <= 8:
             raise MVCFError("cpus must be 1..8")
         minimum_memory = 2048 if role == "desktop" else 512
         minimum_disk = 32 if role == "desktop" else 16
-        if type(memory) is not int or not minimum_memory <= memory <= 8192:
+        if not isinstance(memory, int) or isinstance(memory, bool) or not minimum_memory <= memory <= 8192:
             raise MVCFError(f"memory_mib must be {minimum_memory}..8192 for this VCO role")
-        if type(disk) is not int or not minimum_disk <= disk <= 512:
+        if not isinstance(disk, int) or isinstance(disk, bool) or not minimum_disk <= disk <= 512:
             raise MVCFError(f"disk_gib must be {minimum_disk}..512 for this VCO role")
         contract = {
             "id": vm_id,
@@ -415,9 +415,9 @@ class Coordinator:
         quota = data.get("quota_bytes", 104857600)
         if not isinstance(vm_id, str) or not ID_RE.fullmatch(vm_id):
             raise MVCFError("valid vco_id required")
-        if type(ttl) is not int or not 60 <= ttl <= 86400:
+        if not isinstance(ttl, int) or isinstance(ttl, bool) or not 60 <= ttl <= 86400:
             raise MVCFError("ttl_s must be 60..86400")
-        if type(quota) is not int or not 1024 <= quota <= 1073741824:
+        if not isinstance(quota, int) or isinstance(quota, bool) or not 1024 <= quota <= 1073741824:
             raise MVCFError("quota_bytes must be 1024..1073741824")
         lane_id = secrets.token_urlsafe(12)
         token = secrets.token_urlsafe(32)
