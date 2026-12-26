@@ -20,9 +20,9 @@ Mode: additive companion package; existing AETHER files are not edited.
 
 ## New isolated files
 
-- mvcf_x2/service.py: local coordinator, AETHER adapter and SQLite metadata.
-- mvcf_x2/__init__.py: package marker.
-- mvcf_x2/README.md: runbook and security boundary.
+- src/mvcf_x2/service.py: local coordinator, AETHER adapter and SQLite metadata.
+- src/mvcf_x2/__init__.py: package marker.
+- docs/MVCF-X2.md: runbook and security boundary.
 - ui/mvcf-x2/index.html: standalone operations page.
 - tests/test_mvcf_x2.py: isolated contract and safety tests.
 - scripts/mvcf-x2.sh: explicit operator launcher.
@@ -35,21 +35,24 @@ Mode: additive companion package; existing AETHER files are not edited.
 4. Coordinator binds to loopback only in this release.
 5. AETHER operator token is server-side; browser uses a separate MVCF token.
 6. Unknown backend capability is unavailable, never silently treated as available.
-7. Ubuntu profile metadata is not a bootable Ubuntu image.
+7. Ubuntu VCO creation uses AETHER's Ubuntu 24.04 ARM64 image catalogue and machine_up job; a desktop is not accepted until its GUI is physically validated.
 8. Presence lane metadata is not a remote transport.
 9. Capsule metadata is not a full RAM/device snapshot.
 10. Local HMAC CCI digests are not portable asymmetric signatures or TPM attestation.
 
 ## Stages
 
-### Stage A: additive coordinator
-Isolated service, metadata schema, AETHER VMFleet adapter, standalone page and unit tests.
+### Stage A: coordinator and Ubuntu desktop provisioning
+Isolated service, metadata schema, local HMAC audit chain, AETHER machine planner and
+machine_up job delegation, standalone operations page, Ubuntu 24.04 ARM64 desktop profile,
+virtio GPU configuration and link to AETHER's existing QMP screen/WebSocket input path.
+Sandbox VCOs use AETHER's existing sandbox policy and isolated network feature.
 
-### Stage B: genuine Ubuntu VDI
-Import and verify an Ubuntu 24.04 ARM64 cloud image. Configure cloud-init, guest agent,
-virtio devices and graphical output. Validate desktop boot and browser display/input/audio
-on each target. Reuse AETHER display transport if suitable; otherwise implement a separate
-VDI adapter. A serial console is not a desktop.
+### Stage B: physical Ubuntu VDI qualification
+Validate image checksum, cloud-init completion, guest-agent readiness, graphical login,
+keyboard, pointer, resolution and sustained operation on the target phone and a second
+ARM64 host. Measure memory, thermal and battery behaviour. Job completion alone does not
+prove a usable desktop.
 
 ### Stage C: Continuum and CPF transport
 Portable asymmetric CCI signing, peer enrollment, mutual authentication, durable epoch
@@ -59,6 +62,21 @@ leases and fencing, QUIC/WebRTC transport, remote execution and two-peer stale-w
 Qualify QEMU RAM/vCPU/device/vTPM state support, capsule versioning and integrity.
 Prototype bounded DCB descriptors before claiming zero-copy. Use hardware doorbells,
 SMMU and interrupt remapping only where firmware and kernel expose them.
+
+## Current implementation status
+
+| Capability | Status in this branch |
+|---|---|
+| MVCF VCO registry and contract metadata | Implemented in the companion coordinator |
+| Ubuntu 24.04 ARM64 guest provisioning | Delegated to AETHER's existing machine planner and job runner |
+| Ubuntu graphical desktop profile | Provisioning profile implemented; physical GUI acceptance pending |
+| Virtio GPU and screen/input | Reuses existing AETHER guest feature and WebSocket screen implementation |
+| Sandbox role | Delegates sandbox policy and isolated networking to AETHER |
+| CPF presence lanes | Local token registry, expiry and revocation only |
+| STC | Snapshot-reference manifests only; no full RAM/device capsule |
+| CCI | Local HMAC digest only; no portable asymmetric identity |
+| QCF, DCB, PTEDT, SDRF-X | Not implemented as independent hardware/control fabrics |
+| Remote incarnation and split-brain fencing | Not implemented |
 
 ## Acceptance gates
 
