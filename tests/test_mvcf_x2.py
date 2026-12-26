@@ -52,13 +52,14 @@ def test_create_vco_delegates_to_vm_fleet(tmp_path):
     assert result["runtime"] == "provisioning"
     assert result["desktop"] is True
     assert result["provision_job_id"] == "f" * 32
-    assert aether.calls[0][0] == "/api/machines/plan"
-    assert aether.calls[0][1]["machine"]["os"] == "ubuntu-24"
-    assert aether.calls[0][1]["machine"]["features"] == {"gpu": "virtio"}
-    assert aether.calls[0][1]["machine"]["packages"] == ["ubuntu-desktop-minimal"]
-    assert aether.calls[1] == (
+    assert aether.calls[0] == ("/api/host", None)
+    assert aether.calls[1][0] == "/api/machines/plan"
+    assert aether.calls[1][1]["machine"]["os"] == "ubuntu-24"
+    assert aether.calls[1][1]["machine"]["features"] == {"gpu": "virtio"}
+    assert aether.calls[1][1]["machine"]["packages"] == ["ubuntu-desktop-minimal"]
+    assert aether.calls[2] == (
         "/api/jobs",
-        {"kind": "machine_up", "payload": {"machine": aether.calls[0][1]["machine"]}},
+        {"kind": "machine_up", "payload": {"machine": aether.calls[1][1]["machine"]}},
     )
     assert coordinator.store.rows("vcos")[0]["id"] == "desktop"
 
