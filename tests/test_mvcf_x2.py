@@ -111,3 +111,20 @@ def test_aether_api_url_must_be_loopback():
     assert _validate_local_aether_url("http://localhost:8787/") == "http://localhost:8787"
     with pytest.raises(MVCFError):
         _validate_local_aether_url("http://example.com:8787")
+
+
+def test_mvcf_audit_chain_records_metadata_operations(tmp_path):
+    coordinator = Coordinator(Store(tmp_path), FakeAether())
+    coordinator.create_vco({"id": "audit-vco"})
+    lane = coordinator.create_lane({"vco_id": "audit-vco"})
+    coordinator.revoke_lane(lane["lane_id"])
+    events = coordinator.store.rows("audit_events")
+    assert [event["event"] for event in reversed(events)] == [
+        "vco_created",
+        "presence_lane_created",
+        "presence_lane_revoked",
+    ]
+    oldest = list(reversed(events))
+    assert oldest[0]["previous_signature"] == ""
+    assert oldest[1]["previous_signature"] == oldest[0]["signature"]
+    assert oldest[2]["previous_signature"] == oldest[1]["signature"]
