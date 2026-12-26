@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from mvcf_x2.service import AetherClient, Coordinator, MVCFError, Store
+from mvcf_x2.service import AetherClient, Coordinator, MVCFError, Store, _validate_local_aether_url
 
 
 class FakeAether:
@@ -105,3 +105,9 @@ def test_ui_uses_external_script_for_aether_content_security_policy():
     content = page.read_text(encoding="utf-8")
     assert '<script src="/ui/mvcf-x2/app.js" defer></script>' in content
     assert "<script>" not in content
+
+
+def test_aether_api_url_must_be_loopback():
+    assert _validate_local_aether_url("http://localhost:8787/") == "http://localhost:8787"
+    with pytest.raises(MVCFError):
+        _validate_local_aether_url("http://example.com:8787")
