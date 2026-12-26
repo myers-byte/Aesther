@@ -37,11 +37,16 @@ class AetherClient:
 
 class Store:
     def __init__(self, directory):
-        directory=Path(directory); directory.mkdir(mode=0o700,parents=True,exist_ok=True)
+        directory=Path(directory)
+        if directory.is_symlink(): raise MVCFError("MVCF state directory must not be a symlink")
+        directory.mkdir(mode=0o700,parents=True,exist_ok=True)
+        os.chmod(directory,0o700)
         self.path=directory/"mvcf.sqlite3"; self.key_path=directory/"identity.key"
+        if self.path.is_symlink() or self.key_path.is_symlink(): raise MVCFError("MVCF state files must not be symlinks")
         if not self.key_path.exists():
             fd=os.open(self.key_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"wb") as stream: stream.write(secrets.token_bytes(32))
+        os.chmod(self.key_path,0o600)
         self.key=self.key_path.read_bytes()
         if len(self.key)!=32: raise MVCFError("invalid MVCF identity key")
         with self.db() as db:
@@ -173,6 +178,7 @@ def build_server():
     if len(aether_token)<16: raise MVCFError("configure existing AETHER_OPERATOR_TOKEN; MVCF does not weaken AETHER authentication")
     store=Store(state); os.chmod(store.path,0o600) if store.path.exists() else None
     token_path=state/"operator.token"
+    if token_path.is_symlink(): raise MVCFError("MVCF operator token must not be a symlink")
     if not token_path.exists():
         fd=os.open(token_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,"w",encoding="utf-8") as stream: stream.write(secrets.token_urlsafe(36)+"\n")
