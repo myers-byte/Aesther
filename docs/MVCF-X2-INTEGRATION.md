@@ -1,7 +1,7 @@
 # MVCF-X² integration record
 
-Integration branch: feature/mvcf-x2-continuum-fabric  
-Baseline: 8470286fb8d4a6db980ff780531df0cf01aaa97c  
+Integration branch: feature/mvcf-x2-continuum-fabric
+Baseline: 8470286fb8d4a6db980ff780531df0cf01aaa97c
 Mode: additive companion package; existing AETHER files are not edited.
 
 ## Reuse map
