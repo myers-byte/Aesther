@@ -13,6 +13,7 @@ class FakeAether:
         self.calls = []
         self.job_status = "queued"
         self.host_machine = "aarch64"
+        self.plan_blocked = []
 
     def request(self, path, body=None):
         self.calls.append((path, body))
@@ -21,7 +22,7 @@ class FakeAether:
         if path == "/api/host":
             return {"machine": self.host_machine}
         if path == "/api/machines/plan":
-            return {"blocked": [], "spec": body["machine"], "digest": "machine-digest"}
+            return {"blocked": self.plan_blocked, "spec": body["machine"], "digest": "machine-digest"}
         if path == "/api/jobs":
             return {"id": "f" * 32, "status": "queued"}
         if path == "/api/jobs/" + "f" * 32:
@@ -145,7 +146,8 @@ def test_mvcf_audit_chain_records_metadata_operations(tmp_path):
     coordinator.revoke_lane(lane["lane_id"])
     events = coordinator.store.rows("audit_events")
     assert [event["event"] for event in reversed(events)] == [
-        "vco_created",
+        "vco_registered",
+        "vco_provisioning_requested",
         "presence_lane_created",
         "presence_lane_revoked",
     ]
@@ -153,6 +155,7 @@ def test_mvcf_audit_chain_records_metadata_operations(tmp_path):
     assert oldest[0]["previous_signature"] == ""
     assert oldest[1]["previous_signature"] == oldest[0]["signature"]
     assert oldest[2]["previous_signature"] == oldest[1]["signature"]
+    assert oldest[3]["previous_signature"] == oldest[2]["signature"]
 
 
 def test_overview_marks_vco_ready_only_after_aether_job_completes(tmp_path):
@@ -180,3 +183,13 @@ def test_sandbox_vco_uses_existing_aether_isolation_policy(tmp_path):
     machine = aether.calls[1][1]["machine"]
     assert machine["features"] == {"network": "isolated"}
     assert machine["policy"] == "sandbox"
+
+
+def test_failed_machine_plan_leaves_audited_failed_vco_record(tmp_path):
+    aether = FakeAether()
+    aether.plan_blocked = ["not enough disk"]
+    coordinator = Coordinator(Store(tmp_path), aether)
+    with pytest.raises(MVCFError, match="not enough disk"):
+        coordinator.create_vco({"id": "blocked"})
+    assert coordinator.store.rows("vcos")[0]["state"] == "provision_failed"
+    assert coordinator.store.rows("audit_events")[0]["event"] == "vco_provisioning_failed"
