@@ -103,8 +103,11 @@ def test_lane_raw_token_returned_once_and_hash_stored(tmp_path):
 
 
 def test_snapshot_record_is_backend_reference_not_full_pc_claim(tmp_path):
-    coordinator = Coordinator(Store(tmp_path), FakeAether())
+    aether = FakeAether()
+    coordinator = Coordinator(Store(tmp_path), aether)
     coordinator.create_vco({"id": "server"})
+    aether.job_status = "completed"
+    coordinator.overview()
     result = coordinator.action("server", "snapshot")
     capsule = coordinator.store.rows("capsules")[0]
     assert result["result"]["name"] == "snap-1"
