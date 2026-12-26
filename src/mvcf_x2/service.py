@@ -214,7 +214,10 @@ class Coordinator:
                     "runtime_status": vm.get("status", "not_found"),
                     "runtime_memory_mib": vm.get("memory_mib", 0),
                     "runtime_cpus": vm.get("cpus", 0),
-                    "provision_status": provision.get("status", ""),
+                    "provision_status": provision.get(
+                        "status",
+                        local_state if local_state in {"planning", "provisioning", "provision_failed"} else "",
+                    ),
                     "provision_error": provision.get("error", ""),
                 }
             )
