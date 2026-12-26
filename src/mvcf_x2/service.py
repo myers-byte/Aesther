@@ -297,20 +297,7 @@ class Coordinator:
                 "printf '%s\\n' '[daemon]' 'AutomaticLoginEnable=True' 'AutomaticLogin=ubuntu' > /etc/gdm3/custom.conf",
                 "systemctl restart gdm3",
             ]
-        with self.store.db() as db:
-            if db.execute("SELECT 1 FROM vcos WHERE id=?", (vm_id,)).fetchone():
-                raise MVCFError("VCO already exists")
-        plan = self.aether.request("/api/machines/plan", {"machine": machine})
-        if plan.get("blocked"):
-            raise MVCFError("AETHER machine plan blocked provisioning: " + "; ".join(plan["blocked"]))
-        job = self.aether.request(
-            "/api/jobs",
-            {"kind": "machine_up", "payload": {"machine": plan["spec"]}},
-        )
-        job_id = job.get("id")
-        if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
-            raise MVCFError("AETHER did not return a valid machine provisioning job id")
-        digest = self.store.sign({**contract, "machine_digest": plan.get("digest", "")})
+        digest = self.store.sign(contract)
         now = time.time()
         with self.store.db() as db:
             if db.execute("SELECT 1 FROM vcos WHERE id=?", (vm_id,)).fetchone():
@@ -319,15 +306,48 @@ class Coordinator:
                 """INSERT INTO vcos(
                     id,role,os_profile,cpus,memory_mib,disk_gib,epoch,state,backend,
                     cci_digest,provision_job_id,created_at,updated_at
-                ) VALUES(?,?,?,?,?,?,1,'provisioning','aether-machine-up',?,?,?,?)""",
-                (vm_id, role, profile, cpus, memory, disk, digest, job_id, now, now),
+                ) VALUES(?,?,?,?,?,?,1,'planning','pending',?,NULL,?,?)""",
+                (vm_id, role, profile, cpus, memory, disk, digest, now, now),
             )
-            self.store.record_audit(
-                db,
-                "vco_provisioning_requested",
-                vm_id,
-                {"job_id": job_id, "machine_digest": plan.get("digest", ""), "role": role},
+            self.store.record_audit(db, "vco_registered", vm_id, contract)
+        try:
+            plan = self.aether.request("/api/machines/plan", {"machine": machine})
+            if plan.get("blocked"):
+                raise MVCFError("AETHER machine plan blocked provisioning: " + "; ".join(plan["blocked"]))
+            job = self.aether.request(
+                "/api/jobs",
+                {"kind": "machine_up", "payload": {"machine": plan["spec"]}},
             )
+            job_id = job.get("id")
+            if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
+                raise MVCFError("AETHER did not return a valid machine provisioning job id")
+            digest = self.store.sign({**contract, "machine_digest": plan.get("digest", "")})
+            now = time.time()
+            with self.store.db() as db:
+                db.execute(
+                    """UPDATE vcos SET state='provisioning',backend='aether-machine-up',
+                    cci_digest=?,provision_job_id=?,updated_at=? WHERE id=?""",
+                    (digest, job_id, now, vm_id),
+                )
+                self.store.record_audit(
+                    db,
+                    "vco_provisioning_requested",
+                    vm_id,
+                    {"job_id": job_id, "machine_digest": plan.get("digest", ""), "role": role},
+                )
+        except Exception as error:
+            with self.store.db() as db:
+                db.execute(
+                    "UPDATE vcos SET state='provision_failed',updated_at=? WHERE id=?",
+                    (time.time(), vm_id),
+                )
+                self.store.record_audit(
+                    db,
+                    "vco_provisioning_failed",
+                    vm_id,
+                    {"error": str(error)[:400]},
+                )
+            raise
         return {
             "vco": contract,
             "cci_digest": digest,
@@ -345,7 +365,7 @@ class Coordinator:
             row = db.execute("SELECT * FROM vcos WHERE id=?", (vm_id,)).fetchone()
             if row is None:
                 raise MVCFError("VCO does not exist")
-            if row["state"] == "provisioning":
+            if row["state"] in {"planning", "provisioning"}:
                 raise MVCFError("VCO provisioning is still in progress")
             if row["state"] == "provision_failed":
                 raise MVCFError("VCO provisioning failed; inspect its AETHER job before retrying")
