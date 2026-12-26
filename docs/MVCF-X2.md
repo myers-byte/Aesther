@@ -7,7 +7,7 @@ authentication, telemetry and backend selection to AETHER.
 ## Included
 - Flat sibling VCO metadata registry.
 - VCO contracts and locally HMAC-signed CCI digests.
-- AETHER VMFleet adapter for create/start/stop/snapshot.
+- AETHER machine-planner and machine_up provisioning adapter, plus existing VM lifecycle/snapshot endpoints.
 - Presence-lane metadata with one-time token issuance, expiry and revocation.
 - STC metadata records referencing snapshots created by AETHER.
 - Operations overview aggregating AETHER VM, host, resource, hypervisor,
@@ -20,9 +20,17 @@ tunnels, full RAM/device checkpointing, cross-host migration, distributed
 consensus, hardware TPM attestation, SMMU ownership, GPU/DSP/ISP passthrough,
 cache coloring, hardware doorbells, zero-copy DCB or bare-metal EL2/EL3 boot.
 
-The ubuntu-24.04-arm64 profile is declarative, not proof a bootable Ubuntu
-image is installed. Import a verified ARM64 Ubuntu image through AETHER first.
-A serial console is not a graphical VDI desktop.
+Desktop-role VCOs use AETHER's Ubuntu 24.04 ARM64 image catalogue and machine_up
+job, install ubuntu-desktop-minimal, request virtio graphics and configure GDM.
+The operations page links to AETHER's existing QMP screen and WebSocket input
+interface. Job completion is not proof that the graphical session is ready;
+validate login, display, keyboard, pointer and sustained operation on the target
+device. GDM autologin is enabled for the default Ubuntu cloud user so the local
+authenticated VDI screen opens directly. Disable autologin before exposing a
+guest to untrusted users or networks.
+
+Sandbox-role VCOs use AETHER's existing sandbox policy and isolated networking.
+The coordinator rejects non-AArch64 hosts for this ARM64 profile.
 
 ## Run
 Requires Python 3.11+ and a running AETHER API. Install the repository package first:
