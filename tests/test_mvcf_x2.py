@@ -83,6 +83,8 @@ def test_create_vco_delegates_to_vm_fleet(tmp_path):
         {"id": "x", "cpus": True},
         {"id": "x", "memory_mib": 1},
         {"id": "x", "disk_gib": 1},
+        {"id": "x", "role": "desktop", "memory_mib": 1024},
+        {"id": "x", "role": "desktop", "disk_gib": 16},
     ],
 )
 def test_invalid_contract_rejected_without_backend_call(tmp_path, payload):
