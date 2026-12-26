@@ -1,6 +1,7 @@
 """Local-first MVCF-X² coordinator; AETHER VMFleet remains lifecycle authority."""
 from __future__ import annotations
 import hashlib, hmac, json, os, re, secrets, sqlite3, time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -60,10 +61,18 @@ class Store:
               kind TEXT NOT NULL, epoch INTEGER NOT NULL, manifest_digest TEXT NOT NULL,
               backend_ref TEXT, created_at REAL NOT NULL);
             """)
+    @contextmanager
     def db(self):
         db=sqlite3.connect(self.path,timeout=5); db.row_factory=sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON"); db.execute("PRAGMA busy_timeout=5000")
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     def sign(self,payload):
         raw=json.dumps(payload,sort_keys=True,separators=(",",":")).encode()
         return hmac.new(self.key,raw,hashlib.sha256).hexdigest()
@@ -162,10 +171,12 @@ def build_server():
     base=os.environ.get("AETHER_API_URL","http://127.0.0.1:8787"); aether_token=os.environ.get("AETHER_OPERATOR_TOKEN","")
     if bind not in {"127.0.0.1","::1","localhost"}: raise MVCFError("non-loopback bind disabled in this release")
     if len(aether_token)<16: raise MVCFError("configure existing AETHER_OPERATOR_TOKEN; MVCF does not weaken AETHER authentication")
-    store=Store(state); token_path=state/"operator.token"
+    store=Store(state); os.chmod(store.path,0o600) if store.path.exists() else None
+    token_path=state/"operator.token"
     if not token_path.exists():
         fd=os.open(token_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,"w",encoding="utf-8") as stream: stream.write(secrets.token_urlsafe(36)+"\n")
+    os.chmod(token_path,0o600)
     mvcf_token=token_path.read_text(encoding="utf-8").strip()
     if len(mvcf_token)<32 or hmac.compare_digest(mvcf_token,aether_token): raise MVCFError("invalid MVCF token or token reuse")
     coordinator=Coordinator(store,AetherClient(base,aether_token))
