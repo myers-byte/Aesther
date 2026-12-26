@@ -99,6 +99,11 @@ class Store:
                     kind TEXT NOT NULL, epoch INTEGER NOT NULL, manifest_digest TEXT NOT NULL,
                     backend_ref TEXT, created_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS audit_events(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL, subject TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, previous_signature TEXT NOT NULL,
+                    signature TEXT NOT NULL, created_at REAL NOT NULL
+                );
                 """
             )
         if self.path.exists():
@@ -124,10 +129,32 @@ class Store:
         return hmac.new(self.key, encoded, hashlib.sha256).hexdigest()
 
     def rows(self, table: str):
-        if table not in {"vcos", "lanes", "capsules"}:
+        if table not in {"vcos", "lanes", "capsules", "audit_events"}:
             raise MVCFError("invalid collection")
         with self.db() as db:
             return [dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC")]
+
+    def record_audit(self, db, event: str, subject: str, payload: dict):
+        previous = db.execute(
+            "SELECT signature FROM audit_events ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        previous_signature = previous["signature"] if previous else ""
+        created_at = time.time()
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        signed = {
+            "event": event,
+            "subject": subject,
+            "payload": json.loads(payload_json),
+            "previous_signature": previous_signature,
+            "created_at": created_at,
+        }
+        signature = self.sign(signed)
+        db.execute(
+            """INSERT INTO audit_events(
+                event,subject,payload_json,previous_signature,signature,created_at
+            ) VALUES(?,?,?,?,?,?)""",
+            (event, subject, payload_json, previous_signature, signature, created_at),
+        )
 
 
 class Coordinator:
@@ -173,6 +200,7 @@ class Coordinator:
             "vcos": vcos,
             "lanes": self.store.rows("lanes"),
             "capsules": self.store.rows("capsules"),
+            "audit_events": self.store.rows("audit_events")[:100],
             "observations": observed,
             "implementation": {
                 "vco_registry": "implemented",
@@ -232,6 +260,7 @@ class Coordinator:
                 ) VALUES(?,?,?,?,?,?,1,'registered','pending',?,?,?)""",
                 (vm_id, role, profile, cpus, memory, disk, digest, now, now),
             )
+            self.store.record_audit(db, "vco_created", vm_id, contract)
         return {
             "vco": contract,
             "cci_digest": digest,
@@ -277,6 +306,7 @@ class Coordinator:
                 "UPDATE vcos SET state=?,updated_at=? WHERE id=?",
                 (new_state, time.time(), vm_id),
             )
+            self.store.record_audit(db, "vco_" + action, vm_id, {"result": result})
         return {"action": action, "vco_id": vm_id, "result": result}
 
     def create_lane(self, data: dict):
@@ -301,6 +331,12 @@ class Coordinator:
                 VALUES(?,?,?,?,?,?,?)""",
                 (lane_id, vm_id, label, hashlib.sha256(token.encode()).hexdigest(), now + ttl, quota, now),
             )
+            self.store.record_audit(
+                db,
+                "presence_lane_created",
+                lane_id,
+                {"vco_id": vm_id, "expires_at": now + ttl, "quota_bytes": quota},
+            )
         return {
             "lane_id": lane_id,
             "token": token,
@@ -313,6 +349,7 @@ class Coordinator:
             cursor = db.execute("UPDATE lanes SET revoked=1 WHERE id=?", (lane_id,))
             if not cursor.rowcount:
                 raise MVCFError("presence lane does not exist")
+            self.store.record_audit(db, "presence_lane_revoked", lane_id, {})
         return {"revoked": True, "lane_id": lane_id}
 
 
