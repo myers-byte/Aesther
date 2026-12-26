@@ -189,14 +189,27 @@ class Coordinator:
         for item in self.store.rows("vcos"):
             vm = instances.get(item["id"], {})
             provision = {}
-            if item.get("provision_job_id"):
+            local_state = item["state"]
+            if item.get("provision_job_id") and local_state == "provisioning":
                 try:
                     provision = self.aether.request("/api/jobs/" + item["provision_job_id"])
+                    job_status = provision.get("status", "")
+                    if job_status == "completed":
+                        local_state = "ready"
+                    elif job_status in {"failed", "cancelled"}:
+                        local_state = "provision_failed"
+                    if local_state != item["state"]:
+                        with self.store.db() as db:
+                            db.execute(
+                                "UPDATE vcos SET state=?,updated_at=? WHERE id=?",
+                                (local_state, time.time(), item["id"]),
+                            )
                 except MVCFError as error:
                     provision = {"status": "unavailable", "error": str(error)[:200]}
             vcos.append(
                 {
                     **item,
+                    "state": local_state,
                     "runtime_status": vm.get("status", "not_found"),
                     "runtime_memory_mib": vm.get("memory_mib", 0),
                     "runtime_cpus": vm.get("cpus", 0),
@@ -320,6 +333,10 @@ class Coordinator:
             row = db.execute("SELECT * FROM vcos WHERE id=?", (vm_id,)).fetchone()
             if row is None:
                 raise MVCFError("VCO does not exist")
+            if row["state"] == "provisioning":
+                raise MVCFError("VCO provisioning is still in progress")
+            if row["state"] == "provision_failed":
+                raise MVCFError("VCO provisioning failed; inspect its AETHER job before retrying")
             if action == "start":
                 result = self.aether.request(
                     f"/api/vms/{vm_id}/start",
