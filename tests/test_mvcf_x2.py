@@ -205,3 +205,15 @@ def test_mvcf_operations_script_has_valid_javascript_syntax():
         pytest.skip("Node.js is unavailable")
     script = Path(__file__).resolve().parents[1] / "ui" / "mvcf-x2" / "app.js"
     subprocess.run([node, "--check", str(script)], check=True, capture_output=True, text=True)
+
+
+def test_mvcf_workspace_uses_same_origin_companion_and_preserves_aether_csp():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    page = (root / "ui" / "mvcf-x2" / "index.html").read_text(encoding="utf-8")
+    script = (root / "ui" / "mvcf-x2" / "app.js").read_text(encoding="utf-8")
+    service = (root / "src" / "mvcf_x2" / "service.py").read_text(encoding="utf-8")
+    assert "http://127.0.0.1:8790/ui/mvcf-x2/" in page
+    assert "endpoint.origin!==location.origin" in script
+    assert "connect-src 'self'" in service
