@@ -12,11 +12,14 @@ class FakeAether:
     def __init__(self):
         self.calls = []
         self.job_status = "queued"
+        self.host_machine = "aarch64"
 
     def request(self, path, body=None):
         self.calls.append((path, body))
         if path == "/api/vms":
             return {"count": 1, "instances": []}
+        if path == "/api/host":
+            return {"machine": self.host_machine}
         if path == "/api/machines/plan":
             return {"blocked": [], "spec": body["machine"], "digest": "machine-digest"}
         if path == "/api/jobs":
@@ -154,3 +157,11 @@ def test_overview_marks_vco_ready_only_after_aether_job_completes(tmp_path):
     assert overview["vcos"][0]["state"] == "ready"
     assert overview["vcos"][0]["provision_status"] == "completed"
     assert coordinator.store.rows("vcos")[0]["state"] == "ready"
+
+
+def test_arm64_vco_rejected_on_non_arm_host(tmp_path):
+    aether = FakeAether()
+    aether.host_machine = "x86_64"
+    with pytest.raises(MVCFError, match="AArch64"):
+        Coordinator(Store(tmp_path), aether).create_vco({"id": "wrong-arch"})
+    assert not any(path == "/api/jobs" for path, _ in aether.calls)
