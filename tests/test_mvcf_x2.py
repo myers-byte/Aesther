@@ -63,6 +63,12 @@ def test_create_vco_delegates_to_vm_fleet(tmp_path):
         "printf '%s\\n' '[daemon]' 'AutomaticLoginEnable=True' 'AutomaticLogin=ubuntu' > /etc/gdm3/custom.conf",
         "systemctl restart gdm3",
     ]
+    assert aether.calls[1][1]["machine"]["run"] == [
+        "systemctl set-default graphical.target",
+        "systemctl enable gdm3",
+        "printf '%s\\n' '[daemon]' 'AutomaticLoginEnable=True' 'AutomaticLogin=ubuntu' > /etc/gdm3/custom.conf",
+        "systemctl restart gdm3",
+    ]
     assert aether.calls[2] == (
         "/api/jobs",
         {"kind": "machine_up", "payload": {"machine": aether.calls[1][1]["machine"]}},
