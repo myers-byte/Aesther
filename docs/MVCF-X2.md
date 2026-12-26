@@ -41,7 +41,7 @@ refuses non-loopback binds. For remote use, establish an authenticated SSH
 tunnel; do not expose port 8790 directly.
 
 ## Security and ownership
-Lane tokens are stored as SHA-256 hashes; the raw token is returned once.
+Lane tokens are stored as SHA-256 hashes; the raw token is returned once. MVCF metadata mutations are recorded in a local HMAC hash-chained audit log.
 CCI digests use a local HMAC key and are integrity identifiers, not portable
 public-key signatures or remote attestation. The AETHER operator token stays
 server-side. The service uses a separate MVCF bearer token, exact-origin checks,
