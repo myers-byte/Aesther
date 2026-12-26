@@ -271,6 +271,9 @@ class Coordinator:
             "swap_policy": "zero-swap-target",
             "backend_policy": "capability-detected",
         }
+        host = self.aether.request("/api/host")
+        if host.get("machine") not in {"aarch64", "arm64"}:
+            raise MVCFError("Ubuntu 24.04 ARM64 VCOs require an AArch64 AETHER host")
         machine = {
             "name": vm_id,
             "os": "ubuntu-24",
