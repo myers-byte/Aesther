@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import subprocess
 
 import pytest
 
@@ -193,3 +195,13 @@ def test_failed_machine_plan_leaves_audited_failed_vco_record(tmp_path):
         coordinator.create_vco({"id": "blocked"})
     assert coordinator.store.rows("vcos")[0]["state"] == "provision_failed"
     assert coordinator.store.rows("audit_events")[0]["event"] == "vco_provisioning_failed"
+
+
+def test_mvcf_operations_script_has_valid_javascript_syntax():
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is unavailable")
+    script = Path(__file__).resolve().parents[1] / "ui" / "mvcf-x2" / "app.js"
+    subprocess.run([node, "--check", str(script)], check=True, capture_output=True, text=True)
