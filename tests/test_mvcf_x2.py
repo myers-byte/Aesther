@@ -1,59 +1,107 @@
 """MVCF-X² isolated coordinator tests; no host mutation."""
-import hashlib, json
+
+import hashlib
+import json
+
 import pytest
+
 from mvcf_x2.service import AetherClient, Coordinator, MVCFError, Store
 
+
 class FakeAether:
-    def __init__(self): self.calls=[]
-    def request(self,path,body=None):
-        self.calls.append((path,body))
-        if path=="/api/vms": return {"count":1,"instances":[]}
-        if path=="/api/vms/create": return {"id":body["id"],"status":"stopped"}
-        if path.endswith("/start"): return {"status":"running"}
-        if path.endswith("/stop"): return {"status":"stopped"}
-        if path.endswith("/snapshot"): return {"name":"snap-1"}
+    def __init__(self):
+        self.calls = []
+
+    def request(self, path, body=None):
+        self.calls.append((path, body))
+        if path == "/api/vms":
+            return {"count": 1, "instances": []}
+        if path == "/api/vms/create":
+            return {"id": body["id"], "status": "stopped"}
+        if path.endswith("/start"):
+            return {"status": "running"}
+        if path.endswith("/stop"):
+            return {"status": "stopped"}
+        if path.endswith("/snapshot"):
+            return {"name": "snap-1"}
         return {}
 
+
 def test_store_separate_db_and_hmac_key(tmp_path):
-    store=Store(tmp_path); payload={"id":"workstation","epoch":1}
-    assert store.sign(payload)==store.sign(payload)
-    assert len(store.sign(payload))==64
-    assert (tmp_path/"identity.key").stat().st_mode & 0o777==0o600
-    assert (tmp_path/"mvcf.sqlite3").exists()
+    store = Store(tmp_path)
+    payload = {"id": "workstation", "epoch": 1}
+    assert store.sign(payload) == store.sign(payload)
+    assert len(store.sign(payload)) == 64
+    assert (tmp_path / "identity.key").stat().st_mode & 0o777 == 0o600
+    assert (tmp_path / "mvcf.sqlite3").exists()
+
 
 def test_create_vco_delegates_to_vm_fleet(tmp_path):
-    aether=FakeAether(); c=Coordinator(Store(tmp_path),aether)
-    result=c.create_vco({"id":"desktop","role":"desktop"})
-    assert result["runtime"]=="created_stopped"
-    assert aether.calls==[("/api/vms/create",{"id":"desktop","size_gib":16})]
-    assert c.store.rows("vcos")[0]["id"]=="desktop"
+    aether = FakeAether()
+    coordinator = Coordinator(Store(tmp_path), aether)
+    result = coordinator.create_vco({"id": "desktop", "role": "desktop"})
+    assert result["runtime"] == "created_stopped"
+    assert aether.calls == [("/api/vms/create", {"id": "desktop", "size_gib": 16})]
+    assert coordinator.store.rows("vcos")[0]["id"] == "desktop"
 
-@pytest.mark.parametrize("payload",[
- {"id":"default"},{"id":"../escape"},{"id":"BadName"},{"id":"x","role":"root"},
- {"id":"x","cpus":True},{"id":"x","memory_mib":1},{"id":"x","disk_gib":1}])
-def test_invalid_contract_rejected_without_backend_call(tmp_path,payload):
-    aether=FakeAether()
-    with pytest.raises(MVCFError): Coordinator(Store(tmp_path),aether).create_vco(payload)
-    assert aether.calls==[]
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"id": "default"},
+        {"id": "../escape"},
+        {"id": "BadName"},
+        {"id": "x", "role": "root"},
+        {"id": "x", "cpus": True},
+        {"id": "x", "memory_mib": 1},
+        {"id": "x", "disk_gib": 1},
+    ],
+)
+def test_invalid_contract_rejected_without_backend_call(tmp_path, payload):
+    aether = FakeAether()
+    with pytest.raises(MVCFError):
+        Coordinator(Store(tmp_path), aether).create_vco(payload)
+    assert aether.calls == []
+
 
 def test_lane_raw_token_returned_once_and_hash_stored(tmp_path):
-    c=Coordinator(Store(tmp_path),FakeAether()); c.create_vco({"id":"sandbox","role":"sandbox"})
-    lane=c.create_lane({"vco_id":"sandbox"}); stored=c.store.rows("lanes")[0]
-    assert stored["token_hash"]==hashlib.sha256(lane["token"].encode()).hexdigest()
+    coordinator = Coordinator(Store(tmp_path), FakeAether())
+    coordinator.create_vco({"id": "sandbox", "role": "sandbox"})
+    lane = coordinator.create_lane({"vco_id": "sandbox"})
+    stored = coordinator.store.rows("lanes")[0]
+    assert stored["token_hash"] == hashlib.sha256(lane["token"].encode()).hexdigest()
     assert lane["token"] not in json.dumps(stored)
-    assert c.revoke_lane(lane["lane_id"])["revoked"] is True
+    assert coordinator.revoke_lane(lane["lane_id"])["revoked"] is True
+
 
 def test_snapshot_record_is_backend_reference_not_full_pc_claim(tmp_path):
-    c=Coordinator(Store(tmp_path),FakeAether()); c.create_vco({"id":"server"})
-    result=c.action("server","snapshot"); capsule=c.store.rows("capsules")[0]
-    assert result["result"]["name"]=="snap-1"
-    assert capsule["kind"]=="aether-backend-snapshot-reference"
-    assert capsule["backend_ref"]=="snap-1"
+    coordinator = Coordinator(Store(tmp_path), FakeAether())
+    coordinator.create_vco({"id": "server"})
+    result = coordinator.action("server", "snapshot")
+    capsule = coordinator.store.rows("capsules")[0]
+    assert result["result"]["name"] == "snap-1"
+    assert capsule["kind"] == "aether-backend-snapshot-reference"
+    assert capsule["backend_ref"] == "snap-1"
+
 
 def test_unknown_vco_and_non_allowlisted_action_fail_closed(tmp_path):
-    c=Coordinator(Store(tmp_path),FakeAether())
-    with pytest.raises(MVCFError): c.action("unknown","start")
-    with pytest.raises(MVCFError): c.action("default","delete")
+    coordinator = Coordinator(Store(tmp_path), FakeAether())
+    with pytest.raises(MVCFError):
+        coordinator.action("unknown", "start")
+    with pytest.raises(MVCFError):
+        coordinator.action("default", "delete")
+
 
 def test_aether_client_rejects_non_api_paths():
-    with pytest.raises(MVCFError): AetherClient("http://127.0.0.1:8787","x"*32).request("/etc/passwd")
+    client = AetherClient("http://127.0.0.1:8787", "x" * 32)
+    with pytest.raises(MVCFError):
+        client.request("/etc/passwd")
+
+
+def test_ui_uses_external_script_for_aether_content_security_policy():
+    from pathlib import Path
+
+    page = Path(__file__).resolve().parents[1] / "ui" / "mvcf-x2" / "index.html"
+    content = page.read_text(encoding="utf-8")
+    assert '<script src="/ui/mvcf-x2/app.js" defer></script>' in content
+    assert "<script>" not in content
