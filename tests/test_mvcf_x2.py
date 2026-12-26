@@ -16,8 +16,10 @@ class FakeAether:
         self.calls.append((path, body))
         if path == "/api/vms":
             return {"count": 1, "instances": []}
-        if path == "/api/vms/create":
-            return {"id": body["id"], "status": "stopped"}
+        if path == "/api/machines/plan":
+            return {"blocked": [], "spec": body["machine"], "digest": "machine-digest"}
+        if path == "/api/jobs":
+            return {"id": "f" * 32, "status": "queued"}
         if path.endswith("/start"):
             return {"status": "running"}
         if path.endswith("/stop"):
@@ -40,8 +42,17 @@ def test_create_vco_delegates_to_vm_fleet(tmp_path):
     aether = FakeAether()
     coordinator = Coordinator(Store(tmp_path), aether)
     result = coordinator.create_vco({"id": "desktop", "role": "desktop"})
-    assert result["runtime"] == "created_stopped"
-    assert aether.calls == [("/api/vms/create", {"id": "desktop", "size_gib": 16})]
+    assert result["runtime"] == "provisioning"
+    assert result["desktop"] is True
+    assert result["provision_job_id"] == "f" * 32
+    assert aether.calls[0][0] == "/api/machines/plan"
+    assert aether.calls[0][1]["machine"]["os"] == "ubuntu-24"
+    assert aether.calls[0][1]["machine"]["features"] == {"gpu": "virtio"}
+    assert aether.calls[0][1]["machine"]["packages"] == ["ubuntu-desktop-minimal"]
+    assert aether.calls[1] == (
+        "/api/jobs",
+        {"kind": "machine_up", "payload": {"machine": aether.calls[0][1]["machine"]}},
+    )
     assert coordinator.store.rows("vcos")[0]["id"] == "desktop"
 
 
