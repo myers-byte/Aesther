@@ -1,0 +1,26 @@
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)},base="",token="",data=null;
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function call(path,body){return fetch(base+path,{method:body?"POST":"GET",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(v){if(!r.ok)throw Error(v.error||("HTTP "+r.status));return v})})}
+function metric(n,v){return '<div class="metric"><small>'+esc(n)+'</small><b>'+esc(v)+'</b></div>'}
+function table(head,rows){return '<table><thead><tr>'+head.map(function(x){return '<th>'+x+'</th>'}).join("")+'</tr></thead><tbody>'+(rows.length?rows.join(""):'<tr><td colspan="'+head.length+'" class="muted">Nothing registered yet.</td></tr>')+'</tbody></table>'}
+function refresh(){return call("/api/v1/overview").then(function(d){
+data=d;$("connection").textContent="Connected";$("connection").className="status good";
+var fleet=d.observations.fleet.data||{},host=d.observations.host.data||{};
+$("summary").innerHTML=[metric("Registered VCOs",d.vcos.length),metric("AETHER fleet members",fleet.count||(fleet.instances||[]).length),metric("Presence lanes",d.lanes.length),metric("Capsule records",d.capsules.length),metric("Host architecture",host.machine||"unknown"),metric("Control plane","Online")].join("");
+$("vcos").innerHTML=table(["Computer","Profile / role","Resources","Runtime","Actions"],d.vcos.map(function(v){return '<tr><td><b>'+esc(v.id)+'</b><br><small>'+esc(v.cci_digest.slice(0,14))+'…</small></td><td>'+esc(v.os_profile)+'<br><small>'+esc(v.role)+'</small></td><td>'+v.cpus+' vCPU<br>'+v.memory_mib+' MiB / '+v.disk_gib+' GiB</td><td>'+esc(v.runtime_status)+'</td><td><button data-action="start" data-id="'+esc(v.id)+'">Start</button> <button data-action="stop" data-id="'+esc(v.id)+'">Stop</button> <button data-action="snapshot" data-id="'+esc(v.id)+'">Save state</button></td></tr>'}));
+$("lane-vco").innerHTML=d.vcos.map(function(v){return '<option value="'+esc(v.id)+'">'+esc(v.id)+'</option>'}).join("");
+$("lanes").innerHTML=table(["Lane","VCO","Expires","State","Action"],d.lanes.map(function(l){return '<tr><td>'+esc(l.label)+'<br><small>'+esc(l.id)+'</small></td><td>'+esc(l.vco_id)+'</td><td>'+new Date(l.expires_at*1000).toLocaleString()+'</td><td>'+(l.revoked?"Revoked":l.expires_at<Date.now()/1000?"Expired":"Issued")+'</td><td><button data-revoke="'+esc(l.id)+'">Revoke</button></td></tr>'}));
+$("capsules").innerHTML=table(["Created","VCO","Type","Epoch","Manifest"],d.capsules.map(function(c){return '<tr><td>'+new Date(c.created_at*1000).toLocaleString()+'</td><td>'+esc(c.vco_id)+'</td><td>'+esc(c.kind)+'</td><td>'+c.epoch+'</td><td>'+esc(c.manifest_digest.slice(0,20))+'…</td></tr>'}));
+$("readiness").innerHTML=Object.keys(d.implementation).map(function(k){return '<p><span class="tag">'+esc(d.implementation[k])+'</span> '+esc(k.replace(/_/g," "))+'</p>'}).join("");
+var fab=d.observations.fabric.data||{};$("fabric").innerHTML='<p>Fabric observation: <b>'+esc(fab.observation&&fab.observation.schema||"unavailable")+'</b></p><pre>'+esc(JSON.stringify(fab.plans||fab,null,2))+'</pre>';
+$("observations").innerHTML=Object.keys(d.observations).map(function(k){return metric(k,d.observations[k].available?"Available":"Unavailable")}).join("");
+$("workspace").classList.remove("hidden");$("login").classList.add("hidden");$("refresh").disabled=false;
+}).catch(function(e){$("connection").textContent="Disconnected";$("connection").className="status";$("login-error").textContent=e.message;$("workspace").classList.add("hidden");$("login").classList.remove("hidden")})}
+$("connect").addEventListener("click",function(){base=$("endpoint").value.replace(/\/+$/,"");token=$("token").value.trim();$("login-error").textContent="";refresh()});
+$("refresh").addEventListener("click",refresh);
+$("create-form").addEventListener("submit",function(e){e.preventDefault();var v=Object.fromEntries(new FormData(e.currentTarget));["cpus","memory_mib","disk_gib"].forEach(function(k){v[k]=Number(v[k])});call("/api/v1/vcos",v).then(function(r){$("create-result").innerHTML='<p class="good">Created stopped VCO '+esc(r.vco.id)+'</p><pre>'+esc(JSON.stringify(r,null,2))+'</pre>';refresh()}).catch(function(x){$("create-result").textContent=x.message})});
+$("lane-form").addEventListener("submit",function(e){e.preventDefault();var v=Object.fromEntries(new FormData(e.currentTarget));["ttl_s","quota_bytes"].forEach(function(k){v[k]=Number(v[k])});call("/api/v1/lanes",v).then(function(r){$("lane-result").innerHTML='<div class="panel"><b>Copy this lane token now. It cannot be recovered.</b><pre>'+esc(r.token)+'</pre><small>'+esc(r.transport)+'</small></div>';refresh()}).catch(function(x){$("lane-result").textContent=x.message})});
+document.addEventListener("click",function(e){var a=e.target.closest("[data-action]"),r=e.target.closest("[data-revoke]");if(a){call("/api/v1/vcos/"+encodeURIComponent(a.dataset.id)+"/"+a.dataset.action,{}).then(refresh).catch(function(x){alert(x.message)})}if(r){call("/api/v1/lanes/"+encodeURIComponent(r.dataset.revoke)+"/revoke",{}).then(refresh).catch(function(x){alert(x.message)})}});
+})();
