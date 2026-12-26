@@ -134,8 +134,9 @@ class Store:
     def rows(self, table: str):
         if table not in {"vcos", "lanes", "capsules", "audit_events"}:
             raise MVCFError("invalid collection")
+        ordering = "id DESC" if table == "audit_events" else "created_at DESC"
         with self.db() as db:
-            return [dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC")]
+            return [dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY {ordering}")]
 
     def record_audit(self, db, event: str, subject: str, payload: dict):
         previous = db.execute(
@@ -242,7 +243,7 @@ class Coordinator:
 
     def create_vco(self, data: dict):
         vm_id = data.get("id")
-        role = data.get("role", "custom")
+        role = data.get("role", "desktop")
         profile = data.get("os_profile", "ubuntu-24.04-arm64")
         cpus = data.get("cpus", 1)
         memory = data.get("memory_mib", 2048)
@@ -287,6 +288,8 @@ class Coordinator:
             machine["run"] = [
                 "systemctl set-default graphical.target",
                 "systemctl enable gdm3",
+                "printf '%s\\n' '[daemon]' 'AutomaticLoginEnable=True' 'AutomaticLogin=ubuntu' > /etc/gdm3/custom.conf",
+                "systemctl restart gdm3",
             ]
         with self.store.db() as db:
             if db.execute("SELECT 1 FROM vcos WHERE id=?", (vm_id,)).fetchone():
